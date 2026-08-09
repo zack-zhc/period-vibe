@@ -13,7 +13,7 @@
 ### 规则
 
 - 递增高一位时，低位归零（例如：`1.2.5` → `2.0.0`；`1.2.5` → `1.3.0`）。
-- 每次提交更新 `app/build.gradle.kts` 中的 `versionName`。
+- **修改代码或功能时不要顺带更新版本号**，仅在用户明确要求更新版本号时才更新 `app/build.gradle.kts` 中的 `versionName`。
 - `versionCode` 单调递增（每次发布 +1，不随 major/minor 归零）。
 
 ## 构建与验证
