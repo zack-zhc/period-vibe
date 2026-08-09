@@ -22,14 +22,24 @@
 
 ```bash
 # 验证代码可编译（最快，日常改代码后必跑）
-./gradlew :app:compileDebugKotlin
+./gradlew :app:compileDebugKotlin --console=plain
 
-# 涉及逻辑改动时，补充单元测试
-./gradlew :app:testDebugUnitTest
+# 涉及导航/状态/数据逻辑改动时，补充单元测试
+./gradlew :app:testDebugUnitTest --console=plain
 
 # 仅发布/提交前做一次完整打包验证（耗时，日常不用）
 ./gradlew :app:assembleDebug
 ```
 
-- `assembleDebug`（KSP + dex + 打包签名）很耗时，仅在需要产出 APK 时执行。
-- 验证编译用 `--console=plain`，任务显示 `BUILD SUCCESSFUL` 即通过。
+### 执行预期（避免误判为卡死）
+
+- Gradle 单次执行通常需要 **1~2 分钟**（配置阶段 + KSP 注解处理 + Kotlin 编译），期间可能长时间无输出，**属正常现象，不要中断**。
+- 命令以 `BUILD SUCCESSFUL` 或 `BUILD FAILED` 结尾即为完成；工具返回前 agent 不会输出内容，这是执行中而非出错。
+- 执行前应告知用户"正在执行编译验证，预计 1~2 分钟"。
+- **批量修改代码后只跑一次验证**，避免多次启动 Gradle（每次都有固定开销）。
+
+### 选择原则
+
+- 仅 UI/文案改动：只跑 `compileDebugKotlin`。
+- 导航/状态/数据/仓库逻辑改动：`compileDebugKotlin` + `testDebugUnitTest`。
+- 需要产出 APK（发布/装机测试）：才跑 `assembleDebug`。

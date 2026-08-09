@@ -276,8 +276,8 @@ fun PeriodVibeNavHost(
                     navStateUpdated.replaceWith(Screen.AppLock)
                 }
                 !needsAppLock && currentDest == Screen.AppLock -> {
-                    // 已解锁或锁已关闭，但页面仍停在锁屏：跳到目标页，避免停在锁屏
-                    navStateUpdated.replaceWith(targetDestination)
+                    // 已解锁或锁已关闭，但页面仍停在锁屏：恢复到锁定前的位置，而不是跳到 Home
+                    navStateUpdated.restoreCurrentStack(preLockBackStack ?: listOf(Screen.Home))
                 }
             }
         }
@@ -611,6 +611,9 @@ fun PeriodVibeNavHost(
         ) {
             PinSetupScreen(
                 onPinSet = {
+                    // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
+                    isUnlocked = true
+                    lastUnlockedAt = SystemClock.elapsedRealtime()
                     scope.launch {
                         sheetState.hide()
                     }.invokeOnCompletion {
