@@ -176,9 +176,6 @@ fun PeriodVibeNavHost(
     // ==================== 应用锁状态（组合内管理，避免跨组合传播时序问题） ====================
     // 冷启动默认未解锁（false），应用锁开启时进入 AppLock
     var isUnlocked by remember { mutableStateOf(false) }
-    // 本次锁定是否由自动锁定（切后台）触发：
-    // 自动锁定不自动弹生物识别（设备刚解锁时 DEVICE_CREDENTIAL 会秒过，锁屏一闪而过），直接显示 PIN 页
-    var autoLocked by remember { mutableStateOf(false) }
     // 上次离开前台的时间（elapsedRealtime）
     var lastStoppedAt by remember { mutableStateOf(0L) }
     // 上次解锁的时间（elapsedRealtime），用于自动锁定宽限期判断
@@ -188,7 +185,6 @@ fun PeriodVibeNavHost(
     // FLAG_SECURE 由 MainActivity 按应用锁开关常驻管理（不做动态切换，避免 recents 预览失效）
     val unlockAndRestore: () -> Unit = {
         isUnlocked = true
-        autoLocked = false
         lastUnlockedAt = SystemClock.elapsedRealtime()
         lastStoppedAt = 0L
         val restoreStack = preLockBackStack
@@ -211,7 +207,6 @@ fun PeriodVibeNavHost(
                     // 系统文件选择器打开期间豁免（返回后不要求重新解锁）
                     if (AppLockGuard.shouldLockOnStop(isUnlocked, settingsUpdated?.appLockEnabled == true)) {
                         isUnlocked = false
-                        autoLocked = true
                     }
                 }
                 Lifecycle.Event.ON_START -> {
@@ -323,7 +318,8 @@ fun PeriodVibeNavHost(
                 modifier = Modifier.fillMaxSize()
             ) {
                 AppLockScreen(
-                    autoPromptBiometric = !autoLocked,
+                    // 生物识别解锁开关（设置中手动开启）；开启且设备支持时自动弹指纹，PIN 始终兜底
+                    biometricEnabled = settings?.appLockBiometricEnabled == true,
                     onUnlock = unlockAndRestore
                 )
             }

@@ -48,6 +48,9 @@ data class SettingsEntity(
     @ColumnInfo(name = "app_lock_delay_minutes")
     val appLockDelayMinutes: Int,
 
+    @ColumnInfo(name = "app_lock_biometric_enabled")
+    val appLockBiometricEnabled: Boolean,
+
     @ColumnInfo(name = "privacy_mode_enabled")
     val privacyModeEnabled: Boolean,
 

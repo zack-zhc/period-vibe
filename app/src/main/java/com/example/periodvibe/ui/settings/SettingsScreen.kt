@@ -243,6 +243,7 @@ private fun SettingsScreenPreview() {
                     themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                     appLockEnabled = false,
                     appLockDelayMinutes = 0,
+                    appLockBiometricEnabled = false,
                     privacyModeEnabled = false,
                     language = "system",
 

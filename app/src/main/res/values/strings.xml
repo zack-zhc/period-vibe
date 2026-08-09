@@ -65,10 +65,13 @@
     <string name="set_app_lock_delay_immediate">立即</string>
     <string name="set_app_lock_delay_1min">1 分钟</string>
     <string name="set_app_lock_delay_5min">5 分钟</string>
+    <string name="set_app_lock_biometric">生物识别解锁</string>
+    <string name="set_app_lock_biometric_description">在支持指纹等生物识别的设备上，可优先使用指纹解锁</string>
     <string name="set_change_pin">修改 PIN</string>
     <string name="set_verify_pin_title">验证 PIN 码</string>
     <string name="set_verify_pin_message">关闭应用锁前请验证当前 PIN 码</string>
     <string name="applock_enter_pin_title">输入 PIN 码</string>
+    <string name="applock_unlock_with_fingerprint">使用指纹解锁</string>
     <string name="applock_lockout_message">尝试次数过多，请 %1$d 秒后重试</string>
     <string name="applock_wrong_pin">PIN 码错误</string>
     <string name="pin_verify_title">验证当前 PIN</string>

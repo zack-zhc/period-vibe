@@ -56,4 +56,64 @@ class AppLockGuardTest {
 
         assertTrue(AppLockGuard.shouldLockOnStop(isUnlocked = true, appLockEnabled = true))
     }
+
+    @Test
+    fun `prompts biometric when all conditions met`() {
+        assertTrue(
+            AppLockGuard.shouldPromptBiometric(
+                biometricEnabled = true,
+                biometricAvailable = true,
+                hasPin = true,
+                lockoutActive = false
+            )
+        )
+    }
+
+    @Test
+    fun `does not prompt biometric when setting off`() {
+        assertFalse(
+            AppLockGuard.shouldPromptBiometric(
+                biometricEnabled = false,
+                biometricAvailable = true,
+                hasPin = true,
+                lockoutActive = false
+            )
+        )
+    }
+
+    @Test
+    fun `does not prompt biometric when device unsupported`() {
+        assertFalse(
+            AppLockGuard.shouldPromptBiometric(
+                biometricEnabled = true,
+                biometricAvailable = false,
+                hasPin = true,
+                lockoutActive = false
+            )
+        )
+    }
+
+    @Test
+    fun `does not prompt biometric when no pin`() {
+        assertFalse(
+            AppLockGuard.shouldPromptBiometric(
+                biometricEnabled = true,
+                biometricAvailable = true,
+                hasPin = false,
+                lockoutActive = false
+            )
+        )
+    }
+
+    @Test
+    fun `does not auto prompt during lockout`() {
+        assertFalse(
+            AppLockGuard.shouldPromptBiometric(
+                biometricEnabled = true,
+                biometricAvailable = true,
+                hasPin = true,
+                lockoutActive = true
+            )
+        )
+    }
 }

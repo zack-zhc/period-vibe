@@ -111,6 +111,7 @@ class SettingsViewModel @Inject constructor(
                         themeMode = settings.themeMode,
                         appLockEnabled = settings.appLockEnabled,
                         appLockDelayMinutes = settings.appLockDelayMinutes,
+                        appLockBiometricEnabled = settings.appLockBiometricEnabled,
                         privacyModeEnabled = settings.privacyModeEnabled,
                         language = settings.language,
                         periodNotificationEnabled = settings.periodNotificationEnabled,
@@ -131,6 +132,7 @@ class SettingsViewModel @Inject constructor(
                         themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                         appLockEnabled = false,
                         appLockDelayMinutes = 0,
+                        appLockBiometricEnabled = false,
                         privacyModeEnabled = false,
                         language = com.example.periodvibe.util.LanguageManager.LANG_SYSTEM,
                         periodNotificationEnabled = true,
@@ -628,6 +630,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun toggleAppLockBiometric(enabled: Boolean) {
+        viewModelScope.launch {
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                val updatedSettings = it.copy(appLockBiometricEnabled = enabled)
+                settingsRepository.updateSettings(updatedSettings)
+            }
+        }
+    }
+
     /** 验证当前 PIN（关闭应用锁等场景），失败计入递增锁定计数 */
     fun verifyCurrentPin(pin: String): Boolean {
         val matches = securityRepository.getPin() == pin
@@ -755,6 +767,7 @@ sealed class SettingsUiState {
         val themeMode: com.example.periodvibe.domain.model.Settings.ThemeMode,
         val appLockEnabled: Boolean,
         val appLockDelayMinutes: Int,
+        val appLockBiometricEnabled: Boolean,
         val privacyModeEnabled: Boolean,
         val language: String,
         val periodNotificationEnabled: Boolean,

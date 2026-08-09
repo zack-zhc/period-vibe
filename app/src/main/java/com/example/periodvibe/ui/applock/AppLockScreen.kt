@@ -2,6 +2,7 @@ package com.example.periodvibe.ui.applock
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,11 +27,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.util.AppLockGuard
 import kotlinx.coroutines.delay
 
 /**
@@ -45,12 +55,14 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
 @Composable
 fun AppLockScreen(
     onUnlock: () -> Unit,
-    autoPromptBiometric: Boolean = true,
+    // 设置中的"生物识别解锁"开关（默认关闭，需用户手动开启）
+    biometricEnabled: Boolean = false,
     viewModel: AppLockViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val lockoutRemainingSeconds by viewModel.lockoutRemainingSeconds.collectAsState()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     // 进入锁屏页时若残留 Unlocked（AppLock 的 ViewModel 可能被复用，携带上次解锁状态），
     // 重置为 Idle 显示 PIN 页，避免"自动锁定后被秒解"
@@ -79,11 +91,26 @@ fun AppLockScreen(
             // 残留状态已在进入时重置
         }
         else -> {
-            // 自动锁定（后台恢复）场景不自动弹生物识别：
-            // 设备刚解锁时 DEVICE_CREDENTIAL 会立即通过，锁屏一闪而过，直接显示 PIN 页
-            LaunchedEffect(autoPromptBiometric) {
-                if (autoPromptBiometric && viewModel.hasPin()) {
-                    context.findFragmentActivity()?.let { activity ->
+            // 设备是否支持生物识别（指纹等），组合期间不会变化
+            val biometricAvailable = remember {
+                BiometricManager.from(context.applicationContext).canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG
+                ) == BiometricManager.BIOMETRIC_SUCCESS
+            }
+
+            // 自动弹生物识别：等 Activity 进入 RESUMED 后再弹，
+            // 避免自动锁定（切后台）场景在 STOP 状态弹窗失败；取消后不重复弹，
+            // 仅当再次回前台（生命周期重新进入 RESUMED）时才会重新弹出
+            LaunchedEffect(biometricEnabled, biometricAvailable) {
+                val activity = context.findFragmentActivity() ?: return@LaunchedEffect
+                val shouldPrompt = AppLockGuard.shouldPromptBiometric(
+                    biometricEnabled = biometricEnabled,
+                    biometricAvailable = biometricAvailable,
+                    hasPin = viewModel.hasPin(),
+                    lockoutActive = viewModel.isLockoutActive()
+                )
+                if (shouldPrompt) {
+                    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                         viewModel.showBiometricPrompt(activity)
                     }
                 }
@@ -144,6 +171,25 @@ fun AppLockScreen(
                         viewModel.onPinChange(viewModel.pin.value.dropLast(1))
                     }
                 )
+
+                // 手动触发生物识别（设置开启且设备支持时显示），锁定期间也可用（设备级验证，不受 PIN 倒计时限制）
+                if (biometricEnabled && biometricAvailable) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    TextButton(
+                        onClick = {
+                            context.findFragmentActivity()?.let { activity ->
+                                viewModel.showBiometricPrompt(activity)
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Fingerprint,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.applock_unlock_with_fingerprint))
+                    }
+                }
             }
         }
     }

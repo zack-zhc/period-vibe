@@ -15,6 +15,8 @@ data class Settings(
     val appLockEnabled: Boolean = false,
     // 应用锁自动锁定时机（分钟）：0=立即，1=1分钟后，5=5分钟后
     val appLockDelayMinutes: Int = 0,
+    // 生物识别解锁（指纹等），默认关闭，需用户手动开启
+    val appLockBiometricEnabled: Boolean = false,
     val privacyModeEnabled: Boolean = false,
     // 应用语言：system=跟随系统 / zh=简体中文 / en=English
     val language: String = "system",

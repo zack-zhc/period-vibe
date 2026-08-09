@@ -19,4 +19,20 @@ object AppLockGuard {
     fun shouldLockOnStop(isUnlocked: Boolean, appLockEnabled: Boolean): Boolean {
         return isUnlocked && appLockEnabled && !isSystemPickerActive
     }
+
+    /**
+     * 判断进入锁屏页时是否应自动弹出生物识别。
+     * 需同时满足：用户在设置中开启了生物识别、设备支持生物识别、
+     * 已设置 PIN（应用锁开启前提）、且当前未处于失败锁定倒计时。
+     * 锁定期间不自动弹（倒计时结束由用户点击指纹按钮或输 PIN），
+     * 手动点击指纹按钮不受此函数限制。
+     */
+    fun shouldPromptBiometric(
+        biometricEnabled: Boolean,
+        biometricAvailable: Boolean,
+        hasPin: Boolean,
+        lockoutActive: Boolean
+    ): Boolean {
+        return biometricEnabled && biometricAvailable && hasPin && !lockoutActive
+    }
 }

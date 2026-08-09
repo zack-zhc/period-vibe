@@ -79,15 +79,34 @@ class AppLockViewModel @Inject constructor(
         return securityRepository.hasPin()
     }
 
+    /** 是否处于失败锁定倒计时（同步查询，用于进入锁屏页时判断是否自动弹生物识别） */
+    fun isLockoutActive(): Boolean {
+        return securityRepository.getLockoutRemainingMillis() > 0L
+    }
+
     fun setPin(newPin: String) {
         securityRepository.savePin(newPin)
     }
 
+    /**
+     * 设备是否可用生物识别（指纹等）。
+     * 仅检查生物识别本身，不包含 DEVICE_CREDENTIAL：
+     * 设备刚解锁时系统凭证会秒过，导致锁屏一闪而过，因此只使用生物识别验证。
+     */
+    fun isBiometricAvailable(activity: FragmentActivity): Boolean {
+        return BiometricManager.from(activity).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
     fun showBiometricPrompt(activity: FragmentActivity) {
+        // 防重复弹出：自动弹出与手动点击可能重叠
+        if (biometricPromptActive) return
+        biometricPromptActive = true
         val executor = ContextCompat.getMainExecutor(activity)
         val biometricManager = BiometricManager.from(activity)
 
-        when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)) {
+        when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)) {
             BiometricManager.BIOMETRIC_SUCCESS -> {
                 val promptInfo = BiometricPrompt.PromptInfo.Builder()
                     .setTitle(context.getString(com.example.periodvibe.R.string.applock_biometric_title))
@@ -100,11 +119,13 @@ class AppLockViewModel @Inject constructor(
                     object : BiometricPrompt.AuthenticationCallback() {
                         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                             super.onAuthenticationSucceeded(result)
+                            biometricPromptActive = false
                             _uiState.value = AppLockUiState.Unlocked
                         }
 
                         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                             super.onAuthenticationError(errorCode, errString)
+                            biometricPromptActive = false
                             // 用户主动取消（如点击"使用 PIN 码"）不算错误
                             if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
                                 errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
@@ -126,9 +147,12 @@ class AppLockViewModel @Inject constructor(
             }
             else -> {
                 // Biometric not available, fallback to PIN
+                biometricPromptActive = false
             }
         }
     }
+
+    private var biometricPromptActive = false
 }
 
 sealed class AppLockUiState {

@@ -18,7 +18,7 @@ import com.example.periodvibe.data.local.entity.SettingsEntity
         DailyRecordEntity::class,
         SettingsEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(

@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -985,6 +986,7 @@ fun PrivacyScreen(
         onTogglePrivacyMode = { viewModel.togglePrivacyMode(it) },
         onToggleAppLock = { viewModel.toggleAppLock(it) },
         onUpdateAppLockDelay = { viewModel.updateAppLockDelay(it) },
+        onToggleAppLockBiometric = { viewModel.toggleAppLockBiometric(it) },
         onVerifyCurrentPin = { viewModel.verifyCurrentPin(it) },
         modifier = modifier
     )
@@ -1002,6 +1004,7 @@ private fun PrivacyContent(
     onTogglePrivacyMode: (Boolean) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
     onUpdateAppLockDelay: (Int) -> Unit,
+    onToggleAppLockBiometric: (Boolean) -> Unit,
     onVerifyCurrentPin: (String) -> Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -1021,6 +1024,13 @@ private fun PrivacyContent(
             )
         }
     ) { paddingValues ->
+        val context = LocalContext.current
+        // 设备是否支持生物识别（指纹等）
+        val biometricAvailable = remember(context) {
+            BiometricManager.from(context).canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1043,9 +1053,9 @@ private fun PrivacyContent(
                 val state = uiState
 
                 // 分段列表的实际条目数与索引随应用锁开关动态变化
-                val totalCount = 2 + (if (state.appLockEnabled) 2 else 0)
-                val privacyModeIndex = if (state.appLockEnabled) 2 else 1
-                val changePinIndex = if (state.appLockEnabled) 3 else -1
+                val totalCount = 2 + (if (state.appLockEnabled) 3 else 0)
+                val privacyModeIndex = if (state.appLockEnabled) 3 else 1
+                val changePinIndex = if (state.appLockEnabled) 4 else -1
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
@@ -1124,6 +1134,36 @@ private fun PrivacyContent(
                         ) {
                             Text(
                                 text = stringResource(R.string.set_app_lock_delay),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    // 生物识别解锁（仅应用锁开启且设备支持时显示）
+                    if (state.appLockEnabled && biometricAvailable) {
+                        SegmentedListItem(
+                            onClick = { onToggleAppLockBiometric(!state.appLockBiometricEnabled) },
+                            shapes = ListItemDefaults.segmentedShapes(index = 2, count = totalCount),
+                            supportingContent = {
+                                Text(
+                                    text = stringResource(R.string.set_app_lock_biometric_description),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            trailingContent = {
+                                Switch(
+                                    checked = state.appLockBiometricEnabled,
+                                    onCheckedChange = { onToggleAppLockBiometric(it) }
+                                )
+                            },
+                            colors = ListItemDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer
+                            )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.set_app_lock_biometric),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -1658,6 +1698,7 @@ private fun RemindersScreenEnabledPreview() {
                 themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                 appLockEnabled = false,
                 appLockDelayMinutes = 0,
+                appLockBiometricEnabled = false,
                 privacyModeEnabled = false,
                 language = "system",
 
@@ -1696,6 +1737,7 @@ private fun RemindersScreenDisabledPreview() {
                 themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                 appLockEnabled = false,
                 appLockDelayMinutes = 0,
+                appLockBiometricEnabled = false,
                 privacyModeEnabled = false,
                 language = "system",
 
@@ -1734,6 +1776,7 @@ private fun CycleParametersScreenAutoPreview() {
                 themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                 appLockEnabled = false,
                 appLockDelayMinutes = 0,
+                appLockBiometricEnabled = false,
                 privacyModeEnabled = false,
                 language = "system",
 
@@ -1766,6 +1809,7 @@ private fun CycleParametersScreenManualPreview() {
                 themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                 appLockEnabled = false,
                 appLockDelayMinutes = 0,
+                appLockBiometricEnabled = false,
                 privacyModeEnabled = false,
                 language = "system",
 
@@ -1798,6 +1842,7 @@ private fun ThemeScreenPreview() {
                 themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                 appLockEnabled = false,
                 appLockDelayMinutes = 0,
+                appLockBiometricEnabled = false,
                 privacyModeEnabled = false,
                 language = "system",
 
@@ -1828,6 +1873,7 @@ private fun PrivacyScreenPreview() {
                 themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
                 appLockEnabled = true,
                 appLockDelayMinutes = 0,
+                appLockBiometricEnabled = false,
                 privacyModeEnabled = true,
                 language = "system",
 
@@ -1843,6 +1889,7 @@ private fun PrivacyScreenPreview() {
             onTogglePrivacyMode = { },
             onToggleAppLock = { },
             onUpdateAppLockDelay = { },
+            onToggleAppLockBiometric = { },
             onVerifyCurrentPin = { false }
         )
     }
