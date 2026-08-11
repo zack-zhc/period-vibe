@@ -4,16 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -22,20 +19,22 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
@@ -70,6 +69,9 @@ fun getTodayTipResArray(phase: CyclePhase): Int {
     }
 }
 
+// 内容宽度达到该值时 tile 双栏并排，否则竖排全宽（避免窄屏/英文长文案被挤压）
+private val TwoColumnMinWidth = 500.dp
+
 // 合并信息卡片：下一阶段 + 受孕状态 + 今日贴士
 @Composable
 fun CombinedInfoCard(
@@ -98,91 +100,51 @@ fun CombinedInfoCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 上半：两栏信息 tile（无下一阶段时受孕状态 tile 自动全宽）
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // 上半：两栏信息 tile（宽屏并排，窄屏自动堆叠）
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth()
             ) {
-                if (nextPhaseName.isNotEmpty()) {
-                    InfoTile(
-                        icon = Icons.Rounded.EventRepeat,
-                        iconColor = MaterialTheme.colorScheme.primary,
-                        gradientColors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        ),
-                        title = stringResource(R.string.home_next_phase),
-                        modifier = Modifier.weight(1f)
+                if (maxWidth >= TwoColumnMinWidth) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // 阶段名与天数 pill 同一行，控制 tile 高度与右栏一致
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = nextPhaseName,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Black,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false
+                        if (nextPhaseName.isNotEmpty()) {
+                            NextPhaseInfoTile(
+                                nextPhaseName = nextPhaseName,
+                                daysUntilNextPhase = daysUntilNextPhase,
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(modifier = Modifier.weight(1f))
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                contentColor = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(50),
-                                tonalElevation = 0.dp
-                            ) {
-                                Text(
-                                    text = if (daysUntilNextPhase == 0) {
-                                        stringResource(R.string.cal_today)
-                                    } else {
-                                        stringResource(R.string.home_days_later, daysUntilNextPhase)
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
                         }
+                        PregnancyInfoTile(
+                            isFertile = pregnancyInfo.isFertile,
+                            labelRes = pregnancyInfo.labelRes,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                }
-                InfoTile(
-                    icon = Icons.Rounded.BubbleChart,
-                    iconColor = MaterialTheme.colorScheme.tertiary,
-                    gradientColors = if (pregnancyInfo.isFertile) {
-                        listOf(
-                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                    } else {
-                        listOf(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                    },
-                    title = stringResource(R.string.home_pregnancy_status),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(
-                        text = stringResource(pregnancyInfo.labelRes),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Black,
-                        color = if (pregnancyInfo.isFertile) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (nextPhaseName.isNotEmpty()) {
+                            NextPhaseInfoTile(
+                                nextPhaseName = nextPhaseName,
+                                daysUntilNextPhase = daysUntilNextPhase
+                            )
                         }
-                    )
+                        PregnancyInfoTile(
+                            isFertile = pregnancyInfo.isFertile,
+                            labelRes = pregnancyInfo.labelRes
+                        )
+                    }
                 }
             }
 
             // 分隔线
-            SectionDivider()
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
 
             // 今日贴士
             Row(
@@ -198,7 +160,7 @@ fun CombinedInfoCard(
                 )
                 Text(
                     text = todayTip,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 22.sp
                 )
@@ -208,35 +170,116 @@ fun CombinedInfoCard(
 }
 
 @Composable
+private fun NextPhaseInfoTile(
+    nextPhaseName: String,
+    daysUntilNextPhase: Int,
+    modifier: Modifier = Modifier
+) {
+    InfoTile(
+        icon = Icons.Rounded.EventRepeat,
+        iconColor = MaterialTheme.colorScheme.primary,
+        title = stringResource(R.string.home_next_phase),
+        modifier = modifier,
+        trailing = {
+            DaysUntilPill(days = daysUntilNextPhase)
+        }
+    ) {
+        Text(
+            text = nextPhaseName,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun PregnancyInfoTile(
+    isFertile: Boolean,
+    labelRes: Int,
+    modifier: Modifier = Modifier
+) {
+    InfoTile(
+        icon = Icons.Rounded.BubbleChart,
+        iconColor = MaterialTheme.colorScheme.tertiary,
+        title = stringResource(R.string.home_pregnancy_status),
+        containerColor = if (isFertile) {
+            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        modifier = modifier
+    ) {
+        Text(
+            text = stringResource(labelRes),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = if (isFertile) {
+                MaterialTheme.colorScheme.tertiary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun DaysUntilPill(days: Int) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+        contentColor = MaterialTheme.colorScheme.primary,
+        shape = RoundedCornerShape(50),
+        tonalElevation = 0.dp
+    ) {
+        Text(
+            text = if (days == 0) {
+                stringResource(R.string.cal_today)
+            } else {
+                stringResource(R.string.home_days_later, days)
+            },
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
 private fun InfoTile(
     icon: ImageVector,
     iconColor: Color,
-    gradientColors: List<Color>,
     title: String,
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    trailing: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val tileShape = RoundedCornerShape(28.dp)
+    val tileShape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
             .clip(tileShape)
-            .background(Brush.verticalGradient(gradientColors))
+            .background(containerColor)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 shape = tileShape
             )
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(iconColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -244,29 +287,22 @@ private fun InfoTile(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconColor,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            trailing()
         }
-        Spacer(modifier = Modifier.height(4.dp))
         content()
     }
-}
-
-@Composable
-private fun SectionDivider() {
-    Spacer(
-        modifier = Modifier
-            .height(1.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    )
 }
 
 // 空状态功能预告卡片

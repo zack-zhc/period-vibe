@@ -1002,9 +1002,9 @@ private fun HomeScreenPreview_Loading() {
 
 // region 新合并卡片 Preview
 
-@Preview(showBackground = true, name = "合并卡片 - 月经期")
+@Preview(showBackground = true, name = "合并卡片 - 经期（窄屏堆叠）", widthDp = 360)
 @Composable
-private fun CombinedInfoCardPreview_Menstruation() {
+private fun CombinedInfoCardPreview_Menstruation_Narrow() {
     PeriodVibeTheme {
         Box(
             modifier = Modifier
@@ -1012,15 +1012,17 @@ private fun CombinedInfoCardPreview_Menstruation() {
                 .padding(16.dp)
         ) {
             CombinedInfoCard(
-                phase = CyclePhase.MENSTRATION
+                phase = CyclePhase.MENSTRATION,
+                nextPhaseName = stringResource(R.string.phase_follicular),
+                daysUntilNextPhase = 3
             )
         }
     }
 }
 
-@Preview(showBackground = true, name = "合并卡片 - 排卵期")
+@Preview(showBackground = true, name = "合并卡片 - 排卵期（窄屏堆叠）", widthDp = 360)
 @Composable
-private fun CombinedInfoCardPreview_Ovulation() {
+private fun CombinedInfoCardPreview_Ovulation_Narrow() {
     PeriodVibeTheme {
         Box(
             modifier = Modifier
@@ -1028,7 +1030,43 @@ private fun CombinedInfoCardPreview_Ovulation() {
                 .padding(16.dp)
         ) {
             CombinedInfoCard(
-                phase = CyclePhase.OVULATION
+                phase = CyclePhase.OVULATION,
+                nextPhaseName = stringResource(R.string.phase_luteal),
+                daysUntilNextPhase = 8
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "合并卡片 - 排卵期（宽屏双栏）", widthDp = 600)
+@Composable
+private fun CombinedInfoCardPreview_Ovulation_Wide() {
+    PeriodVibeTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            CombinedInfoCard(
+                phase = CyclePhase.OVULATION,
+                nextPhaseName = stringResource(R.string.phase_luteal),
+                daysUntilNextPhase = 8
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "合并卡片 - 无下一阶段")
+@Composable
+private fun CombinedInfoCardPreview_NoNextPhase() {
+    PeriodVibeTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            CombinedInfoCard(
+                phase = CyclePhase.LUTEAL
             )
         }
     }
