@@ -86,15 +86,17 @@ private const val ANIMATION_DURATION = 300
  */
 private val SlideInFromRightMetadata = metadata {
     // 进入动画：新页面从右侧滑入，旧页面向左滑出一点
+    // 纯位移过渡（不带 fadeIn/fadeOut）：alpha 变化会让页面半透明瞬间露出
+    // 底层窗口背景，深色模式下表现为白色闪烁
     put(NavDisplay.TransitionKey) {
         slideInHorizontally(
             initialOffsetX = { it },
             animationSpec = tween(ANIMATION_DURATION)
-        ) + fadeIn(animationSpec = tween(ANIMATION_DURATION)) togetherWith
+        ) togetherWith
                 slideOutHorizontally(
                     targetOffsetX = { -it / 3 },
                     animationSpec = tween(ANIMATION_DURATION)
-                ) + fadeOut(animationSpec = tween(ANIMATION_DURATION))
+                )
     }
 
     // 返回动画：旧页面从右侧滑出，新页面从左侧滑入
@@ -102,11 +104,11 @@ private val SlideInFromRightMetadata = metadata {
         slideInHorizontally(
             initialOffsetX = { -it / 3 },
             animationSpec = tween(ANIMATION_DURATION)
-        ) + fadeIn(animationSpec = tween(ANIMATION_DURATION)) togetherWith
+        ) togetherWith
                 slideOutHorizontally(
                     targetOffsetX = { it },
                     animationSpec = tween(ANIMATION_DURATION)
-                ) + fadeOut(animationSpec = tween(ANIMATION_DURATION))
+                )
     }
 
     // 预测性返回动画
@@ -114,11 +116,11 @@ private val SlideInFromRightMetadata = metadata {
         slideInHorizontally(
             initialOffsetX = { -it / 3 },
             animationSpec = tween(ANIMATION_DURATION)
-        ) + fadeIn(animationSpec = tween(ANIMATION_DURATION)) togetherWith
+        ) togetherWith
                 slideOutHorizontally(
                     targetOffsetX = { it },
                     animationSpec = tween(ANIMATION_DURATION)
-                ) + fadeOut(animationSpec = tween(ANIMATION_DURATION))
+                )
     }
 }
 

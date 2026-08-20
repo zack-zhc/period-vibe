@@ -2,14 +2,9 @@ package com.example.periodvibe.ui.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -23,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -51,11 +45,8 @@ import kotlin.math.sin
 
 private const val SEGMENT_GAP_DEGREES = 4f
 private val RING_PADDING = 5.dp
-private val MARKER_RING_RADIUS = 7.dp
-private val MARKER_CORE_RADIUS = 5.5.dp
-private const val WAVE_PERIOD_DEGREES = 26f
-private val WAVE_AMPLITUDE = 2.5.dp
-private const val WAVE_DURATION_MS = 1300
+private val MARKER_RING_RADIUS = 10.dp
+private val MARKER_CORE_RADIUS = 8.dp
 private val DEG_TO_RAD = PI.toFloat() / 180f
 
 internal data class PhaseSegment(
@@ -158,17 +149,6 @@ fun CyclePhaseWheel(
         )
     }
 
-    // 波纹相位：沿弧持续平移，形成水波流动
-    val waveTransition = rememberInfiniteTransition(label = "waveFlow")
-    val wavePhase by waveTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = WAVE_DURATION_MS, easing = LinearEasing)
-        ),
-        label = "wavePhase"
-    )
-
     Box(
         modifier = modifier
             .size(size)
@@ -218,32 +198,16 @@ fun CyclePhaseWheel(
                     val filledEndAngle = markerAngleDeg.coerceIn(startAngle, segmentEndAngle)
                     val filledSweep = (filledEndAngle - startAngle).coerceAtLeast(0f)
 
-                    // 波纹填充带：中心线随正弦起伏（包络两端归零、中间最大），Stroke 圆角渲染成
-                    // 流动的波浪带，等效 Material Expressive 波浪进度条效果
+                    // 已完成部分：实心强调弧（填到当日 marker 位置）
                     if (filledSweep > 0f) {
-                        val amp = WAVE_AMPLITUDE.toPx()
-                        val waveK = 360f / WAVE_PERIOD_DEGREES
-                        val centerline = Path()
-                        var deg = startAngle
-                        var first = true
-                        while (deg <= filledEndAngle) {
-                            val envelope = sin(PI.toFloat() * (deg - startAngle) / filledSweep)
-                            val rad = deg * DEG_TO_RAD
-                            val r = arcRadius + amp * envelope * sin(rad * waveK + wavePhase)
-                            val x = center.x + r * cos(rad)
-                            val y = center.y + r * sin(rad)
-                            if (first) {
-                                centerline.moveTo(x, y)
-                                first = false
-                            } else {
-                                centerline.lineTo(x, y)
-                            }
-                            deg += 2f
-                        }
-                        drawPath(
-                            path = centerline,
+                        drawArc(
                             color = segmentAccent,
-                            style = Stroke(width = segmentWidthPx, cap = StrokeCap.Round)
+                            startAngle = startAngle,
+                            sweepAngle = filledSweep,
+                            useCenter = false,
+                            style = roundStyle,
+                            size = arcSize,
+                            topLeft = arcTopLeft
                         )
                     }
 
