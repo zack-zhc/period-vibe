@@ -34,12 +34,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -59,6 +59,7 @@ import com.example.periodvibe.ui.calendar.CalendarScreen
 import com.example.periodvibe.ui.calendar.LegendDialog
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
+import com.example.periodvibe.ui.home.PeriodNavigationRail
 import com.example.periodvibe.ui.history.HistoryScreen
 import com.example.periodvibe.ui.onboarding.OnboardingScreen
 import com.example.periodvibe.ui.settings.AboutScreen
@@ -151,6 +152,7 @@ private val LockTransitionMetadata = metadata {
 @Composable
 fun PeriodVibeNavHost(
     mainViewModel: MainViewModel,
+    showRail: Boolean,
     modifier: Modifier = Modifier
 ) {
     val showOnboarding by mainViewModel.showOnboarding.collectAsStateWithLifecycle()
@@ -356,11 +358,12 @@ fun PeriodVibeNavHost(
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 bottomBar = {
-                    PeriodBottomNavigation(
-                        currentTopLevel = navState.topLevelKey,
-                        onNavigate = navigateToTopLevel,
-                        modifier = Modifier.shadow(8.dp)
-                    )
+                    if (!showRail) {
+                        PeriodBottomNavigation(
+                            currentTopLevel = navState.topLevelKey,
+                            onNavigate = navigateToTopLevel
+                        )
+                    }
                 }
             ) { innerPadding ->
                 HomeScreen(
@@ -405,11 +408,12 @@ fun PeriodVibeNavHost(
                     )
                 },
                 bottomBar = {
-                    PeriodBottomNavigation(
-                        currentTopLevel = navState.topLevelKey,
-                        onNavigate = navigateToTopLevel,
-                        modifier = Modifier.shadow(8.dp)
-                    )
+                    if (!showRail) {
+                        PeriodBottomNavigation(
+                            currentTopLevel = navState.topLevelKey,
+                            onNavigate = navigateToTopLevel
+                        )
+                    }
                 }
             ) { paddingValues ->
                 CalendarScreen(
@@ -437,7 +441,7 @@ fun PeriodVibeNavHost(
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
-                    TopAppBar(
+                    androidx.compose.material3.CenterAlignedTopAppBar(
                         title = { Text(stringResource(com.example.periodvibe.R.string.set_title)) },
                         // 顶栏不单独染色：静止与滚动均与页面背景同色
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -447,11 +451,12 @@ fun PeriodVibeNavHost(
                     )
                 },
                 bottomBar = {
-                    PeriodBottomNavigation(
-                        currentTopLevel = navState.topLevelKey,
-                        onNavigate = navigateToTopLevel,
-                        modifier = Modifier.shadow(8.dp)
-                    )
+                    if (!showRail) {
+                        PeriodBottomNavigation(
+                            currentTopLevel = navState.topLevelKey,
+                            onNavigate = navigateToTopLevel
+                        )
+                    }
                 }
             ) { paddingValues ->
                 SettingsScreen(
@@ -568,30 +573,40 @@ fun PeriodVibeNavHost(
         }
     }
 
-    NavDisplay(
-        backStack = navState.backStack,
-        entryProvider = entryProvider,
-        onBack = goBack,
-        // 显式提供装饰器（传了 entryDecorators 就必须包含默认的 SaveableStateHolder）：
-        // - rememberSaveableStateHolderNavEntryDecorator：保留各条目的组合状态（切 tab / 进程恢复）
-        // - rememberViewModelStoreNavEntryDecorator：为每个 NavEntry 提供独立的 ViewModelStore，
-        //   使 hiltViewModel() 按目的地作用域（push 时创建，pop 时清除），而非 Activity 全局单例
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator()
-        ),
-        // 默认没有动画，子页面通过 metadata 设置自己的动画
-        transitionSpec = {
-            ContentTransform(EnterTransition.None, ExitTransition.None)
-        },
-        popTransitionSpec = {
-            ContentTransform(EnterTransition.None, ExitTransition.None)
-        },
-        predictivePopTransitionSpec = {
-            ContentTransform(EnterTransition.None, ExitTransition.None)
-        },
-        modifier = modifier
-    )
+    Row(modifier = modifier.fillMaxSize()) {
+        if (showRail) {
+            PeriodNavigationRail(
+                currentTopLevel = navState.topLevelKey,
+                onNavigate = navigateToTopLevel,
+                modifier = Modifier.fillMaxHeight()
+            )
+        }
+
+        NavDisplay(
+            backStack = navState.backStack,
+            entryProvider = entryProvider,
+            onBack = goBack,
+            // 显式提供装饰器（传了 entryDecorators 就必须包含默认的 SaveableStateHolder）：
+            // - rememberSaveableStateHolderNavEntryDecorator：保留各条目的组合状态（切 tab / 进程恢复）
+            // - rememberViewModelStoreNavEntryDecorator：为每个 NavEntry 提供独立的 ViewModelStore，
+            //   使 hiltViewModel() 按目的地作用域（push 时创建，pop 时清除），而非 Activity 全局单例
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator()
+            ),
+            // 默认没有动画，子页面通过 metadata 设置自己的动画
+            transitionSpec = {
+                ContentTransform(EnterTransition.None, ExitTransition.None)
+            },
+            popTransitionSpec = {
+                ContentTransform(EnterTransition.None, ExitTransition.None)
+            },
+            predictivePopTransitionSpec = {
+                ContentTransform(EnterTransition.None, ExitTransition.None)
+            },
+            modifier = if (showRail) Modifier.weight(1f) else Modifier.fillMaxSize()
+        )
+    }
 
     if (showPinSetupSheet) {
         val sheetState = rememberModalBottomSheetState(

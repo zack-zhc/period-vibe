@@ -116,27 +116,13 @@ val InverseSurfaceDark = Color(0xFFEBE0E1)
 val InverseOnSurfaceDark = Color(0xFF322C2E)
 val InversePrimaryDark = Color(0xFFB82951)
 
-// 周期阶段颜色（Material 3 Expressive 风格）
-// 浅色统一为 M2 500 色板（亮度一致）：月经红 / 卵泡绿 / 排卵紫 / 易孕蓝 / 安全蓝绿 / 黄体橙
-val MenstruationColor = Color(0xFFE91E63)
-val FollicularColor = Color(0xFF4CAF50)
-val OvulationColor = Color(0xFF9C27B0)
-val FertileColor = Color(0xFF2196F3)
-val SafeColor = Color(0xFF009688)
-val LutealColor = Color(0xFFFF9800)
-
-// 暗色变体：统一为 M2 300 色板（提高亮度保证深色背景上的对比度，与浅色 500 成对）
-val MenstruationColorDark = Color(0xFFF06292)
-val FollicularColorDark = Color(0xFF81C784)
-val OvulationColorDark = Color(0xFFCE93D8)
-val FertileColorDark = Color(0xFF4FC3F7)
-val SafeColorDark = Color(0xFF4DB6AC)
-val LutealColorDark = Color(0xFFFFCC80)
-
 // 日历专用颜色
 // 经期：鲜明的红色，容易识别
 val CalendarPeriodLight = Color(0xFFC2185B)
 val CalendarPeriodDark = Color(0xFFFF79A0)
+// 经期色上的内容色（对勾图标等），按主题配对保证对比度
+val OnCalendarPeriodLight = Color(0xFFFFFFFF)
+val OnCalendarPeriodDark = Color(0xFF660024)
 // 预测经期：柔和的粉色，与实际经期区分
 val CalendarPredictedPeriodLight = Color(0xFFF48FB1)
 val CalendarPredictedPeriodDark = Color(0xFFFFCDD2)
@@ -146,5 +132,8 @@ val CalendarOvulationDark = Color(0xFFCE93D8)
 // 易孕期：青绿色/蓝绿色，与红色明显区分
 val CalendarFertileLight = Color(0xFF0288D1)
 val CalendarFertileDark = Color(0xFF4FC3F7)
+// 黄体期：绿色，与经期红、卵泡蓝、排卵紫区分
+val CalendarLutealLight = Color(0xFF2E7D32)
+val CalendarLutealDark = Color(0xFF81C784)
 val CalendarTodayLight = Color(0xFFFF6F00)
 val CalendarTodayDark = Color(0xFFFFB74D)

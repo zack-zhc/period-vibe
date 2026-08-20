@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
@@ -42,6 +41,7 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.displayNameRes
+import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
@@ -60,7 +60,7 @@ fun SmartActionCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp
     ) {
@@ -113,7 +113,7 @@ private fun DateHeader(day: CalendarDay.Data) {
 
             // 相位 pill
             Surface(
-                shape = RoundedCornerShape(50),
+                shape = PillShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 tonalElevation = 0.dp
             ) {
@@ -129,7 +129,7 @@ private fun DateHeader(day: CalendarDay.Data) {
 
         if (day.isToday) {
             Surface(
-                shape = RoundedCornerShape(50),
+                shape = PillShape,
                 color = MaterialTheme.colorScheme.primary,
                 tonalElevation = 0.dp
             ) {
@@ -291,7 +291,7 @@ private fun RecordButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -320,7 +320,7 @@ private fun EditButton(
     TextButton(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp)
+        shape = MaterialTheme.shapes.medium
     ) {
         Icon(
             imageVector = Icons.Rounded.Edit,
@@ -344,7 +344,7 @@ private fun EndCycleButton(
     TextButton(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.textButtonColors(
             contentColor = MaterialTheme.colorScheme.error
         )
@@ -368,7 +368,7 @@ private fun NewCycleButton(onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -412,7 +412,7 @@ fun EndCycleConfirmationDialog(
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                shape = RoundedCornerShape(12.dp)
+                shape = MaterialTheme.shapes.medium
             ) {
                 Text(stringResource(R.string.cal_confirm))
             }

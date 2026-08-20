@@ -9,6 +9,12 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,8 +30,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -41,7 +47,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -64,7 +69,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TonalToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +101,7 @@ import com.example.periodvibe.ui.settings.components.ImportConfirmationDialog
 import com.example.periodvibe.ui.settings.components.ImportResultDialog
 import com.example.periodvibe.ui.settings.components.NotificationTimeDialog
 import com.example.periodvibe.ui.settings.components.VerifyPinSheet
+import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.util.AppLockGuard
 import com.example.periodvibe.utils.AppUtils
@@ -150,16 +156,17 @@ private fun CycleParametersContent(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(64.dp),
+                        .padding(AppSpacing.huge),
                     contentAlignment = Alignment.Center
                 ) {
                     LoadingIndicator()
@@ -172,11 +179,8 @@ private fun CycleParametersContent(
                 items.add {
                     SegmentedListItem(
                         onClick = { onToggleAutoCalculateCycle(!state.autoCalculateCycle) },
-                        shapes = if (!state.autoCalculateCycle) {
-                            ListItemDefaults.segmentedShapes(index = 0, count = 3)
-                        } else {
-                            ListItemDefaults.segmentedShapes(index = 0, count = 1)
-                        },
+                        // 形状固定为分段首项，避免展开/收起过渡期间圆角跳变
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                         supportingContent = {
                             Text(
                                 text = if (state.autoCalculateCycle) {
@@ -206,8 +210,13 @@ private fun CycleParametersContent(
                     }
                 }
 
-                if (!state.autoCalculateCycle) {
-                    items.add {
+                // 滑块条目始终加入列表，显隐交由 AnimatedVisibility 过渡，形状固定为展开态
+                items.add {
+                    AnimatedVisibility(
+                        visible = !state.autoCalculateCycle,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
                         SegmentedListItem(
                             onClick = { },
                             shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
@@ -218,7 +227,7 @@ private fun CycleParametersContent(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(AppSpacing.sm))
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.fillMaxWidth()
@@ -228,7 +237,7 @@ private fun CycleParametersContent(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
                                         var cycleLengthValue by remember(state.cycleLengthDefault) {
                                             mutableFloatStateOf(state.cycleLengthDefault.toFloat())
                                         }
@@ -240,7 +249,7 @@ private fun CycleParametersContent(
                                             steps = (state.cycleLengthRange.last - state.cycleLengthRange.first - 1).coerceAtLeast(0),
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
                                         Text(
                                             text = stringResource(R.string.set_days, state.cycleLengthRange.last),
                                             style = MaterialTheme.typography.bodySmall,
@@ -260,7 +269,13 @@ private fun CycleParametersContent(
                             )
                         }
                     }
-                    items.add {
+                }
+                items.add {
+                    AnimatedVisibility(
+                        visible = !state.autoCalculateCycle,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
                         SegmentedListItem(
                             onClick = { },
                             shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
@@ -271,7 +286,7 @@ private fun CycleParametersContent(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(AppSpacing.sm))
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.fillMaxWidth()
@@ -281,7 +296,7 @@ private fun CycleParametersContent(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
                                         var periodLengthValue by remember(state.periodLengthDefault) {
                                             mutableFloatStateOf(state.periodLengthDefault.toFloat())
                                         }
@@ -293,7 +308,7 @@ private fun CycleParametersContent(
                                             steps = (state.periodLengthRange.last - state.periodLengthRange.first - 1).coerceAtLeast(0),
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
                                         Text(
                                             text = stringResource(R.string.set_days, state.periodLengthRange.last),
                                             style = MaterialTheme.typography.bodySmall,
@@ -316,6 +331,7 @@ private fun CycleParametersContent(
                 }
 
                 Column(
+                    modifier = Modifier.animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
                 ) {
                     items.forEach { it() }
@@ -413,16 +429,17 @@ private fun RemindersContent(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(64.dp),
+                        .padding(AppSpacing.huge),
                     contentAlignment = Alignment.Center
                 ) {
                     LoadingIndicator()
@@ -447,14 +464,14 @@ private fun RemindersContent(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 16.dp),
+                            .padding(bottom = AppSpacing.lg),
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.errorContainer
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(AppSpacing.lg),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Notifications,
@@ -467,7 +484,7 @@ private fun RemindersContent(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(AppSpacing.xs))
                                 Text(
                                     text = stringResource(R.string.set_exact_alarm_message),
                                     style = MaterialTheme.typography.bodySmall,
@@ -482,6 +499,7 @@ private fun RemindersContent(
                 }
 
                 Column(
+                    modifier = Modifier.animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
                 ) {
                     SegmentedListItem(
@@ -558,7 +576,7 @@ private fun RemindersContent(
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.height(AppSpacing.sm))
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.fillMaxWidth()
@@ -568,7 +586,7 @@ private fun RemindersContent(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
                                             var daysBeforeValue by remember(state.notificationDaysBefore) {
                                                 mutableFloatStateOf(state.notificationDaysBefore.toFloat())
                                             }
@@ -580,7 +598,7 @@ private fun RemindersContent(
                                                 steps = 5,
                                                 modifier = Modifier.weight(1f)
                                             )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
                                             Text(
                                                 text = stringResource(R.string.set_days, 7),
                                                 style = MaterialTheme.typography.bodySmall,
@@ -643,7 +661,7 @@ private fun RemindersContent(
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.height(AppSpacing.sm))
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.fillMaxWidth()
@@ -653,7 +671,7 @@ private fun RemindersContent(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
                                             var ovulationDaysValue by remember(state.ovulationNotificationDaysBefore) {
                                                 mutableFloatStateOf(state.ovulationNotificationDaysBefore.toFloat())
                                             }
@@ -665,7 +683,7 @@ private fun RemindersContent(
                                                 steps = 5,
                                                 modifier = Modifier.weight(1f)
                                             )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
                                             Text(
                                                 text = stringResource(R.string.set_days, 7),
                                                 style = MaterialTheme.typography.bodySmall,
@@ -692,7 +710,7 @@ private fun RemindersContent(
                             trailingContent = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
                                 ) {
                                     Text(
                                         text = "${state.notificationTime.hour.toString().padStart(2, '0')}:${state.notificationTime.minute.toString().padStart(2, '0')}",
@@ -776,16 +794,17 @@ private fun ThemeContent(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(64.dp),
+                        .padding(AppSpacing.huge),
                     contentAlignment = Alignment.Center
                 ) {
                     LoadingIndicator()
@@ -798,51 +817,42 @@ private fun ThemeContent(
                     text = stringResource(R.string.set_theme_preference_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = AppSpacing.md)
                 )
-                val themeOptions = listOf(
-                    Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT, stringResource(R.string.set_theme_light), Icons.Default.LightMode),
-                    Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.DARK, stringResource(R.string.set_theme_dark), Icons.Default.DarkMode),
-                    Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM, stringResource(R.string.set_theme_system), Icons.Default.PhoneAndroid)
-                )
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    themeOptions.forEachIndexed { index, (mode, label, icon) ->
-                        ToggleButton(
-                            checked = state.themeMode == mode,
+                // 主题选项统一为垂直堆叠的 TonalToggleButton：选中态用 primaryContainer 强调，
+                // 形状随选中切换（checkedShape），消除原先 3+1 连体/独立割裂感
+                val themeOptions = buildList {
+                    add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT, stringResource(R.string.set_theme_light), Icons.Default.LightMode))
+                    add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.DARK, stringResource(R.string.set_theme_dark), Icons.Default.DarkMode))
+                    add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM, stringResource(R.string.set_theme_system), Icons.Default.PhoneAndroid))
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC, stringResource(R.string.set_theme_dynamic), Icons.Default.Brush))
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                    themeOptions.forEach { (mode, label, icon) ->
+                        val selected = state.themeMode == mode
+                        TonalToggleButton(
+                            checked = selected,
                             onCheckedChange = { onUpdateThemeMode(mode) },
                             modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .semantics { role = Role.RadioButton },
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                themeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
+                            shapes = ToggleButtonDefaults.shapes(
+                                checkedShape = MaterialTheme.shapes.large
+                            ),
+                            colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                         ) {
                             Icon(icon, contentDescription = null)
                             Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-                            Text(label)
+                            Text(label, style = MaterialTheme.typography.titleMedium)
                         }
-                    }
-                }
-                // 动态取色（Material You）仅 Android 12+ 可用，单独一行避免 4 个选项挤在一行放不下
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ToggleButton(
-                        checked = state.themeMode == com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC,
-                        onCheckedChange = { onUpdateThemeMode(com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .semantics { role = Role.RadioButton }
-                    ) {
-                        Icon(Icons.Default.Brush, contentDescription = null)
-                        Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.set_theme_dynamic))
                     }
                 }
             }
@@ -902,16 +912,17 @@ private fun LanguageContent(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(64.dp),
+                        .padding(AppSpacing.huge),
                     contentAlignment = Alignment.Center
                 ) {
                     LoadingIndicator()
@@ -924,7 +935,7 @@ private fun LanguageContent(
                     text = stringResource(R.string.set_language_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = AppSpacing.md)
                 )
                 val languageOptions = listOf(
                     Pair(com.example.periodvibe.util.LanguageManager.LANG_SYSTEM, stringResource(R.string.set_language_system)),
@@ -1033,16 +1044,17 @@ private fun PrivacyContent(
         }
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(64.dp),
+                        .padding(AppSpacing.huge),
                     contentAlignment = Alignment.Center
                 ) {
                     LoadingIndicator()
@@ -1058,6 +1070,7 @@ private fun PrivacyContent(
                 val changePinIndex = if (state.appLockEnabled) 4 else -1
 
                 Column(
+                    modifier = Modifier.animateContentSize(),
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
                 ) {
                     SegmentedListItem(
@@ -1415,9 +1428,10 @@ private fun DataManagementContent(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
             Column(
@@ -1523,19 +1537,19 @@ private fun DataManagementContent(
                     onClick = {}
                 )
         ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 3.dp,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 3.dp,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(AppSpacing.xl)
                 ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = AppSpacing.xxl, vertical = AppSpacing.xl),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                    ) {
                     LoadingIndicator()
                     Text(
                         text = stringResource(R.string.set_processing),
@@ -1595,9 +1609,10 @@ private fun AboutContent(
     ) { paddingValues ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
                 .padding(paddingValues)
-                .padding(16.dp)
+                .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
             Column(

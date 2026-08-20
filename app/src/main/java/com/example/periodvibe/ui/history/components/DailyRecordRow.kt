@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -24,6 +23,7 @@ import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.ui.historyDisplayNameRes
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
+import com.example.periodvibe.ui.theme.PillShape
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -80,7 +80,7 @@ fun DailyRecordRow(
             if (record.isPeriod) {
                 record.flowLevel?.let { flowLevel ->
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = PillShape,
                         color = periodColor.copy(alpha = 0.12f),
                         tonalElevation = 0.dp
                     ) {

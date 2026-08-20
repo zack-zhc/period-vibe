@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -47,7 +46,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
 import java.time.Instant
@@ -225,12 +223,11 @@ fun InitialSetupScreen(
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.primary
                 ),
-                shape = RoundedCornerShape(28.dp)
+                shape = MaterialTheme.shapes.extraLarge
             ) {
                 Text(
                     text = stringResource(R.string.setup_skip),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
 
@@ -244,12 +241,11 @@ fun InitialSetupScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
-                shape = RoundedCornerShape(28.dp)
+                shape = MaterialTheme.shapes.extraLarge
             ) {
                 Text(
                     text = stringResource(R.string.setup_done),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleMedium
                 )
             }
         }
@@ -267,7 +263,7 @@ private fun SetupCard(
             .fillMaxWidth()
             .background(
                 MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(16.dp)
+                MaterialTheme.shapes.large
             )
             .padding(24.dp)
     ) {
@@ -331,7 +327,7 @@ private fun DatePickerField(
                     }
                 }
             },
-            shape = RoundedCornerShape(12.dp)
+            shape = MaterialTheme.shapes.medium
         )
     }
 }
@@ -392,7 +388,7 @@ private fun NumberInputField(
                     )
                 }
             } else null,
-            shape = RoundedCornerShape(12.dp)
+            shape = MaterialTheme.shapes.medium
         )
     }
 }

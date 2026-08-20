@@ -10,6 +10,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -92,4 +95,54 @@ sealed class BottomNavItem(
         labelRes = com.example.periodvibe.R.string.nav_settings,
         icon = Icons.Rounded.Settings
     )
+}
+
+private val RailItems = listOf(
+    BottomNavItem.Home,
+    BottomNavItem.Calendar,
+    BottomNavItem.Settings
+)
+
+// Material 3 Expressive 风格侧边导航栏（≥600dp 大屏使用，替代底部导航）
+@Composable
+fun PeriodNavigationRail(
+    currentTopLevel: Screen,
+    onNavigate: (Screen) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavigationRail(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        RailItems.forEach { item ->
+            val selected = currentTopLevel == item.screen
+            NavigationRailItem(
+                selected = selected,
+                onClick = { onNavigate(item.screen) },
+                icon = {
+                    Icon(
+                        imageVector = item.icon,
+                        contentDescription = stringResource(item.labelRes)
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(item.labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected)
+                            FontWeight.SemiBold
+                        else
+                            FontWeight.Normal
+                    )
+                },
+                colors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+    }
 }

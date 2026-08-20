@@ -1,7 +1,9 @@
 package com.example.periodvibe.ui.calendar
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -109,7 +110,6 @@ fun CalendarMonthHeader(
                 yearMonth.month.getDisplayName(TextStyle.FULL, LocalLocale.current.platformLocale)
             ),
             style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Black,
             color = MaterialTheme.colorScheme.onSurface
         )
 
@@ -265,7 +265,10 @@ private fun DayContent(
     ).takeIf { it.isNotEmpty() }?.joinToString("，").orEmpty()
     val scale by animateFloatAsState(
         targetValue = if (isSelected) 1.05f else 1f,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
         label = "cell_scale"
     )
     val backgroundColor by animateColorAsState(
@@ -487,7 +490,7 @@ fun CalendarLegend(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 1.dp
     ) {
@@ -540,7 +543,7 @@ private fun LegendItem(color: Color, label: String, isPredicted: Boolean) {
 fun EmptySelectionCard(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
         tonalElevation = 0.dp
     ) {

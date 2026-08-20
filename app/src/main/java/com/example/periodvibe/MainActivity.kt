@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -102,10 +104,19 @@ class MainActivity : FragmentActivity() {
                 darkTheme = darkTheme,
                 dynamicColor = themeMode == Settings.ThemeMode.DYNAMIC
             ) {
-                PeriodVibeNavHost(
-                    mainViewModel = mainViewModel,
-                    modifier = Modifier.fillMaxSize()
-                )
+                // 用 BoxWithConstraints 而非 WindowSizeClass/screenWidthDp 判断导航形态：
+                // 折叠屏展开时系统只派发窗口尺寸变化（ViewRootImpl relayout），
+                // 不派发 Configuration 变更给声明了 configChanges 的 Activity，
+                // 导致 LocalConfiguration 与 calculateWindowSizeClass 都不更新。
+                // BoxWithConstraints 基于布局测量，窗口尺寸一变即重组，可靠。
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val showRail = maxWidth >= 600.dp
+                    PeriodVibeNavHost(
+                        mainViewModel = mainViewModel,
+                        showRail = showRail,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

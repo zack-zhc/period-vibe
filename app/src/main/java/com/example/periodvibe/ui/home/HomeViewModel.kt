@@ -75,6 +75,7 @@ class HomeViewModel @Inject constructor(
                         hasData = data.hasData,
                         hasCurrentCycle = data.cycleInfo.cycle.isCurrentCycle,
                         cycleLength = data.cycleLength,
+                        periodLength = data.periodLength,
                         daysUntilNextPhase = data.daysUntilNextPhase,
                         nextPhase = data.nextPhase,
                         ovulationDate = data.ovulationDate
@@ -221,6 +222,7 @@ sealed class HomeUiState {
         val hasData: Boolean,
         val hasCurrentCycle: Boolean,
         val cycleLength: Int,
+        val periodLength: Int,
         val daysUntilNextPhase: Int,
         val nextPhase: com.example.periodvibe.domain.model.CyclePhase?,
         val ovulationDate: java.time.LocalDate?

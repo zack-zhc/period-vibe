@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -65,6 +64,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.applock.PIN_LENGTH
 import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
+import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.utils.AppUtils
 import java.time.LocalTime
 
@@ -125,7 +125,7 @@ fun CycleParametersDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp)
+                        .padding(top = AppSpacing.lg)
                 )
             }
         },
@@ -239,12 +239,12 @@ fun ImportConfirmationDialog(
                 Text(
                     stringResource(R.string.dlg_import_summary, cycleCount, recordCount)
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(AppSpacing.lg))
                 Text(
                     stringResource(R.string.dlg_import_mode_title),
                     style = MaterialTheme.typography.titleMedium
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(AppSpacing.sm))
                 SingleChoiceSegmentedButtonRow(
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -265,7 +265,7 @@ fun ImportConfirmationDialog(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(AppSpacing.sm))
                 Text(
                     when (selectedMode) {
                         com.example.periodvibe.ui.settings.ImportMode.OVERWRITE ->
@@ -412,9 +412,9 @@ fun AboutDialog(
                     contentDescription = null,
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .clip(MaterialTheme.shapes.small)
                 )
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(AppSpacing.lg))
                 Column {
                     Text(
                         text = stringResource(R.string.app_name),
@@ -430,7 +430,7 @@ fun AboutDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
                 Text(
                     text = stringResource(R.string.set_about_description),
                     style = MaterialTheme.typography.bodyMedium,
@@ -470,7 +470,7 @@ private fun AboutFeatureItem(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -515,7 +515,7 @@ fun VerifyPinSheet(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(AppSpacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -523,17 +523,17 @@ fun VerifyPinSheet(
                 text = stringResource(R.string.set_verify_pin_title),
                 style = MaterialTheme.typography.headlineMedium
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.lg))
             Text(
                 text = stringResource(R.string.set_verify_pin_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.lg))
             PinDotRow(entered = pin.length)
-            Spacer(modifier = Modifier.height(16.dp))
-            Box(modifier = Modifier.height(24.dp)) {
+            Spacer(modifier = Modifier.height(AppSpacing.lg))
+            Box(modifier = Modifier.height(AppSpacing.xl)) {
                 error?.let {
                     Text(
                         text = it,
@@ -542,7 +542,7 @@ fun VerifyPinSheet(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.lg))
             PinKeyboard(
                 onNumberClick = { digit ->
                     if (pin.length < PIN_LENGTH) {
@@ -559,7 +559,7 @@ fun VerifyPinSheet(
                 },
                 onBackspaceClick = { pin = pin.dropLast(1) }
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(AppSpacing.sm))
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.set_cancel))
             }

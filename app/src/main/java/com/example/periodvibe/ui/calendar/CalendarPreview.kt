@@ -323,7 +323,7 @@ private fun CalendarScreenPreview_WithFAB() {
                             .padding(20.dp),
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+                        shape = MaterialTheme.shapes.large
                     ) {
                         Text(
                             text = "今",

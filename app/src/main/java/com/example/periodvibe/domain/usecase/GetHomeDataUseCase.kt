@@ -63,11 +63,28 @@ class GetHomeDataUseCase @Inject constructor(
                 }
             }
 
+            val periodLength = if (cycles.isEmpty()) {
+                5
+            } else {
+                val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
+                if (currentCycle != null) {
+                    currentCycle.periodLength ?: settings?.periodLengthDefault ?: 5
+                } else {
+                    val latestCycle = cycles.firstOrNull()
+                    if (latestCycle != null) {
+                        createPrediction(latestCycle, settings).predictedPeriodLength
+                    } else {
+                        5
+                    }
+                }
+            }
+
             HomeData(
                 cycleInfo = cycleInfo,
                 totalCycles = cycles.size,
                 hasData = cycles.isNotEmpty(),
                 cycleLength = cycleLength,
+                periodLength = periodLength,
                 currentPhaseStartDay = phaseInfo?.startDay ?: 1,
                 currentPhaseEndDay = phaseInfo?.endDay ?: 28,
                 nextPhase = phaseInfo?.nextPhase,
@@ -253,6 +270,7 @@ class GetHomeDataUseCase @Inject constructor(
         val totalCycles: Int,
         val hasData: Boolean,
         val cycleLength: Int,
+        val periodLength: Int,
         val currentPhaseStartDay: Int,
         val currentPhaseEndDay: Int,
         val nextPhase: CyclePhase?,

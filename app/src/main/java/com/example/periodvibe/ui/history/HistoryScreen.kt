@@ -1,8 +1,9 @@
 package com.example.periodvibe.ui.history
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.WaterDrop
@@ -60,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,6 +74,9 @@ import com.example.periodvibe.ui.history.components.EditModeBottomBar
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
+import com.example.periodvibe.ui.theme.OnCalendarPeriodDark
+import com.example.periodvibe.ui.theme.OnCalendarPeriodLight
+import com.example.periodvibe.ui.theme.PillShape
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -355,7 +357,7 @@ private fun StatsCards(
             // 总周期数卡片
             Surface(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 tonalElevation = 1.dp
             ) {
@@ -373,7 +375,6 @@ private fun StatsCards(
                     Text(
                         text = "$totalCycles",
                         style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Text(
@@ -387,7 +388,7 @@ private fun StatsCards(
             // 平均周期卡片
             Surface(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.tertiaryContainer,
                 tonalElevation = 1.dp
             ) {
@@ -405,7 +406,6 @@ private fun StatsCards(
                     Text(
                         text = if (avgCycleLength != null) "$avgCycleLength" else "--",
                         style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                     Text(
@@ -425,7 +425,7 @@ private fun StatsCards(
             // 平均经期卡片
             Surface(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 tonalElevation = 1.dp
             ) {
@@ -443,7 +443,6 @@ private fun StatsCards(
                     Text(
                         text = if (avgPeriodLength != null) "$avgPeriodLength" else "--",
                         style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Text(
@@ -457,7 +456,7 @@ private fun StatsCards(
             // 最长/最短周期卡片
             Surface(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 1.dp
             ) {
@@ -479,7 +478,6 @@ private fun StatsCards(
                             "--"
                         },
                         style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -516,7 +514,7 @@ internal fun EmptyState(
         verticalArrangement = Arrangement.Center
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = 1.dp,
             modifier = Modifier.fillMaxWidth()
@@ -564,7 +562,7 @@ internal fun EmptyState(
 
                 Button(
                     onClick = onNavigateHomeToRecord,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                 ) {
                     Icon(
@@ -593,8 +591,7 @@ private fun YearGroupHeader(
         Text(
             text = year.toString(),
             style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Black
+            color = MaterialTheme.colorScheme.primary
         )
         Spacer(
             modifier = Modifier
@@ -634,7 +631,10 @@ private fun CycleCard(
     }
     val arrowRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
         label = "arrowRotation"
     )
 
@@ -652,7 +652,7 @@ private fun CycleCard(
                     Modifier.clickable(onClick = onClick)
                 }
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         color = when {
             isSelected -> periodColor.copy(alpha = 0.16f)
             else -> MaterialTheme.colorScheme.surfaceContainerLowest
@@ -678,7 +678,7 @@ private fun CycleCard(
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = if (isDark) OnCalendarPeriodDark else OnCalendarPeriodLight,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -707,7 +707,7 @@ private fun CycleCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(50),
+                            shape = PillShape,
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                         ) {
                             Text(
