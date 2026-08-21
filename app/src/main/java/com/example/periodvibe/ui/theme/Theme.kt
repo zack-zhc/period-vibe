@@ -147,7 +147,10 @@ fun PeriodVibeTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+        shapes = Shapes
+    ) {
+        // 在主题层级统一提供日历专用配色，Composable 通过 LocalCalendarColors 读取，
+        // 避免 darkTheme 布尔值层层透传、绕过 MaterialTheme 主题机制
+        ProvideCalendarColors(darkTheme = darkTheme, content = content)
+    }
 }

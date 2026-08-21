@@ -1,8 +1,14 @@
 package com.example.periodvibe.ui.calendar
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +25,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -45,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -54,12 +62,7 @@ import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
-import com.example.periodvibe.ui.theme.CalendarFertileDark
-import com.example.periodvibe.ui.theme.CalendarFertileLight
-import com.example.periodvibe.ui.theme.CalendarOvulationDark
-import com.example.periodvibe.ui.theme.CalendarOvulationLight
-import com.example.periodvibe.ui.theme.CalendarPeriodDark
-import com.example.periodvibe.ui.theme.CalendarPeriodLight
+import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -72,7 +75,6 @@ fun CalendarScreen(
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onDateClick: (java.time.LocalDate) -> Unit,
-    darkTheme: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
@@ -171,7 +173,6 @@ fun CalendarScreen(
                 pagerState = pagerState,
                 startMonth = startMonth,
                 currentPageYearMonth = currentPageYearMonth,
-                darkTheme = darkTheme,
                 calendarPages = calendarPages,
                 selectedDate = selectedDate,
                 activeCycle = activeCycle,
@@ -214,23 +215,29 @@ fun CalendarScreen(
             Spacer(modifier = Modifier.height(80.dp))
         }
 
-        // 今天按钮 FAB - 仅在不在当前月份时显示
+        // 今天按钮 ExtendedFAB - 仅在不在当前月份时显示
         if (!isCurrentMonth) {
-            androidx.compose.material3.FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = { viewModel.navigateToToday() },
                 modifier = Modifier
-                    .align(androidx.compose.ui.Alignment.BottomEnd)
+                    .align(Alignment.BottomEnd)
                     .padding(20.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.large
-            ) {
-                Text(
-                    text = stringResource(R.string.cal_today_fab),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+                shape = MaterialTheme.shapes.large,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Today,
+                        contentDescription = null
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.cal_today_fab),
+                        style = MaterialTheme.typography.labelLargeEmphasized
+                    )
+                }
+            )
         }
 
         // 操作失败的 Snackbar - FAB 可见时抬高，避免重叠
@@ -312,7 +319,6 @@ private fun CalendarContent(
     pagerState: androidx.compose.foundation.pager.PagerState,
     startMonth: YearMonth,
     currentPageYearMonth: YearMonth,
-    darkTheme: Boolean,
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: java.time.LocalDate?,
     activeCycle: com.example.periodvibe.domain.model.Cycle?,
@@ -346,26 +352,61 @@ private fun CalendarContent(
             val yearMonth = startMonth.plusMonths(page.toLong())
             val uiState = calendarPages[yearMonth]
 
-            when (uiState) {
-                is CalendarUiState.Loading -> {
-                    LoadingState()
-                }
-                is CalendarUiState.Success -> {
-                    CalendarGrid(
-                        yearMonth = yearMonth,
-                        days = uiState.days,
-                        selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
-                        darkTheme = darkTheme,
-                        onDateClick = onDateClick
-                    )
-                }
-                null -> {
-                    LoadingState()
+            // Loading → Success 切换：日历网格以 spring 淡入+轻微放大入场（Expressive）
+            AnimatedContent(
+                targetState = uiState,
+                transitionSpec = {
+                    if (targetState is CalendarUiState.Success &&
+                        initialState !is CalendarUiState.Success
+                    ) {
+                        // 加载结束 → 网格出现：淡入 + 轻微放大（Expressive spring）
+                        val enter = fadeIn(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        )
+                        val exit = fadeOut(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        )
+                        enter togetherWith exit
+                    } else {
+                        fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
+                            fadeOut(spring(stiffness = Spring.StiffnessMediumLow))
+                    }
+                },
+                contentKey = { it is CalendarUiState.Success },
+                label = "calendar_grid"
+            ) { state ->
+                when (state) {
+                    is CalendarUiState.Loading -> {
+                        LoadingState()
+                    }
+                    is CalendarUiState.Success -> {
+                        CalendarGrid(
+                            yearMonth = yearMonth,
+                            days = state.days,
+                            selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
+                            onDateClick = onDateClick
+                        )
+                    }
+                    null -> {
+                        LoadingState()
+                    }
                 }
             }
         }
 
-        CalendarLegend(darkTheme = darkTheme)
+        CalendarLegend()
 
         // 选中的日期在可见月份中才显示操作卡；否则显示空状态卡，避免翻页过渡时空白
         val selectedDayInMonth = if (currentUiState is CalendarUiState.Success && selectedDate != null) {
@@ -405,20 +446,19 @@ private fun LoadingState() {
 
 @Composable
 fun LegendDialog(
-    onDismiss: () -> Unit,
-    darkTheme: Boolean = isSystemInDarkTheme()
+    onDismiss: () -> Unit
 ) {
-    val periodColor = if (darkTheme) CalendarPeriodDark else CalendarPeriodLight
-    val ovulationColor = if (darkTheme) CalendarOvulationDark else CalendarOvulationLight
-    val fertileColor = if (darkTheme) CalendarFertileDark else CalendarFertileLight
+    val calendarColors = MaterialThemeCalendarColors
+    val periodColor = calendarColors.period
+    val ovulationColor = calendarColors.ovulation
+    val fertileColor = calendarColors.fertile
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
                 text = stringResource(R.string.cal_legend_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.headlineSmallEmphasized
             )
         },
         text = {
@@ -438,7 +478,8 @@ fun LegendDialog(
                 Text(
                     text = stringResource(R.string.cal_legend_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    // onSurfaceVariant 本身已是低强调色，不再叠加 alpha 以保证 WCAG 对比度
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },

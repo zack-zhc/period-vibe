@@ -17,16 +17,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,7 +83,9 @@ import com.example.periodvibe.ui.home.FeaturePreviewCard
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.HomeCardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.ui.theme.PhaseData
 import com.example.periodvibe.ui.theme.PillShape
+import com.example.periodvibe.ui.theme.phaseData
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 
@@ -587,6 +592,12 @@ private fun MainStatusCard(
                             ),
                             contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WaterDrop,
+                                contentDescription = null,
+                                modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(
                                     if (hasCurrentCycle) R.string.home_fab_record else R.string.home_fab_start
@@ -614,6 +625,12 @@ private fun MainStatusCard(
                             ),
                             contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WaterDrop,
+                                contentDescription = null,
+                                modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(
                                     if (hasCurrentCycle) R.string.home_fab_record else R.string.home_fab_start
@@ -876,6 +893,12 @@ private fun NoDataState(
                     ),
                     contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
                 ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.home_fab_start),
                         style = ButtonDefaults.textStyleFor(buttonHeight),
@@ -1137,64 +1160,6 @@ private fun getGreetingRes(): Int {
         in 5..11 -> com.example.periodvibe.R.string.home_greeting_morning
         in 12..17 -> com.example.periodvibe.R.string.home_greeting_afternoon
         else -> com.example.periodvibe.R.string.home_greeting_evening
-    }
-}
-
-private data class PhaseData(
-    val container: Color,
-    val onContainer: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val icon: ImageVector
-)
-
-// 阶段颜色映射到 colorScheme role，随主题明暗自动适配
-@Composable
-private fun phaseData(phase: CyclePhase): PhaseData {
-    val scheme = MaterialTheme.colorScheme
-    return when (phase) {
-        CyclePhase.MENSTRATION -> PhaseData(
-            container = scheme.errorContainer,
-            onContainer = scheme.onErrorContainer,
-            accent = scheme.error,
-            onAccent = scheme.onError,
-            icon = PhaseIcons.Menstruation
-        )
-        CyclePhase.OVULATION -> PhaseData(
-            container = scheme.tertiaryContainer,
-            onContainer = scheme.onTertiaryContainer,
-            accent = scheme.tertiary,
-            onAccent = scheme.onTertiary,
-            icon = PhaseIcons.Ovulation
-        )
-        CyclePhase.FERTILE -> PhaseData(
-            container = scheme.primaryContainer,
-            onContainer = scheme.onPrimaryContainer,
-            accent = scheme.primary,
-            onAccent = scheme.onPrimary,
-            icon = PhaseIcons.Fertile
-        )
-        CyclePhase.SAFE -> PhaseData(
-            container = scheme.secondaryContainer,
-            onContainer = scheme.onSecondaryContainer,
-            accent = scheme.secondary,
-            onAccent = scheme.onSecondary,
-            icon = PhaseIcons.Safe
-        )
-        CyclePhase.FOLLICULAR -> PhaseData(
-            container = scheme.secondaryContainer,
-            onContainer = scheme.onSecondaryContainer,
-            accent = scheme.secondary,
-            onAccent = scheme.onSecondary,
-            icon = PhaseIcons.Follicular
-        )
-        CyclePhase.LUTEAL -> PhaseData(
-            container = scheme.tertiaryContainer,
-            onContainer = scheme.onTertiaryContainer,
-            accent = scheme.tertiary,
-            onAccent = scheme.onTertiary,
-            icon = PhaseIcons.Luteal
-        )
     }
 }
 

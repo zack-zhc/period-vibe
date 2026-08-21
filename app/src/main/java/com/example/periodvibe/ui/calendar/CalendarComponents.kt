@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +17,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
@@ -41,9 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -52,22 +47,16 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
-import com.example.periodvibe.ui.theme.CalendarFertileDark
-import com.example.periodvibe.ui.theme.CalendarFertileLight
-import com.example.periodvibe.ui.theme.CalendarOvulationDark
-import com.example.periodvibe.ui.theme.CalendarOvulationLight
-import com.example.periodvibe.ui.theme.CalendarPeriodDark
-import com.example.periodvibe.ui.theme.CalendarPeriodLight
-import com.example.periodvibe.ui.theme.CalendarPredictedPeriodDark
-import com.example.periodvibe.ui.theme.CalendarPredictedPeriodLight
+import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
-import androidx.compose.ui.platform.LocalLocale
 
 // ==================== 月份头部 ====================
 
@@ -102,14 +91,15 @@ fun CalendarMonthHeader(
             }
         }
 
-        // 中间：月份标题
+        // 中间：月份标题（M3 日期选择器头部用 titleLarge，32sp headline 在窄屏偏挤）
         Text(
             text = stringResource(
                 R.string.cal_month_title,
                 yearMonth.year,
                 yearMonth.month.getDisplayName(TextStyle.FULL, LocalLocale.current.platformLocale)
             ),
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
 
@@ -139,7 +129,6 @@ fun CalendarGrid(
     yearMonth: YearMonth,
     days: List<CalendarDay>,
     selectedDate: java.time.LocalDate?,
-    darkTheme: Boolean = isSystemInDarkTheme(),
     onDateClick: (java.time.LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -148,11 +137,10 @@ fun CalendarGrid(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WeekdayHeader()
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         CalendarDaysGrid(
             days = days,
             selectedDate = selectedDate,
-            darkTheme = darkTheme,
             onDateClick = onDateClick
         )
     }
@@ -168,6 +156,8 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
     }
     // 周日：中文数组首位（日），英文数组末位（S）
     val sundayIndex = if (isChinese) 0 else weekdays.lastIndex
+    // 周日高亮用独立语义色，不再挪用 error
+    val sundayColor = MaterialThemeCalendarColors.sundayHighlight
 
     Row(
         modifier = modifier.fillMaxWidth()
@@ -178,9 +168,9 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 color = if (index == sundayIndex) {
-                    MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
+                    sundayColor
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center
@@ -193,13 +183,12 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
 private fun CalendarDaysGrid(
     days: List<CalendarDay>,
     selectedDate: java.time.LocalDate?,
-    darkTheme: Boolean,
     onDateClick: (java.time.LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         val rows by remember(days) {
             androidx.compose.runtime.derivedStateOf { days.chunked(7) }
@@ -213,7 +202,6 @@ private fun CalendarDaysGrid(
                     CalendarDayCell(
                         day = day,
                         isSelected = day is CalendarDay.Data && selectedDate == day.date,
-                        darkTheme = darkTheme,
                         onClick = { if (day is CalendarDay.Data) onDateClick(day.date) },
                         modifier = Modifier.weight(1f / 7)
                     )
@@ -229,7 +217,6 @@ private fun CalendarDaysGrid(
 private fun CalendarDayCell(
     day: CalendarDay,
     isSelected: Boolean,
-    darkTheme: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -241,7 +228,6 @@ private fun CalendarDayCell(
             DayContent(
                 day = day,
                 isSelected = isSelected,
-                darkTheme = darkTheme,
                 onClick = onClick,
                 modifier = modifier
             )
@@ -253,11 +239,10 @@ private fun CalendarDayCell(
 private fun DayContent(
     day: CalendarDay.Data,
     isSelected: Boolean,
-    darkTheme: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cellColors = getCellColors(day, isSelected, darkTheme)
+    val cellColors = getCellColors(day, isSelected)
     // 无障碍描述（今天/经期状态），在组合上下文解析资源
     val stateDescriptionText = listOfNotNull(
         if (day.isToday) stringResource(R.string.cal_today) else null,
@@ -292,17 +277,7 @@ private fun DayContent(
             .aspectRatio(1f)
             .padding(1.dp)
             .scale(scale)
-            .then(
-                if (cellColors.hasShadow) {
-                    Modifier.shadow(
-                        elevation = 4.dp,
-                        shape = CircleShape,
-                        clip = false
-                    )
-                } else {
-                    Modifier
-                }
-            )
+            // M3 用色调高度而非阴影表达层级；今天+选中态已靠 primary 实底 + ring 区分
             .clip(CircleShape)
             .background(backgroundColor)
             .then(
@@ -323,15 +298,19 @@ private fun DayContent(
             }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = androidx.compose.material3.ripple(),
+                indication = ripple(),
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
     ) {
+        // 今天/选中态用 emphasized 字体（Expressive 激活态），其他用 titleMedium
         Text(
             text = day.dayOfMonth.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (day.isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
+            style = if (day.isToday || isSelected) {
+                MaterialTheme.typography.titleMediumEmphasized
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
             color = textColor
         )
 
@@ -366,23 +345,22 @@ private data class CellColors(
     val text: Color,
     val border: Color,
     val borderWidth: androidx.compose.ui.unit.Dp,
-    val hasShadow: Boolean = false
 )
 
 @Composable
 private fun getCellColors(
     day: CalendarDay.Data,
-    isSelected: Boolean,
-    isDark: Boolean
+    isSelected: Boolean
 ): CellColors {
     val primary = MaterialTheme.colorScheme.primary
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val onSurface = MaterialTheme.colorScheme.onSurface
 
-    val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
-    val predictedPeriodColor = if (isDark) CalendarPredictedPeriodDark else CalendarPredictedPeriodLight
-    val ovulationColor = if (isDark) CalendarOvulationDark else CalendarOvulationLight
-    val fertileColor = if (isDark) CalendarFertileDark else CalendarFertileLight
+    val calendarColors = MaterialThemeCalendarColors
+    val periodColor = calendarColors.period
+    val predictedPeriodColor = calendarColors.predictedPeriod
+    val ovulationColor = calendarColors.ovulation
+    val fertileColor = calendarColors.fertile
 
     // 先获取基础背景色（非今天、非选中状态）
     // 视觉层级：已记录经期 > 预测经期 > 排卵 > 易孕，预测区域用更淡的背景区分于真实记录
@@ -393,7 +371,6 @@ private fun getCellColors(
                 text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
-                hasShadow = false
             )
         }
         day.isPredictedPeriod -> {
@@ -402,7 +379,6 @@ private fun getCellColors(
                 text = predictedPeriodColor,
                 border = predictedPeriodColor.copy(alpha = 0.4f),
                 borderWidth = 1.dp,
-                hasShadow = false
             )
         }
         day.dayType == CalendarDayType.OVULATION -> {
@@ -411,7 +387,6 @@ private fun getCellColors(
                 text = ovulationColor,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
-                hasShadow = false
             )
         }
         day.dayType == CalendarDayType.FERTILE -> {
@@ -420,7 +395,6 @@ private fun getCellColors(
                 text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
-                hasShadow = false
             )
         }
         else -> {
@@ -429,7 +403,6 @@ private fun getCellColors(
                 text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
-                hasShadow = false
             )
         }
     }
@@ -437,13 +410,12 @@ private fun getCellColors(
     // 叠加今天和选中状态
     return when {
         day.isToday && isSelected -> {
-            // 今天 + 选中：Primary实底 + 白色描边 ring + 阴影，与未选中的今天区分明显
+            // 今天 + 选中：Primary实底 + 白色描边 ring，与未选中的今天区分明显
             CellColors(
                 container = primary,
                 text = onPrimary,
                 border = onPrimary,
                 borderWidth = 2.dp,
-                hasShadow = true
             )
         }
         day.isToday -> {
@@ -453,7 +425,6 @@ private fun getCellColors(
                 text = primary,
                 border = primary,
                 borderWidth = 2.dp,
-                hasShadow = false
             )
         }
         isSelected -> {
@@ -467,7 +438,6 @@ private fun getCellColors(
                 text = baseState.text,
                 border = primary,
                 borderWidth = 2.dp,
-                hasShadow = false
             )
         }
         else -> {
@@ -480,13 +450,13 @@ private fun getCellColors(
 
 @Composable
 fun CalendarLegend(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier
 ) {
-    val periodColor = if (darkTheme) CalendarPeriodDark else CalendarPeriodLight
-    val predictedPeriodColor = if (darkTheme) CalendarPredictedPeriodDark else CalendarPredictedPeriodLight
-    val ovulationColor = if (darkTheme) CalendarOvulationDark else CalendarOvulationLight
-    val fertileColor = if (darkTheme) CalendarFertileDark else CalendarFertileLight
+    val calendarColors = MaterialThemeCalendarColors
+    val periodColor = calendarColors.period
+    val predictedPeriodColor = calendarColors.predictedPeriod
+    val ovulationColor = calendarColors.ovulation
+    val fertileColor = calendarColors.fertile
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -531,6 +501,7 @@ private fun LegendItem(color: Color, label: String, isPredicted: Boolean) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
+            // onSurfaceVariant 本身已是低强调色，不再叠加 alpha 以保证 WCAG 对比度
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium
         )
@@ -544,7 +515,7 @@ fun EmptySelectionCard(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+        color = MaterialTheme.colorScheme.secondaryContainer,
         tonalElevation = 0.dp
     ) {
         Box(
@@ -585,7 +556,8 @@ fun EmptySelectionCard(modifier: Modifier = Modifier) {
                 Text(
                     text = stringResource(R.string.cal_empty_hint),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
+                    // 去掉 alpha=0.7：onSecondaryContainer 已是配对色，叠加透明度有对比度风险
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     textAlign = TextAlign.Center
                 )
             }

@@ -423,7 +423,6 @@ fun PeriodVibeNavHost(
                     onNavigateToHistory = { navigateToDetail(Screen.History) },
                     onNavigateToSettings = { navigateToTopLevel(Screen.Settings) },
                     onDateClick = {},
-                    darkTheme = darkTheme,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
@@ -432,8 +431,7 @@ fun PeriodVibeNavHost(
 
             if (showLegendDialog) {
                 LegendDialog(
-                    onDismiss = { showLegendDialog = false },
-                    darkTheme = darkTheme
+                    onDismiss = { showLegendDialog = false }
                 )
             }
         }
@@ -443,7 +441,7 @@ fun PeriodVibeNavHost(
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
-                    androidx.compose.material3.CenterAlignedTopAppBar(
+                    TopAppBar(
                         title = { Text(stringResource(com.example.periodvibe.R.string.set_title)) },
                         // 顶栏不单独染色：静止与滚动均与页面背景同色
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -494,7 +492,7 @@ fun PeriodVibeNavHost(
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
-                    androidx.compose.material3.CenterAlignedTopAppBar(
+                    TopAppBar(
                         title = { Text(stringResource(com.example.periodvibe.R.string.set_dev_options)) },
                         navigationIcon = {
                             IconButton(onClick = goBack) {

@@ -137,3 +137,6 @@ val CalendarLutealLight = Color(0xFF2E7D32)
 val CalendarLutealDark = Color(0xFF81C784)
 val CalendarTodayLight = Color(0xFFFF6F00)
 val CalendarTodayDark = Color(0xFFFFB74D)
+// 周日高亮：柔和砖红，区别于 error（错误语义）与 period（经期语义）
+val CalendarSundayLight = Color(0xFFB83A3A)
+val CalendarSundayDark = Color(0xFFE07070)

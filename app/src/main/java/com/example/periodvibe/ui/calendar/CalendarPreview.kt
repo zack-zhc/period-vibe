@@ -5,13 +5,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.domain.model.Cycle
@@ -316,21 +319,27 @@ private fun CalendarScreenPreview_WithFAB() {
                 }
 
                 if (!isCurrentMonth) {
-                    androidx.compose.material3.FloatingActionButton(
+                    ExtendedFloatingActionButton(
                         onClick = { },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(20.dp),
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = MaterialTheme.shapes.large
-                    ) {
-                        Text(
-                            text = "今",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                        shape = MaterialTheme.shapes.large,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Today,
+                                contentDescription = null
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = "今天",
+                                style = MaterialTheme.typography.labelLargeEmphasized
+                            )
+                        }
+                    )
                 }
             }
         }

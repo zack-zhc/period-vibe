@@ -47,15 +47,14 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -103,6 +102,8 @@ import com.example.periodvibe.ui.settings.components.NotificationTimeDialog
 import com.example.periodvibe.ui.settings.components.VerifyPinSheet
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.ui.theme.SettingsSubPageSkeleton
+import com.example.periodvibe.ui.theme.WaveLoadingIndicator
 import com.example.periodvibe.util.AppLockGuard
 import com.example.periodvibe.utils.AppUtils
 import java.time.LocalDateTime
@@ -141,7 +142,7 @@ private fun CycleParametersContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.set_cycle_parameters)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -163,14 +164,7 @@ private fun CycleParametersContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(AppSpacing.huge),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
+                SettingsSubPageSkeleton()
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
@@ -414,7 +408,7 @@ private fun RemindersContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.set_reminders)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -436,14 +430,7 @@ private fun RemindersContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(AppSpacing.huge),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
+                SettingsSubPageSkeleton()
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
@@ -779,7 +766,7 @@ private fun ThemeContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.set_theme)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -801,14 +788,7 @@ private fun ThemeContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(AppSpacing.huge),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
+                SettingsSubPageSkeleton()
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
@@ -897,7 +877,7 @@ private fun LanguageContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.set_language)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -919,14 +899,7 @@ private fun LanguageContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(AppSpacing.huge),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
+                SettingsSubPageSkeleton()
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
@@ -1022,7 +995,7 @@ private fun PrivacyContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.set_privacy)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -1051,14 +1024,7 @@ private fun PrivacyContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(AppSpacing.huge),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
+                SettingsSubPageSkeleton()
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
@@ -1413,7 +1379,7 @@ private fun DataManagementContent(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.set_data_management)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -1550,7 +1516,7 @@ private fun DataManagementContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                     ) {
-                    LoadingIndicator()
+                    WaveLoadingIndicator()
                     Text(
                         text = stringResource(R.string.set_processing),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1594,7 +1560,7 @@ private fun AboutContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            CenterAlignedTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.set_about)) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
