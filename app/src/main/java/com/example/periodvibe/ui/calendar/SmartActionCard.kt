@@ -2,10 +2,10 @@
 
 package com.example.periodvibe.ui.calendar
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,6 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
@@ -52,11 +56,9 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.displayNameRes
-import com.example.periodvibe.ui.home.PhaseIcons
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.HomeCardShape
+import com.example.periodvibe.ui.theme.AuraCardShape
 import com.example.periodvibe.ui.theme.PillShape
-import com.example.periodvibe.ui.theme.phaseData
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
@@ -73,17 +75,7 @@ fun SmartActionCard(
     modifier: Modifier = Modifier
 ) {
     val context = determineActionContext(day, activeCycle)
-    val phaseData = phaseData(day.phase)
-
-    // 相位色容器随相位变化 spring 过渡
-    val iconContainerColor by animateColorAsState(
-        targetValue = phaseData.container,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "icon_container"
-    )
+    val auraColor = MaterialTheme.colorScheme.primary
 
     // 选中日期变化时，卡片内容 spring 缩放入场
     val contentScale = remember { Animatable(0.96f) }
@@ -100,11 +92,12 @@ fun SmartActionCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = HomeCardShape,
+        shape = AuraCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
@@ -112,6 +105,18 @@ fun SmartActionCard(
                 .graphicsLayer {
                     scaleX = contentScale.value
                     scaleY = contentScale.value
+                }
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                auraColor.copy(alpha = 0.12f),
+                                auraColor.copy(alpha = 0f)
+                            ),
+                            startY = 0f,
+                            endY = 28.dp.toPx()
+                        )
+                    )
                 }
                 .padding(
                     vertical = AppSpacing.lg,
@@ -121,15 +126,12 @@ fun SmartActionCard(
         ) {
             DateHeader(
                 day = day,
-                phaseData = phaseData,
-                iconContainerColor = iconContainerColor,
                 context = context,
                 activeCycle = activeCycle
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ActionButtons(
                 context = context,
-                phaseData = phaseData,
                 day = day,
                 onRecordClick = onRecordClick,
                 onEndCycleClick = onEndCycleClick,
@@ -143,8 +145,6 @@ fun SmartActionCard(
 @Composable
 private fun DateHeader(
     day: CalendarDay.Data,
-    phaseData: com.example.periodvibe.ui.theme.PhaseData,
-    iconContainerColor: androidx.compose.ui.graphics.Color,
     context: ActionContext,
     activeCycle: Cycle?
 ) {
@@ -160,53 +160,53 @@ private fun DateHeader(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.lg),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Leading 阶段图标圆框：相位色容器 = 视觉锚点
+        // Leading 圆形图标容器：中性底 + 主色水滴图标
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(iconContainerColor),
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = phaseData.icon,
+                imageVector = Icons.Rounded.WaterDrop,
                 contentDescription = null,
-                tint = phaseData.onContainer,
-                modifier = Modifier.size(24.dp)
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
             )
         }
 
-        // 中间：日期 + 副标题
+        // 中间：日期（小字，次级）+ 副标题（大字，主文字）
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 text = day.date.format(dateFormatter),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
 
-        // Trailing：今天 pill
+        // Trailing：今天 pill（淡主色底 + 主色文字）
         if (day.isToday) {
             Surface(
                 shape = PillShape,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
                 tonalElevation = 0.dp
             ) {
                 Text(
                     text = stringResource(R.string.cal_today),
-                    style = MaterialTheme.typography.labelMediumEmphasized,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
@@ -249,7 +249,6 @@ private fun rememberSubtitle(
 @Composable
 private fun ActionButtons(
     context: ActionContext,
-    phaseData: com.example.periodvibe.ui.theme.PhaseData,
     day: CalendarDay.Data,
     onRecordClick: () -> Unit,
     onEndCycleClick: () -> Unit,
@@ -259,7 +258,7 @@ private fun ActionButtons(
     val hasPeriodRecord = day.record?.isPeriod == true
     val hasActiveCycle = context == ActionContext.IN_CYCLE_WITH_RECORD ||
         context == ActionContext.IN_CYCLE_NO_RECORD
-    val buttonHeight = ButtonDefaults.LargeContainerHeight
+    val buttonHeight = 48.dp
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -278,15 +277,13 @@ private fun ActionButtons(
                     EditButton(onClick = onEditClick, buttonHeight = buttonHeight, modifier = Modifier.fillMaxWidth())
                 }
             }
-            // 周期内、无记录：记录 + 结束周期
+            // 周期内、无记录：记录今日（次）+ 结束周期（主）同排
             context == ActionContext.IN_CYCLE_NO_RECORD -> {
-                RecordButton(
-                    text = stringResource(R.string.cal_record_today),
-                    onClick = onRecordClick,
-                    phaseData = phaseData,
-                    buttonHeight = buttonHeight
+                RecordEndCycleRow(
+                    buttonHeight = buttonHeight,
+                    onRecordClick = onRecordClick,
+                    onEndCycleClick = onEndCycleClick
                 )
-                EndCycleButton(onClick = onEndCycleClick, buttonHeight = buttonHeight, modifier = Modifier.fillMaxWidth())
             }
             // 周期内、有非经期记录：编辑 + 结束周期并排
             context == ActionContext.IN_CYCLE_WITH_RECORD -> {
@@ -300,7 +297,6 @@ private fun ActionButtons(
             context == ActionContext.OUT_CYCLE_NO_RECORD -> {
                 NewCycleButton(
                     onClick = onNewCycleClick,
-                    phaseData = phaseData,
                     buttonHeight = buttonHeight
                 )
             }
@@ -316,45 +312,92 @@ private fun SecondaryActionsRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         EditButton(onClick = onEditClick, buttonHeight = buttonHeight, modifier = Modifier.weight(1f))
         EndCycleButton(onClick = onEndCycleClick, buttonHeight = buttonHeight, modifier = Modifier.weight(1f))
     }
 }
 
-// 主操作：Filled 相位色按钮（记录今日 / 开始周期），与首页状态按钮同款 sizing/shape
+// 记录今日（次操作，主色描边）+ 结束周期（主操作，主色填充）同排
+@Composable
+private fun RecordEndCycleRow(
+    buttonHeight: androidx.compose.ui.unit.Dp,
+    onRecordClick: () -> Unit,
+    onEndCycleClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
+    ) {
+        RecordButton(
+            text = stringResource(R.string.cal_record_today),
+            onClick = onRecordClick,
+            buttonHeight = buttonHeight,
+            secondary = true,
+            modifier = Modifier.weight(1f)
+        )
+        EndCycleButton(onClick = onEndCycleClick, buttonHeight = buttonHeight, modifier = Modifier.weight(1f))
+    }
+}
+
+// 主操作：Filled 主色按钮（记录今日 / 开始周期）；secondary=true 时用主色描边（次操作）
 @Composable
 private fun RecordButton(
     text: String,
     onClick: () -> Unit,
-    phaseData: com.example.periodvibe.ui.theme.PhaseData,
-    buttonHeight: androidx.compose.ui.unit.Dp
+    buttonHeight: androidx.compose.ui.unit.Dp,
+    secondary: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(buttonHeight),
-        shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = phaseData.accent,
-            contentColor = phaseData.onAccent
-        ),
-        contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.WaterDrop,
-            contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = ButtonDefaults.textStyleFor(buttonHeight),
-            fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
+    if (secondary) {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.height(buttonHeight),
+            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    } else {
+        Button(
+            onClick = onClick,
+            modifier = modifier
+                .fillMaxWidth()
+                .height(buttonHeight),
+            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
+            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -369,24 +412,26 @@ private fun EditButton(
         onClick = onClick,
         modifier = modifier.height(buttonHeight),
         shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
     ) {
         Icon(
             imageVector = Icons.Rounded.Edit,
             contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
+            modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.cal_edit_record),
-            style = ButtonDefaults.textStyleFor(buttonHeight),
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
     }
 }
 
-// 破坏性操作：Filled tonal errorContainer 底色，低于主操作强调但仍可见
+// 中强调：Filled 主色胶囊（结束周期），与设计稿一致
 @Composable
 private fun EndCycleButton(
     onClick: () -> Unit,
@@ -398,22 +443,21 @@ private fun EndCycleButton(
         modifier = modifier.height(buttonHeight),
         shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
         contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
     ) {
         Icon(
-            imageVector = Icons.Rounded.Stop,
+            imageVector = Icons.Rounded.CheckCircle,
             contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
+            modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.cal_end_cycle),
-            style = ButtonDefaults.textStyleFor(buttonHeight),
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
     }
@@ -422,7 +466,6 @@ private fun EndCycleButton(
 @Composable
 private fun NewCycleButton(
     onClick: () -> Unit,
-    phaseData: com.example.periodvibe.ui.theme.PhaseData,
     buttonHeight: androidx.compose.ui.unit.Dp
 ) {
     Button(
@@ -432,21 +475,21 @@ private fun NewCycleButton(
             .height(buttonHeight),
         shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
         colors = ButtonDefaults.buttonColors(
-            containerColor = phaseData.accent,
-            contentColor = phaseData.onAccent
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         ),
         contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
     ) {
         Icon(
             imageVector = Icons.Rounded.PlayArrow,
             contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
+            modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.cal_start_cycle),
-            style = ButtonDefaults.textStyleFor(buttonHeight),
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
     }

@@ -44,13 +44,15 @@ fun phaseData(phase: CyclePhase): PhaseData {
     val scheme = MaterialTheme.colorScheme
     val light = scheme.surface.luminance() >= 0.5f
 
-    // accent：当前阶段的主题强调色（浅色/深色各一套）；onAccent 统一白色（primary 按钮：阶段色底 + 白字）
+    // accent：当前阶段的统一阶段色（浅色/深色各一套）
     val accent = when (phase) {
         CyclePhase.MENSTRATION -> if (light) MenstrualAccentLight else MenstrualAccentDark
-        CyclePhase.FOLLICULAR, CyclePhase.FERTILE -> if (light) FollicularAccentLight else FollicularAccentDark
-        CyclePhase.OVULATION -> if (light) OvulationAccentLight else OvulationAccentDark
+        CyclePhase.FOLLICULAR -> if (light) FollicularAccentLight else FollicularAccentDark
+        CyclePhase.OVULATION, CyclePhase.FERTILE -> if (light) OvulationAccentLight else OvulationAccentDark
         CyclePhase.LUTEAL, CyclePhase.SAFE -> if (light) LutealAccentLight else LutealAccentDark
     }
+    // onAccent：按阶段色明暗自动选择文字色（浅色阶段用深字，深色阶段用白字）
+    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF2C1514) else Color.White
 
     // container/onContainer：colorScheme tonal 角色，用于日历等处的容器底色，保证文字/图标对比度
     val container: Pair<Color, Color> = when (phase) {
@@ -64,7 +66,7 @@ fun phaseData(phase: CyclePhase): PhaseData {
         container = container.first,
         onContainer = container.second,
         accent = accent,
-        onAccent = Color.White,
+        onAccent = onAccent,
         icon = phaseIcon(phase)
     )
 }

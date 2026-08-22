@@ -32,6 +32,9 @@
     <string name="cal_legend_predicted_period">预测经期</string>
     <string name="cal_legend_ovulation">排卵期</string>
     <string name="cal_legend_fertile">易孕期</string>
+    <string name="cal_legend_ovulation_fertile">排卵期/易孕期</string>
+    <string name="cal_legend_luteal">黄体期</string>
+    <string name="cal_luteal_short">黄体</string>
     <string name="cal_legend_hint">提示：右上角有对勾标记表示该日期有记录</string>
     <string name="cal_legend_ok">知道了</string>
     <string-array name="cal_weekdays_cn">

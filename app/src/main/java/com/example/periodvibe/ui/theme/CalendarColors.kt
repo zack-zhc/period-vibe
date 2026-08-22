@@ -19,10 +19,12 @@ data class CalendarColors(
     val period: Color,
     /** 预测经期色（柔和粉，与实际经期区分） */
     val predictedPeriod: Color,
-    /** 排卵期色（紫） */
+    /** 排卵期/易孕期色（薰衣草紫） */
     val ovulation: Color,
-    /** 易孕期色（蓝绿） */
+    /** 易孕期色（与排卵期同紫） */
     val fertile: Color,
+    /** 黄体期色（静谧蓝） */
+    val luteal: Color,
     /** 周日高亮色：柔和砖红，区别于 error（错误语义）与 period（经期语义） */
     val sundayHighlight: Color,
 )
@@ -38,6 +40,7 @@ val LightCalendarColors = CalendarColors(
     predictedPeriod = CalendarPredictedPeriodLight,
     ovulation = CalendarOvulationLight,
     fertile = CalendarFertileLight,
+    luteal = CalendarLutealLight,
     sundayHighlight = CalendarSundayLight,
 )
 
@@ -47,6 +50,7 @@ val DarkCalendarColors = CalendarColors(
     predictedPeriod = CalendarPredictedPeriodDark,
     ovulation = CalendarOvulationDark,
     fertile = CalendarFertileDark,
+    luteal = CalendarLutealDark,
     sundayHighlight = CalendarSundayDark,
 )
 

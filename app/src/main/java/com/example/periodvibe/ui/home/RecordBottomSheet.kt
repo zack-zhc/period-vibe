@@ -19,8 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -87,9 +87,10 @@ fun RecordBottomSheetContent(
             locale
         )
     }
-    // 记录弹窗统一强调色（设计稿 primary-container 珊瑚色）
+    // 记录弹窗统一强调色：品牌主色（珊瑚红 #AE2F34），深色下保持一致
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val accent = if (isDark) PhaseMenstrualDark else PhaseMenstrualLight
+    val onAccent = Color.White
 
     Column(
         modifier = Modifier
@@ -194,7 +195,7 @@ fun RecordBottomSheetContent(
                     shape = PillShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent,
-                        contentColor = Color.White
+                        contentColor = onAccent
                     ),
                     contentPadding = ButtonDefaults.contentPaddingFor(actionHeight)
                 ) {
@@ -256,7 +257,7 @@ private fun DateSelector(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.CalendarMonth,
+                        imageVector = Icons.Rounded.Event,
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(20.dp)
@@ -341,7 +342,11 @@ private fun FlowLevelButton(
         label = "flowContainer"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -351,10 +356,25 @@ private fun FlowLevelButton(
 
     Surface(
         onClick = onClick,
-        modifier = modifier.semantics {
-            selected = isSelected
-            role = Role.RadioButton
-        },
+        modifier = modifier
+            .semantics {
+                selected = isSelected
+                role = Role.RadioButton
+            }
+            .then(
+                if (isSelected) {
+                    // 选中项：微妙的主色光晕（设计稿 shadow-[0_4px_12px_rgba(255,107,107,0.3)]）
+                    Modifier.shadow(
+                        elevation = 8.dp,
+                        shape = PillShape,
+                        ambientColor = accent.copy(alpha = 0.4f),
+                        spotColor = accent.copy(alpha = 0.4f),
+                        clip = false
+                    )
+                } else {
+                    Modifier
+                }
+            ),
         shape = PillShape,
         color = containerColor,
         contentColor = contentColor

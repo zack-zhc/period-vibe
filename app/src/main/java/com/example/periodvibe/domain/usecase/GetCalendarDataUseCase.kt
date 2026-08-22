@@ -116,6 +116,15 @@ class GetCalendarDataUseCase @Inject constructor(
             return CalendarDayType.FERTILE
         }
 
+        // 黄体期：排卵/易孕窗口之后、下次月经开始之前的日期
+        if (prediction != null) {
+            val lutealStart = prediction.fertileWindow.endInclusive.plusDays(1)
+            val lutealEnd = prediction.nextPeriodStart.minusDays(1)
+            if (date in lutealStart..lutealEnd) {
+                return CalendarDayType.LUTEAL
+            }
+        }
+
         return CalendarDayType.NORMAL
     }
 
@@ -183,5 +192,6 @@ enum class CalendarDayType {
     PERIOD,
     PREDICTED_PERIOD,
     OVULATION,
-    FERTILE
+    FERTILE,
+    LUTEAL
 }

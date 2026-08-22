@@ -26,14 +26,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.domain.model.CyclePhase
-import com.example.periodvibe.ui.theme.CalendarFertileDark
-import com.example.periodvibe.ui.theme.CalendarFertileLight
 import com.example.periodvibe.ui.theme.CalendarLutealDark
 import com.example.periodvibe.ui.theme.CalendarLutealLight
 import com.example.periodvibe.ui.theme.CalendarOvulationDark
 import com.example.periodvibe.ui.theme.CalendarOvulationLight
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
+import com.example.periodvibe.ui.theme.PhaseFollicularDark
+import com.example.periodvibe.ui.theme.PhaseFollicularLight
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -85,17 +85,17 @@ internal fun phaseProgress(
     return ((day - segment.startDay + 1).toFloat() / length).coerceIn(0f, 1f)
 }
 
-// 轮盘分段配色：复用日历相位配色，四个阶段色相充分分离，保证明暗主题下都能分辨
+// 轮盘分段配色：复用统一的四个阶段色，明暗主题下都能分辨
 private fun accentColor(phase: CyclePhase, isDark: Boolean): Color = when (phase) {
     CyclePhase.MENSTRATION -> if (isDark) CalendarPeriodDark else CalendarPeriodLight
-    CyclePhase.FOLLICULAR, CyclePhase.FERTILE -> if (isDark) CalendarFertileDark else CalendarFertileLight
-    CyclePhase.OVULATION -> if (isDark) CalendarOvulationDark else CalendarOvulationLight
+    CyclePhase.FOLLICULAR -> if (isDark) PhaseFollicularDark else PhaseFollicularLight
+    CyclePhase.OVULATION, CyclePhase.FERTILE -> if (isDark) CalendarOvulationDark else CalendarOvulationLight
     CyclePhase.LUTEAL, CyclePhase.SAFE -> if (isDark) CalendarLutealDark else CalendarLutealLight
 }
 
 // 预测模式下易孕/安全期没有独立弧段，映射到对应相位弧高亮
 private fun emphasisSegmentFor(currentPhase: CyclePhase): CyclePhase = when (currentPhase) {
-    CyclePhase.FERTILE -> CyclePhase.FOLLICULAR
+    CyclePhase.FERTILE -> CyclePhase.OVULATION
     CyclePhase.SAFE -> CyclePhase.LUTEAL
     else -> currentPhase
 }

@@ -451,7 +451,7 @@ fun LegendDialog(
     val calendarColors = MaterialThemeCalendarColors
     val periodColor = calendarColors.period
     val ovulationColor = calendarColors.ovulation
-    val fertileColor = calendarColors.fertile
+    val lutealColor = calendarColors.luteal
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -473,8 +473,8 @@ fun LegendDialog(
                 )
                 LegendItem(color = periodColor, label = stringResource(R.string.cal_legend_recorded_period), isPredicted = false)
                 LegendItem(color = periodColor, label = stringResource(R.string.cal_legend_predicted_period), isPredicted = true)
-                LegendItem(color = ovulationColor, label = stringResource(R.string.cal_legend_ovulation), isPredicted = false)
-                LegendItem(color = fertileColor, label = stringResource(R.string.cal_legend_fertile), isPredicted = false)
+                LegendItem(color = ovulationColor, label = stringResource(R.string.cal_legend_ovulation_fertile), isPredicted = false)
+                LegendItem(color = lutealColor, label = stringResource(R.string.cal_legend_luteal), isPredicted = false)
                 Text(
                     text = stringResource(R.string.cal_legend_hint),
                     style = MaterialTheme.typography.bodySmall,

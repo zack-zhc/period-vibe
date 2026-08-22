@@ -387,11 +387,19 @@ fun PeriodVibeNavHost(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
                     TopAppBar(
-                        title = { Text(stringResource(com.example.periodvibe.R.string.cal_title)) },
+                        title = {
+                            Text(
+                                text = stringResource(com.example.periodvibe.R.string.cal_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
                         // 顶栏不单独染色：静止与滚动均与页面背景同色
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surface
+                            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                            titleContentColor = MaterialTheme.colorScheme.primary,
+                            actionIconContentColor = MaterialTheme.colorScheme.primary
                         ),
                         actions = {
                             IconButton(onClick = { navigateToDetail(Screen.History) }) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +40,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringArrayResource
@@ -53,7 +59,9 @@ import androidx.compose.ui.unit.dp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
+import com.example.periodvibe.ui.theme.AuraCardShape
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
+import com.example.periodvibe.ui.theme.PillShape
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
@@ -74,9 +82,9 @@ fun CalendarMonthHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 左边：左箭头
+        // 左边：左箭头（圆形浅底按钮）
         Surface(
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(40.dp),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = 0.dp
@@ -85,13 +93,13 @@ fun CalendarMonthHeader(
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
                     contentDescription = stringResource(R.string.cal_prev_month),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(28.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
 
-        // 中间：月份标题（M3 日期选择器头部用 titleLarge，32sp headline 在窄屏偏挤）
+        // 中间：月份标题
         Text(
             text = stringResource(
                 R.string.cal_month_title,
@@ -99,13 +107,13 @@ fun CalendarMonthHeader(
                 yearMonth.month.getDisplayName(TextStyle.FULL, LocalLocale.current.platformLocale)
             ),
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // 右边：右箭头
+        // 右边：右箭头（圆形浅底按钮）
         Surface(
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(40.dp),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = 0.dp
@@ -114,8 +122,8 @@ fun CalendarMonthHeader(
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = stringResource(R.string.cal_next_month),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(28.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -132,17 +140,40 @@ fun CalendarGrid(
     onDateClick: (java.time.LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val auraColor = MaterialTheme.colorScheme.primary
+    Card(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        shape = AuraCardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        WeekdayHeader()
-        Spacer(modifier = Modifier.height(8.dp))
-        CalendarDaysGrid(
-            days = days,
-            selectedDate = selectedDate,
-            onDateClick = onDateClick
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    // 顶部主色线性渐变 Aura（柔和）
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(auraColor.copy(alpha = 0.12f), auraColor.copy(alpha = 0f)),
+                            startY = 0f,
+                            endY = 28.dp.toPx()
+                        )
+                    )
+                }
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            WeekdayHeader()
+            CalendarDaysGrid(
+                days = days,
+                selectedDate = selectedDate,
+                onDateClick = onDateClick
+            )
+        }
     }
 }
 
@@ -156,8 +187,8 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
     }
     // 周日：中文数组首位（日），英文数组末位（S）
     val sundayIndex = if (isChinese) 0 else weekdays.lastIndex
-    // 周日高亮用独立语义色，不再挪用 error
-    val sundayColor = MaterialThemeCalendarColors.sundayHighlight
+    // 周日：高亮用主色（珊瑚），其余用 on-surface-variant
+    val sundayColor = MaterialTheme.colorScheme.primary
 
     Row(
         modifier = modifier.fillMaxWidth()
@@ -165,8 +196,8 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
         weekdays.forEachIndexed { index, weekday ->
             Text(
                 text = weekday,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = if (index == sundayIndex) {
                     sundayColor
                 } else {
@@ -248,8 +279,9 @@ private fun DayContent(
         if (day.isToday) stringResource(R.string.cal_today) else null,
         if (day.record?.flowLevel != null) stringResource(R.string.cal_period) else null
     ).takeIf { it.isNotEmpty() }?.joinToString("，").orEmpty()
+    val isTodaySelected = day.isToday && isSelected
     val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.05f else 1f,
+        targetValue = if (isTodaySelected) 1.1f else if (isSelected) 1.05f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
@@ -271,13 +303,26 @@ private fun DayContent(
         animationSpec = tween(durationMillis = 200),
         label = "border_color"
     )
+    // 今天+选中：主色外发光（弱）
+    val todayGlow = if (isTodaySelected) {
+        Modifier.shadow(
+            elevation = 12.dp,
+            shape = CircleShape,
+            ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+            clip = false
+        )
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .padding(1.dp)
             .scale(scale)
-            // M3 用色调高度而非阴影表达层级；今天+选中态已靠 primary 实底 + ring 区分
+            .then(todayGlow)
+            // M3 用色调高度而非阴影表达层级；今天+选中态靠 primary 实底 + ring 区分
             .clip(CircleShape)
             .background(backgroundColor)
             .then(
@@ -303,6 +348,20 @@ private fun DayContent(
             ),
         contentAlignment = Alignment.Center
     ) {
+        // 今天+选中：内侧白色半透明 ring
+        if (isTodaySelected) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(4.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
+                        shape = CircleShape
+                    )
+            )
+        }
+
         // 今天/选中态用 emphasized 字体（Expressive 激活态），其他用 titleMedium
         Text(
             text = day.dayOfMonth.toString(),
@@ -314,25 +373,26 @@ private fun DayContent(
             color = textColor
         )
 
-        // 右上角：已记录标记
+        // 右上角：已记录对勾（白色圆底 + 主色勾）
         if (day.record?.flowLevel != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 3.dp, end = 3.dp)
-                    .size(14.dp)
+                    .padding(top = 2.dp, end = 2.dp)
+                    .size(16.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (day.isToday) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.primary
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = stringResource(R.string.cal_recorded),
-                    tint = if (day.isToday) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onPrimary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(10.dp)
                 )
             }
@@ -355,19 +415,22 @@ private fun getCellColors(
     val primary = MaterialTheme.colorScheme.primary
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val primaryFixedDim = MaterialTheme.colorScheme.primaryFixedDim
 
     val calendarColors = MaterialThemeCalendarColors
     val periodColor = calendarColors.period
     val predictedPeriodColor = calendarColors.predictedPeriod
     val ovulationColor = calendarColors.ovulation
     val fertileColor = calendarColors.fertile
+    val lutealColor = calendarColors.luteal
 
     // 先获取基础背景色（非今天、非选中状态）
-    // 视觉层级：已记录经期 > 预测经期 > 排卵 > 易孕，预测区域用更淡的背景区分于真实记录
+    // 视觉层级：已记录经期 > 预测经期 > 排卵/易孕 > 黄体期，预测区域用更淡背景 + 虚线框区分
     val baseState = when {
         day.dayType == CalendarDayType.PERIOD -> {
             CellColors(
-                container = periodColor.copy(alpha = 0.42f),
+                container = periodColor.copy(alpha = 0.85f),
                 text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
@@ -375,23 +438,31 @@ private fun getCellColors(
         }
         day.isPredictedPeriod -> {
             CellColors(
-                container = predictedPeriodColor.copy(alpha = 0.3f),
-                text = predictedPeriodColor,
-                border = predictedPeriodColor.copy(alpha = 0.4f),
+                container = predictedPeriodColor.copy(alpha = 0.6f),
+                text = onSurface,
+                border = primaryFixedDim,
                 borderWidth = 1.dp,
             )
         }
         day.dayType == CalendarDayType.OVULATION -> {
             CellColors(
-                container = ovulationColor.copy(alpha = 0.16f),
-                text = ovulationColor,
+                container = ovulationColor.copy(alpha = 0.5f),
+                text = tertiary,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
             )
         }
         day.dayType == CalendarDayType.FERTILE -> {
             CellColors(
-                container = fertileColor.copy(alpha = 0.12f),
+                container = fertileColor.copy(alpha = 0.35f),
+                text = onSurface,
+                border = Color.Transparent,
+                borderWidth = 0.dp,
+            )
+        }
+        day.dayType == CalendarDayType.LUTEAL -> {
+            CellColors(
+                container = lutealColor.copy(alpha = 0.35f),
                 text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
@@ -456,13 +527,13 @@ fun CalendarLegend(
     val periodColor = calendarColors.period
     val predictedPeriodColor = calendarColors.predictedPeriod
     val ovulationColor = calendarColors.ovulation
-    val fertileColor = calendarColors.fertile
+    val lutealColor = calendarColors.luteal
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 1.dp
+        shape = PillShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
@@ -473,8 +544,8 @@ fun CalendarLegend(
         ) {
             LegendItem(color = periodColor, label = stringResource(R.string.cal_period), isPredicted = false)
             LegendItem(color = predictedPeriodColor, label = stringResource(R.string.cal_predicted_period), isPredicted = true)
-            LegendItem(color = fertileColor, label = stringResource(R.string.cal_fertile_short), isPredicted = false)
-            LegendItem(color = ovulationColor, label = stringResource(R.string.cal_ovulation_short), isPredicted = false)
+            LegendItem(color = ovulationColor, label = stringResource(R.string.cal_legend_ovulation_fertile), isPredicted = false)
+            LegendItem(color = lutealColor, label = stringResource(R.string.cal_luteal_short), isPredicted = false)
         }
     }
 }
@@ -489,10 +560,14 @@ private fun LegendItem(color: Color, label: String, isPredicted: Boolean) {
             modifier = Modifier
                 .size(10.dp)
                 .clip(CircleShape)
-                .background(if (isPredicted) color.copy(alpha = 0.25f) else color.copy(alpha = 0.5f))
+                .background(if (isPredicted) color.copy(alpha = 0.6f) else color)
                 .then(
                     if (isPredicted) {
-                        Modifier.border(width = 1.5.dp, color = color.copy(alpha = 0.5f), shape = CircleShape)
+                        Modifier.border(
+                            width = 1.5.dp,
+                            color = MaterialTheme.colorScheme.primaryFixedDim,
+                            shape = CircleShape
+                        )
                     } else {
                         Modifier
                     }
@@ -500,8 +575,7 @@ private fun LegendItem(color: Color, label: String, isPredicted: Boolean) {
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            // onSurfaceVariant 本身已是低强调色，不再叠加 alpha 以保证 WCAG 对比度
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium
         )
