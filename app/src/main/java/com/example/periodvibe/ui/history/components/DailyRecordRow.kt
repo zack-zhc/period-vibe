@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.DailyRecord
@@ -39,7 +38,7 @@ fun DailyRecordRow(
     val isChinese = locale.language == Locale.CHINESE.language
     val formatter = remember(locale) {
         DateTimeFormatter.ofPattern(
-            if (isChinese) "MM月dd日" else "MMM d",
+            if (isChinese) "M月d日" else "MMM d",
             locale
         )
     }
@@ -48,7 +47,7 @@ fun DailyRecordRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -68,75 +67,60 @@ fun DailyRecordRow(
             }
             Text(
                 text = record.date.format(formatter),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(min = 48.dp)
             )
+            if (record.isPeriod) {
+                record.flowLevel?.let { flowLevel ->
+                    FlowPill(level = flowLevel)
+                }
+            }
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (record.isPeriod) {
-                record.flowLevel?.let { flowLevel ->
-                    Surface(
-                        shape = PillShape,
-                        color = periodColor.copy(alpha = 0.12f),
-                        tonalElevation = 0.dp
-                    ) {
-                        Text(
-                            text = stringResource(flowLevel.historyDisplayNameRes()),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = periodColor,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                }
+            IconButton(onClick = onEditClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = stringResource(R.string.history_edit),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
-            IconButton(
-                onClick = onEditClick
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    tonalElevation = 0.dp
-                ) {
-                    Box(
-                        modifier = Modifier.size(28.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = stringResource(R.string.history_edit),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            IconButton(
-                onClick = onDeleteClick
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    tonalElevation = 0.dp
-                ) {
-                    Box(
-                        modifier = Modifier.size(28.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = stringResource(R.string.history_delete),
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
+            IconButton(onClick = onDeleteClick) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.history_delete),
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun FlowPill(level: FlowLevel) {
+    val container = when (level) {
+        FlowLevel.LIGHT -> MaterialTheme.colorScheme.primaryFixed.copy(alpha = 0.5f)
+        FlowLevel.MEDIUM -> MaterialTheme.colorScheme.primaryFixed.copy(alpha = 0.6f)
+        FlowLevel.HEAVY -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
+    }
+    Surface(
+        shape = PillShape,
+        color = container,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Text(
+            text = stringResource(level.historyDisplayNameRes()),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryFixedVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+        )
     }
 }

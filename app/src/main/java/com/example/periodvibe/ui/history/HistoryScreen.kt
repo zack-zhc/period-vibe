@@ -5,7 +5,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,16 +26,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,7 +67,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -72,12 +83,46 @@ import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.ui.history.components.DailyRecordRow
 import com.example.periodvibe.ui.history.components.EditModeBottomBar
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
+import com.example.periodvibe.ui.theme.CalendarOvulationDark
+import com.example.periodvibe.ui.theme.CalendarOvulationLight
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
 import com.example.periodvibe.ui.theme.OnCalendarPeriodDark
 import com.example.periodvibe.ui.theme.OnCalendarPeriodLight
+import com.example.periodvibe.ui.theme.PhaseFollicularDark
+import com.example.periodvibe.ui.theme.PhaseFollicularLight
 import com.example.periodvibe.ui.theme.PillShape
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.launch
+
+// 历史页卡片统一圆角：与设计稿 rounded-xl (3rem = 48dp) 一致
+private val HistoryCardShape = RoundedCornerShape(48.dp)
+
+// 编辑模式显隐统计卡/年份分组头的 spring 过渡（已降低弹性，临界阻尼不反弹）
+private val editModeEnter = expandVertically(
+    animationSpec = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+) + fadeIn(
+    animationSpec = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+)
+
+private val editModeExit = shrinkVertically(
+    animationSpec = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+) + fadeOut(
+    animationSpec = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow
+    )
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,7 +173,11 @@ fun HistoryScreen(
                 actions = {
                     if (hasData) {
                         TextButton(onClick = { viewModel.toggleEditMode() }) {
-                            Text(if (isEditMode) stringResource(R.string.history_cancel) else stringResource(R.string.history_edit))
+                            Text(
+                                text = if (isEditMode) stringResource(R.string.history_cancel) else stringResource(R.string.history_edit),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
@@ -294,24 +343,34 @@ internal fun HistoryContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(vertical = 16.dp)
     ) {
+        // 统计卡：编辑模式隐藏，带弹性 spring 显隐动画
         item {
-            StatsCards(
-                totalCycles = cycles.size,
-                avgCycleLength = avgCycleLength,
-                longestCycle = longestCycle,
-                shortestCycle = shortestCycle,
-                avgPeriodLength = avgPeriodLength,
-                isDark = isDark,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            AnimatedVisibility(
+                visible = !isEditMode,
+                enter = editModeEnter,
+                exit = editModeExit
+            ) {
+                StatsCards(
+                    totalCycles = cycles.size,
+                    avgCycleLength = avgCycleLength,
+                    longestCycle = longestCycle,
+                    shortestCycle = shortestCycle,
+                    avgPeriodLength = avgPeriodLength,
+                    isDark = isDark,
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
         }
 
         cyclesByYear.forEach { (year, yearCycles) ->
-            item {
-                YearGroupHeader(
-                    year = year,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+            // 年份分组头：编辑模式不显示（每个卡片自带"年月"标题）
+            if (!isEditMode) {
+                item {
+                    YearGroupHeader(
+                        year = year,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                }
             }
             items(yearCycles, key = { it.cycle.id }) { cycleWithRecords ->
                 CycleCard(
@@ -340,154 +399,140 @@ private fun StatsCards(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val tertiaryColor = MaterialTheme.colorScheme.tertiary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val follicular = if (isDark) PhaseFollicularDark else PhaseFollicularLight
+    val ovulatory = if (isDark) CalendarOvulationDark else CalendarOvulationLight
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // 第一行
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 总周期数卡片
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_total_cycles),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "$totalCycles",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.history_unit_count),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                    )
-                }
-            }
-
-            // 平均周期卡片
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_avg_cycle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = if (avgCycleLength != null) "$avgCycleLength" else "--",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.history_unit_days),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f)
-                    )
-                }
-            }
+            StatCard(
+                icon = Icons.Filled.History,
+                iconColor = MaterialTheme.colorScheme.primary,
+                label = stringResource(R.string.history_total_cycles),
+                value = "$totalCycles",
+                valueColor = MaterialTheme.colorScheme.primary,
+                valueStyle = MaterialTheme.typography.headlineSmallEmphasized,
+                modifier = Modifier.weight(1f)
+            )
+            StatCard(
+                icon = Icons.Rounded.Timelapse,
+                iconColor = follicular,
+                label = stringResource(R.string.history_avg_cycle),
+                value = avgCycleLength?.toString() ?: "--",
+                valueColor = MaterialTheme.colorScheme.onSurface,
+                valueStyle = MaterialTheme.typography.headlineSmallEmphasized,
+                unit = stringResource(R.string.history_unit_days),
+                modifier = Modifier.weight(1f)
+            )
         }
 
         // 第二行
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 平均经期卡片
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.history_avg_period),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = if (avgPeriodLength != null) "$avgPeriodLength" else "--",
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.history_unit_days),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
-                    )
-                }
-            }
+            StatCard(
+                icon = Icons.Filled.WaterDrop,
+                iconColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight,
+                label = stringResource(R.string.history_avg_period),
+                value = avgPeriodLength?.toString() ?: "--",
+                valueColor = MaterialTheme.colorScheme.onSurface,
+                valueStyle = MaterialTheme.typography.headlineSmallEmphasized,
+                unit = stringResource(R.string.history_unit_days),
+                modifier = Modifier.weight(1f)
+            )
+            StatCard(
+                icon = Icons.Rounded.AllInclusive,
+                iconColor = ovulatory,
+                label = stringResource(R.string.history_cycle_range),
+                value = if (longestCycle != null && shortestCycle != null) {
+                    "$shortestCycle - $longestCycle"
+                } else {
+                    "--"
+                },
+                valueColor = MaterialTheme.colorScheme.onSurface,
+                valueStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                unit = stringResource(R.string.history_unit_days),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
 
-            // 最长/最短周期卡片
-            Surface(
-                modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+@Composable
+private fun StatCard(
+    icon: ImageVector,
+    iconColor: Color,
+    label: String,
+    value: String,
+    valueColor: Color,
+    valueStyle: TextStyle,
+    unit: String? = null,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = HistoryCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(24.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = value,
+                    style = valueStyle,
+                    color = valueColor
+                )
+                if (unit != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = stringResource(R.string.history_cycle_range),
+                        text = unit,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = if (longestCycle != null && shortestCycle != null) {
-                            "$shortestCycle-$longestCycle"
-                        } else {
-                            "--"
-                        },
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.history_unit_days),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun HistoryChip(text: String) {
+    Surface(
+        shape = PillShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
     }
 }
 
@@ -509,69 +554,85 @@ internal fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Top
     ) {
+        // 无数据态欢迎卡：白色圆角大卡，靠上对齐，内容窄栏
         Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = HistoryCardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
             tonalElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth()
+            shadowElevation = 2.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 400.dp)
         ) {
             Column(
-                modifier = Modifier.padding(32.dp, 40.dp),
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // 大圆形主色图标容器（淡主色底 + 主色 filled 图标）
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(72.dp)
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
+                    modifier = Modifier.size(96.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.History,
+                            imageVector = Icons.Filled.History,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(48.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
                     text = stringResource(R.string.history_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
                     text = stringResource(R.string.history_empty_message),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
+                    modifier = Modifier.widthIn(max = 260.dp)
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(32.dp))
 
                 Button(
                     onClick = onNavigateHomeToRecord,
-                    shape = MaterialTheme.shapes.medium,
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                    shape = PillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 2.dp,
+                        pressedElevation = 0.dp
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = Icons.Filled.Add,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.history_go_record))
+                    Text(
+                        text = stringResource(R.string.history_go_record),
+                        style = MaterialTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.Bold)
+                    )
                 }
             }
         }
@@ -590,14 +651,14 @@ private fun YearGroupHeader(
     ) {
         Text(
             text = year.toString(),
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(
             modifier = Modifier
                 .height(1.dp)
                 .weight(1f)
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         )
     }
 }
@@ -616,12 +677,23 @@ private fun CycleCard(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    if (isEditMode) {
+        EditModeCycleRow(
+            cycleWithRecords = cycleWithRecords,
+            isSelected = isSelected,
+            onClick = onClick,
+            isDark = isDark,
+            modifier = modifier
+        )
+        return
+    }
+
     val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
-    val iconColor = when (cycleWithRecords.averageFlowLevel) {
-        FlowLevel.LIGHT -> periodColor.copy(alpha = 0.5f)
-        FlowLevel.MEDIUM -> periodColor.copy(alpha = 0.75f)
-        FlowLevel.HEAVY -> periodColor
-        null -> periodColor.copy(alpha = 0.5f)
+    val iconContainerAlpha = when (cycleWithRecords.averageFlowLevel) {
+        FlowLevel.LIGHT -> 0.6f
+        FlowLevel.MEDIUM -> 0.8f
+        FlowLevel.HEAVY -> 1f
+        null -> 0.6f
     }
     val flowDisplayText = when (cycleWithRecords.averageFlowLevel) {
         FlowLevel.LIGHT -> stringResource(R.string.history_flow_light)
@@ -641,7 +713,7 @@ private fun CycleCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 20.dp)
             .then(
                 if (!isEditMode) {
                     Modifier.combinedClickable(
@@ -652,13 +724,11 @@ private fun CycleCard(
                     Modifier.clickable(onClick = onClick)
                 }
             ),
-        shape = MaterialTheme.shapes.large,
-        color = when {
-            isSelected -> periodColor.copy(alpha = 0.16f)
-            else -> MaterialTheme.colorScheme.surfaceContainerLowest
-        },
-        tonalElevation = if (isSelected) 2.dp else 1.dp,
-        shadowElevation = 1.dp
+        shape = HistoryCardShape,
+        color = if (isSelected) periodColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = if (isSelected) 2.dp else 0.dp,
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -666,7 +736,7 @@ private fun CycleCard(
                     .fillMaxWidth()
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (isEditMode) {
                     Surface(
@@ -685,57 +755,39 @@ private fun CycleCard(
                     }
                 }
 
-                Icon(
-                    imageVector = Icons.Default.WaterDrop,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(32.dp)
-                )
+                // 圆形图标容器：浅粉底（按经量深浅变化）+ 经期色水滴
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryFixed.copy(alpha = iconContainerAlpha)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.WaterDrop,
+                        contentDescription = null,
+                        tint = periodColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = cycleWithRecords.dateRangeWithoutYear,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = PillShape,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.history_period_days, cycleWithRecords.periodDaysCount),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                        HistoryChip(text = stringResource(R.string.history_period_days, cycleWithRecords.periodDaysCount))
                         if (flowDisplayText.isNotEmpty()) {
-                            Text(
-                                text = flowDisplayText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            HistoryChip(text = flowDisplayText)
                         }
-                        Text(
-                            text = "·",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                        Text(
-                            text = cycleWithRecords.cycleLengthDays?.let { cycleLength ->
-                                stringResource(R.string.history_cycle_length, cycleLength)
-                            } ?: stringResource(R.string.history_cycle_in_progress),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
 
@@ -745,7 +797,7 @@ private fun CycleCard(
                         contentDescription = stringResource(
                             if (isExpanded) R.string.history_collapse else R.string.history_expand
                         ),
-                        tint = MaterialTheme.colorScheme.outline,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .size(20.dp)
                             .rotate(arrowRotation)
@@ -765,12 +817,14 @@ private fun CycleCard(
                         .padding(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.history_daily_records),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                    // 顶部细分隔线
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     cycleWithRecords.records.forEach { record ->
                         DailyRecordRow(
                             record = record,
@@ -781,6 +835,135 @@ private fun CycleCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EditModeCycleRow(
+    cycleWithRecords: CycleWithRecords,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
+    val locale = LocalLocale.current.platformLocale
+    val isChinese = locale.language == Locale.CHINESE.language
+    val monthYearFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern(if (isChinese) "yyyy年M月" else "MMM yyyy", locale)
+    }
+    val monthYearText = cycleWithRecords.cycle.startDate.format(monthYearFormatter)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        SelectionCheckbox(isSelected = isSelected)
+
+        Surface(
+            shape = HistoryCardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            tonalElevation = 0.dp,
+            shadowElevation = 1.dp,
+            modifier = Modifier.weight(1f)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = monthYearText,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    CycleLengthPill(
+                        cycleLengthDays = cycleWithRecords.cycleLengthDays,
+                        periodColor = periodColor
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = cycleWithRecords.dateRangeWithoutYear,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = stringResource(R.string.history_period_length, cycleWithRecords.periodDaysCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionCheckbox(isSelected: Boolean) {
+    Surface(
+        shape = CircleShape,
+        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        border = BorderStroke(
+            width = 2.dp,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        ),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier.size(24.dp)
+    ) {
+        if (isSelected) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CycleLengthPill(
+    cycleLengthDays: Int?,
+    periodColor: Color
+) {
+    Surface(
+        shape = PillShape,
+        color = periodColor.copy(alpha = 0.2f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(periodColor)
+            )
+            Text(
+                text = stringResource(R.string.history_period_days, cycleLengthDays ?: 0),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = periodColor
+            )
         }
     }
 }

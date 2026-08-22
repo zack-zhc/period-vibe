@@ -219,7 +219,7 @@
     <string name="history_delete_record_title">Delete record</string>
     <string name="history_delete_record_message">Delete this record? This action cannot be undone.</string>
     <string name="history_empty_title">No records yet</string>
-    <string name="history_empty_message">Log your first period to start tracking your journey and discover your personal cycle pattern.</string>
+    <string name="history_empty_message">Record your first cycle to start understanding your body\'s rhythm.</string>
     <string name="history_go_record">Go to log</string>
     <string name="history_daily_records">Daily records</string>
     <string name="history_expand">Expand</string>
@@ -231,12 +231,13 @@
     <string name="history_cycle_range">Cycle range</string>
     <string name="history_unit_days">days</string>
     <string name="history_period_days">%1$d days</string>
+    <string name="history_period_length">Period: %1$d days</string>
     <string name="history_cycle_length">%1$d-day cycle</string>
     <string name="history_cycle_in_progress">In progress</string>
     <string name="history_flow_light">Light</string>
     <string name="history_flow_medium">Medium</string>
     <string name="history_flow_heavy">Heavy</string>
-    <string name="history_selected_count">%1$d cycles selected</string>
+    <string name="history_selected_count">%1$d selected</string>
 
     <!-- Settings common -->
     <string name="set_title">Settings</string>
