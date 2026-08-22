@@ -1,6 +1,7 @@
 package com.example.periodvibe.ui.setup
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,8 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -23,11 +29,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,9 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -60,10 +65,7 @@ fun InitialSetupScreen(
     modifier: Modifier = Modifier,
     viewModel: InitialSetupViewModel = hiltViewModel()
 ) {
-    // android.util.Log.d("InitialSetupScreen", "Composed")
-
     LaunchedEffect(Unit) {
-        // android.util.Log.d("InitialSetupScreen", "Calling resetState() once")
         viewModel.resetState()
     }
 
@@ -83,9 +85,7 @@ fun InitialSetupScreen(
     )
 
     LaunchedEffect(onCompleteEvent) {
-        // android.util.Log.d("InitialSetupScreen", "onCompleteEvent=$onCompleteEvent")
         if (onCompleteEvent) {
-            // android.util.Log.d("InitialSetupScreen", "Triggering completion")
             onComplete()
         }
     }
@@ -137,19 +137,20 @@ fun InitialSetupScreen(
             text = stringResource(R.string.setup_title),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = stringResource(R.string.setup_subtitle),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(40.dp))
 
         SetupCard {
             DatePickerField(
@@ -166,7 +167,7 @@ fun InitialSetupScreen(
                     text = stringResource(R.string.setup_no_date_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
 
@@ -186,7 +187,7 @@ fun InitialSetupScreen(
                 text = stringResource(R.string.setup_optional_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -205,25 +206,32 @@ fun InitialSetupScreen(
                 text = stringResource(R.string.setup_optional_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(40.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            OutlinedButton(
+            Button(
                 onClick = viewModel::skip,
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
+                    .height(56.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = CircleShape
+                    ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     contentColor = MaterialTheme.colorScheme.primary
                 ),
-                shape = MaterialTheme.shapes.extraLarge
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                shape = CircleShape
             ) {
                 Text(
                     text = stringResource(R.string.setup_skip),
@@ -238,10 +246,11 @@ fun InitialSetupScreen(
                     .height(56.dp),
                 enabled = viewModel.isValid(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
-                shape = MaterialTheme.shapes.extraLarge
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                shape = CircleShape
             ) {
                 Text(
                     text = stringResource(R.string.setup_done),
@@ -255,16 +264,36 @@ fun InitialSetupScreen(
 }
 
 @Composable
+private fun setupFieldColors(): TextFieldColors {
+    val cs = MaterialTheme.colorScheme
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = cs.surfaceContainerLow,
+        unfocusedContainerColor = cs.surfaceContainerLow,
+        disabledContainerColor = cs.surfaceContainerLow,
+        focusedBorderColor = cs.primary.copy(alpha = 0.5f),
+        unfocusedBorderColor = cs.outline.copy(alpha = 0.2f),
+        disabledBorderColor = cs.outline.copy(alpha = 0.2f),
+        focusedTextColor = cs.onSurface,
+        unfocusedTextColor = cs.onSurface,
+        focusedPlaceholderColor = cs.onSurfaceVariant.copy(alpha = 0.5f),
+        unfocusedPlaceholderColor = cs.onSurfaceVariant.copy(alpha = 0.5f),
+        cursorColor = cs.primary,
+        errorTextColor = cs.error,
+        errorBorderColor = cs.error
+    )
+}
+
+@Composable
 private fun SetupCard(
     content: @Composable () -> Unit
 ) {
+    val cardShape = RoundedCornerShape(24.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surface,
-                MaterialTheme.shapes.large
-            )
+            .shadow(elevation = 1.dp, shape = cardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest, cardShape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f), cardShape)
             .padding(24.dp)
     ) {
         content()
@@ -289,9 +318,9 @@ private fun DatePickerField(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp)
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -304,11 +333,11 @@ private fun DatePickerField(
             placeholder = {
                 Text(
                     text = stringResource(R.string.setup_date_placeholder),
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
             },
             trailingIcon = {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selectedDate != null && onClear != null) {
                         IconButton(onClick = onClear) {
                             Icon(
@@ -320,14 +349,15 @@ private fun DatePickerField(
                     }
                     IconButton(onClick = onClick) {
                         Icon(
-                            imageVector = Icons.Default.DateRange,
+                            imageVector = Icons.Default.CalendarMonth,
                             contentDescription = stringResource(R.string.setup_select_date),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             },
-            shape = MaterialTheme.shapes.medium
+            shape = CircleShape,
+            colors = setupFieldColors()
         )
     }
 }
@@ -347,9 +377,9 @@ private fun NumberInputField(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp)
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -376,7 +406,7 @@ private fun NumberInputField(
             placeholder = {
                 Text(
                     text = hint,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
             },
             isError = isError,
@@ -388,7 +418,8 @@ private fun NumberInputField(
                     )
                 }
             } else null,
-            shape = MaterialTheme.shapes.medium
+            shape = CircleShape,
+            colors = setupFieldColors()
         )
     }
 }

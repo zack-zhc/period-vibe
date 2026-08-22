@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Period Vibe</string>
+    <string name="app_name">Bloom</string>
 
     <!-- Calendar -->
     <string name="cal_prev_month">Previous month</string>
@@ -321,20 +321,20 @@
     <string name="setup_range_error">Enter an integer between %1$s</string>
 
     <!-- Onboarding -->
-    <string name="onb_welcome_title">Welcome to Period Vibe</string>
-    <string name="onb_welcome_desc">Your smart period tracking assistant, helping you log and predict cycles easily</string>
+    <string name="onb_welcome_title">Welcome to Bloom</string>
+    <string name="onb_welcome_desc">Embark on your body rhythm journey, so every day is filled with warmth and care.</string>
     <string name="onb_prediction_title">Smart predictions</string>
-    <string name="onb_prediction_desc">Accurate next period and ovulation predictions based on your cycle data</string>
+    <string name="onb_prediction_desc">Based on scientific algorithms, it accurately predicts every one of your physiological cycles, bidding farewell to sudden surprises.</string>
     <string name="onb_health_title">Health tracking</string>
-    <string name="onb_health_desc">Log symptoms, mood and body changes for a full picture of your health</string>
+    <string name="onb_health_desc">Simply log your period flow and mood to capture your body\'s subtle changes and safeguard your health.</string>
     <string name="onb_reminder_title">Thoughtful reminders</string>
-    <string name="onb_reminder_desc">Timely reminders for important dates, so you are always prepared</string>
+    <string name="onb_reminder_desc">Gentle reminders at the moments that matter, so you can better care for yourself at every stage.</string>
     <string name="onb_previous">Back</string>
     <string name="onb_next">Next</string>
     <string name="onb_start">Get started</string>
 
     <!-- App lock -->
-    <string name="applock_biometric_title">Period Vibe biometric login</string>
+    <string name="applock_biometric_title">Bloom biometric login</string>
     <string name="applock_biometric_subtitle">Sign in with your biometric credential</string>
     <string name="applock_biometric_negative">Use PIN</string>
     <string name="applock_auth_failed">Authentication failed</string>
@@ -359,9 +359,9 @@
 
     <!-- Developer options -->
     <string name="dev_test_notification_title">Test notification</string>
-    <string name="dev_test_notification_message">A test notification from Period Vibe.</string>
+    <string name="dev_test_notification_message">A test notification from Bloom.</string>
     <string name="dev_test_delayed_title">Test delayed notification</string>
-    <string name="dev_test_delayed_message">A delayed test notification from Period Vibe, firing in %1$d seconds.</string>
+    <string name="dev_test_delayed_message">A delayed test notification from Bloom, firing in %1$d seconds.</string>
 
     <!-- Home screen widget -->
     <string name="widget_description">Cycle progress widget: current phase and next period countdown</string>

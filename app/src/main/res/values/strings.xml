@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Period Vibe</string>
+    <string name="app_name">Bloom</string>
 
     <!-- 日历 -->
     <string name="cal_prev_month">上个月</string>
@@ -327,20 +327,20 @@
     <string name="setup_range_error">请输入%1$s之间的数字</string>
 
     <!-- 引导页 -->
-    <string name="onb_welcome_title">欢迎使用 Period Vibe</string>
-    <string name="onb_welcome_desc">您的智能经期管理助手，帮助您轻松记录和预测周期</string>
+    <string name="onb_welcome_title">欢迎使用 Bloom</string>
+    <string name="onb_welcome_desc">开启您的身体节奏之旅，让每一天都充满温润与关怀。</string>
     <string name="onb_prediction_title">智能预测</string>
-    <string name="onb_prediction_desc">基于您的周期数据，准确预测下次经期和排卵期</string>
+    <string name="onb_prediction_desc">基于科学算法，为您精准预测每一个生理周期，告别突如其来的尴尬。</string>
     <string name="onb_health_title">健康追踪</string>
-    <string name="onb_health_desc">记录症状、情绪和身体变化，全面了解身体状况</string>
+    <string name="onb_health_desc">简单记录经量与心情，全方位掌握身体微小变化，守护您的健康。</string>
     <string name="onb_reminder_title">贴心提醒</string>
-    <string name="onb_reminder_desc">及时提醒您重要日期，让您做好充分准备</string>
+    <string name="onb_reminder_desc">在重要时刻为您送上温柔提醒，让您能更好地照顾每一个阶段的自己。</string>
     <string name="onb_previous">上一步</string>
     <string name="onb_next">下一步</string>
     <string name="onb_start">开始使用</string>
 
     <!-- 应用锁 -->
-    <string name="applock_biometric_title">Period Vibe 生物识别登录</string>
+    <string name="applock_biometric_title">Bloom 生物识别登录</string>
     <string name="applock_biometric_subtitle">使用您的生物识别凭证登录</string>
     <string name="applock_biometric_negative">使用 PIN 码</string>
     <string name="applock_auth_failed">认证失败</string>
@@ -365,9 +365,9 @@
 
     <!-- 开发者选项 -->
     <string name="dev_test_notification_title">测试通知</string>
-    <string name="dev_test_notification_message">来自 Period Vibe 的测试通知。</string>
+    <string name="dev_test_notification_message">来自 Bloom 的测试通知。</string>
     <string name="dev_test_delayed_title">测试延迟通知</string>
-    <string name="dev_test_delayed_message">来自 Period Vibe 的延迟测试通知，将在 %1$d 秒后发出。</string>
+    <string name="dev_test_delayed_message">来自 Bloom 的延迟测试通知，将在 %1$d 秒后发出。</string>
 
     <!-- 桌面小组件 -->
     <string name="widget_description">周期进度小组件：显示当前阶段与下次经期倒计时</string>
