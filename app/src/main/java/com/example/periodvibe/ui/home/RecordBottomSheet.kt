@@ -3,6 +3,7 @@ package com.example.periodvibe.ui.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +29,6 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -44,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +58,8 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.theme.PhaseMenstrualDark
+import com.example.periodvibe.ui.theme.PhaseMenstrualLight
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
 import java.time.ZoneId
@@ -84,6 +87,9 @@ fun RecordBottomSheetContent(
             locale
         )
     }
+    // 记录弹窗统一强调色（设计稿 primary-container 珊瑚色）
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accent = if (isDark) PhaseMenstrualDark else PhaseMenstrualLight
 
     Column(
         modifier = Modifier
@@ -96,9 +102,9 @@ fun RecordBottomSheetContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = AppSpacing.xxl)
+                .padding(horizontal = AppSpacing.xl)
         ) {
-            // Header：标题 + Expressive 圆形 IconButton 关闭
+            // Header：标题 + 圆形关闭
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -111,42 +117,48 @@ fun RecordBottomSheetContent(
                     } else {
                         stringResource(R.string.record_today_title)
                     },
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                IconButton(
+                Surface(
                     onClick = onDismiss,
-                    colors = IconButtonDefaults.iconButtonVibrantColors(),
-                    modifier = Modifier.size(40.dp)
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.size(32.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.record_close),
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.record_close),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(AppSpacing.xxxl))
+            Spacer(modifier = Modifier.height(AppSpacing.xxl))
 
             DateSelector(
                 selectedDate = selectedDate,
                 dateFormatter = dateFormatter,
+                accent = accent,
                 onClick = { showDatePicker = true }
             )
 
-            Spacer(modifier = Modifier.height(AppSpacing.xl))
+            Spacer(modifier = Modifier.height(AppSpacing.xxl))
 
             FlowLevelSelector(
                 selectedFlowLevel = flowLevel,
+                accent = accent,
                 onFlowLevelSelected = { flowLevel = it }
             )
 
-            Spacer(modifier = Modifier.height(AppSpacing.xxxl))
+            Spacer(modifier = Modifier.height(AppSpacing.xxl))
 
-            // 底部按钮：Expressive 尺寸 + 形态变化；取消用 OutlinedButton 次级变体
-            val actionButtonHeight = ButtonDefaults.LargeContainerHeight
+            // 底部操作按钮：取消（描边）+ 保存（填充）
+            val actionHeight = 52.dp
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.lg)
@@ -155,13 +167,15 @@ fun RecordBottomSheetContent(
                     onClick = onDismiss,
                     modifier = Modifier
                         .weight(1f)
-                        .height(actionButtonHeight),
-                    shapes = ButtonDefaults.shapes(shape = PillShape),
-                    contentPadding = ButtonDefaults.contentPaddingFor(actionButtonHeight)
+                        .height(actionHeight),
+                    shape = PillShape,
+                    border = BorderStroke(1.5.dp, accent),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+                    contentPadding = ButtonDefaults.contentPaddingFor(actionHeight)
                 ) {
                     Text(
                         stringResource(R.string.record_cancel),
-                        style = ButtonDefaults.textStyleFor(actionButtonHeight),
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -169,20 +183,31 @@ fun RecordBottomSheetContent(
                     onClick = { onSave(selectedDate, flowLevel) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(actionButtonHeight),
-                    shapes = ButtonDefaults.shapes(shape = PillShape),
-                    contentPadding = ButtonDefaults.contentPaddingFor(actionButtonHeight)
+                        .height(actionHeight)
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = PillShape,
+                            ambientColor = accent.copy(alpha = 0.4f),
+                            spotColor = accent.copy(alpha = 0.4f),
+                            clip = false
+                        ),
+                    shape = PillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = Color.White
+                    ),
+                    contentPadding = ButtonDefaults.contentPaddingFor(actionHeight)
                 ) {
                     Text(
                         stringResource(R.string.record_save),
-                        style = ButtonDefaults.textStyleFor(actionButtonHeight),
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(AppSpacing.huge))
+        Spacer(modifier = Modifier.height(AppSpacing.xxl))
     }
 
     if (showDatePicker) {
@@ -199,46 +224,48 @@ fun RecordBottomSheetContent(
 private fun DateSelector(
     selectedDate: LocalDate,
     dateFormatter: DateTimeFormatter,
+    accent: Color,
     onClick: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.record_date_label),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = AppSpacing.sm)
         )
         Surface(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surface
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.lg),
+                    .padding(AppSpacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 图标 tonal 光环：外圈 primaryContainer + 内圈 icon
+                // 圆形图标容器：主色淡底 + 主色图标
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                        .background(accent.copy(alpha = 0.10f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CalendarMonth,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = accent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(AppSpacing.md))
                 Text(
                     text = selectedDate.format(dateFormatter),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -249,12 +276,13 @@ private fun DateSelector(
 @Composable
 private fun FlowLevelSelector(
     selectedFlowLevel: FlowLevel?,
+    accent: Color,
     onFlowLevelSelected: (FlowLevel) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.record_flow_label),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = AppSpacing.sm)
         )
@@ -274,6 +302,7 @@ private fun FlowLevelSelector(
                     FlowLevelButton(
                         level = level,
                         isSelected = isSelected,
+                        accent = accent,
                         onClick = { onFlowLevelSelected(level) },
                         modifier = Modifier.weight(1f)
                     )
@@ -287,6 +316,7 @@ private fun FlowLevelSelector(
 private fun FlowLevelButton(
     level: FlowLevel,
     isSelected: Boolean,
+    accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -295,15 +325,15 @@ private fun FlowLevelButton(
         FlowLevel.MEDIUM -> 2
         FlowLevel.HEAVY -> 3
     }
+    val iconSize = when (level) {
+        FlowLevel.LIGHT -> 20.dp
+        FlowLevel.MEDIUM -> 18.dp
+        FlowLevel.HEAVY -> 16.dp
+    }
 
-    // 选中态过渡：颜色用临界阻尼（NoBouncy），避免弹性过冲在 alpha 通道上
-    // 反复振荡造成的"一闪一闪"；颜色通道不适合 bouncy 过冲
+    // 选中态过渡：颜色用临界阻尼（NoBouncy），避免弹性过冲在 alpha 通道上振荡
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            Color.Transparent
-        },
+        targetValue = if (isSelected) accent else Color.Transparent,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -311,11 +341,7 @@ private fun FlowLevelButton(
         label = "flowContainer"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
+        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -330,7 +356,8 @@ private fun FlowLevelButton(
             role = Role.RadioButton
         },
         shape = PillShape,
-        color = containerColor
+        color = containerColor,
+        contentColor = contentColor
     ) {
         Column(
             modifier = Modifier
@@ -339,7 +366,7 @@ private fun FlowLevelButton(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.xxs),
+                horizontalArrangement = Arrangement.spacedBy(if (iconCount > 1) 2.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(iconCount) {
@@ -347,15 +374,15 @@ private fun FlowLevelButton(
                         imageVector = Icons.Rounded.WaterDrop,
                         contentDescription = null,
                         tint = contentColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(iconSize)
                     )
                 }
             }
             Spacer(modifier = Modifier.height(AppSpacing.xs))
             Text(
                 text = stringResource(level.displayNameRes()),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 color = contentColor
             )
         }

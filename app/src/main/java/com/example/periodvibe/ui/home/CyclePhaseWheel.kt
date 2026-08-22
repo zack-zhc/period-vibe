@@ -109,12 +109,13 @@ fun CyclePhaseWheel(
     containerColor: Color,
     modifier: Modifier = Modifier,
     size: Dp = 240.dp,
-    strokeWidth: Dp = 18.dp,
+    strokeWidth: Dp = 10.dp,
     contentDescription: String? = null,
     content: @Composable () -> Unit
 ) {
     // 依据实际生效主题（含手动明暗/动态色覆盖）选择日历配色
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val trackColor = MaterialTheme.colorScheme.surfaceContainer
     val emphasized = emphasisSegmentFor(currentPhase)
     val currentAccent by animateColorAsState(
         targetValue = accentColor(currentPhase, isDark),
@@ -163,7 +164,9 @@ fun CyclePhaseWheel(
     ) {
         Canvas(modifier = Modifier.size(size)) {
             val strokeWidthPx = strokeWidth.toPx()
-            val emphasizedWidthPx = strokeWidthPx + 4.dp.toPx() * emphasisGrow.value
+            // 活动段加粗（随 emphasisGrow 弹性膨胀），非活动段保持基线细宽度
+            val activeWidthPx = strokeWidthPx * 2f * emphasisGrow.value
+            val trackWidthPx = 5.dp.toPx()
             val center = Offset(size.toPx() / 2f, size.toPx() / 2f)
 
             val arcOuter = size.toPx() / 2f - RING_PADDING.toPx()
@@ -172,6 +175,14 @@ fun CyclePhaseWheel(
             val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
             val markerAngleDeg = -90f + animatedFraction * 360f
 
+            // 背景细轨道：浅色 surface-container 环
+            drawCircle(
+                color = trackColor,
+                radius = arcRadius,
+                center = center,
+                style = Stroke(width = trackWidthPx)
+            )
+
             for (segment in segments) {
                 val startAngle = (segment.startDay - 1).toFloat() / validLength.toFloat() * 360f - 90f + SEGMENT_GAP_DEGREES
                 val sweep = (segment.endDay - segment.startDay + 1).toFloat() / validLength.toFloat() * 360f - SEGMENT_GAP_DEGREES * 2f
@@ -179,43 +190,38 @@ fun CyclePhaseWheel(
 
                 val isEmphasized = segment.phase == emphasized
                 val segmentAccent = accentColor(segment.phase, isDark)
-                val segmentWidthPx = if (isEmphasized) emphasizedWidthPx else strokeWidthPx
-                val roundStyle = Stroke(width = segmentWidthPx, cap = StrokeCap.Round)
-
-                // 底弧：两端圆角；非强调段以足够透明度保证色相可辨
-                drawArc(
-                    color = segmentAccent.copy(alpha = if (isEmphasized) 0.30f else 0.50f),
-                    startAngle = startAngle,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    style = roundStyle,
-                    size = arcSize,
-                    topLeft = arcTopLeft
+                val roundStyle = Stroke(
+                    width = if (isEmphasized) activeWidthPx else strokeWidthPx,
+                    cap = StrokeCap.Round
                 )
 
                 if (isEmphasized) {
-                    val segmentEndAngle = startAngle + sweep
-                    val filledEndAngle = markerAngleDeg.coerceIn(startAngle, segmentEndAngle)
-                    val filledSweep = (filledEndAngle - startAngle).coerceAtLeast(0f)
-
-                    // 已完成部分：实心强调弧（填到当日 marker 位置）
-                    if (filledSweep > 0f) {
-                        drawArc(
-                            color = segmentAccent,
-                            startAngle = startAngle,
-                            sweepAngle = filledSweep,
-                            useCenter = false,
-                            style = roundStyle,
-                            size = arcSize,
-                            topLeft = arcTopLeft
-                        )
-                    }
-
-                    // 剩余部分：柔化
+                    // 软光晕：更宽更淡的强调色弧，营造"发光"
                     drawArc(
-                        color = segmentAccent.copy(alpha = 0.60f),
-                        startAngle = filledEndAngle,
-                        sweepAngle = (segmentEndAngle - filledEndAngle).coerceAtLeast(0f),
+                        color = segmentAccent.copy(alpha = 0.25f),
+                        startAngle = startAngle,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        style = Stroke(width = activeWidthPx + 12.dp.toPx(), cap = StrokeCap.Round),
+                        size = arcSize,
+                        topLeft = arcTopLeft
+                    )
+                    // 主弧：整段实心强调色加粗
+                    drawArc(
+                        color = segmentAccent,
+                        startAngle = startAngle,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        style = roundStyle,
+                        size = arcSize,
+                        topLeft = arcTopLeft
+                    )
+                } else {
+                    // 非活动段：更细、半透明
+                    drawArc(
+                        color = segmentAccent.copy(alpha = 0.35f),
+                        startAngle = startAngle,
+                        sweepAngle = sweep,
                         useCenter = false,
                         style = roundStyle,
                         size = arcSize,
@@ -224,7 +230,7 @@ fun CyclePhaseWheel(
                 }
             }
 
-            // 当日圆点：强调色外环 + 卡片底色核心（静态）
+            // 当日圆点：强调色描边 + 卡片底色核心（浅色下为白色，贴合设计稿）
             val angleRad = markerAngleDeg * DEG_TO_RAD
             val markerPos = Offset(
                 center.x + arcRadius * cos(angleRad),
@@ -234,7 +240,7 @@ fun CyclePhaseWheel(
                 color = currentAccent,
                 radius = MARKER_RING_RADIUS.toPx(),
                 center = markerPos,
-                style = Stroke(width = 3.dp.toPx())
+                style = Stroke(width = 2.dp.toPx())
             )
             drawCircle(
                 color = containerColor,

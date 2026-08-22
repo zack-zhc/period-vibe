@@ -5,15 +5,17 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-// Material 3 Expressive 形状 token
-// 卡片与主表面统一 large（20dp），CTA 按钮/空状态大卡用 extraLarge（28dp）
+// ============================================================================
+// Aura Flow 设计标准形状（DESIGN.md）
+// 严格有机、"胶囊形"。无锐角。矩形容器最小 rounded-xl (24dp)，交互元素全胶囊。
+// ============================================================================
 val Shapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),      // rounded-xl：卡片与主容器最小圆角
+    extraLarge = RoundedCornerShape(32.dp)  // rounded-lg
 )
 
-// 全圆角 pill：按钮、chips、胶囊标签（对应 --md-sys-shape-corner-full）
+// 全圆角胶囊（rounded-full）：按钮、chips、标签、输入框
 val PillShape: Shape = RoundedCornerShape(50)

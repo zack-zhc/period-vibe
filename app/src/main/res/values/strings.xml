@@ -103,8 +103,10 @@
     <string name="home_cd_predicted">预计下次月经还有 %1$d 天</string>
     <string name="home_ring_day_prefix">周期进度</string>
     <string name="home_ring_day_unit">第 %1$d 天 · 共 %2$d 天</string>
+    <string name="home_ring_day_sub">共 %1$d 天</string>
     <string name="home_ring_left_prefix">距下次月经</string>
     <string name="home_ring_left_unit">还有 %1$d 天</string>
+    <string name="home_ring_left_sub">预计下次月经</string>
     <string name="home_ring_today_label">月经预计</string>
     <string name="home_ring_today">今天</string>
     <string name="home_chip_cycle_day">周期第 %1$d 天</string>
@@ -119,7 +121,7 @@
     <string name="home_welcome">欢迎！</string>
     <string name="home_welcome_subtitle">开始记录你的健康旅程。</string>
     <string name="home_empty_title">一切从今天开始</string>
-    <string name="home_empty_message">记录你的第一次周期，解锁个性化洞察和预测。</string>
+    <string name="home_empty_message">记录你的身体变化，获取精准的周期预测与个性化建议。</string>
     <string name="home_end_cycle_title">结束周期</string>
     <string name="home_end_cycle_message">确定要结束当前周期吗？这将标记当前周期的结束日期。</string>
     <string name="home_new_cycle_title">开始新周期</string>
@@ -202,6 +204,7 @@
     <string name="phase_desc_safe">安全期受孕几率较低，身心相对平稳，适合休息与规划。</string>
     <string name="home_phase_dialog_title">当前阶段</string>
     <string name="home_phase_dialog_tips">今日小贴士</string>
+    <string name="home_phase_dialog_ok">知道了</string>
     <string name="home_phase_progress">当前阶段进度 %1$d%%</string>
     <string name="flow_label_light">经量少</string>
     <string name="flow_label_medium">经量中</string>

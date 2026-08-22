@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,7 +37,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -61,29 +62,40 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.home.FeaturePreviewCard
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.HomeCardShape
+import com.example.periodvibe.ui.theme.AuraCardShape
+import com.example.periodvibe.ui.theme.OnPhaseMenstrualDark
+import com.example.periodvibe.ui.theme.OnPhaseMenstrualLight
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
+import com.example.periodvibe.ui.theme.PhaseMenstrualDark
+import com.example.periodvibe.ui.theme.PhaseMenstrualLight
 import com.example.periodvibe.ui.theme.PillShape
 import com.example.periodvibe.ui.theme.phaseData
 import kotlinx.coroutines.launch
@@ -186,7 +198,9 @@ fun HomeScreen(
                 else viewModel.hideNewCycleSheet()
             },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shape = MaterialTheme.shapes.extraLarge,
+            dragHandle = { SheetDragHandle() }
         ) {
             RecordBottomSheetContent(
                 initialDate = selectedDate,
@@ -310,6 +324,7 @@ private fun HomeContent(
 @Composable
 private fun GreetingSection(phase: CyclePhase, modifier: Modifier = Modifier) {
     val greeting = stringResource(getGreetingRes())
+    val phaseData = phaseData(phase)
     val locale = LocalLocale.current.platformLocale
     val isChinese = locale.language == java.util.Locale.CHINESE.language
     val dateText = remember(locale) {
@@ -326,21 +341,28 @@ private fun GreetingSection(phase: CyclePhase, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = greeting,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Black,
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = dateText,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = stringResource(greetingSubtitleRes(phase)),
-            style = MaterialTheme.typography.bodyMediumEmphasized,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = AppSpacing.xs)
         )
+        // 阶段副标题：tonal 胶囊徽章（阶段色文字 + 阶段色 10% 底）
+        Surface(
+            shape = PillShape,
+            color = phaseData.accent.copy(alpha = 0.10f),
+            contentColor = phaseData.accent,
+            modifier = Modifier.padding(top = AppSpacing.md)
+        ) {
+            Text(
+                text = stringResource(greetingSubtitleRes(phase)),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs)
+            )
+        }
     }
 }
 
@@ -426,39 +448,39 @@ private fun MainStatusCard(
         ),
         label = "heroTint"
     )
+    // Aura Flow：线性渐变 Aura（Light 15% / Dark 25% 相位色，顶部羽化）
+    val auraAlpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.25f else 0.15f
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = HomeCardShape,
+        shape = AuraCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
-                    // 顶部相位色光晕：中性底色上的色彩呼吸，Expressive 用局部强调而非整片铺色
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                heroTint.copy(alpha = 0.22f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width / 2f, size.height * 0.28f),
-                            radius = size.width * 0.9f
-                        ),
-                        radius = size.width * 0.9f,
-                        center = Offset(size.width / 2f, size.height * 0.28f)
+                    // 顶部相位的线性渐变 Aura：从相位色向卡片底色淡出，营造"呼吸感"
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    heroTint.copy(alpha = auraAlpha),
+                                    heroTint.copy(alpha = 0f)
+                                ),
+                                startY = 0f,
+                                endY = 40.dp.toPx()
+                            )
                     )
                 }
-                .padding(vertical = AppSpacing.lg, horizontal = AppSpacing.md),
+                .padding(AppSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
         ) {
-            // 阶段轮盘（Material 3 Expressive）：随可用宽度自适应，成为视觉中心
+            // 阶段轮盘：分段相位环 + 中心三段式文案（周期进度 / 第 X 天 / 共 N 天）
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -468,202 +490,101 @@ private fun MainStatusCard(
                     cycleLength = cycleLength,
                     periodLength = periodLength,
                     currentPhase = phase,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    size = (maxWidth * 0.92f).coerceAtMost(300.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    size = (maxWidth * 0.9f).coerceAtMost(256.dp),
                     contentDescription = if (hasCurrentCycle) {
                         stringResource(R.string.home_cd_cycle_progress, cycleDay)
                     } else {
                         stringResource(R.string.home_cd_predicted, daysUntilPeriod)
                     }
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        if (hasCurrentCycle) {
-                            // 顶部小标签：周期进度（低强调，作为大数字的语义锚点）
-                            Text(
-                                text = stringResource(R.string.home_ring_day_prefix),
-                                style = MaterialTheme.typography.labelSmallEmphasized,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            // 中心大数字：当日变化时 spring 弹跳
-                            Text(
-                                text = "$cycleDay",
-                                style = MaterialTheme.typography.displayLargeEmphasized,
-                                color = phaseData.accent,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = numberScale.value
-                                    scaleY = numberScale.value
-                                }
-                            )
-                            // 底部标题：第 X 天 · 共 N 天（明确"今天是第几天"）
-                            Text(
-                                text = stringResource(
-                                    R.string.home_ring_day_unit,
-                                    cycleDay,
-                                    cycleLength
-                                ),
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        } else if (showPredictedCountdown) {
-                            Text(
-                                text = stringResource(R.string.home_ring_left_prefix),
-                                style = MaterialTheme.typography.labelSmallEmphasized,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "$daysUntilPeriod",
-                                style = MaterialTheme.typography.displayLargeEmphasized,
-                                color = phaseData.accent,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = numberScale.value
-                                    scaleY = numberScale.value
-                                }
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.home_ring_left_unit,
-                                    daysUntilPeriod
-                                ),
-                                style = MaterialTheme.typography.titleMediumEmphasized,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(R.string.home_ring_today_label),
-                                style = MaterialTheme.typography.labelSmallEmphasized,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = stringResource(R.string.home_ring_today),
-                                style = MaterialTheme.typography.displayLargeEmphasized,
-                                color = phaseData.accent,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = numberScale.value
-                                    scaleY = numberScale.value
-                                }
-                            )
-                        }
+                    if (hasCurrentCycle) {
+                        RingCenter(
+                            label = stringResource(R.string.home_ring_day_prefix),
+                            big = bigDayLine("第 ", "$cycleDay", " 天"),
+                            sub = stringResource(R.string.home_ring_day_sub, cycleLength),
+                            accent = phaseData.accent,
+                            scale = numberScale.value
+                        )
+                    } else if (showPredictedCountdown) {
+                        RingCenter(
+                            label = stringResource(R.string.home_ring_left_prefix),
+                            big = bigDayLine("还有 ", "$daysUntilPeriod", " 天"),
+                            sub = stringResource(R.string.home_ring_left_sub),
+                            accent = phaseData.accent,
+                            scale = numberScale.value
+                        )
+                    } else {
+                        RingCenter(
+                            label = stringResource(R.string.home_ring_today_label),
+                            big = bigDayLine("", stringResource(R.string.home_ring_today), ""),
+                            sub = null,
+                            accent = phaseData.accent,
+                            scale = numberScale.value
+                        )
                     }
                 }
             }
 
-            // 状态按钮 + 记录按钮：Material Expressive 主次层次
-            // 宽屏（rail 模式，卡片宽）同一行并排；窄屏（底部导航栏）各占一行
-            // 记录按钮（filled 强调色）为主操作，状态按钮（outlined）为次操作
-            val buttonHeight = ButtonDefaults.LargeContainerHeight
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val sideBySide = maxWidth >= 480.dp
-                if (sideBySide) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-                    ) {
-                        OutlinedButton(
-                            onClick = onPhaseClick,
-                            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(buttonHeight)
-                                .graphicsLayer {
-                                    scaleX = badgeScale.value
-                                    scaleY = badgeScale.value
-                                },
-                            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-                        ) {
-                            Text(
-                                text = mainText,
-                                style = ButtonDefaults.textStyleFor(buttonHeight),
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                        Button(
-                            onClick = onRecordClick,
-                            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(buttonHeight),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = phaseData.accent,
-                                contentColor = phaseData.onAccent
-                            ),
-                            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.WaterDrop,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(
-                                    if (hasCurrentCycle) R.string.home_fab_record else R.string.home_fab_start
-                                ),
-                                style = ButtonDefaults.textStyleFor(buttonHeight),
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-                    ) {
-                        Button(
-                            onClick = onRecordClick,
-                            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(buttonHeight),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = phaseData.accent,
-                                contentColor = phaseData.onAccent
-                            ),
-                            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.WaterDrop,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(
-                                    if (hasCurrentCycle) R.string.home_fab_record else R.string.home_fab_start
-                                ),
-                                style = ButtonDefaults.textStyleFor(buttonHeight),
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = onPhaseClick,
-                            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(buttonHeight)
-                                .graphicsLayer {
-                                    scaleX = badgeScale.value
-                                    scaleY = badgeScale.value
-                                },
-                            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-                        ) {
-                            Text(
-                                text = mainText,
-                                style = ButtonDefaults.textStyleFor(buttonHeight),
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                    }
+            // 操作按钮：记录（填充强调色 + 白字）在上，状态按钮（描边强调色）在下
+            val buttonHeight = 52.dp
+            val recordTextStyle = MaterialTheme.typography.labelLarge
+            val recordIconSize = with(LocalDensity.current) { recordTextStyle.fontSize.toDp() }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+            ) {
+                Button(
+                    onClick = onRecordClick,
+                    shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(buttonHeight),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = phaseData.accent,
+                        contentColor = phaseData.onAccent
+                    ),
+                    contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WaterDrop,
+                        contentDescription = null,
+                        modifier = Modifier.size(recordIconSize)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (hasCurrentCycle) R.string.home_fab_record else R.string.home_fab_start
+                        ),
+                        style = recordTextStyle,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+                OutlinedButton(
+                    onClick = onPhaseClick,
+                    shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(buttonHeight)
+                        .graphicsLayer {
+                            scaleX = badgeScale.value
+                            scaleY = badgeScale.value
+                        },
+                    border = BorderStroke(1.5.dp, phaseData.accent),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = phaseData.accent),
+                    contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+                ) {
+                    Text(
+                        text = mainText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
                 }
             }
 
-            // 预计排卵日：tonal 光环 + emphasized 文本的元数据行
+            // 预计排卵日：浅蓝光点 + label 元数据行（设计稿）
             if (ovulationDate != null) {
                 val locale = LocalLocale.current.platformLocale
                 val isChinese = locale.language == java.util.Locale.CHINESE.language
@@ -677,30 +598,86 @@ private fun MainStatusCard(
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // tonal 光环：外圈 primaryContainer + 内圈 accent，Expressive 分层强调
+                    // 浅蓝光点 + label 元数据行（设计稿预计排卵日指示）
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(phaseData.accent)
-                        )
-                    }
+                            .background(MaterialTheme.colorScheme.secondaryFixedDim)
+                    )
                     Text(
                         text = stringResource(R.string.home_ovulation_date, ovulationDate.format(formatter)),
-                        style = MaterialTheme.typography.labelLargeEmphasized,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
     }
+}
+
+// 圆环中心三段式文案：周期进度 / 「第 X 天」(数字加粗) / 共 N 天
+@Composable
+private fun RingCenter(
+    label: String,
+    big: AnnotatedString,
+    sub: String?,
+    accent: Color,
+    scale: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = big,
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontSize = 48.sp,
+                lineHeight = 58.sp
+            ),
+            color = accent,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+        )
+        if (sub != null) {
+            Text(
+                text = sub,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
+    }
+}
+
+// 构建「第 X 天」风格的大号文本：数字加粗，其余半粗
+private fun bigDayLine(prefix: String, number: String, suffix: String): AnnotatedString =
+    buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(prefix) }
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(number) }
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(suffix) }
+    }
+
+// 面板拖拽条（设计稿统一样式：48x6 surface-variant 胶囊）
+@Composable
+private fun SheetDragHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .padding(top = AppSpacing.md, bottom = AppSpacing.sm)
+            .width(48.dp)
+            .height(6.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    )
 }
 
 @Composable
@@ -775,9 +752,9 @@ private fun NoDataState(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
+            .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.xxxl)
     ) {
         // 问候语区域（沿用 GreetingSection 风格，左对齐）
         Column(
@@ -791,13 +768,12 @@ private fun NoDataState(
         ) {
             Text(
                 text = stringResource(R.string.home_welcome),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = stringResource(R.string.home_welcome_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -811,34 +787,33 @@ private fun NoDataState(
                     scaleY = heroScale
                     alpha = heroAlpha
                 },
-            shape = HomeCardShape,
+            shape = AuraCardShape,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 contentColor = MaterialTheme.colorScheme.onSurface
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            // 光晕色在组合侧捕获，drawBehind 的 DrawScope 非 @Composable
-            val haloColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            // 光晕色在组合侧捕获，drawBehind 的 DrawScope 非 @Composable；空状态无 phase，用珊瑚色
+            val haloColor = if (darkTheme) PhaseMenstrualDark else PhaseMenstrualLight
+            val auraAlpha = if (darkTheme) 0.25f else 0.15f
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
-                        // 顶部 primary 色光晕：中性底色上的色彩呼吸（空状态无 phase，用 primary）
-                        drawCircle(
-                            brush = Brush.radialGradient(
+                        // 顶部珊瑚色线性渐变 Aura：向卡片底淡出，营造"呼吸感"
+                        drawRect(
+                            brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    haloColor,
-                                    Color.Transparent
+                                    haloColor.copy(alpha = auraAlpha),
+                                    haloColor.copy(alpha = 0f)
                                 ),
-                                center = Offset(size.width / 2f, size.height * 0.28f),
-                                radius = size.width * 0.9f
-                            ),
-                            radius = size.width * 0.9f,
-                            center = Offset(size.width / 2f, size.height * 0.28f)
+                                startY = 0f,
+                                endY = 40.dp.toPx()
+                            )
                         )
                     }
-                    .padding(vertical = AppSpacing.xxl, horizontal = AppSpacing.lg),
+                    .padding(AppSpacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
             ) {
@@ -847,7 +822,7 @@ private fun NoDataState(
                     modifier = Modifier
                         .size(192.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -860,10 +835,10 @@ private fun NoDataState(
                     )
                 }
 
-                // 标题：升级为 emphasized，与有数据态字体节奏对齐
+                // 标题
                 Text(
                     text = stringResource(R.string.home_empty_title),
-                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
@@ -875,8 +850,13 @@ private fun NoDataState(
                     textAlign = TextAlign.Center
                 )
 
-                // 开始按钮：PillShape 大尺寸 Expressive 按钮（与 MainStatusCard 状态按钮同款）
-                val buttonHeight = ButtonDefaults.ExtraLargeContainerHeight
+                // 开始按钮：珊瑚色全宽胶囊 CTA（与设计稿 primary-container 一致；py-4 → 高 52dp）
+                val buttonHeight = 52.dp
+                val buttonTextStyle = MaterialTheme.typography.labelLarge
+                // 图标不单独设大小，跟随文本字号（含系统字体缩放）推导
+                val buttonIconSize = with(LocalDensity.current) { buttonTextStyle.fontSize.toDp() }
+                val buttonContainerColor = if (darkTheme) PhaseMenstrualDark else PhaseMenstrualLight
+                val buttonContentColor = if (darkTheme) OnPhaseMenstrualDark else OnPhaseMenstrualLight
                 Button(
                     onClick = onStartClick,
                     shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
@@ -888,21 +868,21 @@ private fun NoDataState(
                             scaleY = buttonScale.value
                         },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                        containerColor = buttonContainerColor,
+                        contentColor = buttonContentColor
                     ),
                     contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.iconSizeFor(buttonHeight))
+                        modifier = Modifier.size(buttonIconSize)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.home_fab_start),
-                        style = ButtonDefaults.textStyleFor(buttonHeight),
-                        fontWeight = FontWeight.Bold
+                        style = buttonTextStyle,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -1022,54 +1002,71 @@ private fun PhaseDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.extraLarge,
+        dragHandle = { SheetDragHandle() }
     ) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppSpacing.lg)
+                .padding(horizontal = AppSpacing.xl)
                 .padding(bottom = AppSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
         ) {
-            // 头部：tonal 容器承载标题+描述，形成强调区
+            // 顶部：阶段介绍区（浅粉头 + 顶部微光晕 + 大字阶段名 + 描述）
             Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(AppSpacing.lg),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawBehind {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        phaseAccent.copy(alpha = 0.10f),
+                                        phaseAccent.copy(alpha = 0f)
+                                    ),
+                                    startY = 0f,
+                                    endY = 32.dp.toPx()
+                                )
+                            )
+                        }
+                        .padding(AppSpacing.xl),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
                 ) {
                     Text(
                         text = stringResource(phase.displayNameRes()),
-                        style = MaterialTheme.typography.displaySmallEmphasized,
+                        style = MaterialTheme.typography.headlineMedium,
                         color = phaseAccent,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = stringResource(phaseDescriptionRes(phase)),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
             }
 
-            // 贴士区：surfaceContainer 容器分组，与头部 tonal 容器形成层次
+            // 中部：今日小贴士区（白底、灯泡标题、圆点列表，无分隔线）
             Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = 1.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(AppSpacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                    modifier = Modifier.padding(AppSpacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
@@ -1079,50 +1076,39 @@ private fun PhaseDetailSheet(
                             imageVector = Icons.Rounded.Lightbulb,
                             contentDescription = null,
                             tint = phaseAccent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         Text(
                             text = stringResource(R.string.home_phase_dialog_tips),
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = phaseAccent
                         )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(modifier = Modifier.height(AppSpacing.xs))
-                    tips.forEachIndexed { index, tip ->
+                    tips.forEach { tip ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
                             verticalAlignment = Alignment.Top
                         ) {
-                            // 序号 tonal 光环：外圈 primaryContainer + 内圈 accent 数字
                             Box(
                                 modifier = Modifier
-                                    .size(24.dp)
+                                    .padding(top = AppSpacing.sm)
+                                    .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(phaseAccent.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${index + 1}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = phaseAccent
-                                )
-                            }
+                                    .background(phaseAccent)
+                            )
                             Text(
                                 text = tip,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = 2.dp)
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
             }
 
-            // 关闭按钮：全宽大尺寸 Expressive 按钮
-            val closeButtonHeight = ButtonDefaults.LargeContainerHeight
+            // 底部：全宽主胶囊按钮（知道了），带主色弱光晕
+            val closeButtonHeight = 52.dp
             Button(
                 onClick = {
                     scope.launch { sheetState.hide() }.invokeOnCompletion {
@@ -1132,13 +1118,24 @@ private fun PhaseDetailSheet(
                 shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(closeButtonHeight),
+                    .height(closeButtonHeight)
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = PillShape,
+                        ambientColor = phaseAccent.copy(alpha = 0.4f),
+                        spotColor = phaseAccent.copy(alpha = 0.4f),
+                        clip = false
+                    ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = phaseAccent,
+                    contentColor = Color.White
+                ),
                 contentPadding = ButtonDefaults.contentPaddingFor(closeButtonHeight)
             ) {
                 Text(
-                    text = stringResource(R.string.record_close),
-                    style = ButtonDefaults.textStyleFor(closeButtonHeight),
-                    fontWeight = FontWeight.Bold
+                    text = stringResource(R.string.home_phase_dialog_ok),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
