@@ -53,13 +53,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
@@ -85,6 +82,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -101,13 +99,79 @@ import com.example.periodvibe.ui.settings.components.ImportResultDialog
 import com.example.periodvibe.ui.settings.components.NotificationTimeDialog
 import com.example.periodvibe.ui.settings.components.VerifyPinSheet
 import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
-import com.example.periodvibe.ui.theme.SettingsSubPageSkeleton
-import com.example.periodvibe.ui.theme.WaveLoadingIndicator
+import com.example.periodvibe.ui.theme.SettingsCardShape
 import com.example.periodvibe.util.AppLockGuard
 import com.example.periodvibe.utils.AppUtils
 import java.time.LocalDateTime
 import java.time.LocalTime
+
+// ==================== 设置子页面共享组件 ====================
+// 与设置主页面的设计一致：容器色圆角卡片 + 细分隔线分隔项。
+
+@Composable
+internal fun SettingsCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        shape = SettingsCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column {
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun SettingsDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier.padding(horizontal = AppSpacing.xl),
+        color = MaterialTheme.colorScheme.surfaceContainer
+    )
+}
+
+@Composable
+internal fun SettingsItem(
+    title: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    supporting: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+            .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.lg),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (supporting != null) {
+                Spacer(modifier = Modifier.height(AppSpacing.sm))
+                supporting()
+            }
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(AppSpacing.md))
+            trailing()
+        }
+    }
+}
 
 // ==================== 周期参数设置页面 ====================
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -164,171 +228,145 @@ private fun CycleParametersContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                SettingsSubPageSkeleton()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppSpacing.xl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BloomLoadingIndicator()
+                }
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
                 val state = uiState
-                val items = mutableListOf<@Composable () -> Unit>()
-                items.add {
-                    SegmentedListItem(
-                        onClick = { onToggleAutoCalculateCycle(!state.autoCalculateCycle) },
-                        // 形状固定为分段首项，避免展开/收起过渡期间圆角跳变
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
-                        supportingContent = {
-                            Text(
-                                text = if (state.autoCalculateCycle) {
-                                    stringResource(R.string.set_auto_calculate_description)
-                                } else {
-                                    stringResource(R.string.set_manual_values_description)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = state.autoCalculateCycle,
-                                onCheckedChange = { onToggleAutoCalculateCycle(it) }
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.set_auto_calculate_cycle),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                // 滑块条目始终加入列表，显隐交由 AnimatedVisibility 过渡，形状固定为展开态
-                items.add {
-                    AnimatedVisibility(
-                        visible = !state.autoCalculateCycle,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        SegmentedListItem(
-                            onClick = { },
-                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
-                            supportingContent = {
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.set_days_with_space, state.cycleLengthDefault),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.set_days, state.cycleLengthRange.first),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                        var cycleLengthValue by remember(state.cycleLengthDefault) {
-                                            mutableFloatStateOf(state.cycleLengthDefault.toFloat())
-                                        }
-                                        Slider(
-                                            value = cycleLengthValue,
-                                            onValueChange = { cycleLengthValue = it },
-                                            onValueChangeFinished = { onUpdateCycleLength(cycleLengthValue.toInt()) },
-                                            valueRange = state.cycleLengthRange.first.toFloat()..state.cycleLengthRange.last.toFloat(),
-                                            steps = (state.cycleLengthRange.last - state.cycleLengthRange.first - 1).coerceAtLeast(0),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                        Text(
-                                            text = stringResource(R.string.set_days, state.cycleLengthRange.last),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
+                SettingsCard {
+                    Column(modifier = Modifier.animateContentSize()) {
+                        SettingsItem(
+                            title = stringResource(R.string.set_auto_calculate_cycle),
+                            onClick = { onToggleAutoCalculateCycle(!state.autoCalculateCycle) },
+                            supporting = {
+                                Text(
+                                    text = if (state.autoCalculateCycle) {
+                                        stringResource(R.string.set_auto_calculate_description)
+                                    } else {
+                                        stringResource(R.string.set_manual_values_description)
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
+                            trailing = {
+                                Switch(
+                                    checked = state.autoCalculateCycle,
+                                    onCheckedChange = { onToggleAutoCalculateCycle(it) }
+                                )
+                            }
+                        )
+
+                        // 滑块条目始终加入卡片，显隐交由 AnimatedVisibility 过渡
+                        AnimatedVisibility(
+                            visible = !state.autoCalculateCycle,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
                         ) {
-                            Text(
-                                text = stringResource(R.string.set_avg_cycle_days),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Column {
+                                SettingsDivider()
+                                SettingsItem(
+                                    title = stringResource(R.string.set_avg_cycle_days),
+                                    supporting = {
+                                        Column {
+                                            Text(
+                                                text = stringResource(R.string.set_days_with_space, state.cycleLengthDefault),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.set_days, state.cycleLengthRange.first),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                var cycleLengthValue by remember(state.cycleLengthDefault) {
+                                                    mutableFloatStateOf(state.cycleLengthDefault.toFloat())
+                                                }
+                                                Slider(
+                                                    value = cycleLengthValue,
+                                                    onValueChange = { cycleLengthValue = it },
+                                                    onValueChangeFinished = { onUpdateCycleLength(cycleLengthValue.toInt()) },
+                                                    valueRange = state.cycleLengthRange.first.toFloat()..state.cycleLengthRange.last.toFloat(),
+                                                    steps = (state.cycleLengthRange.last - state.cycleLengthRange.first - 1).coerceAtLeast(0),
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                Text(
+                                                    text = stringResource(R.string.set_days, state.cycleLengthRange.last),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = !state.autoCalculateCycle,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column {
+                                SettingsDivider()
+                                SettingsItem(
+                                    title = stringResource(R.string.set_avg_period_days),
+                                    supporting = {
+                                        Column {
+                                            Text(
+                                                text = stringResource(R.string.set_days_with_space, state.periodLengthDefault),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.set_days, state.periodLengthRange.first),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                var periodLengthValue by remember(state.periodLengthDefault) {
+                                                    mutableFloatStateOf(state.periodLengthDefault.toFloat())
+                                                }
+                                                Slider(
+                                                    value = periodLengthValue,
+                                                    onValueChange = { periodLengthValue = it },
+                                                    onValueChangeFinished = { onUpdatePeriodLength(periodLengthValue.toInt()) },
+                                                    valueRange = state.periodLengthRange.first.toFloat()..state.periodLengthRange.last.toFloat(),
+                                                    steps = (state.periodLengthRange.last - state.periodLengthRange.first - 1).coerceAtLeast(0),
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                Text(
+                                                    text = stringResource(R.string.set_days, state.periodLengthRange.last),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
-                }
-                items.add {
-                    AnimatedVisibility(
-                        visible = !state.autoCalculateCycle,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        SegmentedListItem(
-                            onClick = { },
-                            shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
-                            supportingContent = {
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.set_days_with_space, state.periodLengthDefault),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.set_days, state.periodLengthRange.first),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                        var periodLengthValue by remember(state.periodLengthDefault) {
-                                            mutableFloatStateOf(state.periodLengthDefault.toFloat())
-                                        }
-                                        Slider(
-                                            value = periodLengthValue,
-                                            onValueChange = { periodLengthValue = it },
-                                            onValueChangeFinished = { onUpdatePeriodLength(periodLengthValue.toInt()) },
-                                            valueRange = state.periodLengthRange.first.toFloat()..state.periodLengthRange.last.toFloat(),
-                                            steps = (state.periodLengthRange.last - state.periodLengthRange.first - 1).coerceAtLeast(0),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                        Text(
-                                            text = stringResource(R.string.set_days, state.periodLengthRange.last),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.set_avg_period_days),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-                ) {
-                    items.forEach { it() }
                 }
             }
         }
@@ -430,22 +468,18 @@ private fun RemindersContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                SettingsSubPageSkeleton()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppSpacing.xl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BloomLoadingIndicator()
+                }
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
                 val state = uiState
-
-                // 分段列表的实际条目数与索引随开关组合动态变化
-                val periodDaysShown = state.notificationEnabled && state.periodNotificationEnabled
-                val ovulationDaysShown = state.notificationEnabled && state.ovulationNotificationEnabled
-                val remindersTotalCount = if (state.notificationEnabled) {
-                    6 - (if (periodDaysShown) 0 else 1) - (if (ovulationDaysShown) 0 else 1)
-                } else {
-                    1
-                }
-                val ovulationToggleIndex = if (periodDaysShown) 3 else 2
-                val ovulationDaysIndex = if (periodDaysShown) 4 else 3
 
                 if (showExactAlarmHint) {
                     Surface(
@@ -485,240 +519,180 @@ private fun RemindersContent(
                     }
                 }
 
-                Column(
-                    modifier = Modifier.animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-                ) {
-                    SegmentedListItem(
-                        onClick = { onToggleNotificationEnabled(!state.notificationEnabled) },
-                        shapes = if (state.notificationEnabled) {
-                            ListItemDefaults.segmentedShapes(index = 0, count = remindersTotalCount)
-                        } else {
-                            ListItemDefaults.segmentedShapes(index = 0, count = 1)
-                        },
-                        supportingContent = {
-                            Text(
-                                text = if (state.notificationEnabled) {
-                                    stringResource(R.string.set_period_reminder_description)
-                                } else {
-                                    stringResource(R.string.set_all_notifications_off)
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = state.notificationEnabled,
-                                onCheckedChange = { onToggleNotificationEnabled(it) }
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.set_period_reminder),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    if (state.notificationEnabled) {
-                        SegmentedListItem(
-                            onClick = { onTogglePeriodNotification(!state.periodNotificationEnabled) },
-                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = remindersTotalCount),
-                            supportingContent = {
+                SettingsCard {
+                    Column(modifier = Modifier.animateContentSize()) {
+                        SettingsItem(
+                            title = stringResource(R.string.set_period_reminder),
+                            onClick = { onToggleNotificationEnabled(!state.notificationEnabled) },
+                            supporting = {
                                 Text(
-                                    text = stringResource(R.string.set_period_start_reminder_description),
+                                    text = if (state.notificationEnabled) {
+                                        stringResource(R.string.set_period_reminder_description)
+                                    } else {
+                                        stringResource(R.string.set_all_notifications_off)
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             },
-                            trailingContent = {
+                            trailing = {
                                 Switch(
-                                    checked = state.periodNotificationEnabled,
-                                    onCheckedChange = { onTogglePeriodNotification(it) }
-                                )
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.set_period_start_reminder),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        if (state.periodNotificationEnabled) {
-                            SegmentedListItem(
-                                onClick = { },
-                                shapes = ListItemDefaults.segmentedShapes(index = 2, count = remindersTotalCount),
-                                supportingContent = {
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.set_days_with_space, state.notificationDaysBefore),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.set_days, 1),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                            var daysBeforeValue by remember(state.notificationDaysBefore) {
-                                                mutableFloatStateOf(state.notificationDaysBefore.toFloat())
-                                            }
-                                            Slider(
-                                                value = daysBeforeValue,
-                                                onValueChange = { daysBeforeValue = it },
-                                                onValueChangeFinished = { onUpdateNotificationDaysBefore(daysBeforeValue.toInt()) },
-                                                valueRange = 1f..7f,
-                                                steps = 5,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                            Text(
-                                                text = stringResource(R.string.set_days, 7),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                },
-                                colors = ListItemDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                                )
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.set_days_before),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    checked = state.notificationEnabled,
+                                    onCheckedChange = { onToggleNotificationEnabled(it) }
                                 )
                             }
-                        }
+                        )
 
-                        SegmentedListItem(
-                            onClick = { onToggleOvulationNotification(!state.ovulationNotificationEnabled) },
-                            shapes = if (state.ovulationNotificationEnabled) {
-                                ListItemDefaults.segmentedShapes(index = ovulationToggleIndex, count = remindersTotalCount)
-                            } else {
-                                ListItemDefaults.segmentedShapes(index = ovulationToggleIndex, count = remindersTotalCount)
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = stringResource(R.string.set_ovulation_reminder_description),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = state.ovulationNotificationEnabled,
-                                    onCheckedChange = { onToggleOvulationNotification(it) }
-                                )
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.set_ovulation_reminder),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        if (state.ovulationNotificationEnabled) {
-                            SegmentedListItem(
-                                onClick = { },
-                                shapes = ListItemDefaults.segmentedShapes(index = ovulationDaysIndex, count = remindersTotalCount),
-                                supportingContent = {
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.set_days_with_space, state.ovulationNotificationDaysBefore),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.set_days, 1),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                            var ovulationDaysValue by remember(state.ovulationNotificationDaysBefore) {
-                                                mutableFloatStateOf(state.ovulationNotificationDaysBefore.toFloat())
-                                            }
-                                            Slider(
-                                                value = ovulationDaysValue,
-                                                onValueChange = { ovulationDaysValue = it },
-                                                onValueChangeFinished = { onUpdateOvulationDaysBefore(ovulationDaysValue.toInt()) },
-                                                valueRange = 1f..7f,
-                                                steps = 5,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                            Text(
-                                                text = stringResource(R.string.set_days, 7),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                },
-                                colors = ListItemDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                                )
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.set_days_before),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-
-                        SegmentedListItem(
-                            onClick = { onShowTimeDialog() },
-                            shapes = ListItemDefaults.segmentedShapes(index = remindersTotalCount - 1, count = remindersTotalCount),
-                            trailingContent = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-                                ) {
+                        if (state.notificationEnabled) {
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_period_start_reminder),
+                                onClick = { onTogglePeriodNotification(!state.periodNotificationEnabled) },
+                                supporting = {
                                     Text(
-                                        text = "${state.notificationTime.hour.toString().padStart(2, '0')}:${state.notificationTime.minute.toString().padStart(2, '0')}",
+                                        text = stringResource(R.string.set_period_start_reminder_description),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Icon(
-                                        imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.periodNotificationEnabled,
+                                        onCheckedChange = { onTogglePeriodNotification(it) }
                                     )
                                 }
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
                             )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.set_reminder_time),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+
+                            if (state.periodNotificationEnabled) {
+                                SettingsDivider()
+                                SettingsItem(
+                                    title = stringResource(R.string.set_days_before),
+                                    supporting = {
+                                        Column {
+                                            Text(
+                                                text = stringResource(R.string.set_days_with_space, state.notificationDaysBefore),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.set_days, 1),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                var daysBeforeValue by remember(state.notificationDaysBefore) {
+                                                    mutableFloatStateOf(state.notificationDaysBefore.toFloat())
+                                                }
+                                                Slider(
+                                                    value = daysBeforeValue,
+                                                    onValueChange = { daysBeforeValue = it },
+                                                    onValueChangeFinished = { onUpdateNotificationDaysBefore(daysBeforeValue.toInt()) },
+                                                    valueRange = 1f..7f,
+                                                    steps = 5,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                Text(
+                                                    text = stringResource(R.string.set_days, 7),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_ovulation_reminder),
+                                onClick = { onToggleOvulationNotification(!state.ovulationNotificationEnabled) },
+                                supporting = {
+                                    Text(
+                                        text = stringResource(R.string.set_ovulation_reminder_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.ovulationNotificationEnabled,
+                                        onCheckedChange = { onToggleOvulationNotification(it) }
+                                    )
+                                }
+                            )
+
+                            if (state.ovulationNotificationEnabled) {
+                                SettingsDivider()
+                                SettingsItem(
+                                    title = stringResource(R.string.set_days_before),
+                                    supporting = {
+                                        Column {
+                                            Text(
+                                                text = stringResource(R.string.set_days_with_space, state.ovulationNotificationDaysBefore),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.set_days, 1),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                var ovulationDaysValue by remember(state.ovulationNotificationDaysBefore) {
+                                                    mutableFloatStateOf(state.ovulationNotificationDaysBefore.toFloat())
+                                                }
+                                                Slider(
+                                                    value = ovulationDaysValue,
+                                                    onValueChange = { ovulationDaysValue = it },
+                                                    onValueChangeFinished = { onUpdateOvulationDaysBefore(ovulationDaysValue.toInt()) },
+                                                    valueRange = 1f..7f,
+                                                    steps = 5,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                                Text(
+                                                    text = stringResource(R.string.set_days, 7),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_reminder_time),
+                                onClick = { onShowTimeDialog() },
+                                trailing = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                                    ) {
+                                        Text(
+                                            text = "${state.notificationTime.hour.toString().padStart(2, '0')}:${state.notificationTime.minute.toString().padStart(2, '0')}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             )
                         }
                     }
@@ -788,7 +762,14 @@ private fun ThemeContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                SettingsSubPageSkeleton()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppSpacing.xl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BloomLoadingIndicator()
+                }
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
@@ -899,7 +880,14 @@ private fun LanguageContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                SettingsSubPageSkeleton()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppSpacing.xl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BloomLoadingIndicator()
+                }
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
@@ -915,14 +903,12 @@ private fun LanguageContent(
                     Pair(com.example.periodvibe.util.LanguageManager.LANG_ZH, stringResource(R.string.set_language_zh)),
                     Pair(com.example.periodvibe.util.LanguageManager.LANG_EN, stringResource(R.string.set_language_en))
                 )
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-                ) {
+                SettingsCard {
                     languageOptions.forEachIndexed { index, (value, label) ->
-                        SegmentedListItem(
+                        SettingsItem(
+                            title = label,
                             onClick = { onSelectLanguage(value) },
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = languageOptions.size),
-                            trailingContent = {
+                            trailing = {
                                 if (state.language == value) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
@@ -930,16 +916,10 @@ private fun LanguageContent(
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            }
+                        )
+                        if (index != languageOptions.lastIndex) {
+                            SettingsDivider()
                         }
                     }
                 }
@@ -1024,178 +1004,137 @@ private fun PrivacyContent(
                 .verticalScroll(rememberScrollState())
         ) {
             if (uiState !is SettingsUiState.Success) {
-                SettingsSubPageSkeleton()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = AppSpacing.xl),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BloomLoadingIndicator()
+                }
                 return@Column
             }
             if (uiState is SettingsUiState.Success) {
                 val state = uiState
 
-                // 分段列表的实际条目数与索引随应用锁开关动态变化
-                val totalCount = 2 + (if (state.appLockEnabled) 3 else 0)
-                val privacyModeIndex = if (state.appLockEnabled) 3 else 1
-                val changePinIndex = if (state.appLockEnabled) 4 else -1
-
-                Column(
-                    modifier = Modifier.animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-                ) {
-                    SegmentedListItem(
-                        onClick = {
-                            if (state.appLockEnabled) {
-                                // 关闭应用锁：跳过确认弹窗，直接弹全屏 PIN 验证 Sheet
-                                onShowDisableAppLockSheet()
-                            } else {
-                                onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
-                            }
-                        },
-                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = totalCount),
-                        supportingContent = {
-                            Text(
-                                text = stringResource(R.string.set_app_lock_description),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = state.appLockEnabled,
-                                onCheckedChange = { enabled ->
-                                    if (enabled) {
-                                        onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
-                                    } else {
-                                        onShowDisableAppLockSheet()
-                                    }
-                                }
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.set_app_lock),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    // 自动锁定时机（仅应用锁开启时显示）
-                    if (state.appLockEnabled) {
-                        SegmentedListItem(
-                            onClick = { },
-                            shapes = ListItemDefaults.segmentedShapes(index = 1, count = totalCount),
-                            supportingContent = {
-                                SingleChoiceSegmentedButtonRow(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    val delayOptions = listOf(
-                                        0 to stringResource(R.string.set_app_lock_delay_immediate),
-                                        1 to stringResource(R.string.set_app_lock_delay_1min),
-                                        5 to stringResource(R.string.set_app_lock_delay_5min)
-                                    )
-                                    delayOptions.forEachIndexed { index, (minutes, label) ->
-                                        SegmentedButton(
-                                            selected = state.appLockDelayMinutes == minutes,
-                                            onClick = { onUpdateAppLockDelay(minutes) },
-                                            shape = SegmentedButtonDefaults.itemShape(
-                                                index = index,
-                                                count = delayOptions.size
-                                            )
-                                        ) {
-                                            Text(label)
-                                        }
-                                    }
+                SettingsCard {
+                    Column(modifier = Modifier.animateContentSize()) {
+                        SettingsItem(
+                            title = stringResource(R.string.set_app_lock),
+                            onClick = {
+                                if (state.appLockEnabled) {
+                                    // 关闭应用锁：跳过确认弹窗，直接弹全屏 PIN 验证 Sheet
+                                    onShowDisableAppLockSheet()
+                                } else {
+                                    onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
                                 }
                             },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.set_app_lock_delay),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    // 生物识别解锁（仅应用锁开启且设备支持时显示）
-                    if (state.appLockEnabled && biometricAvailable) {
-                        SegmentedListItem(
-                            onClick = { onToggleAppLockBiometric(!state.appLockBiometricEnabled) },
-                            shapes = ListItemDefaults.segmentedShapes(index = 2, count = totalCount),
-                            supportingContent = {
+                            supporting = {
                                 Text(
-                                    text = stringResource(R.string.set_app_lock_biometric_description),
+                                    text = stringResource(R.string.set_app_lock_description),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             },
-                            trailingContent = {
+                            trailing = {
                                 Switch(
-                                    checked = state.appLockBiometricEnabled,
-                                    onCheckedChange = { onToggleAppLockBiometric(it) }
+                                    checked = state.appLockEnabled,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled) {
+                                            onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
+                                        } else {
+                                            onShowDisableAppLockSheet()
+                                        }
+                                    }
                                 )
-                            },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.set_app_lock_biometric),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+
+                        // 自动锁定时机（仅应用锁开启时显示）
+                        if (state.appLockEnabled) {
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_app_lock_delay),
+                                supporting = {
+                                    SingleChoiceSegmentedButtonRow(
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        val delayOptions = listOf(
+                                            0 to stringResource(R.string.set_app_lock_delay_immediate),
+                                            1 to stringResource(R.string.set_app_lock_delay_1min),
+                                            5 to stringResource(R.string.set_app_lock_delay_5min)
+                                        )
+                                        delayOptions.forEachIndexed { index, (minutes, label) ->
+                                            SegmentedButton(
+                                                selected = state.appLockDelayMinutes == minutes,
+                                                onClick = { onUpdateAppLockDelay(minutes) },
+                                                shape = SegmentedButtonDefaults.itemShape(
+                                                    index = index,
+                                                    count = delayOptions.size
+                                                )
+                                            ) {
+                                                Text(label)
+                                            }
+                                        }
+                                    }
+                                }
                             )
                         }
-                    }
 
-                    SegmentedListItem(
-                        onClick = { onTogglePrivacyMode(!state.privacyModeEnabled) },
-                        shapes = ListItemDefaults.segmentedShapes(index = privacyModeIndex, count = totalCount),
-                        supportingContent = {
-                            Text(
-                                text = stringResource(R.string.set_privacy_mode_description),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        // 生物识别解锁（仅应用锁开启且设备支持时显示）
+                        if (state.appLockEnabled && biometricAvailable) {
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_app_lock_biometric),
+                                onClick = { onToggleAppLockBiometric(!state.appLockBiometricEnabled) },
+                                supporting = {
+                                    Text(
+                                        text = stringResource(R.string.set_app_lock_biometric_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.appLockBiometricEnabled,
+                                        onCheckedChange = { onToggleAppLockBiometric(it) }
+                                    )
+                                }
                             )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = state.privacyModeEnabled,
-                                onCheckedChange = { onTogglePrivacyMode(it) }
-                            )
-                        },
-                        colors = ListItemDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.set_privacy_mode),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                        }
 
-                    // 修改 PIN（仅应用锁开启时显示）
-                    if (state.appLockEnabled) {
-                        SegmentedListItem(
-                            onClick = { onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.CHANGE) },
-                            shapes = ListItemDefaults.segmentedShapes(index = changePinIndex, count = totalCount),
-                            trailingContent = {
-                                Icon(
-                                    imageVector = Icons.Default.ChevronRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        SettingsDivider()
+                        SettingsItem(
+                            title = stringResource(R.string.set_privacy_mode),
+                            onClick = { onTogglePrivacyMode(!state.privacyModeEnabled) },
+                            supporting = {
+                                Text(
+                                    text = stringResource(R.string.set_privacy_mode_description),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             },
-                            colors = ListItemDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
-                        ) {
-                            Text(
-                                text = stringResource(R.string.set_change_pin),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                            trailing = {
+                                Switch(
+                                    checked = state.privacyModeEnabled,
+                                    onCheckedChange = { onTogglePrivacyMode(it) }
+                                )
+                            }
+                        )
+
+                        // 修改 PIN（仅应用锁开启时显示）
+                        if (state.appLockEnabled) {
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_change_pin),
+                                onClick = { onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.CHANGE) },
+                                trailing = {
+                                    Icon(
+                                        imageVector = Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             )
                         }
                     }
@@ -1400,92 +1339,67 @@ private fun DataManagementContent(
                 .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-            ) {
-                SegmentedListItem(
+            SettingsCard {
+                SettingsItem(
+                    title = stringResource(R.string.set_export_data),
                     onClick = onExportDataClick,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
-                    supportingContent = {
+                    supporting = {
                         Text(
                             text = stringResource(R.string.set_export_format_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
-                    trailingContent = {
+                    trailing = {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.set_export_data),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                    }
+                )
 
-                SegmentedListItem(
+                SettingsDivider()
+
+                SettingsItem(
+                    title = stringResource(R.string.set_import_data),
                     onClick = onImportDataClick,
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
-                    supportingContent = {
+                    supporting = {
                         Text(
                             text = stringResource(R.string.set_import_description),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
-                    trailingContent = {
+                    trailing = {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.set_import_data),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                    }
+                )
 
-                SegmentedListItem(
+                SettingsDivider()
+
+                SettingsItem(
+                    title = stringResource(R.string.set_clear_data),
                     onClick = onClearDataClick,
-                    shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
-                    supportingContent = {
+                    supporting = {
                         Text(
                             text = stringResource(R.string.set_clear_data_description),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
-                    trailingContent = {
+                    trailing = {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.set_clear_data),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                    }
+                )
             }
         }
     }
@@ -1516,7 +1430,7 @@ private fun DataManagementContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                     ) {
-                    WaveLoadingIndicator()
+                    BloomLoadingIndicator()
                     Text(
                         text = stringResource(R.string.set_processing),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1581,33 +1495,25 @@ private fun AboutContent(
                 .padding(AppSpacing.lg)
                 .verticalScroll(rememberScrollState())
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
-            ) {
+            SettingsCard {
                 // 应用介绍
-                SegmentedListItem(
+                SettingsItem(
+                    title = stringResource(R.string.set_app_intro),
                     onClick = { showDialog = true },
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 2),
-                    trailingContent = {
+                    trailing = {
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.set_app_intro),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                    }
+                )
+
+                SettingsDivider()
 
                 // 版本信息
-                SegmentedListItem(
+                SettingsItem(
+                    title = stringResource(R.string.set_version_info),
                     onClick = {
                         val currentTime = System.currentTimeMillis()
 
@@ -1630,25 +1536,21 @@ private fun AboutContent(
                             onNavigateToDeveloperOptions()
                         }
                     },
-                    shapes = ListItemDefaults.segmentedShapes(index = 1, count = 2),
-                    supportingContent = {
+                    supporting = {
                         Text(
                             text = stringResource(R.string.set_version_prefix, versionName),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
-                    colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.set_version_info),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                )
             }
         }
     }

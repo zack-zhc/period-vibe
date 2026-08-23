@@ -19,3 +19,7 @@ val Shapes = Shapes(
 
 // 全圆角胶囊（rounded-full）：按钮、chips、标签、输入框
 val PillShape: Shape = RoundedCornerShape(50)
+
+// 设置模块容器卡片的大圆角（对应 DESIGN.md rounded-xl = 3rem ≈ 48dp）
+// 单独定义，不并入 Shapes，以免影响全应用其它使用 extraLarge 的组件
+val SettingsCardShape: Shape = RoundedCornerShape(48.dp)

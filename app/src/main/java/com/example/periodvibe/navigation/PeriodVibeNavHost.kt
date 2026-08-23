@@ -450,7 +450,13 @@ fun PeriodVibeNavHost(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
                     TopAppBar(
-                        title = { Text(stringResource(com.example.periodvibe.R.string.set_title)) },
+                        title = {
+                            Text(
+                                text = stringResource(com.example.periodvibe.R.string.set_title),
+                                // 标题使用品牌主色，与设计稿一致
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
                         // 顶栏不单独染色：静止与滚动均与页面背景同色
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = MaterialTheme.colorScheme.surface,

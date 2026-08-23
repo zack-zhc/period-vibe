@@ -2,18 +2,21 @@ package com.example.periodvibe.ui.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.periodvibe.R
+import com.example.periodvibe.ui.theme.AppSpacing
 
 @Composable
 fun DeveloperOptionsScreen(
@@ -23,112 +26,137 @@ fun DeveloperOptionsScreen(
 ) {
     Column(
         modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp)
+            .fillMaxWidth()
+            .widthIn(max = 560.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(AppSpacing.lg)
     ) {
         Text(
-            text = "开发者选项",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary
+            text = stringResource(R.string.dev_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = AppSpacing.md)
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Text(
-            text = "测试和调试应用功能。",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onResetOnboarding,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("重置欢迎引导页")
+        // 重置欢迎引导页
+        SettingsCard {
+            SettingsItem(
+                title = stringResource(R.string.dev_reset_onboarding),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_reset_onboarding_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = onResetOnboarding
+            )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-        HorizontalDivider()
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.xl))
 
+        // 通知测试
         Text(
-            text = "通知测试",
+            text = stringResource(R.string.dev_section_notifications),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = AppSpacing.md)
         )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.sendTestNotification() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("测试立即通知")
+        SettingsCard {
+            SettingsItem(
+                title = stringResource(R.string.dev_test_immediate),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_test_immediate_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { viewModel.sendTestNotification() }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.dev_test_privacy),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_test_privacy_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { viewModel.sendTestPrivacyNotification() }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.dev_test_delayed_period),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_test_delayed_period_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { viewModel.sendTestDelayedNotification(10) }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.dev_test_delayed_ovulation),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_test_delayed_ovulation_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { viewModel.sendTestOvulationNotification(10) }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.dev_reschedule),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_reschedule_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { viewModel.rescheduleNotification() }
+            )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(AppSpacing.xl))
 
-        Button(
-            onClick = { viewModel.sendTestPrivacyNotification() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("测试隐私模式通知")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.sendTestDelayedNotification(10) },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("测试10秒后经期通知")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.sendTestOvulationNotification(10) },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("测试10秒后排卵日通知")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.rescheduleNotification() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("重新安排所有周期通知")
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-        HorizontalDivider()
-        Spacer(modifier = Modifier.height(24.dp))
-
+        // 设置快速切换
         Text(
-            text = "设置快速切换",
+            text = stringResource(R.string.dev_section_quick_switch),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = AppSpacing.md)
         )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.togglePrivacyMode(true) },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("开启隐私模式")
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(
-            onClick = { viewModel.togglePrivacyMode(false) },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("关闭隐私模式")
+        SettingsCard {
+            SettingsItem(
+                title = stringResource(R.string.dev_enable_privacy),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_privacy_mode_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { viewModel.togglePrivacyMode(true) }
+            )
+            SettingsDivider()
+            SettingsItem(
+                title = stringResource(R.string.dev_disable_privacy),
+                supporting = {
+                    Text(
+                        text = stringResource(R.string.dev_privacy_mode_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = { viewModel.togglePrivacyMode(false) }
+            )
         }
     }
 }

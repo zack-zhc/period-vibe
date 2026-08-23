@@ -78,6 +78,8 @@
     <string name="pin_set_title">Set PIN</string>
     <string name="pin_new_title">Enter new PIN</string>
     <string name="pin_confirm_title">Confirm PIN</string>
+    <string name="pin_privacy_hint">To protect your data</string>
+    <string name="pin_backspace">Backspace</string>
 
     <!-- Home info cards -->
     <string name="home_next_phase">Next phase</string>
@@ -248,7 +250,7 @@
     <string name="set_close">Close</string>
 
     <!-- Cycle parameters -->
-    <string name="set_cycle_parameters">Cycle parameters</string>
+    <string name="set_cycle_parameters">Cycle Parameters</string>
     <string name="set_auto_calculate_cycle">Auto-calculate cycle</string>
     <string name="set_auto_calculate_description">Calculated automatically from history</string>
     <string name="set_manual_values_description">Use manually set values</string>
@@ -357,6 +359,26 @@
     <string name="nav_settings">Settings</string>
     <string name="set_dev_options">Developer options</string>
 
+    <!-- Developer options UI -->
+    <string name="dev_intro">Test and debug app features.</string>
+    <string name="dev_section_notifications">Notification tests</string>
+    <string name="dev_section_quick_switch">Quick settings</string>
+    <string name="dev_reset_onboarding">Reset onboarding</string>
+    <string name="dev_reset_onboarding_desc">Clear the first-run intro and start over</string>
+    <string name="dev_test_immediate">Send test notification</string>
+    <string name="dev_test_immediate_desc">Show a test notification immediately</string>
+    <string name="dev_test_privacy">Test privacy-mode notification</string>
+    <string name="dev_test_privacy_desc">Send a test notification honoring privacy mode</string>
+    <string name="dev_test_delayed_period">Test period notification in 10s</string>
+    <string name="dev_test_delayed_period_desc">Trigger a period reminder after 10 seconds</string>
+    <string name="dev_test_delayed_ovulation">Test ovulation notification in 10s</string>
+    <string name="dev_test_delayed_ovulation_desc">Trigger an ovulation reminder after 10 seconds</string>
+    <string name="dev_reschedule">Reschedule all cycle notifications</string>
+    <string name="dev_reschedule_desc">Re-schedule all period and ovulation reminders</string>
+    <string name="dev_enable_privacy">Enable privacy mode</string>
+    <string name="dev_disable_privacy">Disable privacy mode</string>
+    <string name="dev_privacy_mode_desc">Quickly toggle the privacy mode switch</string>
+
     <!-- Developer options -->
     <string name="dev_test_notification_title">Test notification</string>
     <string name="dev_test_notification_message">A test notification from Bloom.</string>
@@ -382,7 +404,7 @@
     <string name="set_privacy_mode_description">Hide notification content and period details from the lock screen</string>
 
     <!-- Data management -->
-    <string name="set_data_management">Data management</string>
+    <string name="set_data_management">Data Management</string>
     <string name="set_export_data">Export data</string>
     <string name="set_export_format_hint">Choose format</string>
     <string name="set_import_data">Import data</string>

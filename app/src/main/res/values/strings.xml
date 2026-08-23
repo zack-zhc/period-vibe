@@ -81,6 +81,8 @@
     <string name="pin_set_title">设置 PIN 码</string>
     <string name="pin_new_title">输入新 PIN 码</string>
     <string name="pin_confirm_title">确认 PIN 码</string>
+    <string name="pin_privacy_hint">为了您的数据安全</string>
+    <string name="pin_backspace">退格</string>
 
     <!-- 首页信息卡 -->
     <string name="home_next_phase">下一阶段</string>
@@ -362,6 +364,26 @@
     <string name="nav_calendar">日历</string>
     <string name="nav_settings">设置</string>
     <string name="set_dev_options">开发者选项</string>
+
+    <!-- 开发者选项 UI -->
+    <string name="dev_intro">测试和调试应用功能。</string>
+    <string name="dev_section_notifications">通知测试</string>
+    <string name="dev_section_quick_switch">设置快速切换</string>
+    <string name="dev_reset_onboarding">重置欢迎引导页</string>
+    <string name="dev_reset_onboarding_desc">清除首次引导，重新开始</string>
+    <string name="dev_test_immediate">测试立即通知</string>
+    <string name="dev_test_immediate_desc">发送一条立即显示的测试通知</string>
+    <string name="dev_test_privacy">测试隐私模式通知</string>
+    <string name="dev_test_privacy_desc">发送一条遵循隐私模式的测试通知</string>
+    <string name="dev_test_delayed_period">测试10秒后经期通知</string>
+    <string name="dev_test_delayed_period_desc">在 10 秒后触发经期提醒</string>
+    <string name="dev_test_delayed_ovulation">测试10秒后排卵日通知</string>
+    <string name="dev_test_delayed_ovulation_desc">在 10 秒后触发排卵日提醒</string>
+    <string name="dev_reschedule">重新安排所有周期通知</string>
+    <string name="dev_reschedule_desc">重新调度全部经期/排卵提醒</string>
+    <string name="dev_enable_privacy">开启隐私模式</string>
+    <string name="dev_disable_privacy">关闭隐私模式</string>
+    <string name="dev_privacy_mode_desc">快速切换隐私模式开关</string>
 
     <!-- 开发者选项 -->
     <string name="dev_test_notification_title">测试通知</string>
