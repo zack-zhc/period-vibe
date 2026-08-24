@@ -1,13 +1,13 @@
 package com.example.periodvibe
 
 import android.Manifest
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -41,6 +41,17 @@ class MainActivity : FragmentActivity() {
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // 系统暗色/亮色模式快照。manifest 声明了 configChanges="uiMode"，
+    // 系统切换主题时 Activity 不重建、只调 onConfigurationChanged。
+    // 但 configChanges 下 resources.configuration 不一定及时更新，
+    // 改用 UiModeManager.nightMode 查询真实系统暗色状态（前后台均可靠）。
+    private val systemNightMode = mutableStateOf(false)
+
+    private fun refreshSystemNightMode() {
+        val uiModeManager = getSystemService(android.app.UiModeManager::class.java)
+        systemNightMode.value = uiModeManager?.nightMode == android.app.UiModeManager.MODE_NIGHT_YES
+    }
+
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(
             com.example.periodvibe.util.LanguageManager.applyToConfiguration(
@@ -48,6 +59,18 @@ class MainActivity : FragmentActivity() {
                 newBase
             )
         )
+        refreshSystemNightMode()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        refreshSystemNightMode()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // app 从后台回到前台时，系统主题可能已变化但 onConfigurationChanged 未触发
+        refreshSystemNightMode()
     }
 
     private val requestPermissionLauncher = registerForActivityResult(
@@ -93,11 +116,16 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
+            // 系统暗色/亮色模式：从 UiModeManager 派生（onConfigurationChanged / onResume 刷新）。
+            // configChanges="uiMode" 下 resources.configuration 不一定及时更新，
+            // 改用 UiModeManager.nightMode 查询真实系统暗色状态，前后台切换均可靠。
+            val systemInDark = systemNightMode.value
+
             val darkTheme = when (themeMode) {
                 Settings.ThemeMode.LIGHT -> false
                 Settings.ThemeMode.DARK -> true
-                Settings.ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                Settings.ThemeMode.DYNAMIC -> isSystemInDarkTheme()
+                Settings.ThemeMode.SYSTEM -> systemInDark
+                Settings.ThemeMode.DYNAMIC -> systemInDark
             }
 
             PeriodVibeTheme(
