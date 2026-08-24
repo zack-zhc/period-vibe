@@ -34,6 +34,9 @@
     <string name="cal_legend_fertile">Fertile window</string>
     <string name="cal_legend_hint">Tip: a checkmark in the corner means the date has a record</string>
     <string name="cal_legend_ok">Got it</string>
+    <string name="cal_legend_ovulation_fertile">Ovulation / Fertile</string>
+    <string name="cal_legend_luteal">Luteal</string>
+    <string name="cal_luteal_short">Luteal</string>
     <string-array name="cal_weekdays_cn">
         <item>日</item>
         <item>一</item>
@@ -104,9 +107,15 @@
     <string name="home_cd_cycle_progress">Cycle progress, day %1$d</string>
     <string name="home_cd_predicted">Next period expected in %1$d days</string>
     <string name="home_ring_day_prefix">Cycle progress</string>
+    <string name="home_ring_day_prefix_short">Day </string>
+    <string name="home_ring_day_suffix_short"> </string>
     <string name="home_ring_day_unit">Day %1$d · of %2$d</string>
+    <string name="home_ring_day_sub">of %1$d days</string>
     <string name="home_ring_left_prefix">Next period</string>
+    <string name="home_ring_left_prefix_short">in </string>
+    <string name="home_ring_left_suffix_short"> days</string>
     <string name="home_ring_left_unit">in %1$d days</string>
+    <string name="home_ring_left_sub">Next period expected</string>
     <string name="home_ring_today_label">Period due</string>
     <string name="home_ring_today">Today</string>
     <string name="home_chip_cycle_day">Cycle day %1$d</string>
@@ -204,6 +213,7 @@
     <string name="phase_desc_safe">A calmer phase with a low chance of conception — good for rest and planning.</string>
     <string name="home_phase_dialog_title">Current phase</string>
     <string name="home_phase_dialog_tips">Tips for today</string>
+    <string name="home_phase_dialog_ok">Got it</string>
     <string name="home_phase_progress">Phase progress %1$d%%</string>
     <string name="flow_label_light">Light</string>
     <string name="flow_label_medium">Medium</string>

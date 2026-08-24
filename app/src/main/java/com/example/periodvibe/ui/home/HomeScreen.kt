@@ -501,7 +501,11 @@ private fun MainStatusCard(
                     if (hasCurrentCycle) {
                         RingCenter(
                             label = stringResource(R.string.home_ring_day_prefix),
-                            big = bigDayLine("第 ", "$cycleDay", " 天"),
+                            big = bigDayLine(
+                                stringResource(R.string.home_ring_day_prefix_short),
+                                "$cycleDay",
+                                stringResource(R.string.home_ring_day_suffix_short)
+                            ),
                             sub = stringResource(R.string.home_ring_day_sub, cycleLength),
                             accent = phaseData.accent,
                             scale = numberScale.value
@@ -509,7 +513,11 @@ private fun MainStatusCard(
                     } else if (showPredictedCountdown) {
                         RingCenter(
                             label = stringResource(R.string.home_ring_left_prefix),
-                            big = bigDayLine("还有 ", "$daysUntilPeriod", " 天"),
+                            big = bigDayLine(
+                                stringResource(R.string.home_ring_left_prefix_short),
+                                "$daysUntilPeriod",
+                                stringResource(R.string.home_ring_left_suffix_short)
+                            ),
                             sub = stringResource(R.string.home_ring_left_sub),
                             accent = phaseData.accent,
                             scale = numberScale.value

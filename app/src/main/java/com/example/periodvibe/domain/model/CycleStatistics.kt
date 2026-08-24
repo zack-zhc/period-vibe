@@ -33,12 +33,12 @@ data class CycleStatistics(
         return values.map { (it - mean).pow(2.0) }.average()
     }
 
-    enum class RegularityScore(val label: String, val color: String) {
-        VERY_REGULAR("非常规律", "#4CAF50"),
-        REGULAR("规律", "#8BC34A"),
-        SOMEWHAT_REGULAR("不太规律", "#FFC107"),
-        IRREGULAR("不规律", "#FF9800"),
-        VERY_IRREGULAR("很不规律", "#F44336");
+    enum class RegularityScore {
+        VERY_REGULAR,
+        REGULAR,
+        SOMEWHAT_REGULAR,
+        IRREGULAR,
+        VERY_IRREGULAR;
 
         companion object {
             fun fromCoefficientOfVariation(cv: Double): RegularityScore {

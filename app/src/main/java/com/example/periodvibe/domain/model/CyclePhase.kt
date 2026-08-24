@@ -6,16 +6,14 @@ import java.time.Period
 
 @Stable
 enum class CyclePhase(
-    val displayName: String,
-    val color: String,
-    val description: String
+    val color: String
 ) {
-    MENSTRATION("经期", "#FF6B6B", "生理期"),
-    FOLLICULAR("卵泡期", "#95E1D3", "卵泡发育期"),
-    OVULATION("排卵期", "#4ECDC4", "排卵日前后"),
-    LUTEAL("黄体期", "#FFB6C1", "黄体形成期"),
-    FERTILE("易孕期", "#FFB6C1", "易受孕期"),
-    SAFE("安全期", "#95E1D3", "不易受孕期");
+    MENSTRATION("#FF6B6B"),
+    FOLLICULAR("#95E1D3"),
+    OVULATION("#4ECDC4"),
+    LUTEAL("#FFB6C1"),
+    FERTILE("#FFB6C1"),
+    SAFE("#95E1D3");
 
     companion object {
         fun fromDate(
