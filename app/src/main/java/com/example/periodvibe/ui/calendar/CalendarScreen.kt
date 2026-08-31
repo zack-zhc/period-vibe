@@ -347,6 +347,7 @@ private fun CalendarContent(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
             key = { page -> startMonth.plusMonths(page.toLong()) }
         ) { page ->
             val yearMonth = startMonth.plusMonths(page.toLong())
