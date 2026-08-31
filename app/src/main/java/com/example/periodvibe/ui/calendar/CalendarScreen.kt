@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -160,59 +162,84 @@ fun CalendarScreen(
     val isCurrentMonth = currentPageYearMonth == todayYearMonth
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            CalendarContent(
-                pagerState = pagerState,
-                startMonth = startMonth,
-                currentPageYearMonth = currentPageYearMonth,
-                calendarPages = calendarPages,
-                selectedDate = selectedDate,
-                activeCycle = activeCycle,
-                onDateClick = { date ->
-                    viewModel.selectDate(date)
-                    onDateClick(date)
-                },
-                onPreviousMonth = {
-                    coroutineScope.launch {
-                        if (pagerState.currentPage > 0) {
-                            pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                        }
-                    }
-                },
-                onNextMonth = {
-                    coroutineScope.launch {
-                        if (pagerState.currentPage < totalMonths - 1) {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                        }
-                    }
-                },
-                onRecordClick = { date ->
-                    recordDate = date
-                    recordMode = RecordMode.AUTO
-                    showRecordSheet = true
-                },
-                onEndCycleClick = { viewModel.showEndCycleDialog() },
-                onNewCycleClick = { date ->
-                    recordDate = date
-                    recordMode = RecordMode.NEW_CYCLE
-                    showRecordSheet = true
-                },
-                onEditClick = { date ->
-                    recordDate = date
-                    recordMode = RecordMode.EDIT
-                    showRecordSheet = true
-                }
-            )
+        // 与 MainActivity 判定 rail 的方式一致：按内容区宽度切布局，不依赖 WindowSizeClass
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // rail 可见且内容区足够宽 → 双栏一屏布局；否则维持手机单栏。
+            // 阈值 700dp 覆盖展开的折叠屏：Pixel 9 Pro Fold 展开后屏宽约 791dp，扣除 rail 约 80dp 后内容区约 711dp
+            val twoPane = maxWidth >= 700.dp
+            // 700~840dp 为紧凑双栏（展开折叠屏）：收窄页边距/栏间距与右栏宽度，避免日历格子被压得过小
+            val compactTwoPane = twoPane && maxWidth < 840.dp
 
-            Spacer(modifier = Modifier.height(80.dp))
+            Column(
+                modifier = if (twoPane) {
+                    // 双栏：一屏放下，内容整体居中；高度不足时可滚动兜底
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = if (compactTwoPane) 16.dp else 24.dp,
+                            vertical = 16.dp
+                        )
+                } else {
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                },
+                verticalArrangement = if (twoPane) Arrangement.Top else Arrangement.spacedBy(16.dp),
+                horizontalAlignment = if (twoPane) Alignment.CenterHorizontally else Alignment.Start
+            ) {
+                CalendarContent(
+                    twoPane = twoPane,
+                    compactTwoPane = compactTwoPane,
+                    pagerState = pagerState,
+                    startMonth = startMonth,
+                    currentPageYearMonth = currentPageYearMonth,
+                    calendarPages = calendarPages,
+                    selectedDate = selectedDate,
+                    activeCycle = activeCycle,
+                    onDateClick = { date ->
+                        viewModel.selectDate(date)
+                        onDateClick(date)
+                    },
+                    onPreviousMonth = {
+                        coroutineScope.launch {
+                            if (pagerState.currentPage > 0) {
+                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                            }
+                        }
+                    },
+                    onNextMonth = {
+                        coroutineScope.launch {
+                            if (pagerState.currentPage < totalMonths - 1) {
+                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                            }
+                        }
+                    },
+                    onRecordClick = { date ->
+                        recordDate = date
+                        recordMode = RecordMode.AUTO
+                        showRecordSheet = true
+                    },
+                    onEndCycleClick = { viewModel.showEndCycleDialog() },
+                    onNewCycleClick = { date ->
+                        recordDate = date
+                        recordMode = RecordMode.NEW_CYCLE
+                        showRecordSheet = true
+                    },
+                    onEditClick = { date ->
+                        recordDate = date
+                        recordMode = RecordMode.EDIT
+                        showRecordSheet = true
+                    }
+                )
+
+                if (!twoPane) {
+                    Spacer(modifier = Modifier.height(80.dp))
+                }
+            }
         }
 
         // 今天按钮 ExtendedFAB - 仅在不在当前月份时显示
@@ -316,6 +343,8 @@ fun CalendarScreen(
 
 @Composable
 private fun CalendarContent(
+    twoPane: Boolean,
+    compactTwoPane: Boolean,
     pagerState: androidx.compose.foundation.pager.PagerState,
     startMonth: YearMonth,
     currentPageYearMonth: YearMonth,
@@ -332,8 +361,17 @@ private fun CalendarContent(
 ) {
     val currentUiState = calendarPages[currentPageYearMonth]
 
+    // 选中的日期在当前月才显示操作卡；否则显示空状态卡，避免翻页过渡时空白
+    val selectedDayInMonth = if (currentUiState is CalendarUiState.Success && selectedDate != null) {
+        currentUiState.days
+            .filterIsInstance<CalendarDay.Data>()
+            .find { it.date == selectedDate }
+    } else {
+        null
+    }
+
     // Loading 作为整页状态：当前月数据未就绪时整页只显示 Bloom Loading，
-    // 就绪后月份头部/网格/图例/操作卡作为整体一起入场，避免下方卡片先于日历出现
+    // 就绪后（双栏为两栏整体、单栏为整列）一起入场，避免下方卡片先于日历出现
     androidx.compose.animation.AnimatedContent(
         targetState = currentUiState is CalendarUiState.Success,
         transitionSpec = {
@@ -362,69 +400,147 @@ private fun CalendarContent(
     ) { isReady ->
         if (!isReady) {
             LoadingState()
+        } else if (twoPane) {
+            // 大屏双栏：左栏月份+日历网格（随剩余宽度伸缩、封顶 560dp），右栏图例+详情卡固定宽度。
+            // 紧凑双栏（展开折叠屏）收窄右栏到 300dp，把更多宽度留给日历
+            val sidePanelWidth = if (compactTwoPane) 300.dp else 340.dp
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp + 24.dp + sidePanelWidth),
+                horizontalArrangement = Arrangement.spacedBy(if (compactTwoPane) 16.dp else 24.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                CalendarMonthArea(
+                    pagerState = pagerState,
+                    startMonth = startMonth,
+                    currentPageYearMonth = currentPageYearMonth,
+                    calendarPages = calendarPages,
+                    selectedDate = selectedDate,
+                    onDateClick = onDateClick,
+                    onPreviousMonth = onPreviousMonth,
+                    onNextMonth = onNextMonth,
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(max = 560.dp)
+                )
+                Column(
+                    modifier = Modifier.width(sidePanelWidth),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    CalendarSideArea(
+                        selectedDayInMonth = selectedDayInMonth,
+                        activeCycle = activeCycle,
+                        onRecordClick = onRecordClick,
+                        onEndCycleClick = onEndCycleClick,
+                        onNewCycleClick = onNewCycleClick,
+                        onEditClick = onEditClick
+                    )
+                }
+            }
         } else {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 月份头部 - 固定显示当前页面的月份
-                CalendarMonthHeader(
-                    yearMonth = currentPageYearMonth,
+                CalendarMonthArea(
+                    pagerState = pagerState,
+                    startMonth = startMonth,
+                    currentPageYearMonth = currentPageYearMonth,
+                    calendarPages = calendarPages,
+                    selectedDate = selectedDate,
+                    onDateClick = onDateClick,
                     onPreviousMonth = onPreviousMonth,
                     onNextMonth = onNextMonth
                 )
+                CalendarSideArea(
+                    selectedDayInMonth = selectedDayInMonth,
+                    activeCycle = activeCycle,
+                    onRecordClick = onRecordClick,
+                    onEndCycleClick = onEndCycleClick,
+                    onNewCycleClick = onNewCycleClick,
+                    onEditClick = onEditClick
+                )
+            }
+        }
+    }
+}
 
-                // HorizontalPager - 日历内容滑动区域
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    key = { page -> startMonth.plusMonths(page.toLong()) }
-                ) { page ->
-                    val yearMonth = startMonth.plusMonths(page.toLong())
-                    val uiState = calendarPages[yearMonth]
+// 月份头部 + 日历 Pager：单栏主列与双栏左栏共用
+@Composable
+private fun CalendarMonthArea(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    startMonth: YearMonth,
+    currentPageYearMonth: YearMonth,
+    calendarPages: Map<YearMonth, CalendarUiState>,
+    selectedDate: java.time.LocalDate?,
+    onDateClick: (java.time.LocalDate) -> Unit,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // 月份头部 - 固定显示当前页面的月份
+        CalendarMonthHeader(
+            yearMonth = currentPageYearMonth,
+            onPreviousMonth = onPreviousMonth,
+            onNextMonth = onNextMonth
+        )
 
-                    // 相邻月未加载时直接显示 Loading 占位，等数据流回填
-                    when (uiState) {
-                        is CalendarUiState.Success -> {
-                            CalendarGrid(
-                                yearMonth = yearMonth,
-                                days = uiState.days,
-                                selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
-                                onDateClick = onDateClick
-                            )
-                        }
-                        else -> {
-                            LoadingState()
-                        }
-                    }
-                }
+        // HorizontalPager - 日历内容滑动区域
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            key = { page -> startMonth.plusMonths(page.toLong()) }
+        ) { page ->
+            val yearMonth = startMonth.plusMonths(page.toLong())
+            val uiState = calendarPages[yearMonth]
 
-                CalendarLegend()
-
-                // 选中的日期在可见月份中才显示操作卡；否则显示空状态卡，避免翻页过渡时空白
-                val selectedDayInMonth = if (currentUiState is CalendarUiState.Success && selectedDate != null) {
-                    currentUiState.days
-                        .filterIsInstance<CalendarDay.Data>()
-                        .find { it.date == selectedDate }
-                } else {
-                    null
-                }
-
-                if (selectedDayInMonth != null) {
-                    SmartActionCard(
-                        day = selectedDayInMonth,
-                        activeCycle = activeCycle,
-                        onRecordClick = { onRecordClick(selectedDayInMonth.date) },
-                        onEndCycleClick = onEndCycleClick,
-                        onNewCycleClick = { onNewCycleClick(selectedDayInMonth.date) },
-                        onEditClick = { onEditClick(selectedDayInMonth.date) }
+            // 相邻月未加载时直接显示 Loading 占位，等数据流回填
+            when (uiState) {
+                is CalendarUiState.Success -> {
+                    CalendarGrid(
+                        yearMonth = yearMonth,
+                        days = uiState.days,
+                        selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
+                        onDateClick = onDateClick
                     )
-                } else {
-                    EmptySelectionCard()
+                }
+                else -> {
+                    LoadingState()
                 }
             }
         }
+    }
+}
+
+// 图例 + 选中日操作卡：单栏下半部分与双栏右栏共用
+@Composable
+private fun CalendarSideArea(
+    selectedDayInMonth: CalendarDay.Data?,
+    activeCycle: com.example.periodvibe.domain.model.Cycle?,
+    onRecordClick: (java.time.LocalDate) -> Unit,
+    onEndCycleClick: () -> Unit,
+    onNewCycleClick: (java.time.LocalDate) -> Unit,
+    onEditClick: (java.time.LocalDate) -> Unit
+) {
+    CalendarLegend()
+
+    if (selectedDayInMonth != null) {
+        SmartActionCard(
+            day = selectedDayInMonth,
+            activeCycle = activeCycle,
+            onRecordClick = { onRecordClick(selectedDayInMonth.date) },
+            onEndCycleClick = onEndCycleClick,
+            onNewCycleClick = { onNewCycleClick(selectedDayInMonth.date) },
+            onEditClick = { onEditClick(selectedDayInMonth.date) }
+        )
+    } else {
+        EmptySelectionCard()
     }
 }
 
