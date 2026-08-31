@@ -1261,10 +1261,15 @@ fun DataManagementScreen(
         val (success, message) = when (result) {
             is com.example.periodvibe.data.exportimport.ImportResult.Success -> {
                 val baseMessage = stringResource(R.string.dlg_import_success_message, result.cycles.size, result.dailyRecords.size)
-                val fullMessage = if (result.warnings.isNotEmpty()) {
-                    baseMessage + "\n" + stringResource(R.string.set_import_warnings, result.warnings.joinToString("\n"))
+                val autofillInfo = if (result.filledRecordCount > 0) {
+                    "\n" + stringResource(R.string.dlg_import_autofill_info, result.filledRecordCount)
                 } else {
-                    baseMessage
+                    ""
+                }
+                val fullMessage = if (result.warnings.isNotEmpty()) {
+                    baseMessage + autofillInfo + "\n" + stringResource(R.string.set_import_warnings, result.warnings.joinToString("\n"))
+                } else {
+                    baseMessage + autofillInfo
                 }
                 Pair(true, fullMessage)
             }

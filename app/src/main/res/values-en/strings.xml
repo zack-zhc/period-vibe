@@ -470,6 +470,7 @@
     <string name="dlg_import_success_title">Import successful</string>
     <string name="dlg_import_failure_title">Import failed</string>
     <string name="dlg_import_success_message">Successfully imported %1$d cycle records and %2$d daily records</string>
+    <string name="dlg_import_autofill_info">Some imported cycles were missing daily records; %1$d period days were filled in automatically</string>
     <string name="dlg_export_success_title">Export successful</string>
     <string name="dlg_export_failure_title">Export failed</string>
     <string name="dlg_export_format_title">Choose export format</string>

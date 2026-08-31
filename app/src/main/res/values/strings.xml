@@ -470,6 +470,7 @@
     <string name="dlg_import_success_title">导入成功</string>
     <string name="dlg_import_failure_title">导入失败</string>
     <string name="dlg_import_success_message">成功导入 %1$d 个周期记录和 %2$d 条日常记录</string>
+    <string name="dlg_import_autofill_info">检测到部分历史周期缺少逐日记录，已自动补齐 %1$d 天经期记录</string>
     <string name="dlg_export_success_title">导出成功</string>
     <string name="dlg_export_failure_title">导出失败</string>
     <string name="dlg_export_format_title">选择导出格式</string>

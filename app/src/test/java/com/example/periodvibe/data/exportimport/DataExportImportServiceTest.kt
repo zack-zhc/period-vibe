@@ -93,7 +93,9 @@ class DataExportImportServiceTest {
         assertTrue(result is ImportResult.Success)
         val success = result as ImportResult.Success
         assertEquals(2, success.cycles.size)
-        assertEquals(3, success.dailyRecords.size)
+        // 补录逻辑生效：两个周期各缺 4 天 / 3 天经期记录，导入时自动补齐
+        assertEquals(10, success.dailyRecords.size)
+        assertEquals(7, success.filledRecordCount)
         assertEquals(0, success.warnings.size)
 
         // 导入后周期应获得不同的临时 ID（1、2）
@@ -121,6 +123,83 @@ class DataExportImportServiceTest {
         assertEquals(LocalDateTime.of(2024, 1, 1, 8, 0), importedCycle1.createdAt)
         assertEquals(FlowLevel.HEAVY, recordForC1.flowLevel)
         assertEquals(true, recordForC1.isPeriod)
+    }
+
+    @Test
+    fun `import fills missing period records for completed cycles without daily records`() = runTest {
+        // 模拟补录/迁移数据：周期实体完整（区间天数 = periodLength）但没有逐日记录
+        val json = """
+            {"version":1,"cycles":[
+                {"start_date":"2026-02-04","end_date":"2026-02-09","period_length":6,"is_completed":true}
+            ],"daily_records":[]}
+        """.trimIndent()
+
+        val result = service.importFromJson(json)
+
+        assertTrue(result is ImportResult.Success)
+        val success = result as ImportResult.Success
+        assertEquals(6, success.dailyRecords.size)
+        assertEquals(6, success.filledRecordCount)
+        val cycleId = success.cycles.single().id
+        success.dailyRecords.forEachIndexed { index, record ->
+            assertEquals(cycleId, record.cycleId)
+            assertTrue(record.isPeriod)
+            assertEquals(null, record.flowLevel)
+            assertEquals(LocalDate.of(2026, 2, 4).plusDays(index.toLong()), record.date)
+        }
+    }
+
+    @Test
+    fun `import does not fill when span does not match period length`() = runTest {
+        // 区间 10 天但 periodLength=5：结束日期可能是"以下个周期前一天收尾"，整段补齐会误标非经期日
+        val json = """
+            {"version":1,"cycles":[
+                {"start_date":"2024-01-01","end_date":"2024-01-10","period_length":5,"is_completed":true}
+            ],"daily_records":[]}
+        """.trimIndent()
+
+        val result = service.importFromJson(json)
+
+        assertTrue(result is ImportResult.Success)
+        val success = result as ImportResult.Success
+        assertEquals(0, success.dailyRecords.size)
+        assertEquals(0, success.filledRecordCount)
+    }
+
+    @Test
+    fun `import does not fill active cycles`() = runTest {
+        val json = """
+            {"version":1,"cycles":[
+                {"start_date":"2024-01-01","end_date":"2024-01-05","period_length":5,"is_completed":false}
+            ],"daily_records":[]}
+        """.trimIndent()
+
+        val result = service.importFromJson(json)
+
+        assertTrue(result is ImportResult.Success)
+        val success = result as ImportResult.Success
+        assertEquals(0, success.dailyRecords.size)
+        assertEquals(0, success.filledRecordCount)
+    }
+
+    @Test
+    fun `import skips dates that already have records outside the cycle`() = runTest {
+        // 2024-01-02 已有无周期归属的记录，补齐时应跳过而不是生成重复日期
+        val json = """
+            {"version":1,"cycles":[
+                {"start_date":"2024-01-01","end_date":"2024-01-05","period_length":5,"is_completed":true}
+            ],"daily_records":[
+                {"date":"2024-01-02","is_period":false}
+            ]}
+        """.trimIndent()
+
+        val result = service.importFromJson(json)
+
+        assertTrue(result is ImportResult.Success)
+        val success = result as ImportResult.Success
+        assertEquals(5, success.dailyRecords.size)
+        assertEquals(4, success.filledRecordCount)
+        assertEquals(1, success.dailyRecords.count { it.date == LocalDate.of(2024, 1, 2) })
     }
 
     @Test

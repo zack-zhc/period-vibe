@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import java.lang.reflect.Type
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -121,7 +122,11 @@ class DataExportImportService @Inject constructor(
                     .mapIndexed { index, cycle -> cycle.copy(id = index + 1L) }
                 val dailyRecords = data.dailyRecords.map { dtoToDailyRecord(it, cycles) }
 
-                ImportResult.Success(cycles, dailyRecords)
+                // 补录/迁移的历史周期可能只有周期实体没有逐日记录，导入时自动补齐
+                val (filledRecords, filledRecordCount) =
+                    synthesizeMissingPeriodRecords(cycles, dailyRecords)
+
+                ImportResult.Success(cycles, filledRecords, filledRecordCount = filledRecordCount)
             } catch (e: Exception) {
                 ImportResult.Failure(context.getString(com.example.periodvibe.R.string.import_error_parse, e.message))
             }
@@ -228,6 +233,53 @@ class DataExportImportService @Inject constructor(
         )
     }
 
+    /**
+     * 为已完成周期补齐缺失的经期每日记录，返回（补齐后的记录列表, 新增记录数）。
+     *
+     * 补录/迁移来的历史周期往往只有周期实体（起止日期）而没有逐日记录，
+     * 而历史页的天数与展开列表完全依赖每日记录。补齐语义与 [com.example.periodvibe.data.repository.CycleRepository.endCurrentCycle]
+     * 的自动填充一致：从首个已有经期记录日（没有则从开始日期）到结束日期，
+     * 缺失的日期补 isPeriod=true、flowLevel=null 的记录。
+     *
+     * 仅当 [startDate, endDate] 区间天数等于 periodLength 时才补齐——区间不符说明
+     * 结束日期是"以新周期开始前一天收尾"之类的异常区间，整段补齐会误标大量非经期日。
+     */
+    private fun synthesizeMissingPeriodRecords(
+        cycles: List<Cycle>,
+        records: List<DailyRecord>
+    ): Pair<List<DailyRecord>, Int> {
+        val existingDates = records.mapTo(mutableSetOf()) { it.date }
+        val recordsByCycleId = records.filter { it.cycleId != null }.groupBy { it.cycleId }
+        val synthesized = mutableListOf<DailyRecord>()
+
+        cycles.forEach { cycle ->
+            val endDate = cycle.endDate ?: return@forEach
+            if (!cycle.isCompleted) return@forEach
+            val spanDays = ChronoUnit.DAYS.between(cycle.startDate, endDate) + 1
+            if (cycle.periodLength == null || spanDays != cycle.periodLength.toLong()) return@forEach
+
+            val cycleRecords = recordsByCycleId[cycle.id].orEmpty()
+            val fillStart = cycleRecords.filter { it.isPeriod }
+                .minByOrNull { it.date }?.date ?: cycle.startDate
+
+            var date = fillStart
+            while (!date.isAfter(endDate)) {
+                // 全局按日期去重：该日期已有记录（无论属于哪个周期）就不重复生成
+                if (existingDates.add(date)) {
+                    synthesized += DailyRecord(
+                        date = date,
+                        cycleId = cycle.id,
+                        isPeriod = true,
+                        flowLevel = null
+                    )
+                }
+                date = date.plusDays(1)
+            }
+        }
+
+        return Pair(records + synthesized, synthesized.size)
+    }
+
     private fun validateData(data: ExportImportData): List<String> {
         val errors = mutableListOf<String>()
 
@@ -283,7 +335,9 @@ sealed class ImportResult {
     data class Success(
         val cycles: List<Cycle>,
         val dailyRecords: List<DailyRecord>,
-        val warnings: List<String> = emptyList()
+        val warnings: List<String> = emptyList(),
+        // 导入时为缺少逐日记录的历史周期自动补齐的记录数（0 表示无需补齐）
+        val filledRecordCount: Int = 0
     ) : ImportResult()
 
     data class Failure(val errorMessage: String) : ImportResult()

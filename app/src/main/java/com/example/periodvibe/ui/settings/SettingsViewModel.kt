@@ -89,6 +89,9 @@ class SettingsViewModel @Inject constructor(
     // 导入预览时产生的警告（如部分 CSV 行解析失败被跳过）
     private var pendingImportWarnings: List<String> = emptyList()
 
+    // JSON 导入时为缺少逐日记录的历史周期自动补齐的记录数
+    private var pendingImportFilledCount: Int = 0
+
     private var pendingImportMode: ImportMode = ImportMode.OVERWRITE
 
     init {
@@ -274,6 +277,7 @@ class SettingsViewModel @Inject constructor(
                                 is ImportResult.Success -> {
                                     pendingImportData = Pair(result.cycles, result.dailyRecords)
                                     pendingImportWarnings = result.warnings
+                                    pendingImportFilledCount = result.filledRecordCount
                                     if (showNoDataErrorIfEmpty()) return@launch
                                     showImportConfirmationDialog()
                                     return@launch
@@ -324,6 +328,7 @@ class SettingsViewModel @Inject constructor(
                                         }
                                         pendingImportData = Pair(cycles, records)
                                         pendingImportWarnings = warnings
+                                        pendingImportFilledCount = 0
                                         if (showNoDataErrorIfEmpty()) return@launch
                                         showImportConfirmationDialog()
                                         return@launch
@@ -340,6 +345,7 @@ class SettingsViewModel @Inject constructor(
                                     is CsvImportResult.Success -> {
                                         pendingImportData = Pair(emptyList(), recordsResult.data)
                                         pendingImportWarnings = recordsResult.warnings
+                                        pendingImportFilledCount = 0
                                         if (showNoDataErrorIfEmpty()) return@launch
                                         showImportConfirmationDialog()
                                         return@launch
@@ -478,7 +484,12 @@ class SettingsViewModel @Inject constructor(
         tryRescheduleNotification()
 
         // 结果仅用于展示数量统计
-        _importResult.value = ImportResult.Success(cycles, dailyRecords, warnings = pendingImportWarnings)
+        _importResult.value = ImportResult.Success(
+            cycles,
+            dailyRecords,
+            warnings = pendingImportWarnings,
+            filledRecordCount = pendingImportFilledCount
+        )
         hideImportConfirmationDialog()
         showImportResultDialog()
     }
@@ -533,7 +544,8 @@ class SettingsViewModel @Inject constructor(
         _importResult.value = ImportResult.Success(
             newCyclesWithIds.first,
             newCyclesWithIds.second,
-            warnings = pendingImportWarnings
+            warnings = pendingImportWarnings,
+            filledRecordCount = pendingImportFilledCount
         )
         hideImportConfirmationDialog()
         showImportResultDialog()
