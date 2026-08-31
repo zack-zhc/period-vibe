@@ -13,8 +13,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -410,7 +410,7 @@ fun PeriodVibeNavHost(
                             }
                             IconButton(onClick = { showLegendDialog = true }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Info,
+                                    imageVector = Icons.Outlined.Info,
                                     contentDescription = stringResource(com.example.periodvibe.R.string.cal_legend_title)
                                 )
                             }

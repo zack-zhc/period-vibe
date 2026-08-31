@@ -332,103 +332,98 @@ private fun CalendarContent(
 ) {
     val currentUiState = calendarPages[currentPageYearMonth]
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // 月份头部 - 固定显示当前页面的月份
-        CalendarMonthHeader(
-            yearMonth = currentPageYearMonth,
-            onPreviousMonth = onPreviousMonth,
-            onNextMonth = onNextMonth
-        )
+    // Loading 作为整页状态：当前月数据未就绪时整页只显示 Bloom Loading，
+    // 就绪后月份头部/网格/图例/操作卡作为整体一起入场，避免下方卡片先于日历出现
+    androidx.compose.animation.AnimatedContent(
+        targetState = currentUiState is CalendarUiState.Success,
+        transitionSpec = {
+            val enter = fadeIn(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) + scaleIn(
+                initialScale = 0.92f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            val exit = fadeOut(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            enter togetherWith exit
+        },
+        contentKey = { it },
+        label = "calendar_page"
+    ) { isReady ->
+        if (!isReady) {
+            LoadingState()
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // 月份头部 - 固定显示当前页面的月份
+                CalendarMonthHeader(
+                    yearMonth = currentPageYearMonth,
+                    onPreviousMonth = onPreviousMonth,
+                    onNextMonth = onNextMonth
+                )
 
-        // HorizontalPager - 日历内容滑动区域
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            key = { page -> startMonth.plusMonths(page.toLong()) }
-        ) { page ->
-            val yearMonth = startMonth.plusMonths(page.toLong())
-            val uiState = calendarPages[yearMonth]
+                // HorizontalPager - 日历内容滑动区域
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    key = { page -> startMonth.plusMonths(page.toLong()) }
+                ) { page ->
+                    val yearMonth = startMonth.plusMonths(page.toLong())
+                    val uiState = calendarPages[yearMonth]
 
-            // Loading → Success 切换：日历网格以 spring 淡入+轻微放大入场（Expressive）
-            AnimatedContent(
-                targetState = uiState,
-                transitionSpec = {
-                    if (targetState is CalendarUiState.Success &&
-                        initialState !is CalendarUiState.Success
-                    ) {
-                        // 加载结束 → 网格出现：淡入 + 轻微放大（Expressive spring）
-                        val enter = fadeIn(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessMediumLow
+                    // 相邻月未加载时直接显示 Loading 占位，等数据流回填
+                    when (uiState) {
+                        is CalendarUiState.Success -> {
+                            CalendarGrid(
+                                yearMonth = yearMonth,
+                                days = uiState.days,
+                                selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
+                                onDateClick = onDateClick
                             )
-                        ) + scaleIn(
-                            initialScale = 0.92f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        )
-                        val exit = fadeOut(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        )
-                        enter togetherWith exit
-                    } else {
-                        fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
-                            fadeOut(spring(stiffness = Spring.StiffnessMediumLow))
-                    }
-                },
-                contentKey = { it is CalendarUiState.Success },
-                label = "calendar_grid"
-            ) { state ->
-                when (state) {
-                    is CalendarUiState.Loading -> {
-                        LoadingState()
-                    }
-                    is CalendarUiState.Success -> {
-                        CalendarGrid(
-                            yearMonth = yearMonth,
-                            days = state.days,
-                            selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
-                            onDateClick = onDateClick
-                        )
-                    }
-                    null -> {
-                        LoadingState()
+                        }
+                        else -> {
+                            LoadingState()
+                        }
                     }
                 }
+
+                CalendarLegend()
+
+                // 选中的日期在可见月份中才显示操作卡；否则显示空状态卡，避免翻页过渡时空白
+                val selectedDayInMonth = if (currentUiState is CalendarUiState.Success && selectedDate != null) {
+                    currentUiState.days
+                        .filterIsInstance<CalendarDay.Data>()
+                        .find { it.date == selectedDate }
+                } else {
+                    null
+                }
+
+                if (selectedDayInMonth != null) {
+                    SmartActionCard(
+                        day = selectedDayInMonth,
+                        activeCycle = activeCycle,
+                        onRecordClick = { onRecordClick(selectedDayInMonth.date) },
+                        onEndCycleClick = onEndCycleClick,
+                        onNewCycleClick = { onNewCycleClick(selectedDayInMonth.date) },
+                        onEditClick = { onEditClick(selectedDayInMonth.date) }
+                    )
+                } else {
+                    EmptySelectionCard()
+                }
             }
-        }
-
-        CalendarLegend()
-
-        // 选中的日期在可见月份中才显示操作卡；否则显示空状态卡，避免翻页过渡时空白
-        val selectedDayInMonth = if (currentUiState is CalendarUiState.Success && selectedDate != null) {
-            currentUiState.days
-                .filterIsInstance<CalendarDay.Data>()
-                .find { it.date == selectedDate }
-        } else {
-            null
-        }
-
-        if (selectedDayInMonth != null) {
-            SmartActionCard(
-                day = selectedDayInMonth,
-                activeCycle = activeCycle,
-                onRecordClick = { onRecordClick(selectedDayInMonth.date) },
-                onEndCycleClick = onEndCycleClick,
-                onNewCycleClick = { onNewCycleClick(selectedDayInMonth.date) },
-                onEditClick = { onEditClick(selectedDayInMonth.date) }
-            )
-        } else {
-            EmptySelectionCard()
         }
     }
 }

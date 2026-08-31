@@ -12,6 +12,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -520,6 +522,7 @@ private fun getCellColors(
 
 // ==================== 图例 ====================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarLegend(
     modifier: Modifier = Modifier
@@ -536,12 +539,12 @@ fun CalendarLegend(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 0.dp
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             LegendItem(color = periodColor, label = stringResource(R.string.cal_period), isPredicted = false)
             LegendItem(color = predictedPeriodColor, label = stringResource(R.string.cal_predicted_period), isPredicted = true)
