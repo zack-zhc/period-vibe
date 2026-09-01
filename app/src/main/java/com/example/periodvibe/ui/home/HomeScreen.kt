@@ -52,7 +52,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,14 +112,14 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
-    val homeData by viewModel.homeData.collectAsState()
-    val showRecordSheet by viewModel.showRecordSheet.collectAsState()
-    val showNewCycleSheet by viewModel.showNewCycleSheet.collectAsState()
-    val showEndCycleMenu by viewModel.showEndCycleMenu.collectAsState()
-    val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsState()
-    val selectedDate by viewModel.selectedDate.collectAsState()
-    val existingRecord by viewModel.existingRecord.collectAsState()
-    val errorMessageRes by viewModel.errorMessage.collectAsState()
+    val homeData by viewModel.homeData.collectAsStateWithLifecycle()
+    val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
+    val showNewCycleSheet by viewModel.showNewCycleSheet.collectAsStateWithLifecycle()
+    val showEndCycleMenu by viewModel.showEndCycleMenu.collectAsStateWithLifecycle()
+    val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
+    val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
+    val existingRecord by viewModel.existingRecord.collectAsStateWithLifecycle()
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
 
     var showPhaseDetail by remember { mutableStateOf(false) }
 

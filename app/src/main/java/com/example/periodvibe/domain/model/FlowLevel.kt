@@ -1,8 +1,8 @@
 package com.example.periodvibe.domain.model
 
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.Immutable
 
-@Stable
+@Immutable
 enum class FlowLevel {
     LIGHT,
     MEDIUM,

@@ -1,8 +1,8 @@
 package com.example.periodvibe.domain.model
 
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.Immutable
 
-@Stable
+@Immutable
 data class CycleInfo(
     val cycle: Cycle,
     val phase: CyclePhase,

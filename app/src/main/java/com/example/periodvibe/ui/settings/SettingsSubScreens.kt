@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,10 +52,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -69,7 +72,7 @@ import androidx.compose.material3.TonalToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -79,6 +82,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -179,13 +183,15 @@ internal fun SettingsItem(
 fun CycleParametersScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     CycleParametersContent(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
+        embedded = embedded,
         onToggleAutoCalculateCycle = { viewModel.toggleAutoCalculateCycle(it) },
         onUpdateCycleLength = { viewModel.updateCycleLength(it) },
         onUpdatePeriodLength = { viewModel.updatePeriodLength(it) },
@@ -198,6 +204,7 @@ fun CycleParametersScreen(
 private fun CycleParametersContent(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
+    embedded: Boolean = false,
     onToggleAutoCalculateCycle: (Boolean) -> Unit,
     onUpdateCycleLength: (Int) -> Unit,
     onUpdatePeriodLength: (Int) -> Unit,
@@ -205,28 +212,46 @@ private fun CycleParametersContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_cycle_parameters)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.set_back)
-                        )
+                colors = if (embedded) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
+                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
+                navigationIcon = if (embedded) {
+                    {}
+                } else {
+                    {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.set_back)
+                            )
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
-        Column(
+        // 大屏：内容居中收窄，避免靠左贴边
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .fillMaxSize()
                 .padding(paddingValues)
-                .padding(AppSpacing.lg)
-                .verticalScroll(rememberScrollState())
         ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(AppSpacing.lg)
+                    .verticalScroll(rememberScrollState())
+            ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
@@ -370,6 +395,7 @@ private fun CycleParametersContent(
                 }
             }
         }
+        }
     }
 }
 
@@ -379,10 +405,11 @@ private fun CycleParametersContent(
 fun RemindersScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val showTimeDialog by viewModel.showTimeDialog.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val showTimeDialog by viewModel.showTimeDialog.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val alarmManager = remember {
@@ -406,6 +433,7 @@ fun RemindersScreen(
         uiState = uiState,
         showTimeDialog = showTimeDialog,
         onNavigateBack = onNavigateBack,
+        embedded = embedded,
         onToggleNotificationEnabled = { viewModel.toggleNotificationEnabled(it) },
         onUpdateNotificationDaysBefore = { viewModel.updateNotificationDaysBefore(it) },
         onShowTimeDialog = { viewModel.showTimeDialog() },
@@ -431,6 +459,7 @@ private fun RemindersContent(
     uiState: SettingsUiState,
     showTimeDialog: Boolean,
     onNavigateBack: () -> Unit,
+    embedded: Boolean = false,
     onToggleNotificationEnabled: (Boolean) -> Unit,
     onUpdateNotificationDaysBefore: (Int) -> Unit,
     onShowTimeDialog: () -> Unit,
@@ -445,28 +474,46 @@ private fun RemindersContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_reminders)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.set_back)
-                        )
+                colors = if (embedded) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
+                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
+                navigationIcon = if (embedded) {
+                    {}
+                } else {
+                    {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.set_back)
+                            )
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
-        Column(
+        // 大屏：内容居中收窄，避免靠左贴边
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .fillMaxSize()
                 .padding(paddingValues)
-                .padding(AppSpacing.lg)
-                .verticalScroll(rememberScrollState())
         ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(AppSpacing.lg)
+                    .verticalScroll(rememberScrollState())
+            ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
@@ -699,6 +746,7 @@ private fun RemindersContent(
                 }
             }
         }
+        }
     }
 
     val state = uiState
@@ -717,13 +765,15 @@ private fun RemindersContent(
 fun ThemeScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     ThemeContent(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
+        embedded = embedded,
         onUpdateThemeMode = { viewModel.updateThemeMode(it) },
         modifier = modifier
     )
@@ -734,33 +784,52 @@ fun ThemeScreen(
 private fun ThemeContent(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
+    embedded: Boolean = false,
     onUpdateThemeMode: (com.example.periodvibe.domain.model.Settings.ThemeMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_theme)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.set_back)
-                        )
+                colors = if (embedded) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
+                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
+                navigationIcon = if (embedded) {
+                    {}
+                } else {
+                    {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.set_back)
+                            )
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
-        Column(
+        // 大屏：内容居中收窄，避免靠左贴边
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .fillMaxSize()
                 .padding(paddingValues)
-                .padding(AppSpacing.lg)
-                .verticalScroll(rememberScrollState())
         ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(AppSpacing.lg)
+                    .verticalScroll(rememberScrollState())
+            ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
@@ -818,6 +887,7 @@ private fun ThemeContent(
                 }
             }
         }
+        }
     }
 }
 
@@ -827,14 +897,16 @@ private fun ThemeContent(
 fun LanguageScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LanguageContent(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
+        embedded = embedded,
         onSelectLanguage = { language ->
             viewModel.updateLanguage(language)
             // API 31-32 无系统级 per-app language，需手动重建 Activity 使新语言生效；
@@ -852,33 +924,52 @@ fun LanguageScreen(
 private fun LanguageContent(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
+    embedded: Boolean = false,
     onSelectLanguage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_language)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.set_back)
-                        )
+                colors = if (embedded) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
+                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
+                navigationIcon = if (embedded) {
+                    {}
+                } else {
+                    {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.set_back)
+                            )
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
-        Column(
+        // 大屏：内容居中收窄，避免靠左贴边
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .fillMaxSize()
                 .padding(paddingValues)
-                .padding(AppSpacing.lg)
-                .verticalScroll(rememberScrollState())
         ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(AppSpacing.lg)
+                    .verticalScroll(rememberScrollState())
+            ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
@@ -925,6 +1016,7 @@ private fun LanguageContent(
                 }
             }
         }
+        }
     }
 }
 
@@ -935,9 +1027,10 @@ fun PrivacyScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPinSetup: (com.example.periodvibe.ui.applock.PinSetupMode) -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDisableAppLockSheet by remember { mutableStateOf(false) }
 
     PrivacyContent(
@@ -946,6 +1039,7 @@ fun PrivacyScreen(
         onShowDisableAppLockSheet = { showDisableAppLockSheet = true },
         onDismissDisableAppLockSheet = { showDisableAppLockSheet = false },
         onNavigateBack = onNavigateBack,
+        embedded = embedded,
         onNavigateToPinSetup = onNavigateToPinSetup,
         onTogglePrivacyMode = { viewModel.togglePrivacyMode(it) },
         onToggleAppLock = { viewModel.toggleAppLock(it) },
@@ -964,6 +1058,7 @@ private fun PrivacyContent(
     onShowDisableAppLockSheet: () -> Unit,
     onDismissDisableAppLockSheet: () -> Unit,
     onNavigateBack: () -> Unit,
+    embedded: Boolean = false,
     onNavigateToPinSetup: (com.example.periodvibe.ui.applock.PinSetupMode) -> Unit,
     onTogglePrivacyMode: (Boolean) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
@@ -974,15 +1069,27 @@ private fun PrivacyContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_privacy)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.set_back)
-                        )
+                colors = if (embedded) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
+                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
+                navigationIcon = if (embedded) {
+                    {}
+                } else {
+                    {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.set_back)
+                            )
+                        }
                     }
                 }
             )
@@ -995,14 +1102,20 @@ private fun PrivacyContent(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG
             ) == BiometricManager.BIOMETRIC_SUCCESS
         }
-        Column(
+        // 大屏：内容居中收窄，避免靠左贴边
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .fillMaxSize()
                 .padding(paddingValues)
-                .padding(AppSpacing.lg)
-                .verticalScroll(rememberScrollState())
         ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(AppSpacing.lg)
+                    .verticalScroll(rememberScrollState())
+            ) {
             if (uiState !is SettingsUiState.Success) {
                 Box(
                     modifier = Modifier
@@ -1141,6 +1254,7 @@ private fun PrivacyContent(
                 }
             }
         }
+        }
     }
 
     if (showDisableAppLockSheet) {
@@ -1161,18 +1275,19 @@ private fun PrivacyContent(
 fun DataManagementScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    val showClearDataConfirmationDialog by viewModel.showClearDataConfirmationDialog.collectAsState()
-    val showImportConfirmationDialog by viewModel.showImportConfirmationDialog.collectAsState()
-    val showImportResultDialog by viewModel.showImportResultDialog.collectAsState()
-    val showExportResultDialog by viewModel.showExportResultDialog.collectAsState()
-    val showExportFormatDialog by viewModel.showExportFormatDialog.collectAsState()
-    val importResult by viewModel.importResult.collectAsState()
-    val exportResult by viewModel.exportResult.collectAsState()
-    val errorMessageRes by viewModel.errorMessage.collectAsState()
-    val isProcessing by viewModel.isProcessing.collectAsState()
+    val showClearDataConfirmationDialog by viewModel.showClearDataConfirmationDialog.collectAsStateWithLifecycle()
+    val showImportConfirmationDialog by viewModel.showImportConfirmationDialog.collectAsStateWithLifecycle()
+    val showImportResultDialog by viewModel.showImportResultDialog.collectAsStateWithLifecycle()
+    val showExportResultDialog by viewModel.showExportResultDialog.collectAsStateWithLifecycle()
+    val showExportFormatDialog by viewModel.showExportFormatDialog.collectAsStateWithLifecycle()
+    val importResult by viewModel.importResult.collectAsStateWithLifecycle()
+    val exportResult by viewModel.exportResult.collectAsStateWithLifecycle()
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val isProcessing by viewModel.isProcessing.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessageText = errorMessageRes?.let { stringResource(it) }
@@ -1224,6 +1339,7 @@ fun DataManagementScreen(
 
     DataManagementContent(
         onNavigateBack = onNavigateBack,
+        embedded = embedded,
         onExportDataClick = { viewModel.showExportFormatDialog() },
         onImportDataClick = {
             // 豁免自动锁定：系统文件选择器打开期间切回 app 不要求重新解锁
@@ -1309,6 +1425,7 @@ fun DataManagementScreen(
 @Composable
 private fun DataManagementContent(
     onNavigateBack: () -> Unit,
+    embedded: Boolean = false,
     onExportDataClick: () -> Unit,
     onImportDataClick: () -> Unit,
     onClearDataClick: () -> Unit,
@@ -1321,29 +1438,47 @@ private fun DataManagementContent(
     ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_data_management)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.set_back)
-                        )
+                colors = if (embedded) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
+                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
+                navigationIcon = if (embedded) {
+                    {}
+                } else {
+                    {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.set_back)
+                            )
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
-        Column(
+        // 大屏：内容居中收窄，避免靠左贴边
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .fillMaxSize()
                 .padding(paddingValues)
-                .padding(AppSpacing.lg)
-                .verticalScroll(rememberScrollState())
         ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(AppSpacing.lg)
+                    .verticalScroll(rememberScrollState())
+            ) {
             SettingsCard {
                 SettingsItem(
                     title = stringResource(R.string.set_export_data),
@@ -1407,6 +1542,7 @@ private fun DataManagementContent(
                 )
             }
         }
+        }
     }
     }
 
@@ -1453,10 +1589,12 @@ private fun DataManagementContent(
 fun AboutScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDeveloperOptions: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    embedded: Boolean = false
 ) {
     AboutContent(
         onNavigateBack = onNavigateBack,
+        embedded = embedded,
         onNavigateToDeveloperOptions = onNavigateToDeveloperOptions,
         modifier = modifier
     )
@@ -1466,6 +1604,7 @@ fun AboutScreen(
 @Composable
 private fun AboutContent(
     onNavigateBack: () -> Unit,
+    embedded: Boolean = false,
     onNavigateToDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1478,28 +1617,46 @@ private fun AboutContent(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_about)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.set_back)
-                        )
+                colors = if (embedded) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                } else {
+                    TopAppBarDefaults.topAppBarColors()
+                },
+                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
+                navigationIcon = if (embedded) {
+                    {}
+                } else {
+                    {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.set_back)
+                            )
+                        }
                     }
                 }
             )
         }
     ) { paddingValues ->
-        Column(
+        // 大屏：内容居中收窄，避免靠左贴边
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
+                .fillMaxSize()
                 .padding(paddingValues)
-                .padding(AppSpacing.lg)
-                .verticalScroll(rememberScrollState())
         ) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(AppSpacing.lg)
+                    .verticalScroll(rememberScrollState())
+            ) {
             SettingsCard {
                 // 应用介绍
                 SettingsItem(
@@ -1557,6 +1714,7 @@ private fun AboutContent(
                     }
                 )
             }
+        }
         }
     }
 

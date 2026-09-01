@@ -13,7 +13,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +37,10 @@ fun PinSetupScreen(
     mode: PinSetupMode = PinSetupMode.SETUP
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pin by viewModel.pin.collectAsStateWithLifecycle()
+    val confirmPin by viewModel.confirmPin.collectAsStateWithLifecycle()
+    val verifyPin by viewModel.verifyPin.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val wrongPinText = stringResource(R.string.applock_wrong_pin)
     var stage by remember { mutableStateOf(if (mode == PinSetupMode.CHANGE) PinStage.VERIFY else PinStage.NEW) }
@@ -87,9 +90,9 @@ fun PinSetupScreen(
             Spacer(modifier = Modifier.height(16.dp))
             PinDotRow(
                 entered = when (stage) {
-                    PinStage.VERIFY -> viewModel.verifyPin.value.length
-                    PinStage.NEW -> viewModel.pin.value.length
-                    PinStage.CONFIRM -> viewModel.confirmPin.value.length
+                    PinStage.VERIFY -> verifyPin.length
+                    PinStage.NEW -> pin.length
+                    PinStage.CONFIRM -> confirmPin.length
                 }
             )
             Spacer(modifier = Modifier.height(16.dp))

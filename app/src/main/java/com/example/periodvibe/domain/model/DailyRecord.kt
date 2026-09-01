@@ -1,10 +1,10 @@
 package com.example.periodvibe.domain.model
 
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-@Stable
+@Immutable
 data class DailyRecord(
     val id: Long = 0,
     val date: LocalDate,

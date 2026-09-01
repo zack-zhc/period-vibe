@@ -1,11 +1,11 @@
 package com.example.periodvibe.domain.model
 
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.Immutable
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
 
-@Stable
+@Immutable
 data class Cycle(
     val id: Long = 0,
     val startDate: LocalDate,

@@ -2,7 +2,6 @@ package com.example.periodvibe.ui.applock
 
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -29,10 +28,11 @@ class AppLockViewModel @Inject constructor(
     private val _lockoutRemainingSeconds = MutableStateFlow(0L)
     val lockoutRemainingSeconds: StateFlow<Long> = _lockoutRemainingSeconds.asStateFlow()
 
-    val pin = mutableStateOf("")
+    private val _pin = MutableStateFlow("")
+    val pin: StateFlow<String> = _pin.asStateFlow()
 
     fun onPinChange(newPin: String) {
-        pin.value = newPin
+        _pin.value = newPin
     }
 
     fun onPinEntered() {
@@ -40,7 +40,7 @@ class AppLockViewModel @Inject constructor(
             // 锁定期间忽略输入
             if (securityRepository.getLockoutRemainingMillis() > 0) return@launch
             val storedPin = securityRepository.getPin()
-            if (pin.value == storedPin) {
+            if (_pin.value == storedPin) {
                 securityRepository.resetFailedAttempts()
                 _uiState.value = AppLockUiState.Unlocked
             } else {
@@ -72,7 +72,7 @@ class AppLockViewModel @Inject constructor(
     /** 重置为初始状态（进入锁屏页时调用，防止复用旧 ViewModel 的 Unlocked 残留导致自动解锁） */
     fun resetToIdle() {
         _uiState.value = AppLockUiState.Idle
-        pin.value = ""
+        _pin.value = ""
     }
 
     fun hasPin(): Boolean {

@@ -38,7 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -69,8 +69,8 @@ fun OnboardingScreen(
         viewModel.resetState()
     }
 
-    val currentPage by viewModel.currentPage.collectAsState()
-    val onCompleteEvent by viewModel.onComplete.collectAsState()
+    val currentPage by viewModel.currentPage.collectAsStateWithLifecycle()
+    val onCompleteEvent by viewModel.onComplete.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(
         initialPage = 0,
         pageCount = { viewModel.totalPages }

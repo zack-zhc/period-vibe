@@ -38,7 +38,7 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,8 +69,8 @@ fun InitialSetupScreen(
         viewModel.resetState()
     }
 
-    val setupData by viewModel.setupData.collectAsState()
-    val onCompleteEvent by viewModel.onComplete.collectAsState()
+    val setupData by viewModel.setupData.collectAsStateWithLifecycle()
+    val onCompleteEvent by viewModel.onComplete.collectAsStateWithLifecycle()
 
     var showDatePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(

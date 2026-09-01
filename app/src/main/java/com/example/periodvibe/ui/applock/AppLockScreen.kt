@@ -19,7 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,8 +59,9 @@ fun AppLockScreen(
     biometricEnabled: Boolean = false,
     viewModel: AppLockViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val lockoutRemainingSeconds by viewModel.lockoutRemainingSeconds.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lockoutRemainingSeconds by viewModel.lockoutRemainingSeconds.collectAsStateWithLifecycle()
+    val pin by viewModel.pin.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -144,7 +145,7 @@ fun AppLockScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(32.dp))
-                PinDotRow(entered = viewModel.pin.value.length)
+                PinDotRow(entered = pin.length)
                 Spacer(modifier = Modifier.height(16.dp))
                 Box(modifier = Modifier.height(24.dp)) {
                     if (lockoutRemainingSeconds > 0L) {

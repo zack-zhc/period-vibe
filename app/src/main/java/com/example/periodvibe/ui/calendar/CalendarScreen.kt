@@ -43,7 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,13 +80,13 @@ fun CalendarScreen(
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
-    val calendarPages by viewModel.calendarPages.collectAsState()
-    val currentYearMonth by viewModel.currentYearMonth.collectAsState()
-    val selectedDate by viewModel.selectedDate.collectAsState()
-    val activeCycle by viewModel.activeCycle.collectAsState()
-    val showEndCycleDialog by viewModel.showEndCycleDialog.collectAsState()
-    val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsState()
-    val errorMessageRes by viewModel.errorMessage.collectAsState()
+    val calendarPages by viewModel.calendarPages.collectAsStateWithLifecycle()
+    val currentYearMonth by viewModel.currentYearMonth.collectAsStateWithLifecycle()
+    val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
+    val activeCycle by viewModel.activeCycle.collectAsStateWithLifecycle()
+    val showEndCycleDialog by viewModel.showEndCycleDialog.collectAsStateWithLifecycle()
+    val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     var showRecordSheet by remember { mutableStateOf(false) }
     var recordDate by remember { mutableStateOf(java.time.LocalDate.now()) }
     var recordMode by remember { mutableStateOf(RecordMode.AUTO) }

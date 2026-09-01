@@ -59,7 +59,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -133,15 +133,15 @@ fun HistoryScreen(
     modifier: Modifier = Modifier,
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
-    val historyData by viewModel.historyData.collectAsState()
-    val selectedCycleId by viewModel.selectedCycleId.collectAsState()
-    val showDeleteDialog by viewModel.showDeleteDialog.collectAsState()
-    val showDeleteRecordDialog by viewModel.showDeleteRecordDialog.collectAsState()
-    val showEditDialog by viewModel.showEditDialog.collectAsState()
-    val isEditMode by viewModel.isEditMode.collectAsState()
-    val selectedCycles by viewModel.selectedCycles.collectAsState()
-    val showDeleteSelectedDialog by viewModel.showDeleteSelectedDialog.collectAsState()
-    val errorMessageRes by viewModel.errorMessage.collectAsState()
+    val historyData by viewModel.historyData.collectAsStateWithLifecycle()
+    val selectedCycleId by viewModel.selectedCycleId.collectAsStateWithLifecycle()
+    val showDeleteDialog by viewModel.showDeleteDialog.collectAsStateWithLifecycle()
+    val showDeleteRecordDialog by viewModel.showDeleteRecordDialog.collectAsStateWithLifecycle()
+    val showEditDialog by viewModel.showEditDialog.collectAsStateWithLifecycle()
+    val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
+    val selectedCycles by viewModel.selectedCycles.collectAsStateWithLifecycle()
+    val showDeleteSelectedDialog by viewModel.showDeleteSelectedDialog.collectAsStateWithLifecycle()
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val isDark = darkTheme
 
     val snackbarHostState = remember { SnackbarHostState() }

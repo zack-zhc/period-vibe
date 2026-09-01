@@ -1,6 +1,5 @@
 package com.example.periodvibe.ui.applock
 
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.data.repository.SecurityRepository
@@ -21,49 +20,52 @@ class PinSetupViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<PinSetupUiState>(PinSetupUiState.Idle)
     val uiState: StateFlow<PinSetupUiState> = _uiState.asStateFlow()
 
-    val pin = mutableStateOf("")
-    val confirmPin = mutableStateOf("")
-    val verifyPin = mutableStateOf("")
+    private val _pin = MutableStateFlow("")
+    val pin: StateFlow<String> = _pin.asStateFlow()
+    private val _confirmPin = MutableStateFlow("")
+    val confirmPin: StateFlow<String> = _confirmPin.asStateFlow()
+    private val _verifyPin = MutableStateFlow("")
+    val verifyPin: StateFlow<String> = _verifyPin.asStateFlow()
 
     fun onPinChange(newPin: String) {
         if (newPin.length <= 4) {
-            pin.value = newPin
+            _pin.value = newPin
         }
     }
 
     fun onConfirmPinChange(newPin: String) {
         if (newPin.length <= 4) {
-            confirmPin.value = newPin
+            _confirmPin.value = newPin
         }
     }
 
     fun onVerifyPinChange(newPin: String) {
         if (newPin.length <= 4) {
-            verifyPin.value = newPin
+            _verifyPin.value = newPin
         }
     }
 
     fun resetVerifyPin() {
-        verifyPin.value = ""
+        _verifyPin.value = ""
     }
 
     /** 验证当前 PIN（修改 PIN / 关闭应用锁场景），同步返回是否匹配 */
-    fun verifyCurrentPin(): Boolean = securityRepository.getPin() == verifyPin.value
+    fun verifyCurrentPin(): Boolean = securityRepository.getPin() == _verifyPin.value
 
     fun onSetPin() {
-        if (pin.value.length < 4) {
+        if (_pin.value.length < 4) {
             _uiState.value = PinSetupUiState.Error(com.example.periodvibe.R.string.pin_error_length)
             return
         }
 
-        if (pin.value != confirmPin.value) {
+        if (_pin.value != _confirmPin.value) {
             _uiState.value = PinSetupUiState.Error(com.example.periodvibe.R.string.pin_error_mismatch)
             return
         }
 
         viewModelScope.launch {
             _uiState.value = PinSetupUiState.Loading
-            securityRepository.savePin(pin.value)
+            securityRepository.savePin(_pin.value)
             val currentSettings = settingsRepository.getSettingsSync()
             currentSettings?.let {
                 val updatedSettings = it.copy(appLockEnabled = true)
@@ -74,8 +76,8 @@ class PinSetupViewModel @Inject constructor(
     }
 
     fun resetPin() {
-        pin.value = ""
-        confirmPin.value = ""
+        _pin.value = ""
+        _confirmPin.value = ""
         _uiState.value = PinSetupUiState.Idle
     }
 
