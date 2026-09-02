@@ -1,5 +1,10 @@
 package com.example.periodvibe.ui.settings
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -64,6 +70,7 @@ import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.SettingsCardShape
+import kotlinx.coroutines.delay
 
 // 设置主页在大屏（rail 可见）下的双栏模式：
 // 左栏固定宽度导航列表 + 右栏内嵌当前选中的子页面内容，避免大屏整页跳转。
@@ -301,11 +308,37 @@ private fun SettingsNavCard(
         Triple(Icons.Default.Info, stringResource(R.string.set_about), SettingsDetailKey.ABOUT)
     )
 
+    // 列表入场动效：淡入 + 轻微缩放（与首页 Hero 动效同款：tween 淡入，spring 弹性收尾）
+    var heroEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { heroEntered = true }
+    val heroAlpha by animateFloatAsState(
+        targetValue = if (heroEntered) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 350,
+            easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+        ),
+        label = "settingsNavAlpha"
+    )
+    val heroScale by animateFloatAsState(
+        targetValue = if (heroEntered) 1f else 0.95f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "settingsNavScale"
+    )
+
     // 单张容器色圆角卡片（非纯白，更易读），内部用细分隔线分隔各设置项
     Surface(
         shape = SettingsCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = heroScale
+                scaleY = heroScale
+                alpha = heroAlpha
+            }
     ) {
         Column {
             items.forEachIndexed { index, item ->
@@ -331,11 +364,39 @@ private fun SettingsNavCard(
 // 隐私说明卡：主色圆形徽章 + 居中说明文字（容器色更深的层级以与列表卡区分）
 @Composable
 private fun SettingsPrivacyCard() {
+    // 入场动效：与列表卡同款淡入 + 轻微缩放，但延迟 120ms，形成先后出现的层次感
+    var heroEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(120)
+        heroEntered = true
+    }
+    val heroAlpha by animateFloatAsState(
+        targetValue = if (heroEntered) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = 350,
+            easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+        ),
+        label = "settingsPrivacyAlpha"
+    )
+    val heroScale by animateFloatAsState(
+        targetValue = if (heroEntered) 1f else 0.95f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "settingsPrivacyScale"
+    )
+
     Surface(
         shape = SettingsCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = heroScale
+                scaleY = heroScale
+                alpha = heroAlpha
+            }
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant,
