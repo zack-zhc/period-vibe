@@ -682,13 +682,13 @@ private fun CycleCard(
             cycleWithRecords = cycleWithRecords,
             isSelected = isSelected,
             onClick = onClick,
-            isDark = isDark,
             modifier = modifier
         )
         return
     }
 
     val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
+    val locale = LocalLocale.current.platformLocale
     val iconContainerAlpha = when (cycleWithRecords.averageFlowLevel) {
         FlowLevel.LIGHT -> 0.6f
         FlowLevel.MEDIUM -> 0.8f
@@ -776,7 +776,7 @@ private fun CycleCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = cycleWithRecords.dateRangeWithoutYear,
+                        text = cycleWithRecords.dateRangeWithoutYear(locale),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -844,10 +844,8 @@ private fun EditModeCycleRow(
     cycleWithRecords: CycleWithRecords,
     isSelected: Boolean,
     onClick: () -> Unit,
-    isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
     val locale = LocalLocale.current.platformLocale
     val isChinese = locale.language == Locale.CHINESE.language
     val monthYearFormatter = remember(locale) {
@@ -876,24 +874,14 @@ private fun EditModeCycleRow(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = monthYearText,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    CycleLengthPill(
-                        cycleLengthDays = cycleWithRecords.cycleLengthDays,
-                        periodColor = periodColor
-                    )
-                }
+                Text(
+                    text = monthYearText,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(
-                        text = cycleWithRecords.dateRangeWithoutYear,
+                        text = cycleWithRecords.dateRangeWithoutYear(locale),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -933,37 +921,6 @@ private fun SelectionCheckbox(isSelected: Boolean) {
                     modifier = Modifier.size(16.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun CycleLengthPill(
-    cycleLengthDays: Int?,
-    periodColor: Color
-) {
-    Surface(
-        shape = PillShape,
-        color = periodColor.copy(alpha = 0.2f),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(periodColor)
-            )
-            Text(
-                text = stringResource(R.string.history_period_days, cycleLengthDays ?: 0),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = periodColor
-            )
         }
     }
 }

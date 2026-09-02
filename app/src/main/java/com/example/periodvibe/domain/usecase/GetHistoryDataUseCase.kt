@@ -101,47 +101,47 @@ data class CycleWithRecords(
     val records: List<DailyRecord>,
     val calculatedCycleLength: Int? = null
 ) {
-    // 跟随系统语言格式化日期（语言切换机制落地后改为跟随应用语言）
-    private val locale: Locale = Locale.getDefault()
-    private val isChinese: Boolean get() = locale.language == Locale.CHINESE.language
+    // 日期格式化由 UI 层传入 locale（LocalLocale.current.platformLocale），
+    // 避免依赖 Locale.getDefault()（应用语言切换后进程默认 locale 可能与界面语言不一致）
+    private fun isChinese(locale: Locale): Boolean =
+        locale.language == Locale.CHINESE.language
 
-    val startDateFormatted: String
-        get() = cycle.startDate.format(
+    fun startDateFormatted(locale: Locale): String =
+        cycle.startDate.format(
             DateTimeFormatter.ofPattern(
-                if (isChinese) "yyyy年MM月dd日" else "MMM d, yyyy",
+                if (isChinese(locale)) "yyyy年MM月dd日" else "MMM d, yyyy",
                 locale
             )
         )
 
-    val dateRangeFormatted: String
-        get() {
-            val monthDayFormatter = DateTimeFormatter.ofPattern(
-                if (isChinese) "M月d日" else "MMM d",
-                locale
-            )
-            val yearFormatter = DateTimeFormatter.ofPattern(
-                if (isChinese) "yyyy年" else "yyyy",
-                locale
-            )
+    fun dateRangeFormatted(locale: Locale): String {
+        val monthDayFormatter = DateTimeFormatter.ofPattern(
+            if (isChinese(locale)) "M月d日" else "MMM d",
+            locale
+        )
+        val yearFormatter = DateTimeFormatter.ofPattern(
+            if (isChinese(locale)) "yyyy年" else "yyyy",
+            locale
+        )
 
-            val periodRecords = records.filter { it.isPeriod }.sortedBy { it.date }
-            val startDisplay = periodRecords.firstOrNull()?.date ?: cycle.startDate
-            val endDisplay = if (cycle.endDate != null) {
-                cycle.endDate
-            } else {
-                periodRecords.lastOrNull()?.date ?: cycle.startDate
-            }
-
-            val startMonthDay = startDisplay.format(monthDayFormatter)
-            val endMonthDay = endDisplay.format(monthDayFormatter)
-            val year = startDisplay.format(yearFormatter)
-
-            return if (isChinese) {
-                "${startMonthDay}-${endMonthDay}，${year}"
-            } else {
-                "${startMonthDay} - ${endMonthDay}, ${year}"
-            }
+        val periodRecords = records.filter { it.isPeriod }.sortedBy { it.date }
+        val startDisplay = periodRecords.firstOrNull()?.date ?: cycle.startDate
+        val endDisplay = if (cycle.endDate != null) {
+            cycle.endDate
+        } else {
+            periodRecords.lastOrNull()?.date ?: cycle.startDate
         }
+
+        val startMonthDay = startDisplay.format(monthDayFormatter)
+        val endMonthDay = endDisplay.format(monthDayFormatter)
+        val year = startDisplay.format(yearFormatter)
+
+        return if (isChinese(locale)) {
+            "${startMonthDay}-${endMonthDay}，${year}"
+        } else {
+            "${startMonthDay} - ${endMonthDay}, ${year}"
+        }
+    }
 
     val durationDays: Int
         get() = cycle.duration
@@ -164,35 +164,34 @@ data class CycleWithRecords(
     val year: Int
         get() = cycle.startDate.year
 
-    val dateRangeWithoutYear: String
-        get() {
-            val monthDayFormatter = DateTimeFormatter.ofPattern(
-                if (isChinese) "M月d日" else "MMM d",
-                locale
-            )
-            val yearFormatter = DateTimeFormatter.ofPattern(
-                if (isChinese) "yyyy年" else "yyyy",
-                locale
-            )
-            val periodRecords = records.filter { it.isPeriod }.sortedBy { it.date }
-            val startDisplay = periodRecords.firstOrNull()?.date ?: cycle.startDate
-            val endDisplay = if (cycle.endDate != null) {
-                cycle.endDate
-            } else {
-                periodRecords.lastOrNull()?.date ?: cycle.startDate
-            }
-            val startMonthDay = startDisplay.format(monthDayFormatter)
-            val endMonthDay = endDisplay.format(monthDayFormatter)
-            // 跨年周期补充结束年份，避免 "12月30日 - 1月3日" 歧义
-            val endWithYear = if (startDisplay.year != endDisplay.year) {
-                if (isChinese) {
-                    "${endMonthDay}（${endDisplay.format(yearFormatter)}）"
-                } else {
-                    "${endMonthDay} (${endDisplay.format(yearFormatter)})"
-                }
-            } else {
-                endMonthDay
-            }
-            return "${startMonthDay} - ${endWithYear}"
+    fun dateRangeWithoutYear(locale: Locale): String {
+        val monthDayFormatter = DateTimeFormatter.ofPattern(
+            if (isChinese(locale)) "M月d日" else "MMM d",
+            locale
+        )
+        val yearFormatter = DateTimeFormatter.ofPattern(
+            if (isChinese(locale)) "yyyy年" else "yyyy",
+            locale
+        )
+        val periodRecords = records.filter { it.isPeriod }.sortedBy { it.date }
+        val startDisplay = periodRecords.firstOrNull()?.date ?: cycle.startDate
+        val endDisplay = if (cycle.endDate != null) {
+            cycle.endDate
+        } else {
+            periodRecords.lastOrNull()?.date ?: cycle.startDate
         }
+        val startMonthDay = startDisplay.format(monthDayFormatter)
+        val endMonthDay = endDisplay.format(monthDayFormatter)
+        // 跨年周期补充结束年份，避免 "12月30日 - 1月3日" 歧义
+        val endWithYear = if (startDisplay.year != endDisplay.year) {
+            if (isChinese(locale)) {
+                "${endMonthDay}（${endDisplay.format(yearFormatter)}）"
+            } else {
+                "${endMonthDay} (${endDisplay.format(yearFormatter)})"
+            }
+        } else {
+            endMonthDay
+        }
+        return "${startMonthDay} - ${endWithYear}"
+    }
 }
