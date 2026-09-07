@@ -46,7 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -79,7 +79,7 @@ fun RecordBottomSheetContent(
     var flowLevel by remember { mutableStateOf(existingRecord?.flowLevel ?: initialFlowLevel) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    val locale = LocalLocale.current.platformLocale
+    val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale.language == java.util.Locale.CHINESE.language
     val dateFormatter = remember(locale) {
         DateTimeFormatter.ofPattern(
@@ -432,6 +432,10 @@ private fun DatePickerDialog(
         }
     )
 
+    // 对话框槽位在独立窗口内组合，需提前解析文案，避免读到系统 locale
+    val confirmText = stringResource(R.string.record_confirm)
+    val cancelText = stringResource(R.string.record_cancel)
+
     androidx.compose.material3.DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -446,12 +450,12 @@ private fun DatePickerDialog(
                     onDismiss()
                 }
             ) {
-                Text(stringResource(R.string.record_confirm))
+                Text(confirmText)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.record_cancel))
+                Text(cancelText)
             }
         }
     ) {

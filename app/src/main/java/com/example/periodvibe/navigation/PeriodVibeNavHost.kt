@@ -33,6 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
@@ -51,6 +53,7 @@ import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.periodvibe.domain.model.Settings
+import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.ui.applock.AppLockScreen
 import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
@@ -180,7 +183,16 @@ fun PeriodVibeNavHost(
 
     // ==================== 应用锁状态（组合内管理，避免跨组合传播时序问题） ====================
     // 冷启动默认未解锁（false），应用锁开启时进入 AppLock
-    var isUnlocked by remember { mutableStateOf(false) }
+    // 语言切换导致 Activity 重建时跳过锁屏，避免重建后弹出 PIN 码页面
+    var isUnlocked by remember {
+        mutableStateOf(
+            if (AppLockGuard.skipNextLockDueToLanguageChange) {
+                true
+            } else {
+                false
+            }
+        )
+    }
     // 上次离开前台的时间（elapsedRealtime）
     var lastStoppedAt by remember { mutableStateOf(0L) }
     // 上次解锁的时间（elapsedRealtime），用于自动锁定宽限期判断
@@ -235,6 +247,14 @@ fun PeriodVibeNavHost(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // 在 Composable 销毁前（Activity 重建 / 语言切换）保存当前导航栈，
+    // 重建后恢复原页面，避免跳到首页
+    DisposableEffect(Unit) {
+        onDispose {
+            AppLockGuard.latestBackStack = navState.getCurrentStack()
+        }
+    }
+
     val darkTheme = when (themeMode) {
         Settings.ThemeMode.LIGHT -> false
         Settings.ThemeMode.DARK -> true
@@ -267,6 +287,16 @@ fun PeriodVibeNavHost(
 
             when {
                 currentDest == Screen.Loading -> {
+                    // 语言切换导致 Compose 重组后，恢复原页面（不跳首页）
+                    if (AppLockGuard.skipNextLockDueToLanguageChange) {
+                        AppLockGuard.skipNextLockDueToLanguageChange = false
+                        val restoreStack = AppLockGuard.latestBackStack
+                        AppLockGuard.latestBackStack = null
+                        if (restoreStack != null && restoreStack.isNotEmpty() && restoreStack.last() != Screen.Loading) {
+                            navStateUpdated.restoreCurrentStack(restoreStack)
+                            return@LaunchedEffect
+                        }
+                    }
                     // 初始加载：直接去目标页面
                     navStateUpdated.replaceWith(targetDestination)
                 }
@@ -298,11 +328,14 @@ fun PeriodVibeNavHost(
         navState.goBack()
     }
 
-    // 小屏→大屏切换：如果在设置子页面，自动回到设置首页展示双栏布局
+    // 小屏→大屏切换：如果在设置子页面，自动回到设置首页展示双栏布局。
+    // 弹栈前记录子页 key，供 SettingsScreen 双栏恢复右侧栏对应页面
     LaunchedEffect(showRail, navState.backStack) {
         if (showRail) {
             val lastScreen = navState.backStack.lastOrNull()
-            if (lastScreen != null && SettingsDetailKey.fromScreen(lastScreen) != null) {
+            val detailKey = lastScreen?.let { SettingsDetailKey.fromScreen(it) }
+            if (detailKey != null) {
+                com.example.periodvibe.ui.settings.setPendingSettingsDetail(detailKey)
                 navState.goBack()
             }
         }
@@ -317,7 +350,12 @@ fun PeriodVibeNavHost(
     val entryProvider = entryProvider<Screen> {
         // 初始/引导页面
         entry<Screen.Loading> {
-            // 加载页面 - 简单的占位
+            // 用主题背景色填充，避免 Activity 重建时因空内容露出 windowBackground 造成黑屏闪烁
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+            )
         }
 
         entry<Screen.AppLock>(metadata = LockTransitionMetadata) {
@@ -332,11 +370,13 @@ fun PeriodVibeNavHost(
                 sheetGesturesEnabled = false,
                 modifier = Modifier.fillMaxSize()
             ) {
-                AppLockScreen(
-                    // 生物识别解锁开关（设置中手动开启）；开启且设备支持时自动弹指纹，PIN 始终兜底
-                    biometricEnabled = settings?.appLockBiometricEnabled == true,
-                    onUnlock = unlockAndRestore
-                )
+                LocalizedAppContent {
+                    AppLockScreen(
+                        // 生物识别解锁开关（设置中手动开启）；开启且设备支持时自动弹指纹，PIN 始终兜底
+                        biometricEnabled = settings?.appLockBiometricEnabled == true,
+                        onUnlock = unlockAndRestore
+                    )
+                }
             }
         }
 
@@ -692,22 +732,24 @@ fun PeriodVibeNavHost(
             sheetState = sheetState,
             modifier = Modifier.fillMaxSize()
         ) {
-            PinSetupScreen(
-                onPinSet = {
-                    // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
-                    isUnlocked = true
-                    lastUnlockedAt = SystemClock.elapsedRealtime()
-                    scope.launch {
-                        sheetState.hide()
-                    }.invokeOnCompletion {
-                        if (!sheetState.isVisible) {
-                            showPinSetupSheet = false
+            LocalizedAppContent {
+                PinSetupScreen(
+                    onPinSet = {
+                        // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
+                        isUnlocked = true
+                        lastUnlockedAt = SystemClock.elapsedRealtime()
+                        scope.launch {
+                            sheetState.hide()
+                        }.invokeOnCompletion {
+                            if (!sheetState.isVisible) {
+                                showPinSetupSheet = false
+                            }
                         }
-                    }
-                },
-                viewModel = pinSetupViewModel,
-                mode = pinSetupMode
-            )
+                    },
+                    viewModel = pinSetupViewModel,
+                    mode = pinSetupMode
+                )
+            }
         }
     }
 }

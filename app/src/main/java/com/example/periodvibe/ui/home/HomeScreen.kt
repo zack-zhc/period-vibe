@@ -78,12 +78,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.displayNameRes
@@ -202,26 +203,28 @@ fun HomeScreen(
             shape = MaterialTheme.shapes.extraLarge,
             dragHandle = { SheetDragHandle() }
         ) {
-            RecordBottomSheetContent(
-                initialDate = selectedDate,
-                hasCurrentCycle = hasCurrentCycle,
-                existingRecord = existingRecord,
-                onDismiss = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        if (showRecordSheet) viewModel.hideRecordSheet()
-                        else viewModel.hideNewCycleSheet()
-                    }
-                },
-                onSave = { date, flowLevel ->
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        if (showNewCycleSheet) {
-                            viewModel.saveNewCycle(date, flowLevel)
-                        } else {
-                            viewModel.saveDailyRecord(date, flowLevel)
+            LocalizedAppContent {
+                RecordBottomSheetContent(
+                    initialDate = selectedDate,
+                    hasCurrentCycle = hasCurrentCycle,
+                    existingRecord = existingRecord,
+                    onDismiss = {
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            if (showRecordSheet) viewModel.hideRecordSheet()
+                            else viewModel.hideNewCycleSheet()
+                        }
+                    },
+                    onSave = { date, flowLevel ->
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            if (showNewCycleSheet) {
+                                viewModel.saveNewCycle(date, flowLevel)
+                            } else {
+                                viewModel.saveDailyRecord(date, flowLevel)
+                            }
                         }
                     }
-                }
-            )
+                )
+            }
         }
     }
 
@@ -325,7 +328,7 @@ private fun HomeContent(
 private fun GreetingSection(phase: CyclePhase, modifier: Modifier = Modifier) {
     val greeting = stringResource(getGreetingRes())
     val phaseData = phaseData(phase)
-    val locale = LocalLocale.current.platformLocale
+    val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale.language == java.util.Locale.CHINESE.language
     val dateText = remember(locale) {
         java.time.LocalDate.now().format(
@@ -594,7 +597,7 @@ private fun MainStatusCard(
 
             // 预计排卵日：浅蓝光点 + label 元数据行（设计稿）
             if (ovulationDate != null) {
-                val locale = LocalLocale.current.platformLocale
+                val locale = LocalConfiguration.current.locales[0]
                 val isChinese = locale.language == java.util.Locale.CHINESE.language
                 val formatter = remember(locale) {
                     java.time.format.DateTimeFormatter.ofPattern(
@@ -1014,15 +1017,16 @@ private fun PhaseDetailSheet(
         shape = MaterialTheme.shapes.extraLarge,
         dragHandle = { SheetDragHandle() }
     ) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppSpacing.xl)
-                .padding(bottom = AppSpacing.xl),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
-        ) {
+        LocalizedAppContent {
+            Column(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppSpacing.xl)
+                    .padding(bottom = AppSpacing.xl),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+            ) {
             // 顶部：阶段介绍区（浅粉头 + 顶部微光晕 + 大字阶段名 + 描述）
             Surface(
                 shape = MaterialTheme.shapes.extraLarge,
@@ -1145,6 +1149,7 @@ private fun PhaseDetailSheet(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
             }
         }
     }

@@ -6,6 +6,9 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,13 +17,18 @@ import javax.inject.Singleton
  * 应用语言管理：跟随系统 / 简体中文 / English。
  *
  * - SharedPreferences 镜像供 attachBaseContext 同步读取（冷启动在 DB 可用前即生效）；
- * - API 33+ 用系统 LocaleManager（自动重建 Activity，所有上下文统一本地化）；
- * - API 31-32 手动更新应用 Resources 配置，由调用方触发 Activity.recreate()。
+ * - API 33+ 用系统 LocaleManager；
+ * - API 31-32 手动更新应用 Resources；
+ * - languageFlow 为 MainActivity 提供唯一语言变更信号（避免依赖系统 Configuration 的震荡）。
  */
 @Singleton
 class LanguageManager @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+
+    private val _languageFlow = MutableStateFlow(storedLanguage())
+    /** 语言变更流，UI 层监听以驱动 Compose 重组 */
+    val languageFlow: StateFlow<String> = _languageFlow.asStateFlow()
 
     fun storedLanguage(): String =
         prefs(context).getString(KEY_LANGUAGE, LANG_SYSTEM) ?: LANG_SYSTEM
@@ -37,6 +45,7 @@ class LanguageManager @Inject constructor(
             config.setLocale(locale)
             context.resources.updateConfiguration(config, context.resources.displayMetrics)
         }
+        _languageFlow.value = language
     }
 
     companion object {

@@ -47,7 +47,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -107,7 +107,7 @@ fun CalendarMonthHeader(
             text = stringResource(
                 R.string.cal_month_title,
                 yearMonth.year,
-                yearMonth.month.getDisplayName(TextStyle.FULL, LocalLocale.current.platformLocale)
+                yearMonth.month.getDisplayName(TextStyle.FULL, LocalConfiguration.current.locales[0])
             ),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
@@ -182,7 +182,7 @@ fun CalendarGrid(
 
 @Composable
 private fun WeekdayHeader(modifier: Modifier = Modifier) {
-    val isChinese = LocalLocale.current.platformLocale.language == Locale.CHINESE.language
+    val isChinese = LocalConfiguration.current.locales[0].language == Locale.CHINESE.language
     val weekdays = if (isChinese) {
         stringArrayResource(R.array.cal_weekdays_cn).toList()
     } else {

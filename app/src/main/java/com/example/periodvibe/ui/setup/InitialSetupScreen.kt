@@ -308,7 +308,7 @@ private fun DatePickerField(
     modifier: Modifier = Modifier,
     onClear: (() -> Unit)? = null
 ) {
-    val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val isChinese = locale.language == java.util.Locale.CHINESE.language
     val dateFormatter = DateTimeFormatter.ofPattern(
         if (isChinese) "yyyy年MM月dd日" else "MMM d, yyyy",

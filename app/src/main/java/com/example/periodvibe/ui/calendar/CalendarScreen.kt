@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.periodvibe.R
+import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
@@ -321,22 +322,24 @@ fun CalendarScreen(
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ) {
-            RecordBottomSheetContent(
-                initialDate = recordDate,
-                hasCurrentCycle = hasCurrentCycle,
-                existingRecord = selectedDateRecord,
-                onDismiss = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        showRecordSheet = false
+            LocalizedAppContent {
+                RecordBottomSheetContent(
+                    initialDate = recordDate,
+                    hasCurrentCycle = hasCurrentCycle,
+                    existingRecord = selectedDateRecord,
+                    onDismiss = {
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            showRecordSheet = false
+                        }
+                    },
+                    onSave = { date, flowLevel ->
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            viewModel.saveRecord(date, recordMode, flowLevel, selectedDateRecord)
+                            showRecordSheet = false
+                        }
                     }
-                },
-                onSave = { date, flowLevel ->
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        viewModel.saveRecord(date, recordMode, flowLevel, selectedDateRecord)
-                        showRecordSheet = false
-                    }
-                }
-            )
+                )
+            }
         }
     }
 }

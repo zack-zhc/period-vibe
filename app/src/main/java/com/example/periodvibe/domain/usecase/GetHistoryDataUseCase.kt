@@ -101,7 +101,7 @@ data class CycleWithRecords(
     val records: List<DailyRecord>,
     val calculatedCycleLength: Int? = null
 ) {
-    // 日期格式化由 UI 层传入 locale（LocalLocale.current.platformLocale），
+    // 日期格式化由 UI 层传入 locale（LocalConfiguration.current.locales[0]），
     // 避免依赖 Locale.getDefault()（应用语言切换后进程默认 locale 可能与界面语言不一致）
     private fun isChinese(locale: Locale): Boolean =
         locale.language == Locale.CHINESE.language

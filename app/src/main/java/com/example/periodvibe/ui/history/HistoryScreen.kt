@@ -69,7 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
+import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.usecase.CycleWithRecords
@@ -293,26 +294,28 @@ fun HistoryScreen(
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ) {
-            RecordBottomSheetContent(
-                initialDate = showEditDialog!!.date,
-                initialFlowLevel = showEditDialog!!.flowLevel,
-                hasCurrentCycle = true,
-                existingRecord = showEditDialog,
-                onDismiss = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        viewModel.hideEditDialog()
+            LocalizedAppContent {
+                RecordBottomSheetContent(
+                    initialDate = showEditDialog!!.date,
+                    initialFlowLevel = showEditDialog!!.flowLevel,
+                    hasCurrentCycle = true,
+                    existingRecord = showEditDialog,
+                    onDismiss = {
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            viewModel.hideEditDialog()
+                        }
+                    },
+                    onSave = { date, flowLevel ->
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            val updatedRecord = showEditDialog!!.copy(
+                                date = date,
+                                flowLevel = flowLevel
+                            )
+                            viewModel.updateDailyRecord(updatedRecord)
+                        }
                     }
-                },
-                onSave = { date, flowLevel ->
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        val updatedRecord = showEditDialog!!.copy(
-                            date = date,
-                            flowLevel = flowLevel
-                        )
-                        viewModel.updateDailyRecord(updatedRecord)
-                    }
-                }
-            )
+                )
+            }
         }
     }
 }
@@ -688,7 +691,7 @@ private fun CycleCard(
     }
 
     val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
-    val locale = LocalLocale.current.platformLocale
+    val locale = LocalConfiguration.current.locales[0]
     val iconContainerAlpha = when (cycleWithRecords.averageFlowLevel) {
         FlowLevel.LIGHT -> 0.6f
         FlowLevel.MEDIUM -> 0.8f
@@ -846,7 +849,7 @@ private fun EditModeCycleRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val locale = LocalLocale.current.platformLocale
+    val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale.language == Locale.CHINESE.language
     val monthYearFormatter = remember(locale) {
         DateTimeFormatter.ofPattern(if (isChinese) "yyyy年M月" else "MMM yyyy", locale)

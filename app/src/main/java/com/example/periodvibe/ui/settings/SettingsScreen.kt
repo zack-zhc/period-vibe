@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -78,6 +79,25 @@ import kotlinx.coroutines.delay
 
 // 大屏双栏时左侧导航列表的固定宽度
 private val SettingsNavPaneWidth = 320.dp
+
+// 当前选中的双栏子页备份：语言切换触发 key() 重启会销毁 SaveableStateHolder 中的状态，
+// 用它作为恢复来源，保证右侧栏停留在原页面
+private var selectedDetailBackup: SettingsDetailKey? = null
+
+// 小屏→大屏切换时，导航层弹栈前记录待恢复的 detail key，供 SettingsContent 消费
+private var pendingDetailKey: SettingsDetailKey? = null
+
+/** 小屏→大屏切换时，导航层在弹栈前调用，记录需要恢复的右栏子页 */
+internal fun setPendingSettingsDetail(key: SettingsDetailKey) {
+    pendingDetailKey = key
+}
+
+/** 消费待恢复的 detail key（读取后清空，避免重复使用） */
+private fun consumePendingSettingsDetail(): SettingsDetailKey? {
+    val v = pendingDetailKey
+    pendingDetailKey = null
+    return v
+}
 
 // 双栏模式下的子页面 key，与 Screen.CycleParameters 等导航目的地一一对应
 enum class SettingsDetailKey {
@@ -174,9 +194,25 @@ private fun SettingsContent(
         is SettingsUiState.Success -> {
             BoxWithConstraints(modifier = modifier.fillMaxSize()) {
                 val twoPane = detailContent != null && maxWidth >= 700.dp
-                // 双栏下当前选中的子页：优先使用 initialDetail，其次用 rememberSaveable 保留值
+                // 双栏下当前选中的子页：优先级依次为
+                // 小屏→大屏的 pending key > 语言切换备份 > initialDetail > 默认第一个
                 var selectedDetail by rememberSaveable {
-                    mutableStateOf(initialDetail ?: SettingsDetailKey.CYCLE_PARAMETERS)
+                    mutableStateOf(
+                        consumePendingSettingsDetail()
+                            ?: selectedDetailBackup?.also { selectedDetailBackup = null }
+                            ?: initialDetail
+                            ?: SettingsDetailKey.CYCLE_PARAMETERS
+                    )
+                }
+                // 保持备份同步，确保语言切换后 key() 重启时能恢复右侧栏当前选中项
+                SideEffect {
+                    selectedDetailBackup = selectedDetail
+                }
+                // 小屏→大屏：若 rememberSaveable 恢复了旧值（初始化器未执行），
+                // 这里用导航层记录的 pending key 修正选中项
+                val pendingDetail = consumePendingSettingsDetail()
+                if (pendingDetail != null && selectedDetail != pendingDetail) {
+                    selectedDetail = pendingDetail
                 }
                 // 如果 initialDetail 与当前值不同（小屏→大屏时），更新选中项
                 if (initialDetail != null && selectedDetail != initialDetail) {

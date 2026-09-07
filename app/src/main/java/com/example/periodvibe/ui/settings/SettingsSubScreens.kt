@@ -143,6 +143,7 @@ internal fun SettingsItem(
     title: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -159,6 +160,10 @@ internal fun SettingsItem(
             .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.lg),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (leading != null) {
+            leading()
+            Spacer(modifier = Modifier.width(AppSpacing.md))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -849,8 +854,6 @@ private fun ThemeContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = AppSpacing.md)
                 )
-                // 主题选项统一为垂直堆叠的 TonalToggleButton：选中态用 primaryContainer 强调，
-                // 形状随选中切换（checkedShape），消除原先 3+1 连体/独立割裂感
                 val themeOptions = buildList {
                     add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT, stringResource(R.string.set_theme_light), Icons.Default.LightMode))
                     add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.DARK, stringResource(R.string.set_theme_dark), Icons.Default.DarkMode))
@@ -859,29 +862,30 @@ private fun ThemeContent(
                         add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC, stringResource(R.string.set_theme_dynamic), Icons.Default.Brush))
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                    themeOptions.forEach { (mode, label, icon) ->
-                        val selected = state.themeMode == mode
-                        TonalToggleButton(
-                            checked = selected,
-                            onCheckedChange = { onUpdateThemeMode(mode) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .semantics { role = Role.RadioButton },
-                            shapes = ToggleButtonDefaults.shapes(
-                                checkedShape = MaterialTheme.shapes.large
-                            ),
-                            colors = ToggleButtonDefaults.tonalToggleButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        ) {
-                            Icon(icon, contentDescription = null)
-                            Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-                            Text(label, style = MaterialTheme.typography.titleMedium)
+                SettingsCard {
+                    themeOptions.forEachIndexed { index, (mode, label, icon) ->
+                        SettingsItem(
+                            title = label,
+                            onClick = { onUpdateThemeMode(mode) },
+                            leading = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            trailing = {
+                                if (state.themeMode == mode) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        )
+                        if (index != themeOptions.lastIndex) {
+                            SettingsDivider()
                         }
                     }
                 }
@@ -908,11 +912,21 @@ fun LanguageScreen(
         onNavigateBack = onNavigateBack,
         embedded = embedded,
         onSelectLanguage = { language ->
+            AppLockGuard.skipNextLockDueToLanguageChange = true
             viewModel.updateLanguage(language)
-            // API 31-32 无系统级 per-app language，需手动重建 Activity 使新语言生效；
-            // API 33+ LocaleManager 会自动重建
+            // API 31-32 无 LocaleManager，需手动重启 Activity 使新语言生效。
+            // 用 finish+startActivity+overridePendingTransition(0,0) 替代 recreate()，
+            // 消除重建时的过渡动画（黑屏闪烁）
             if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
-                (context as? android.app.Activity)?.recreate()
+                val activity = context as? android.app.Activity
+                if (activity != null) {
+                    val intent = Intent(activity, activity::class.java)
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    activity.startActivity(intent)
+                    activity.finish()
+                    @Suppress("DEPRECATION")
+                    activity.overridePendingTransition(0, 0)
+                }
             }
         },
         modifier = modifier
