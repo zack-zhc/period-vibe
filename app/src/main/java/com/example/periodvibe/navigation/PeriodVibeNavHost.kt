@@ -330,7 +330,10 @@ fun PeriodVibeNavHost(
 
     // 小屏→大屏切换：如果在设置子页面，自动回到设置首页展示双栏布局。
     // 弹栈前记录子页 key，供 SettingsScreen 双栏恢复右侧栏对应页面
-    LaunchedEffect(showRail, navState.backStack) {
+    // 注意：key 只用 showRail，不能加 navState.backStack——
+    // 否则每次导航（含在 showRail 已为 true 时点进设置子页）都会重新执行，
+    // 导致子页刚压栈就被 goBack() 弹回（真机横屏「设置子页进不去」的根因）
+    LaunchedEffect(showRail) {
         if (showRail) {
             val lastScreen = navState.backStack.lastOrNull()
             val detailKey = lastScreen?.let { SettingsDetailKey.fromScreen(it) }
@@ -685,8 +688,13 @@ fun PeriodVibeNavHost(
         }
     }
 
+    // 大屏 rail 仅在顶级页面（Home / Calendar / Settings）显示；
+    // 进入子页面（History、设置子页面等）后隐藏，与小屏底栏行为一致
+    val isTopLevel = navState.backStack.lastOrNull() in TopLevelScreens
+    val showRailNow = showRail && isTopLevel
+
     Row(modifier = modifier.fillMaxSize()) {
-        if (showRail) {
+        if (showRailNow) {
             PeriodNavigationRail(
                 currentTopLevel = navState.topLevelKey,
                 onNavigate = navigateToTopLevel,
@@ -716,7 +724,7 @@ fun PeriodVibeNavHost(
             predictivePopTransitionSpec = {
                 ContentTransform(EnterTransition.None, ExitTransition.None)
             },
-            modifier = if (showRail) Modifier.weight(1f) else Modifier.fillMaxSize()
+            modifier = if (showRailNow) Modifier.weight(1f) else Modifier.fillMaxSize()
         )
     }
 
