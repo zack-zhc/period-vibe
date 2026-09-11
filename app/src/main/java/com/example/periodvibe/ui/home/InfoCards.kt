@@ -34,8 +34,6 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.AuraCardShape
-import com.example.periodvibe.ui.theme.PhaseMenstrualDark
-import com.example.periodvibe.ui.theme.PhaseMenstrualLight
 
 // 获取今日贴士（按阶段从 string-array 中随机取一条，返回资源 ID 数组由组合侧解析）
 fun getTodayTipResArray(phase: CyclePhase): Int {
@@ -55,7 +53,7 @@ fun FeaturePreviewCard(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val auraColor = if (isDark) PhaseMenstrualDark else PhaseMenstrualLight
+    val auraColor = MaterialTheme.colorScheme.primary
     val auraAlpha = if (isDark) 0.25f else 0.15f
 
     Column(

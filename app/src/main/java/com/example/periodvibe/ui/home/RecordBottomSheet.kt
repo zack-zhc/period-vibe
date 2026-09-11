@@ -45,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,8 +57,6 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.PhaseMenstrualDark
-import com.example.periodvibe.ui.theme.PhaseMenstrualLight
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
 import java.time.ZoneId
@@ -87,10 +84,9 @@ fun RecordBottomSheetContent(
             locale
         )
     }
-    // 记录弹窗统一强调色：品牌主色（珊瑚红 #AE2F34），深色下保持一致
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val accent = if (isDark) PhaseMenstrualDark else PhaseMenstrualLight
-    val onAccent = Color.White
+    // 记录弹窗统一强调色：配色主题色
+    val accent = MaterialTheme.colorScheme.primary
+    val onAccent = MaterialTheme.colorScheme.onPrimary
 
     Column(
         modifier = Modifier

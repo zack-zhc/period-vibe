@@ -54,8 +54,8 @@ fun EditModeBottomBar(
                     enabled = selectedCount > 0,
                     shape = PillShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
                     elevation = ButtonDefaults.buttonElevation(

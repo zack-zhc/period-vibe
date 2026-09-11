@@ -91,12 +91,8 @@ import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.home.FeaturePreviewCard
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.AuraCardShape
-import com.example.periodvibe.ui.theme.OnPhaseMenstrualDark
-import com.example.periodvibe.ui.theme.OnPhaseMenstrualLight
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
-import com.example.periodvibe.ui.theme.PhaseMenstrualDark
-import com.example.periodvibe.ui.theme.PhaseMenstrualLight
 import com.example.periodvibe.ui.theme.PillShape
 import com.example.periodvibe.ui.theme.phaseData
 import kotlinx.coroutines.launch
@@ -353,11 +349,11 @@ private fun GreetingSection(phase: CyclePhase, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = AppSpacing.xs)
         )
-        // 阶段副标题：tonal 胶囊徽章（阶段色文字 + 阶段色 10% 底）
+        // 阶段副标题：tonal 胶囊徽章（主题主色文字 + 主题主色 10% 底）
         Surface(
             shape = PillShape,
-            color = phaseData.accent.copy(alpha = 0.10f),
-            contentColor = phaseData.accent,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+            contentColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = AppSpacing.md)
         ) {
             Text(
@@ -442,20 +438,19 @@ private fun MainStatusCard(
         )
     }
 
-    // Hero 背景阶段色晕染：随相位平滑过渡（色调分层表达深度，无阴影）
-    val heroTint by animateColorAsState(
-        targetValue = phaseData.accent,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "heroTint"
-    )
-    // Aura Flow：线性渐变 Aura（Light 15% / Dark 25% 相位色，顶部羽化）
-    val auraAlpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.25f else 0.15f
+    // Hero 背景主题色晕染：顶部主色线性渐变 Aura（柔和，随配色跟随），与日历卡片一致
+    val auraColor = MaterialTheme.colorScheme.primary
 
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 2.dp,
+                shape = AuraCardShape,
+                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                clip = false
+            ),
         shape = AuraCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -467,12 +462,12 @@ private fun MainStatusCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind {
-                    // 顶部相位的线性渐变 Aura：从相位色向卡片底色淡出，营造"呼吸感"
+                    // 顶部主题色的线性渐变 Aura：从主色向卡片底色淡出，营造"呼吸感"
                     drawRect(
                         brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    heroTint.copy(alpha = auraAlpha),
-                                    heroTint.copy(alpha = 0f)
+                                    auraColor.copy(alpha = 0.12f),
+                                    auraColor.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = 40.dp.toPx()
@@ -552,8 +547,8 @@ private fun MainStatusCard(
                         .fillMaxWidth()
                         .height(buttonHeight),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = phaseData.accent,
-                        contentColor = phaseData.onAccent
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
                 ) {
@@ -582,8 +577,8 @@ private fun MainStatusCard(
                             scaleX = badgeScale.value
                             scaleY = badgeScale.value
                         },
-                    border = BorderStroke(1.5.dp, phaseData.accent),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = phaseData.accent),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                     contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
                 ) {
                     Text(
@@ -805,14 +800,14 @@ private fun NoDataState(
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            // 光晕色在组合侧捕获，drawBehind 的 DrawScope 非 @Composable；空状态无 phase，用珊瑚色
-            val haloColor = if (darkTheme) PhaseMenstrualDark else PhaseMenstrualLight
+            // 光晕色在组合侧捕获，drawBehind 的 DrawScope 非 @Composable；空状态用配色主题色
+            val haloColor = MaterialTheme.colorScheme.primary
             val auraAlpha = if (darkTheme) 0.25f else 0.15f
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
-                        // 顶部珊瑚色线性渐变 Aura：向卡片底淡出，营造"呼吸感"
+                        // 顶部主题色线性渐变 Aura：向卡片底淡出，营造"呼吸感"
                         drawRect(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
@@ -861,13 +856,13 @@ private fun NoDataState(
                     textAlign = TextAlign.Center
                 )
 
-                // 开始按钮：珊瑚色全宽胶囊 CTA（与设计稿 primary-container 一致；py-4 → 高 52dp）
+                // 开始按钮：主题色全宽胶囊 CTA（与设计稿 primary-container 一致；py-4 → 高 52dp）
                 val buttonHeight = 52.dp
                 val buttonTextStyle = MaterialTheme.typography.labelLarge
                 // 图标不单独设大小，跟随文本字号（含系统字体缩放）推导
                 val buttonIconSize = with(LocalDensity.current) { buttonTextStyle.fontSize.toDp() }
-                val buttonContainerColor = if (darkTheme) PhaseMenstrualDark else PhaseMenstrualLight
-                val buttonContentColor = if (darkTheme) OnPhaseMenstrualDark else OnPhaseMenstrualLight
+                val buttonContainerColor = MaterialTheme.colorScheme.primary
+                val buttonContentColor = MaterialTheme.colorScheme.onPrimary
                 Button(
                     onClick = onStartClick,
                     shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
@@ -1007,7 +1002,7 @@ private fun PhaseDetailSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val phaseAccent = phaseData(phase).accent
+    val phaseAccent = MaterialTheme.colorScheme.primary
     val tips = stringArrayResource(getTodayTipResArray(phase))
 
     ModalBottomSheet(
