@@ -823,24 +823,6 @@ private fun RemindersContent(
 
                             SettingsDivider()
                             SettingsItem(
-                                title = stringResource(R.string.set_missed_log_reminder),
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_missed_log_reminder_description),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    Switch(
-                                        checked = state.missedLogNotificationEnabled,
-                                        onCheckedChange = { onToggleMissedLogNotification(it) }
-                                    )
-                                }
-                            )
-
-                            SettingsDivider()
-                            SettingsItem(
                                 title = stringResource(R.string.set_period_end_reminder),
                                 supporting = {
                                     Text(
