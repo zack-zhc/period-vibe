@@ -104,6 +104,7 @@
     <string name="home_status_one_day">距离下次月经还有 1 天</string>
     <string name="home_status_period_day">经期进行中</string>
     <string name="home_status_days_left">距离下次月经还有 %1$d 天</string>
+    <string name="home_status_overdue">月经已推迟 %1$d 天，记得记录</string>
     <string name="home_cd_cycle_progress">周期进度，第 %1$d 天</string>
     <string name="home_cd_predicted">预计下次月经还有 %1$d 天</string>
     <string name="home_ring_day_prefix">周期进度</string>

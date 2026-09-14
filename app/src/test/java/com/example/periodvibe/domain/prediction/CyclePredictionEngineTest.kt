@@ -194,4 +194,45 @@ class CyclePredictionEngineTest {
         val high = engine.predict(regular, emptyList(), settings())!!
         assertEquals(Prediction.ConfidenceLevel.HIGH, high.confidenceLevel)
     }
+
+    // ---------- overdueDays（预测随时间消散降级） ----------
+
+    @Test
+    fun `overdueDays returns null when records exist today`() {
+        val cycle1 = cycle(1, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 5))
+        val cycle2 = cycle(2, LocalDate.of(2024, 2, 1), null, isCompleted = false)
+        val today = LocalDate.of(2024, 2, 5)
+        val records = listOf(
+            DailyRecord(id = 1, date = today, cycleId = 2, isPeriod = true)
+        )
+        // 即使已过预测日，但今天有经期记录 → 不视为推迟
+        assertNull(engine.overdueDays(listOf(cycle1, cycle2), records, settings(), today, hasCurrentCycle = true))
+    }
+
+    @Test
+    fun `overdueDays returns null when still within predicted cycle`() {
+        val cycle1 = cycle(1, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 5))
+        val cycle2 = cycle(2, LocalDate.of(2024, 2, 1), null, isCompleted = false)
+        val today = LocalDate.of(2024, 2, 10) // 周期第 10 天，未超 28
+        assertNull(engine.overdueDays(listOf(cycle1, cycle2), emptyList(), settings(), today, hasCurrentCycle = true))
+    }
+
+    @Test
+    fun `overdueDays counts days past predicted start for active cycle`() {
+        // cycle1 与 cycle2 间隔 28 天 → 预测周期长度 28；cycle2 从 2/1 起，3/1 是第 30 天 → 推迟 2 天
+        val cycle1 = cycle(1, LocalDate.of(2024, 1, 4), LocalDate.of(2024, 1, 8))
+        val cycle2 = cycle(2, LocalDate.of(2024, 2, 1), null, isCompleted = false)
+        val today = LocalDate.of(2024, 3, 1)
+        val overdue = engine.overdueDays(listOf(cycle1, cycle2), emptyList(), settings(), today, hasCurrentCycle = true)
+        assertEquals(2, overdue) // dayInCycle=30, cycleLength=28 → 30-28=2
+    }
+
+    @Test
+    fun `overdueDays counts days past predicted start for prediction mode`() {
+        // 单周期已完成，预测 nextPeriodStart = 1/1 + 28 = 1/29；today 2/5 → 推迟 7 天
+        val one = cycle(1, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 5))
+        val today = LocalDate.of(2024, 2, 5)
+        val overdue = engine.overdueDays(listOf(one), emptyList(), settings(), today, hasCurrentCycle = false)
+        assertEquals(7, overdue)
+    }
 }

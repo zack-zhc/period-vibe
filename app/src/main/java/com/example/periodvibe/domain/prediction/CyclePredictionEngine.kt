@@ -102,6 +102,38 @@ class CyclePredictionEngine @Inject constructor() {
     }
 
     /**
+     * 预测"随时间消散"降级：已过预测经期开始日但仍未记录新周期的推迟天数。
+     *
+     * - [hasCurrentCycle] 为 true：当前进行中周期已超过预测周期长度 → dayInCycle - cycleLength。
+     * - [hasCurrentCycle] 为 false（全部周期已完成，预测模式）：今天晚于 predictedNextPeriodStart。
+     * - 今天已有经期记录（用户已来月经）不视为推迟，返回 null。
+     */
+    fun overdueDays(
+        cycles: List<Cycle>,
+        records: List<DailyRecord>,
+        settings: Settings?,
+        today: LocalDate = LocalDate.now(),
+        hasCurrentCycle: Boolean
+    ): Int? {
+        // 今天已有经期记录：用户已开始经期，不视为推迟
+        if (records.any { it.date == today && it.isPeriod }) return null
+
+        if (hasCurrentCycle) {
+            val currentCycle = cycles.firstOrNull { it.isCurrentCycle } ?: return null
+            val dayInCycle = java.time.temporal.ChronoUnit.DAYS
+                .between(currentCycle.startDate, today) + 1
+            val cycleLength = predictCycleLength(cycles, settings)
+            val overdue = dayInCycle.toInt() - cycleLength
+            return if (overdue > 0) overdue else null
+        }
+
+        val prediction = predict(cycles, records, settings) ?: return null
+        val overdue = java.time.temporal.ChronoUnit.DAYS
+            .between(prediction.nextPeriodStart, today)
+        return if (overdue > 0) overdue.toInt() else null
+    }
+
+    /**
      * 相邻周期 startDate 差值构成的周期长度序列（按时间升序；最后一个周期无后继不产生长度）。
      * 返回前用合理绝对范围做第一道过滤，防止极端误记扭曲后续 IQR。
      */

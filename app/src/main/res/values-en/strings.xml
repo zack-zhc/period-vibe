@@ -104,6 +104,7 @@
     <string name="home_status_one_day">1 day until your next period</string>
     <string name="home_status_period_day">Period in progress</string>
     <string name="home_status_days_left">%1$d days until your next period</string>
+    <string name="home_status_overdue">Period is %1$d days late, remember to log it</string>
     <string name="home_cd_cycle_progress">Cycle progress, day %1$d</string>
     <string name="home_cd_predicted">Next period expected in %1$d days</string>
     <string name="home_ring_day_prefix">Cycle progress</string>

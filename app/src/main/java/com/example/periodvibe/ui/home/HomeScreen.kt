@@ -170,6 +170,7 @@ fun HomeScreen(
                     cycleLength = state.cycleLength,
                     periodLength = state.periodLength,
                     ovulationDate = state.ovulationDate,
+                    overdueDays = state.overdueDays,
                     onPhaseClick = { showPhaseDetail = true },
                     onRecordClick = {
                         if (hasCurrentCycle) {
@@ -259,6 +260,7 @@ private fun HomeContent(
     cycleLength: Int,
     periodLength: Int,
     ovulationDate: java.time.LocalDate?,
+    overdueDays: Int? = null,
     onPhaseClick: () -> Unit = {},
     onRecordClick: () -> Unit = {}
 ) {
@@ -306,6 +308,7 @@ private fun HomeContent(
                 periodLength = periodLength,
                 daysUntilPeriod = daysUntilPeriod,
                 ovulationDate = ovulationDate,
+                overdueDays = overdueDays,
                 onPhaseClick = onPhaseClick,
                 onRecordClick = onRecordClick,
                 modifier = Modifier.graphicsLayer {
@@ -385,13 +388,17 @@ private fun MainStatusCard(
     periodLength: Int,
     daysUntilPeriod: Int,
     ovulationDate: java.time.LocalDate?,
+    overdueDays: Int? = null,
     onPhaseClick: () -> Unit,
     onRecordClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // 预测模式且预测日期已过时，不再显示误导性的"第 X 天"
     val showPredictedCountdown = !hasCurrentCycle && daysUntilPeriod > 0
+    // 预测已过经期开始日（推迟）时优先降级为"已推迟 X 天"提示
+    val overdue = overdueDays?.takeIf { it > 0 }
     val mainText = when {
+        overdue != null -> stringResource(R.string.home_status_overdue, overdue)
         !hasCurrentCycle && daysUntilPeriod == 0 -> stringResource(R.string.home_status_period_approaching)
         !hasCurrentCycle -> stringResource(R.string.home_status_predicted)
         daysUntilPeriod == 0 -> stringResource(R.string.home_status_today)

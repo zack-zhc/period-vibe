@@ -40,6 +40,19 @@ class GetHomeDataUseCase @Inject constructor(
                 }
             }
 
+            val today = LocalDate.now()
+            val overdueDays = if (cycleInfo == null) {
+                null
+            } else {
+                predictionEngine.overdueDays(
+                    cycles = cycles,
+                    records = records,
+                    settings = settings,
+                    today = today,
+                    hasCurrentCycle = cycleInfo.cycle.isCurrentCycle
+                )
+            }
+
             val (cycleLength, phaseInfo, ovulationDate) = if (cycles.isEmpty()) {
                 Triple(predictionEngine.predictCycleLength(emptyList(), settings), null, null)
             } else {
@@ -96,7 +109,8 @@ class GetHomeDataUseCase @Inject constructor(
                 currentPhaseEndDay = phaseInfo?.endDay ?: 28,
                 nextPhase = phaseInfo?.nextPhase,
                 daysUntilNextPhase = phaseInfo?.let { it.endDay - (cycleInfo?.dayInCycle ?: 1) + 1 } ?: 0,
-                ovulationDate = ovulationDate
+                ovulationDate = ovulationDate,
+                overdueDays = overdueDays
             )
         }
     }
@@ -236,6 +250,8 @@ class GetHomeDataUseCase @Inject constructor(
         val currentPhaseEndDay: Int,
         val nextPhase: CyclePhase?,
         val daysUntilNextPhase: Int,
-        val ovulationDate: LocalDate?
+        val ovulationDate: LocalDate?,
+        // 预测已过经期开始日但仍未记录新周期的推迟天数（>0 有效，null 表示未推迟）
+        val overdueDays: Int? = null
     )
 }
