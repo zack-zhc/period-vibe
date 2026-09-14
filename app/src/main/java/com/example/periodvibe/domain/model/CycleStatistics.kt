@@ -52,4 +52,39 @@ data class CycleStatistics(
             }
         }
     }
+
+    companion object {
+        /**
+         * 从周期长度 / 经期长度序列构造统计。
+         *
+         * 供预测引擎（confidence 计算）与历史页统计复用；
+         * 空序列的均值/最值回退为 0，regularity 依据周期长度变异系数。
+         */
+        fun fromCycleLengths(
+            cycleLengths: List<Int>,
+            periodLengths: List<Int>
+        ): CycleStatistics {
+            val avgCycle = cycleLengths.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+            val avgPeriod = periodLengths.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+            val cv = if (avgCycle > 0 && cycleLengths.size > 1) {
+                val variance = cycleLengths.map { (it - avgCycle).pow(2.0) }.average()
+                kotlin.math.sqrt(variance) / avgCycle
+            } else {
+                0.0
+            }
+            return CycleStatistics(
+                totalCycles = cycleLengths.size,
+                averageCycleLength = avgCycle,
+                averagePeriodLength = avgPeriod,
+                shortestCycle = cycleLengths.minOrNull() ?: 0,
+                longestCycle = cycleLengths.maxOrNull() ?: 0,
+                shortestPeriod = periodLengths.minOrNull() ?: 0,
+                longestPeriod = periodLengths.maxOrNull() ?: 0,
+                regularityScore = RegularityScore.fromCoefficientOfVariation(cv),
+                totalRecordDays = 0,
+                cycleLengths = cycleLengths,
+                periodLengths = periodLengths
+            )
+        }
+    }
 }

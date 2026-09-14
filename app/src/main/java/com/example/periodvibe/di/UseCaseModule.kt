@@ -1,5 +1,6 @@
 package com.example.periodvibe.di
 
+import com.example.periodvibe.domain.prediction.CyclePredictionEngine
 import com.example.periodvibe.domain.usecase.GetCalendarDataUseCase
 import com.example.periodvibe.domain.usecase.GetHomeDataUseCase
 import dagger.Module
@@ -16,8 +17,9 @@ object UseCaseModule {
     @Singleton
     fun provideGetCalendarDataUseCase(
         cycleRepository: com.example.periodvibe.data.repository.CycleRepository,
-        settingsRepository: com.example.periodvibe.data.repository.SettingsRepository
+        settingsRepository: com.example.periodvibe.data.repository.SettingsRepository,
+        cyclePredictionEngine: CyclePredictionEngine
     ): GetCalendarDataUseCase {
-        return GetCalendarDataUseCase(cycleRepository, settingsRepository)
+        return GetCalendarDataUseCase(cycleRepository, settingsRepository, cyclePredictionEngine)
     }
 }

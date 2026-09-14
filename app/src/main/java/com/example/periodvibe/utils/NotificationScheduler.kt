@@ -5,6 +5,7 @@ import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.data.repository.SettingsRepository
 import com.example.periodvibe.domain.model.NotificationType
 import com.example.periodvibe.domain.model.Settings
+import com.example.periodvibe.domain.prediction.CyclePredictionEngine
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,7 +17,8 @@ import javax.inject.Singleton
 class NotificationScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
-    private val cycleRepository: CycleRepository
+    private val cycleRepository: CycleRepository,
+    private val predictionEngine: CyclePredictionEngine
 ) {
     private val alarmScheduler = AlarmScheduler(context)
 
@@ -25,10 +27,16 @@ class NotificationScheduler @Inject constructor(
             try {
                 val settings = settingsRepository.getSettingsSync()
                 if (settings != null && settings.notificationEnabled) {
-                    val latestCycle = cycleRepository.getLatestCycle()
-                    if (latestCycle != null) {
-                        schedulePeriodNotification(settings)
-                        scheduleOvulationNotification(settings)
+                    val cycles = cycleRepository.getAllCyclesOnce()
+                    if (cycles.isNotEmpty()) {
+                        val records = cycleRepository.getAllDailyRecordsOnce()
+                        val prediction = predictionEngine.predict(cycles, records, settings)
+                        if (prediction != null) {
+                            schedulePeriodNotification(settings, prediction)
+                            scheduleOvulationNotification(settings, prediction)
+                        } else {
+                            alarmScheduler.cancelAll()
+                        }
                     } else {
                         alarmScheduler.cancelAll()
                     }
@@ -41,19 +49,18 @@ class NotificationScheduler @Inject constructor(
         }
     }
 
-    private suspend fun schedulePeriodNotification(settings: Settings) {
+    private suspend fun schedulePeriodNotification(
+        settings: Settings,
+        prediction: com.example.periodvibe.domain.model.Prediction
+    ) {
         if (!settings.periodNotificationEnabled) {
             alarmScheduler.cancel(NotificationType.PERIOD_START)
             return
         }
 
         try {
-            val latestCycle = cycleRepository.getLatestCycle() ?: return
-
-            val cycleLength = (latestCycle.cycleLength ?: settings.cycleLengthDefault).coerceAtLeast(1)
-            // 与 GetHomeDataUseCase 保持一致：已结束的周期以结束日期为基准预测下一次经期
-            val referenceDate = latestCycle.endDate ?: latestCycle.startDate
-            val nextPeriodDate = referenceDate.plusDays(cycleLength.toLong())
+            val nextPeriodDate = prediction.nextPeriodStart
+            val cycleLength = prediction.predictedCycleLength.coerceAtLeast(1)
             val now = LocalDateTime.now()
 
             var notificationDateTime = LocalDateTime.of(
@@ -90,21 +97,18 @@ class NotificationScheduler @Inject constructor(
         }
     }
 
-    private suspend fun scheduleOvulationNotification(settings: Settings) {
+    private suspend fun scheduleOvulationNotification(
+        settings: Settings,
+        prediction: com.example.periodvibe.domain.model.Prediction
+    ) {
         if (!settings.ovulationNotificationEnabled) {
             alarmScheduler.cancel(NotificationType.OVULATION)
             return
         }
 
         try {
-            val latestCycle = cycleRepository.getLatestCycle() ?: return
-
-            val cycleLength = (latestCycle.cycleLength ?: settings.cycleLengthDefault).coerceAtLeast(1)
-            // 与 GetHomeDataUseCase 保持一致：已结束的周期以结束日期为基准预测下一次经期
-            val referenceDate = latestCycle.endDate ?: latestCycle.startDate
-            val nextPeriodDate = referenceDate.plusDays(cycleLength.toLong())
-            // 排卵日通常在下次月经前14天
-            val ovulationDate = nextPeriodDate.minusDays(14)
+            val ovulationDate = prediction.ovulationDate
+            val cycleLength = prediction.predictedCycleLength.coerceAtLeast(1)
             val now = LocalDateTime.now()
 
             var notificationDateTime = LocalDateTime.of(

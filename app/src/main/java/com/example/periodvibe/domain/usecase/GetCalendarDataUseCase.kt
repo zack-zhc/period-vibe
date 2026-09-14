@@ -6,16 +6,17 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.Prediction
+import com.example.periodvibe.domain.prediction.CyclePredictionEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 
 class GetCalendarDataUseCase @Inject constructor(
     private val cycleRepository: CycleRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val predictionEngine: CyclePredictionEngine
 ) {
 
     operator fun invoke(yearMonth: YearMonth): Flow<CalendarData> {
@@ -27,7 +28,7 @@ class GetCalendarDataUseCase @Inject constructor(
             val monthStart = yearMonth.atDay(1)
             val monthEnd = yearMonth.atEndOfMonth()
 
-            val prediction = createPrediction(cycles, settings)
+            val prediction = predictionEngine.predict(cycles, records, settings)
             val calendarDays = generateCalendarDays(yearMonth, cycles, records, settings, prediction)
 
             CalendarData(
@@ -126,41 +127,6 @@ class GetCalendarDataUseCase @Inject constructor(
         }
 
         return CalendarDayType.NORMAL
-    }
-
-    private fun createPrediction(
-        cycles: List<Cycle>,
-        settings: com.example.periodvibe.domain.model.Settings?
-    ): Prediction? {
-        if (cycles.isEmpty()) return null
-
-        val latestCycle = cycles.firstOrNull() ?: return null
-        
-        val cycleLength = if (settings?.autoCalculateCycle == true) {
-            latestCycle.cycleLength ?: settings?.cycleLengthDefault ?: 28
-        } else {
-            settings?.cycleLengthDefault ?: 28
-        }
-        
-        val periodLength = if (settings?.autoCalculateCycle == true) {
-            latestCycle.periodLength ?: settings?.periodLengthDefault ?: 5
-        } else {
-            settings?.periodLengthDefault ?: 5
-        }
-
-        val predictedNextPeriodStart = latestCycle.startDate!!.plusDays(cycleLength.toLong())
-        val effectivePeriodLength = periodLength.coerceAtLeast(1)
-
-        return Prediction(
-            nextPeriodStart = predictedNextPeriodStart,
-            nextPeriodEnd = predictedNextPeriodStart.plusDays((effectivePeriodLength - 1).toLong()),
-            ovulationDate = predictedNextPeriodStart.minusDays(14),
-            ovulationWindow = predictedNextPeriodStart.minusDays(17)..predictedNextPeriodStart.minusDays(11),
-            fertileWindow = predictedNextPeriodStart.minusDays(19)..predictedNextPeriodStart.minusDays(9),
-            confidence = if (latestCycle.cycleLength != null && latestCycle.periodLength != null) 0.7f else 0.5f,
-            predictedCycleLength = cycleLength,
-            predictedPeriodLength = periodLength
-        )
     }
 
     data class CalendarData(

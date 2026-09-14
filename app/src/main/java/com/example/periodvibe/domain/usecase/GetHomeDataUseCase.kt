@@ -5,33 +5,35 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CycleInfo
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.Prediction
+import com.example.periodvibe.domain.prediction.CyclePredictionEngine
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 import java.time.LocalDate
 import java.time.Period
-import javax.inject.Inject
 
 class GetHomeDataUseCase @Inject constructor(
     private val cycleRepository: CycleRepository,
-    private val settingsRepository: com.example.periodvibe.data.repository.SettingsRepository
+    private val settingsRepository: com.example.periodvibe.data.repository.SettingsRepository,
+    private val predictionEngine: CyclePredictionEngine
 ) {
 
     operator fun invoke(): Flow<HomeData> {
         return kotlinx.coroutines.flow.combine(
             cycleRepository.getAllCycles(),
+            cycleRepository.getAllDailyRecords(),
             settingsRepository.getSettings()
-        ) { cycles, settings ->
+        ) { cycles, records, settings ->
             val cycleInfo = if (cycles.isEmpty()) {
                 null
             } else {
                 val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
 
                 if (currentCycle != null) {
-                    createCurrentCycleInfo(currentCycle)
+                    createCurrentCycleInfo(currentCycle, cycles, records, settings)
                 } else {
-                    val latestCycle = cycles.firstOrNull()
+                    val latestCycle = cycles.maxByOrNull { it.startDate }
                     if (latestCycle != null) {
-                        createPredictionBasedInfo(latestCycle, settings)
+                        createPredictionBasedInfo(latestCycle, cycles, records, settings)
                     } else {
                         null
                     }
@@ -39,40 +41,45 @@ class GetHomeDataUseCase @Inject constructor(
             }
 
             val (cycleLength, phaseInfo, ovulationDate) = if (cycles.isEmpty()) {
-                Triple(28, null, null)
+                Triple(predictionEngine.predictCycleLength(emptyList(), settings), null, null)
             } else {
                 val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
+                val today = LocalDate.now()
                 if (currentCycle != null) {
-                    val today = LocalDate.now()
                     val dayInCycle = Period.between(currentCycle.startDate, today).days + 1
-                    val phaseInfo = getPhaseInfo(currentCycle, dayInCycle)
-                    val cycleLength = currentCycle.cycleLength ?: 28
+                    val cycleLength = predictionEngine.predictCycleLength(cycles, settings)
+                    val phaseInfo = getPhaseInfo(currentCycle, dayInCycle, cycleLength)
                     val ovulationDate = currentCycle.startDate.plusDays((cycleLength - 14).toLong())
                     Triple(cycleLength, phaseInfo, ovulationDate)
                 } else {
-                    val latestCycle = cycles.firstOrNull()
+                    val latestCycle = cycles.maxByOrNull { it.startDate }
                     if (latestCycle != null) {
-                        val prediction = createPrediction(latestCycle, settings)
-                        val today = LocalDate.now()
-                        val dayInCycle = Period.between(latestCycle.startDate!!, today).days + 1
-                        val phaseInfo = getPhaseInfoForPrediction(prediction, dayInCycle)
-                        Triple(prediction.predictedCycleLength, phaseInfo, prediction.ovulationDate)
+                        val prediction = predictionEngine.predict(cycles, records, settings)
+                        val today2 = LocalDate.now()
+                        val dayInCycle = Period.between(latestCycle.startDate, today2).days + 1
+                        val phaseInfo = prediction?.let { getPhaseInfoForPrediction(it, dayInCycle) }
+                        Triple(
+                            prediction?.predictedCycleLength ?: predictionEngine.predictCycleLength(cycles, settings),
+                            phaseInfo,
+                            prediction?.ovulationDate
+                        )
                     } else {
-                        Triple(28, null, null)
+                        Triple(predictionEngine.predictCycleLength(emptyList(), settings), null, null)
                     }
                 }
             }
 
             val periodLength = if (cycles.isEmpty()) {
-                5
+                predictionEngine.predictPeriodLength(emptyList(), emptyList(), settings)
             } else {
                 val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
                 if (currentCycle != null) {
-                    currentCycle.periodLength ?: settings?.periodLengthDefault ?: 5
+                    predictionEngine.predictPeriodLength(cycles, records, settings)
                 } else {
-                    val latestCycle = cycles.firstOrNull()
+                    val latestCycle = cycles.maxByOrNull { it.startDate }
                     if (latestCycle != null) {
-                        createPrediction(latestCycle, settings).predictedPeriodLength
+                        predictionEngine.predict(cycles, records, settings)?.predictedPeriodLength
+                            ?: predictionEngine.predictPeriodLength(cycles, records, settings)
                     } else {
                         5
                     }
@@ -94,11 +101,16 @@ class GetHomeDataUseCase @Inject constructor(
         }
     }
 
-    private fun createCurrentCycleInfo(cycle: Cycle): CycleInfo {
+    private fun createCurrentCycleInfo(
+        cycle: Cycle,
+        cycles: List<Cycle>,
+        records: List<com.example.periodvibe.domain.model.DailyRecord>,
+        settings: com.example.periodvibe.domain.model.Settings?
+    ): CycleInfo {
         val today = LocalDate.now()
         val dayInCycle = Period.between(cycle.startDate, today).days + 1
-        val phase = determinePhase(cycle, dayInCycle)
-        val cycleLength = cycle.cycleLength ?: 28
+        val cycleLength = predictionEngine.predictCycleLength(cycles, settings)
+        val phase = determinePhase(cycle, dayInCycle, cycleLength)
         val daysUntilNextPeriod = cycleLength - dayInCycle
 
         return CycleInfo(
@@ -110,80 +122,30 @@ class GetHomeDataUseCase @Inject constructor(
         )
     }
 
-    private fun createPredictionBasedInfo(latestCycle: Cycle, settings: com.example.periodvibe.domain.model.Settings?): CycleInfo {
+    private fun createPredictionBasedInfo(
+        latestCycle: Cycle,
+        cycles: List<Cycle>,
+        records: List<com.example.periodvibe.domain.model.DailyRecord>,
+        settings: com.example.periodvibe.domain.model.Settings?
+    ): CycleInfo {
         val today = LocalDate.now()
+        val prediction = predictionEngine.predict(cycles, records, settings)
+        val daysUntilNextPeriod = prediction?.let { Period.between(today, it.nextPeriodStart).days }
 
-        val cycleLength = if (settings?.autoCalculateCycle == true) {
-            latestCycle.cycleLength ?: settings?.cycleLengthDefault ?: 28
-        } else {
-            settings?.cycleLengthDefault ?: 28
-        }
-
-        val periodLength = if (settings?.autoCalculateCycle == true) {
-            latestCycle.periodLength ?: settings?.periodLengthDefault ?: 5
-        } else {
-            settings?.periodLengthDefault ?: 5
-        }
-
-        // 使用最新周期的结束日期作为基准来预测下一个周期（如果没有结束日期则用开始日期）
-        val referenceDate = latestCycle.endDate ?: latestCycle.startDate
-        val predictedNextPeriodStart = referenceDate.plusDays(cycleLength.toLong())
-        val daysUntilNextPeriod = Period.between(today, predictedNextPeriodStart).days
-
-        val prediction = Prediction(
-            nextPeriodStart = predictedNextPeriodStart,
-            nextPeriodEnd = predictedNextPeriodStart.plusDays(periodLength.toLong()),
-            ovulationDate = predictedNextPeriodStart.minusDays(14),
-            ovulationWindow = predictedNextPeriodStart.minusDays(17)..predictedNextPeriodStart.minusDays(11),
-            fertileWindow = predictedNextPeriodStart.minusDays(19)..predictedNextPeriodStart.minusDays(9),
-            confidence = if (latestCycle.cycleLength != null && latestCycle.periodLength != null) 0.7f else 0.5f,
-            predictedCycleLength = cycleLength,
-            predictedPeriodLength = periodLength
-        )
-
-        val phase = CyclePhase.fromDate(today, prediction, null)
-        val dayInCycle = Period.between(latestCycle.startDate!!, today).days + 1
+        val phase = prediction?.let { CyclePhase.fromDate(today, it, null) } ?: CyclePhase.SAFE
+        val dayInCycle = Period.between(latestCycle.startDate, today).days + 1
 
         return CycleInfo(
             cycle = latestCycle,
             phase = phase,
             dayInCycle = dayInCycle,
-            daysUntilNextPeriod = if (daysUntilNextPeriod > 0) daysUntilNextPeriod else null,
+            daysUntilNextPeriod = if (daysUntilNextPeriod != null && daysUntilNextPeriod > 0) daysUntilNextPeriod else null,
             prediction = prediction
         )
     }
 
-    private fun createPrediction(latestCycle: Cycle, settings: com.example.periodvibe.domain.model.Settings?): Prediction {
-        val cycleLength = if (settings?.autoCalculateCycle == true) {
-            latestCycle.cycleLength ?: settings?.cycleLengthDefault ?: 28
-        } else {
-            settings?.cycleLengthDefault ?: 28
-        }
-
-        val periodLength = if (settings?.autoCalculateCycle == true) {
-            latestCycle.periodLength ?: settings?.periodLengthDefault ?: 5
-        } else {
-            settings?.periodLengthDefault ?: 5
-        }
-
-        val referenceDate = latestCycle.endDate ?: latestCycle.startDate
-        val predictedNextPeriodStart = referenceDate.plusDays(cycleLength.toLong())
-
-        return Prediction(
-            nextPeriodStart = predictedNextPeriodStart,
-            nextPeriodEnd = predictedNextPeriodStart.plusDays(periodLength.toLong()),
-            ovulationDate = predictedNextPeriodStart.minusDays(14),
-            ovulationWindow = predictedNextPeriodStart.minusDays(17)..predictedNextPeriodStart.minusDays(11),
-            fertileWindow = predictedNextPeriodStart.minusDays(19)..predictedNextPeriodStart.minusDays(9),
-            confidence = if (latestCycle.cycleLength != null && latestCycle.periodLength != null) 0.7f else 0.5f,
-            predictedCycleLength = cycleLength,
-            predictedPeriodLength = periodLength
-        )
-    }
-
-    private fun determinePhase(cycle: Cycle, dayInCycle: Int): CyclePhase {
+    private fun determinePhase(cycle: Cycle, dayInCycle: Int, cycleLength: Int): CyclePhase {
         val periodLength = cycle.periodLength ?: 5
-        val cycleLength = cycle.cycleLength ?: 28
 
         return when {
             dayInCycle <= periodLength -> CyclePhase.MENSTRATION
@@ -200,9 +162,8 @@ class GetHomeDataUseCase @Inject constructor(
         val nextPhase: CyclePhase
     )
 
-    private fun getPhaseInfo(cycle: Cycle, dayInCycle: Int): PhaseInfo {
+    private fun getPhaseInfo(cycle: Cycle, dayInCycle: Int, cycleLength: Int): PhaseInfo {
         val periodLength = cycle.periodLength ?: 5
-        val cycleLength = cycle.cycleLength ?: 28
 
         return when {
             dayInCycle <= periodLength -> PhaseInfo(
