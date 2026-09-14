@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -82,7 +86,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -104,6 +110,7 @@ import com.example.periodvibe.ui.settings.components.NotificationTimeDialog
 import com.example.periodvibe.ui.settings.components.VerifyPinSheet
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
+import com.example.periodvibe.ui.theme.CalendarLutealLight
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.SettingsCardShape
 import com.example.periodvibe.util.AppLockGuard
@@ -145,7 +152,8 @@ internal fun SettingsItem(
     onClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     Row(
         modifier = modifier
@@ -168,7 +176,7 @@ internal fun SettingsItem(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface
+                color = titleColor
             )
             if (supporting != null) {
                 Spacer(modifier = Modifier.height(AppSpacing.sm))
@@ -1430,6 +1438,8 @@ fun DataManagementScreen(
     val exportResult by viewModel.exportResult.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val isProcessing by viewModel.isProcessing.collectAsStateWithLifecycle()
+    val processingOperation by viewModel.processingOperation.collectAsStateWithLifecycle()
+    val lastExportedFile by viewModel.lastExportedFile.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessageText = errorMessageRes?.let { stringResource(it) }
@@ -1453,6 +1463,19 @@ fun DataManagementScreen(
         }
     }
 
+    // 从 SAF Uri 查询文件显示名（导入确认对话框展示）
+    fun queryDisplayName(uri: android.net.Uri): String? {
+        return try {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0 && cursor.moveToFirst()) cursor.getString(nameIndex) else null
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
     // 选择导入文件的 launcher
     val importFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -1467,7 +1490,7 @@ fun DataManagementScreen(
             } catch (e: SecurityException) {
                 e.printStackTrace()
             }
-            viewModel.previewImportData(it)
+            viewModel.previewImportData(it, queryDisplayName(it))
         }
     }
 
@@ -1477,6 +1500,16 @@ fun DataManagementScreen(
         val timestamp = LocalDateTime.now().format(formatter)
         val extension = viewModel.getSelectedExportFormat().extension
         return "period_vibe_backup_$timestamp.$extension"
+    }
+
+    // 分享最近导出的备份文件（SAF Uri 直接走系统分享，无需 FileProvider）
+    fun shareExportedFile(uri: android.net.Uri, mimeType: String) {
+        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(android.content.Intent.EXTRA_STREAM, uri)
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(android.content.Intent.createChooser(sendIntent, null))
     }
 
     DataManagementContent(
@@ -1490,6 +1523,12 @@ fun DataManagementScreen(
         },
         onClearDataClick = { viewModel.showClearDataConfirmationDialog() },
         isProcessing = isProcessing,
+        processingLabelRes = when (processingOperation) {
+            ProcessingOperation.EXPORT -> R.string.set_processing_export
+            ProcessingOperation.IMPORT -> R.string.set_processing_import
+            ProcessingOperation.CLEAR -> R.string.set_processing_clear
+            null -> null
+        },
         snackbarHostState = snackbarHostState,
         modifier = modifier
     )
@@ -1510,7 +1549,9 @@ fun DataManagementScreen(
             onConfirm = { mode ->
                 viewModel.setImportMode(mode)
                 viewModel.confirmImportData()
-            }
+            },
+            fileName = viewModel.getPendingImportFileName(),
+            warnings = viewModel.getPendingImportWarnings()
         )
     }
 
@@ -1543,10 +1584,16 @@ fun DataManagementScreen(
 
     if (showExportResultDialog && exportResult != null) {
         val (success, message) = exportResult ?: Pair(false, stringResource(R.string.dlg_unknown_error))
+        val exportedFile = lastExportedFile
         com.example.periodvibe.ui.settings.components.ExportResultDialog(
             success = success,
             message = message,
-            onDismiss = { viewModel.hideExportResultDialog() }
+            onDismiss = { viewModel.hideExportResultDialog() },
+            onShare = if (success && exportedFile != null) {
+                { shareExportedFile(exportedFile.first, exportedFile.second.mimeType) }
+            } else {
+                null
+            }
         )
     }
 
@@ -1572,6 +1619,7 @@ private fun DataManagementContent(
     onImportDataClick: () -> Unit,
     onClearDataClick: () -> Unit,
     isProcessing: Boolean = false,
+    processingLabelRes: Int? = null,
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
@@ -1619,68 +1667,41 @@ private fun DataManagementContent(
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
                     .padding(AppSpacing.lg)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
             ) {
             SettingsCard {
-                SettingsItem(
+                DataManagementActionRow(
+                    icon = Icons.Rounded.FileUpload,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    iconContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                     title = stringResource(R.string.set_export_data),
-                    onClick = onExportDataClick,
-                    supporting = {
-                        Text(
-                            text = stringResource(R.string.set_export_format_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    supporting = stringResource(R.string.set_export_format_hint),
+                    onClick = onExportDataClick
                 )
 
                 SettingsDivider()
 
-                SettingsItem(
+                DataManagementActionRow(
+                    icon = Icons.Rounded.FileDownload,
+                    iconTint = CalendarLutealLight,
+                    iconContainerColor = CalendarLutealLight.copy(alpha = 0.15f),
                     title = stringResource(R.string.set_import_data),
-                    onClick = onImportDataClick,
-                    supporting = {
-                        Text(
-                            text = stringResource(R.string.set_import_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    supporting = stringResource(R.string.set_import_description),
+                    onClick = onImportDataClick
                 )
+            }
 
-                SettingsDivider()
-
-                SettingsItem(
+            // 危险区：删除性操作独立成卡并用错误色警示
+            SettingsCard {
+                DataManagementActionRow(
+                    icon = Icons.Rounded.Delete,
+                    iconTint = MaterialTheme.colorScheme.error,
+                    iconContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
                     title = stringResource(R.string.set_clear_data),
-                    onClick = onClearDataClick,
-                    supporting = {
-                        Text(
-                            text = stringResource(R.string.set_clear_data_description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    supporting = stringResource(R.string.set_clear_data_description),
+                    titleColor = MaterialTheme.colorScheme.error,
+                    onClick = onClearDataClick
                 )
             }
         }
@@ -1688,8 +1709,8 @@ private fun DataManagementContent(
     }
     }
 
-    // 导入/导出/清除数据进行中的悬浮进度指示
-    if (isProcessing) {
+    // 导入/导出/清除数据进行中的悬浮进度指示（文案随操作类型切换）
+    if (isProcessing && processingLabelRes != null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1715,7 +1736,7 @@ private fun DataManagementContent(
                     ) {
                     BloomLoadingIndicator()
                     Text(
-                        text = stringResource(R.string.set_processing),
+                        text = stringResource(processingLabelRes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1723,6 +1744,54 @@ private fun DataManagementContent(
             }
         }
     }
+}
+
+/** 数据管理操作行：彩色圆形图标容器 + 标题/副标题，风格对齐历史页周期卡 */
+@Composable
+private fun DataManagementActionRow(
+    icon: ImageVector,
+    iconTint: Color,
+    iconContainerColor: Color,
+    title: String,
+    supporting: String,
+    onClick: () -> Unit,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    SettingsItem(
+        title = title,
+        onClick = onClick,
+        titleColor = titleColor,
+        leading = {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(iconContainerColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        },
+        supporting = {
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        trailing = {
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    )
 }
 
 // ==================== 关于页面 ====================

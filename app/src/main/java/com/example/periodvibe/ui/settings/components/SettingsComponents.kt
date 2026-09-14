@@ -19,10 +19,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DataObject
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -225,7 +231,9 @@ fun ImportConfirmationDialog(
     cycleCount: Int,
     recordCount: Int,
     onDismiss: () -> Unit,
-    onConfirm: (com.example.periodvibe.ui.settings.ImportMode) -> Unit
+    onConfirm: (com.example.periodvibe.ui.settings.ImportMode) -> Unit,
+    fileName: String? = null,
+    warnings: List<String> = emptyList()
 ) {
     var selectedMode by rememberSaveable {
         mutableStateOf(com.example.periodvibe.ui.settings.ImportMode.OVERWRITE)
@@ -236,6 +244,26 @@ fun ImportConfirmationDialog(
         title = { Text(stringResource(R.string.dlg_import_confirm_title)) },
         text = {
             Column {
+                // 待导入文件信息行
+                if (fileName != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Description,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = fileName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(AppSpacing.md))
+                }
                 Text(
                     stringResource(R.string.dlg_import_summary, cycleCount, recordCount)
                 )
@@ -276,13 +304,33 @@ fun ImportConfirmationDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // 预览阶段已发现的解析警告（如部分 CSV 行被跳过）
+                if (warnings.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(AppSpacing.md))
+                    Text(
+                        text = stringResource(
+                            R.string.set_import_warnings,
+                            warnings.joinToString("\n")
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(selectedMode) }
             ) {
-                Text(stringResource(R.string.dlg_confirm_import))
+                // 覆盖模式会删除现有数据，确认按钮用危险色提醒
+                Text(
+                    stringResource(R.string.dlg_confirm_import),
+                    color = if (selectedMode == com.example.periodvibe.ui.settings.ImportMode.OVERWRITE) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        Color.Unspecified
+                    }
+                )
             }
         },
         dismissButton = {
@@ -303,7 +351,20 @@ fun ResultDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (success) successTitle else failureTitle) },
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            ) {
+                Icon(
+                    imageVector = if (success) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                    contentDescription = null,
+                    tint = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(24.dp)
+                )
+                Text(if (success) successTitle else failureTitle)
+            }
+        },
         text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onDismiss) {
@@ -329,6 +390,113 @@ fun ImportResultDialog(
 }
 
 @Composable
+fun ExportResultDialog(
+    success: Boolean,
+    message: String,
+    onDismiss: () -> Unit,
+    onShare: (() -> Unit)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            ) {
+                Icon(
+                    imageVector = if (success) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                    contentDescription = null,
+                    tint = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(24.dp)
+                )
+                Text(
+                    stringResource(
+                        if (success) R.string.dlg_export_success_title
+                        else R.string.dlg_export_failure_title
+                    )
+                )
+            }
+        },
+        text = { Text(message) },
+        confirmButton = {
+            // 成功且有可分享文件时提供分享入口，同时保留关闭
+            if (success && onShare != null) {
+                TextButton(onClick = onShare) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(AppSpacing.xs))
+                    Text(stringResource(R.string.dlg_export_share))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.set_confirm))
+            }
+        }
+    )
+}
+
+@Composable
+private fun ExportFormatOption(
+    icon: ImageVector,
+    title: String,
+    hint: String,
+    recommended: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AppSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (recommended) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = stringResource(R.string.dlg_export_recommended),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = AppSpacing.sm, vertical = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun ExportFormatDialog(
     onDismiss: () -> Unit,
     onFormatSelected: (com.example.periodvibe.data.exportimport.ExportFormat) -> Unit
@@ -337,55 +505,28 @@ fun ExportFormatDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.dlg_export_format_title)) },
         text = {
-            Column {
-                TextButton(
-                    onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.JSON) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.dlg_export_format_json), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.dlg_export_format_json_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.CSV) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.dlg_export_format_csv), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.dlg_export_format_csv_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                ExportFormatOption(
+                    icon = Icons.Rounded.DataObject,
+                    title = stringResource(R.string.dlg_export_format_json),
+                    hint = stringResource(R.string.dlg_export_format_json_hint),
+                    recommended = true,
+                    onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.JSON) }
+                )
+                ExportFormatOption(
+                    icon = Icons.Rounded.TableChart,
+                    title = stringResource(R.string.dlg_export_format_csv),
+                    hint = stringResource(R.string.dlg_export_format_csv_hint),
+                    onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.CSV) }
+                )
             }
         },
-        confirmButton = {
+        confirmButton = {},
+        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.set_cancel))
             }
         }
-    )
-}
-
-@Composable
-fun ExportResultDialog(
-    success: Boolean,
-    message: String,
-    onDismiss: () -> Unit
-) {
-    ResultDialog(
-        success = success,
-        message = message,
-        successTitle = stringResource(R.string.dlg_export_success_title),
-        failureTitle = stringResource(R.string.dlg_export_failure_title),
-        onDismiss = onDismiss
     )
 }
 

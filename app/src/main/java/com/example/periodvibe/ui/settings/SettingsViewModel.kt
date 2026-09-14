@@ -80,11 +80,22 @@ class SettingsViewModel @Inject constructor(
     private val _isProcessing = MutableStateFlow(false)
     val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
 
+    // 进行中的操作类型（用于进度遮罩区分文案）
+    private val _processingOperation = MutableStateFlow<ProcessingOperation?>(null)
+    val processingOperation: StateFlow<ProcessingOperation?> = _processingOperation.asStateFlow()
+
+    // 最近一次导出成功的文件（Uri + 格式），供结果对话框分享
+    private val _lastExportedFile = MutableStateFlow<Pair<Uri, ExportFormat>?>(null)
+    val lastExportedFile: StateFlow<Pair<Uri, ExportFormat>?> = _lastExportedFile.asStateFlow()
+
     // 当前选择的导出格式
     private var selectedExportFormat: ExportFormat = ExportFormat.JSON
 
     // 临时存储待导入的数据
     private var pendingImportData: Pair<List<Cycle>, List<DailyRecord>>? = null
+
+    // 待导入文件显示名（SAF 回调处由 UI 层查询传入）
+    private var pendingImportFileName: String? = null
 
     // 导入预览时产生的警告（如部分 CSV 行解析失败被跳过）
     private var pendingImportWarnings: List<String> = emptyList()
@@ -178,6 +189,7 @@ class SettingsViewModel @Inject constructor(
         _showImportConfirmationDialog.value = false
         pendingImportData = null
         pendingImportWarnings = emptyList()
+        pendingImportFileName = null
     }
 
     fun showImportResultDialog() {
@@ -219,6 +231,8 @@ class SettingsViewModel @Inject constructor(
     fun exportData(uri: Uri) {
         viewModelScope.launch {
             _isProcessing.value = true
+            _processingOperation.value = ProcessingOperation.EXPORT
+            _lastExportedFile.value = null
             try {
                 val cycles = cycleRepository.getAllCyclesOnce()
                 val dailyRecords = cycleRepository.getAllDailyRecordsOnce()
@@ -235,6 +249,7 @@ class SettingsViewModel @Inject constructor(
                 }
 
                 if (success) {
+                    _lastExportedFile.value = Pair(uri, selectedExportFormat)
                     _exportResult.value = Pair(true, context.getString(com.example.periodvibe.R.string.set_export_success, cycles.size, dailyRecords.size, context.getString(selectedExportFormat.displayNameRes())))
                 } else {
                     _exportResult.value = Pair(false, context.getString(com.example.periodvibe.R.string.set_write_file_failed))
@@ -243,6 +258,7 @@ class SettingsViewModel @Inject constructor(
                 _exportResult.value = Pair(false, context.getString(com.example.periodvibe.R.string.set_export_failed_with_reason, e.message))
             } finally {
                 _isProcessing.value = false
+                _processingOperation.value = null
             }
             showExportResultDialog()
         }
@@ -250,10 +266,13 @@ class SettingsViewModel @Inject constructor(
 
     /**
      * 从 Uri 预览导入数据（不实际导入）
+     * fileName 为 UI 层从 SAF 查询到的文件显示名，用于确认对话框展示
      */
-    fun previewImportData(uri: Uri) {
+    fun previewImportData(uri: Uri, fileName: String? = null) {
         viewModelScope.launch {
             _isProcessing.value = true
+            _processingOperation.value = ProcessingOperation.IMPORT
+            pendingImportFileName = fileName
             try {
                 // 获取文件扩展名
                 val fileExtension = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase()
@@ -383,6 +402,7 @@ class SettingsViewModel @Inject constructor(
                 showImportResultDialog()
             } finally {
                 _isProcessing.value = false
+                _processingOperation.value = null
             }
         }
     }
@@ -395,6 +415,10 @@ class SettingsViewModel @Inject constructor(
             Pair(cycles.size, records.size)
         } ?: Pair(0, 0)
     }
+
+    fun getPendingImportFileName(): String? = pendingImportFileName
+
+    fun getPendingImportWarnings(): List<String> = pendingImportWarnings
 
     /**
      * 当待导入数据为空时显示错误并返回 true（防止覆盖模式清空现有数据）
@@ -424,6 +448,7 @@ class SettingsViewModel @Inject constructor(
     fun confirmImportData() {
         viewModelScope.launch {
             _isProcessing.value = true
+            _processingOperation.value = ProcessingOperation.IMPORT
             try {
                 val (cycles, dailyRecords) = pendingImportData ?: run {
                     _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_no_pending_import))
@@ -452,6 +477,7 @@ class SettingsViewModel @Inject constructor(
                 showImportResultDialog()
             } finally {
                 _isProcessing.value = false
+                _processingOperation.value = null
             }
         }
     }
@@ -816,6 +842,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             hideClearDataConfirmationDialog()
             _isProcessing.value = true
+            _processingOperation.value = ProcessingOperation.CLEAR
             try {
                 // 删除所有周期和日常记录数据
                 cycleRepository.deleteAllDailyRecords()
@@ -827,6 +854,7 @@ class SettingsViewModel @Inject constructor(
                 _errorMessage.value = com.example.periodvibe.R.string.error_clear_data_failed
             } finally {
                 _isProcessing.value = false
+                _processingOperation.value = null
             }
         }
     }
