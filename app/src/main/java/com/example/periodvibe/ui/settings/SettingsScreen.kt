@@ -575,7 +575,12 @@ private fun SettingsScreenPreview() {
 
                     periodNotificationEnabled = true,
                     ovulationNotificationEnabled = true,
-                    ovulationNotificationDaysBefore = 1
+                    ovulationNotificationDaysBefore = 1,
+                    padChangeNotificationEnabled = false,
+                    missedLogNotificationEnabled = false,
+                    periodEndNotificationEnabled = false,
+                    periodDueNotificationEnabled = false,
+                    fertileStartNotificationEnabled = false
                 ),
                 onNavigateToCycleParameters = { },
                 onNavigateToReminders = { },

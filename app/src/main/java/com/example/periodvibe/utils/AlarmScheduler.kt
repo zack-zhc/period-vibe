@@ -78,6 +78,48 @@ class AlarmScheduler(private val context: Context) {
         NotificationType.values().forEach { cancel(it) }
     }
 
+    /**
+     * 每日重复提醒（每天同一时间触发，如经期内的卫生用品更换提醒 / 每日记录提醒）。
+     * 重复闹钟为不精确触发（间隔一天），体验上对"每天提醒"足够。
+     * 仍需处理：经期结束或关闭开关时由调用方 [cancel] 停止。
+     */
+    @SuppressLint("ScheduleExactAlarm")
+    fun scheduleDaily(
+        type: NotificationType,
+        startDateTime: LocalDateTime,
+        title: String,
+        message: String
+    ) {
+        try {
+            cancel(type)
+
+            val intent = Intent(context, NotificationReceiver::class.java).apply {
+                putExtra("title", title)
+                putExtra("message", message)
+                putExtra("notification_type", type.name)
+            }
+
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                getRequestCodeForType(type),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val firstTriggerAt = startDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            if (firstTriggerAt > System.currentTimeMillis()) {
+                alarmManager.setInexactRepeating(
+                    AlarmManager.RTC_WAKEUP,
+                    firstTriggerAt,
+                    AlarmManager.INTERVAL_DAY,
+                    pendingIntent
+                )
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     fun scheduleInSeconds(type: NotificationType, seconds: Long, title: String, message: String) {
         val dateTime = LocalDateTime.now().plusSeconds(seconds)
         schedule(type, dateTime, title, message)
@@ -88,6 +130,11 @@ class AlarmScheduler(private val context: Context) {
             return when (type) {
                 NotificationType.PERIOD_START -> 1001
                 NotificationType.OVULATION -> 1003
+                NotificationType.PAD_CHANGE -> 1005
+                NotificationType.MISSED_LOG -> 1006
+                NotificationType.PERIOD_END -> 1007
+                NotificationType.PERIOD_DUE -> 1008
+                NotificationType.FERTILE_START -> 1009
             }
         }
     }

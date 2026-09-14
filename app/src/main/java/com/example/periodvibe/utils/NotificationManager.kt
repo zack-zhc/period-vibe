@@ -48,7 +48,12 @@ class NotificationManager(private val context: Context) {
         fun notificationIdFor(type: String?): Int {
             return when (type) {
                 "PERIOD_START" -> 1
+                "PAD_CHANGE" -> 2
                 "OVULATION" -> 3
+                "MISSED_LOG" -> 4
+                "PERIOD_END" -> 5
+                "PERIOD_DUE" -> 6
+                "FERTILE_START" -> 7
                 else -> NOTIFICATION_ID
             }
         }

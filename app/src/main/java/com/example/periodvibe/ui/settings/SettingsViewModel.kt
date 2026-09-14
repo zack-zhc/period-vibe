@@ -120,7 +120,12 @@ class SettingsViewModel @Inject constructor(
                         language = settings.language,
                         periodNotificationEnabled = settings.periodNotificationEnabled,
                         ovulationNotificationEnabled = settings.ovulationNotificationEnabled,
-                        ovulationNotificationDaysBefore = settings.ovulationNotificationDaysBefore
+                        ovulationNotificationDaysBefore = settings.ovulationNotificationDaysBefore,
+                        padChangeNotificationEnabled = settings.padChangeNotificationEnabled,
+                        missedLogNotificationEnabled = settings.missedLogNotificationEnabled,
+                        periodEndNotificationEnabled = settings.periodEndNotificationEnabled,
+                        periodDueNotificationEnabled = settings.periodDueNotificationEnabled,
+                        fertileStartNotificationEnabled = settings.fertileStartNotificationEnabled
                     )
                 } else {
                     // 创建默认设置
@@ -752,6 +757,61 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun togglePadChangeNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                val updatedSettings = it.copy(padChangeNotificationEnabled = enabled)
+                settingsRepository.updateSettings(updatedSettings)
+                notificationScheduler.rescheduleAllNotifications()
+            }
+        }
+    }
+
+    fun toggleMissedLogNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                val updatedSettings = it.copy(missedLogNotificationEnabled = enabled)
+                settingsRepository.updateSettings(updatedSettings)
+                notificationScheduler.rescheduleAllNotifications()
+            }
+        }
+    }
+
+    fun togglePeriodEndNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                val updatedSettings = it.copy(periodEndNotificationEnabled = enabled)
+                settingsRepository.updateSettings(updatedSettings)
+                notificationScheduler.rescheduleAllNotifications()
+            }
+        }
+    }
+
+    fun togglePeriodDueNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                val updatedSettings = it.copy(periodDueNotificationEnabled = enabled)
+                settingsRepository.updateSettings(updatedSettings)
+                notificationScheduler.rescheduleAllNotifications()
+            }
+        }
+    }
+
+    fun toggleFertileStartNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                val updatedSettings = it.copy(fertileStartNotificationEnabled = enabled)
+                settingsRepository.updateSettings(updatedSettings)
+                notificationScheduler.rescheduleAllNotifications()
+            }
+        }
+    }
+
     fun clearAllData() {
         viewModelScope.launch {
             hideClearDataConfirmationDialog()
@@ -796,6 +856,11 @@ sealed class SettingsUiState {
         val language: String,
         val periodNotificationEnabled: Boolean,
         val ovulationNotificationEnabled: Boolean,
-        val ovulationNotificationDaysBefore: Int
+        val ovulationNotificationDaysBefore: Int,
+        val padChangeNotificationEnabled: Boolean,
+        val missedLogNotificationEnabled: Boolean,
+        val periodEndNotificationEnabled: Boolean,
+        val periodDueNotificationEnabled: Boolean,
+        val fertileStartNotificationEnabled: Boolean
     ) : SettingsUiState()
 }

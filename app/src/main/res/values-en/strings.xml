@@ -284,6 +284,16 @@
     <string name="set_days_before">Days before</string>
     <string name="set_ovulation_reminder">Ovulation reminder</string>
     <string name="set_ovulation_reminder_description">Remind before the expected ovulation</string>
+    <string name="set_pad_change_reminder">Pad change reminder</string>
+    <string name="set_pad_change_reminder_description">Remind to change pads daily during your period</string>
+    <string name="set_missed_log_reminder">Daily log reminder</string>
+    <string name="set_missed_log_reminder_description">Remind you to log your body state daily</string>
+    <string name="set_period_end_reminder">Period end reminder</string>
+    <string name="set_period_end_reminder_description">Remind to log the end on the last predicted period day</string>
+    <string name="set_period_due_reminder">Period due reminder</string>
+    <string name="set_period_due_reminder_description">Remind to log on the predicted period start day</string>
+    <string name="set_fertile_start_reminder">Fertile window start reminder</string>
+    <string name="set_fertile_start_reminder_description">Remind at the start of the predicted fertile window</string>
     <string name="set_reminder_time">Reminder time</string>
 
     <!-- Theme -->
@@ -312,6 +322,16 @@
     <string name="notif_period_message_default">Your period is coming soon!</string>
     <string name="notif_ovulation_title">Ovulation reminder</string>
     <string name="notif_ovulation_message">Your ovulation period is coming soon!</string>
+    <string name="notif_pad_change_title">Pad change</string>
+    <string name="notif_pad_change_message">Your period is ongoing, remember to change pads</string>
+    <string name="notif_missed_log_title">Quick log</string>
+    <string name="notif_missed_log_message">Remember to log how you feel today</string>
+    <string name="notif_period_end_title">Period ending</string>
+    <string name="notif_period_end_message">Today is the last predicted period day, remember to log its end</string>
+    <string name="notif_period_due_title">Period expected today</string>
+    <string name="notif_period_due_message">Your period is expected today, remember to log the start</string>
+    <string name="notif_fertile_start_title">Fertile window begins</string>
+    <string name="notif_fertile_start_message">Your fertile window begins today, take note if needed</string>
     <string name="notif_privacy_title">Reminder</string>
     <string name="notif_privacy_message">You have a new notification.</string>
 

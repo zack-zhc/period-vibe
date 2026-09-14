@@ -493,6 +493,11 @@ fun RemindersScreen(
         onTogglePeriodNotification = { viewModel.togglePeriodNotification(it) },
         onToggleOvulationNotification = { viewModel.toggleOvulationNotification(it) },
         onUpdateOvulationDaysBefore = { viewModel.updateOvulationDaysBefore(it) },
+        onTogglePadChangeNotification = { viewModel.togglePadChangeNotification(it) },
+        onToggleMissedLogNotification = { viewModel.toggleMissedLogNotification(it) },
+        onTogglePeriodEndNotification = { viewModel.togglePeriodEndNotification(it) },
+        onTogglePeriodDueNotification = { viewModel.togglePeriodDueNotification(it) },
+        onToggleFertileStartNotification = { viewModel.toggleFertileStartNotification(it) },
         showExactAlarmHint = !canScheduleExactAlarms.value,
         onRequestExactAlarmPermission = {
             val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
@@ -519,6 +524,11 @@ private fun RemindersContent(
     onTogglePeriodNotification: (Boolean) -> Unit,
     onToggleOvulationNotification: (Boolean) -> Unit,
     onUpdateOvulationDaysBefore: (Int) -> Unit,
+    onTogglePadChangeNotification: (Boolean) -> Unit,
+    onToggleMissedLogNotification: (Boolean) -> Unit,
+    onTogglePeriodEndNotification: (Boolean) -> Unit,
+    onTogglePeriodDueNotification: (Boolean) -> Unit,
+    onToggleFertileStartNotification: (Boolean) -> Unit,
     showExactAlarmHint: Boolean = false,
     onRequestExactAlarmPermission: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -790,6 +800,96 @@ private fun RemindersContent(
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                }
+                            )
+
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_pad_change_reminder),
+                                supporting = {
+                                    Text(
+                                        text = stringResource(R.string.set_pad_change_reminder_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.padChangeNotificationEnabled,
+                                        onCheckedChange = { onTogglePadChangeNotification(it) }
+                                    )
+                                }
+                            )
+
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_missed_log_reminder),
+                                supporting = {
+                                    Text(
+                                        text = stringResource(R.string.set_missed_log_reminder_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.missedLogNotificationEnabled,
+                                        onCheckedChange = { onToggleMissedLogNotification(it) }
+                                    )
+                                }
+                            )
+
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_period_end_reminder),
+                                supporting = {
+                                    Text(
+                                        text = stringResource(R.string.set_period_end_reminder_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.periodEndNotificationEnabled,
+                                        onCheckedChange = { onTogglePeriodEndNotification(it) }
+                                    )
+                                }
+                            )
+
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_period_due_reminder),
+                                supporting = {
+                                    Text(
+                                        text = stringResource(R.string.set_period_due_reminder_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.periodDueNotificationEnabled,
+                                        onCheckedChange = { onTogglePeriodDueNotification(it) }
+                                    )
+                                }
+                            )
+
+                            SettingsDivider()
+                            SettingsItem(
+                                title = stringResource(R.string.set_fertile_start_reminder),
+                                supporting = {
+                                    Text(
+                                        text = stringResource(R.string.set_fertile_start_reminder_description),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                trailing = {
+                                    Switch(
+                                        checked = state.fertileStartNotificationEnabled,
+                                        onCheckedChange = { onToggleFertileStartNotification(it) }
+                                    )
                                 }
                             )
                         }
@@ -1811,7 +1911,12 @@ private fun RemindersScreenEnabledPreview() {
 
                 periodNotificationEnabled = true,
                 ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1
+                ovulationNotificationDaysBefore = 1,
+                padChangeNotificationEnabled = false,
+                missedLogNotificationEnabled = false,
+                periodEndNotificationEnabled = false,
+                periodDueNotificationEnabled = false,
+                fertileStartNotificationEnabled = false
             ),
             showTimeDialog = false,
             onNavigateBack = { },
@@ -1822,7 +1927,12 @@ private fun RemindersScreenEnabledPreview() {
             onUpdateNotificationTime = { },
             onTogglePeriodNotification = { },
             onToggleOvulationNotification = { },
-            onUpdateOvulationDaysBefore = { }
+            onUpdateOvulationDaysBefore = { },
+            onTogglePadChangeNotification = { },
+            onToggleMissedLogNotification = { },
+            onTogglePeriodEndNotification = { },
+            onTogglePeriodDueNotification = { },
+            onToggleFertileStartNotification = { }
         )
     }
 }
@@ -1851,7 +1961,12 @@ private fun RemindersScreenDisabledPreview() {
 
                 periodNotificationEnabled = true,
                 ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1
+                ovulationNotificationDaysBefore = 1,
+                padChangeNotificationEnabled = false,
+                missedLogNotificationEnabled = false,
+                periodEndNotificationEnabled = false,
+                periodDueNotificationEnabled = false,
+                fertileStartNotificationEnabled = false
             ),
             showTimeDialog = false,
             onNavigateBack = { },
@@ -1862,7 +1977,12 @@ private fun RemindersScreenDisabledPreview() {
             onUpdateNotificationTime = { },
             onTogglePeriodNotification = { },
             onToggleOvulationNotification = { },
-            onUpdateOvulationDaysBefore = { }
+            onUpdateOvulationDaysBefore = { },
+            onTogglePadChangeNotification = { },
+            onToggleMissedLogNotification = { },
+            onTogglePeriodEndNotification = { },
+            onTogglePeriodDueNotification = { },
+            onToggleFertileStartNotification = { }
         )
     }
 }
@@ -1891,7 +2011,12 @@ private fun CycleParametersScreenAutoPreview() {
 
                 periodNotificationEnabled = true,
                 ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1
+                ovulationNotificationDaysBefore = 1,
+                padChangeNotificationEnabled = false,
+                missedLogNotificationEnabled = false,
+                periodEndNotificationEnabled = false,
+                periodDueNotificationEnabled = false,
+                fertileStartNotificationEnabled = false
             ),
             onNavigateBack = { },
             onToggleAutoCalculateCycle = { },
@@ -1926,7 +2051,12 @@ private fun CycleParametersScreenManualPreview() {
 
                 periodNotificationEnabled = true,
                 ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1
+                ovulationNotificationDaysBefore = 1,
+                padChangeNotificationEnabled = false,
+                missedLogNotificationEnabled = false,
+                periodEndNotificationEnabled = false,
+                periodDueNotificationEnabled = false,
+                fertileStartNotificationEnabled = false
             ),
             onNavigateBack = { },
             onToggleAutoCalculateCycle = { },
@@ -1961,7 +2091,12 @@ private fun ThemeScreenPreview() {
 
                 periodNotificationEnabled = true,
                 ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1
+                ovulationNotificationDaysBefore = 1,
+                padChangeNotificationEnabled = false,
+                missedLogNotificationEnabled = false,
+                periodEndNotificationEnabled = false,
+                periodDueNotificationEnabled = false,
+                fertileStartNotificationEnabled = false
             ),
             onNavigateBack = { },
             onUpdateThemeMode = { }
@@ -1993,7 +2128,12 @@ private fun PrivacyScreenPreview() {
 
                 periodNotificationEnabled = true,
                 ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1
+                ovulationNotificationDaysBefore = 1,
+                padChangeNotificationEnabled = false,
+                missedLogNotificationEnabled = false,
+                periodEndNotificationEnabled = false,
+                periodDueNotificationEnabled = false,
+                fertileStartNotificationEnabled = false
             ),
             showDisableAppLockSheet = false,
             onShowDisableAppLockSheet = { },

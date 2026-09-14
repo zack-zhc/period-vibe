@@ -25,7 +25,13 @@ data class Settings(
     val onboardingVersion: Int = 0,
     val periodNotificationEnabled: Boolean = true,
     val ovulationNotificationEnabled: Boolean = true,
-    val ovulationNotificationDaysBefore: Int = 1
+    val ovulationNotificationDaysBefore: Int = 1,
+    // 更多通知类型（默认关闭，不打扰存量用户）
+    val padChangeNotificationEnabled: Boolean = false,
+    val missedLogNotificationEnabled: Boolean = false,
+    val periodEndNotificationEnabled: Boolean = false,
+    val periodDueNotificationEnabled: Boolean = false,
+    val fertileStartNotificationEnabled: Boolean = false
 ) {
     enum class ThemeMode {
         LIGHT, DARK, SYSTEM, DYNAMIC

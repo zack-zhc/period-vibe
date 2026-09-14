@@ -284,6 +284,16 @@
     <string name="set_days_before">提前天数</string>
     <string name="set_ovulation_reminder">排卵日提醒</string>
     <string name="set_ovulation_reminder_description">在预计的排卵期前提醒</string>
+    <string name="set_pad_change_reminder">换卫生用品提醒</string>
+    <string name="set_pad_change_reminder_description">经期期间每天提醒更换卫生用品</string>
+    <string name="set_missed_log_reminder">每日记录提醒</string>
+    <string name="set_missed_log_reminder_description">每天提醒你记录身体状态</string>
+    <string name="set_period_end_reminder">经期结束提醒</string>
+    <string name="set_period_end_reminder_description">在预计经期最后一天提醒记录结束</string>
+    <string name="set_period_due_reminder">来经期当天提醒</string>
+    <string name="set_period_due_reminder_description">在预测的经期开始日当天提醒记录</string>
+    <string name="set_fertile_start_reminder">易孕窗口开始提醒</string>
+    <string name="set_fertile_start_reminder_description">在预计易孕窗口开始日提醒</string>
     <string name="set_reminder_time">提醒时间</string>
 
     <!-- 主题设置 -->
@@ -312,6 +322,16 @@
     <string name="notif_period_message_default">您的经期即将到来！</string>
     <string name="notif_ovulation_title">排卵提醒</string>
     <string name="notif_ovulation_message">您的排卵期即将到来！</string>
+    <string name="notif_pad_change_title">更新卫生用品</string>
+    <string name="notif_pad_change_message">经期进行中，记得及时更换卫生用品哦</string>
+    <string name="notif_missed_log_title">记录一下</string>
+    <string name="notif_missed_log_message">今天记得记录一下你的身体状态～</string>
+    <string name="notif_period_end_title">经期即将结束</string>
+    <string name="notif_period_end_message">今天是预计经期最后一天，记得记录经期结束</string>
+    <string name="notif_period_due_title">月经预计今天</string>
+    <string name="notif_period_due_message">今天预计来月经，记得记录开始时间</string>
+    <string name="notif_fertile_start_title">进入易孕窗口</string>
+    <string name="notif_fertile_start_message">今天进入易孕窗口，如需要请留意</string>
     <string name="notif_privacy_title">提醒</string>
     <string name="notif_privacy_message">您有一条新通知。</string>
 

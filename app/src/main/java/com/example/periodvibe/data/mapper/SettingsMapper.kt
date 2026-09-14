@@ -33,7 +33,12 @@ class SettingsMapper @Inject constructor() {
             onboardingVersion = entity.onboardingVersion,
             periodNotificationEnabled = entity.periodNotificationEnabled,
             ovulationNotificationEnabled = entity.ovulationNotificationEnabled,
-            ovulationNotificationDaysBefore = entity.ovulationNotificationDaysBefore
+            ovulationNotificationDaysBefore = entity.ovulationNotificationDaysBefore,
+            padChangeNotificationEnabled = entity.padChangeNotificationEnabled,
+            missedLogNotificationEnabled = entity.missedLogNotificationEnabled,
+            periodEndNotificationEnabled = entity.periodEndNotificationEnabled,
+            periodDueNotificationEnabled = entity.periodDueNotificationEnabled,
+            fertileStartNotificationEnabled = entity.fertileStartNotificationEnabled
         )
     }
 
@@ -61,6 +66,11 @@ class SettingsMapper @Inject constructor() {
             periodNotificationEnabled = domain.periodNotificationEnabled,
             ovulationNotificationEnabled = domain.ovulationNotificationEnabled,
             ovulationNotificationDaysBefore = domain.ovulationNotificationDaysBefore,
+            padChangeNotificationEnabled = domain.padChangeNotificationEnabled,
+            missedLogNotificationEnabled = domain.missedLogNotificationEnabled,
+            periodEndNotificationEnabled = domain.periodEndNotificationEnabled,
+            periodDueNotificationEnabled = domain.periodDueNotificationEnabled,
+            fertileStartNotificationEnabled = domain.fertileStartNotificationEnabled,
             updatedAt = System.currentTimeMillis()
         )
     }

@@ -72,6 +72,21 @@ data class SettingsEntity(
     @ColumnInfo(name = "ovulation_notification_days_before")
     val ovulationNotificationDaysBefore: Int,
 
+    @ColumnInfo(name = "pad_change_notification_enabled")
+    val padChangeNotificationEnabled: Boolean,
+
+    @ColumnInfo(name = "missed_log_notification_enabled")
+    val missedLogNotificationEnabled: Boolean,
+
+    @ColumnInfo(name = "period_end_notification_enabled")
+    val periodEndNotificationEnabled: Boolean,
+
+    @ColumnInfo(name = "period_due_notification_enabled")
+    val periodDueNotificationEnabled: Boolean,
+
+    @ColumnInfo(name = "fertile_start_notification_enabled")
+    val fertileStartNotificationEnabled: Boolean,
+
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long
 )
