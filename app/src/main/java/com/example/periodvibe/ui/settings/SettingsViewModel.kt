@@ -108,6 +108,7 @@ class SettingsViewModel @Inject constructor(
                         periodLengthDefault = settings.periodLengthDefault,
                         cycleLengthRange = settings.cycleLengthRange,
                         periodLengthRange = settings.periodLengthRange,
+                        lutealPhaseDefault = settings.lutealPhaseDefault,
                         notificationEnabled = settings.notificationEnabled,
                         notificationDaysBefore = settings.notificationDaysBefore,
                         notificationTime = settings.notificationTime,
@@ -585,6 +586,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun updateLutealPhase(lutealPhase: Int) {
+        viewModelScope.launch {
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                val updatedSettings = it.copy(lutealPhaseDefault = lutealPhase)
+                settingsRepository.updateSettings(updatedSettings)
+            }
+        }
+    }
+
     fun toggleAutoCalculateCycle(enabled: Boolean) {
         viewModelScope.launch {
             val currentSettings = settingsRepository.getSettingsSync()
@@ -773,6 +784,7 @@ sealed class SettingsUiState {
         val periodLengthDefault: Int,
         val cycleLengthRange: IntRange,
         val periodLengthRange: IntRange,
+        val lutealPhaseDefault: Int,
         val notificationEnabled: Boolean,
         val notificationDaysBefore: Int,
         val notificationTime: LocalTime,

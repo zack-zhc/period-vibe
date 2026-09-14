@@ -57,12 +57,13 @@ class GetHomeDataUseCase @Inject constructor(
                 Triple(predictionEngine.predictCycleLength(emptyList(), settings), null, null)
             } else {
                 val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
+                val lutealPhase = effectiveLutealPhase(settings)
                 val today = LocalDate.now()
                 if (currentCycle != null) {
                     val dayInCycle = Period.between(currentCycle.startDate, today).days + 1
                     val cycleLength = predictionEngine.predictCycleLength(cycles, settings)
-                    val phaseInfo = getPhaseInfo(currentCycle, dayInCycle, cycleLength)
-                    val ovulationDate = currentCycle.startDate.plusDays((cycleLength - 14).toLong())
+                    val phaseInfo = getPhaseInfo(currentCycle, dayInCycle, cycleLength, lutealPhase)
+                    val ovulationDate = currentCycle.startDate.plusDays((cycleLength - lutealPhase).toLong())
                     Triple(cycleLength, phaseInfo, ovulationDate)
                 } else {
                     val latestCycle = cycles.maxByOrNull { it.startDate }
@@ -70,7 +71,7 @@ class GetHomeDataUseCase @Inject constructor(
                         val prediction = predictionEngine.predict(cycles, records, settings)
                         val today2 = LocalDate.now()
                         val dayInCycle = Period.between(latestCycle.startDate, today2).days + 1
-                        val phaseInfo = prediction?.let { getPhaseInfoForPrediction(it, dayInCycle) }
+                        val phaseInfo = prediction?.let { getPhaseInfoForPrediction(it, latestCycle.startDate, dayInCycle) }
                         Triple(
                             prediction?.predictedCycleLength ?: predictionEngine.predictCycleLength(cycles, settings),
                             phaseInfo,
@@ -124,7 +125,8 @@ class GetHomeDataUseCase @Inject constructor(
         val today = LocalDate.now()
         val dayInCycle = Period.between(cycle.startDate, today).days + 1
         val cycleLength = predictionEngine.predictCycleLength(cycles, settings)
-        val phase = determinePhase(cycle, dayInCycle, cycleLength)
+        val lutealPhase = effectiveLutealPhase(settings)
+        val phase = determinePhase(cycle, dayInCycle, cycleLength, lutealPhase)
         val daysUntilNextPeriod = cycleLength - dayInCycle
 
         return CycleInfo(
@@ -146,7 +148,7 @@ class GetHomeDataUseCase @Inject constructor(
         val prediction = predictionEngine.predict(cycles, records, settings)
         val daysUntilNextPeriod = prediction?.let { Period.between(today, it.nextPeriodStart).days }
 
-        val phase = prediction?.let { CyclePhase.fromDate(today, it, null) } ?: CyclePhase.SAFE
+        val phase = prediction?.let { CyclePhase.fromDate(today, it, null, lutealPhase = effectiveLutealPhase(settings)) } ?: CyclePhase.SAFE
         val dayInCycle = Period.between(latestCycle.startDate, today).days + 1
 
         return CycleInfo(
@@ -158,13 +160,18 @@ class GetHomeDataUseCase @Inject constructor(
         )
     }
 
-    private fun determinePhase(cycle: Cycle, dayInCycle: Int, cycleLength: Int): CyclePhase {
+    private fun determinePhase(
+        cycle: Cycle,
+        dayInCycle: Int,
+        cycleLength: Int,
+        lutealPhase: Int
+    ): CyclePhase {
         val periodLength = cycle.periodLength ?: 5
 
         return when {
             dayInCycle <= periodLength -> CyclePhase.MENSTRATION
-            dayInCycle <= cycleLength - 14 - 3 -> CyclePhase.FOLLICULAR
-            dayInCycle <= cycleLength - 14 + 3 -> CyclePhase.OVULATION
+            dayInCycle <= cycleLength - lutealPhase - 3 -> CyclePhase.FOLLICULAR
+            dayInCycle <= cycleLength - lutealPhase + 3 -> CyclePhase.OVULATION
             else -> CyclePhase.LUTEAL
         }
     }
@@ -176,7 +183,12 @@ class GetHomeDataUseCase @Inject constructor(
         val nextPhase: CyclePhase
     )
 
-    private fun getPhaseInfo(cycle: Cycle, dayInCycle: Int, cycleLength: Int): PhaseInfo {
+    private fun getPhaseInfo(
+        cycle: Cycle,
+        dayInCycle: Int,
+        cycleLength: Int,
+        lutealPhase: Int
+    ): PhaseInfo {
         val periodLength = cycle.periodLength ?: 5
 
         return when {
@@ -186,31 +198,43 @@ class GetHomeDataUseCase @Inject constructor(
                 endDay = periodLength,
                 nextPhase = CyclePhase.FOLLICULAR
             )
-            dayInCycle <= cycleLength - 14 - 3 -> PhaseInfo(
+            dayInCycle <= cycleLength - lutealPhase - 3 -> PhaseInfo(
                 phase = CyclePhase.FOLLICULAR,
                 startDay = periodLength + 1,
-                endDay = cycleLength - 14 - 3,
+                endDay = cycleLength - lutealPhase - 3,
                 nextPhase = CyclePhase.OVULATION
             )
-            dayInCycle <= cycleLength - 14 + 3 -> PhaseInfo(
+            dayInCycle <= cycleLength - lutealPhase + 3 -> PhaseInfo(
                 phase = CyclePhase.OVULATION,
-                startDay = cycleLength - 14 - 2,
-                endDay = cycleLength - 14 + 3,
+                startDay = cycleLength - lutealPhase - 2,
+                endDay = cycleLength - lutealPhase + 3,
                 nextPhase = CyclePhase.LUTEAL
             )
             else -> PhaseInfo(
                 phase = CyclePhase.LUTEAL,
-                startDay = cycleLength - 14 + 4,
+                startDay = cycleLength - lutealPhase + 4,
                 endDay = cycleLength,
                 nextPhase = CyclePhase.MENSTRATION
             )
         }
     }
 
-    private fun getPhaseInfoForPrediction(prediction: Prediction, dayInCycle: Int): PhaseInfo {
+    private fun getPhaseInfoForPrediction(
+        prediction: Prediction,
+        latestCycleStart: LocalDate,
+        dayInCycle: Int
+    ): PhaseInfo {
         val cycleLength = prediction.predictedCycleLength
         val periodLength = prediction.predictedPeriodLength
         val today = LocalDate.now()
+
+        // 把排卵窗口的起止日期换算成周期第几天（用于展示每个阶段的起止天数）
+        fun dayOf(date: LocalDate): Int =
+            Period.between(latestCycleStart, date).days + 1
+
+        val ovulationStartDay = dayOf(prediction.ovulationWindow.start)
+        val ovulationEndDay = dayOf(prediction.ovulationWindow.endInclusive)
+        val fertileEndDay = dayOf(prediction.fertileWindow.endInclusive)
 
         return when {
             today in prediction.nextPeriodStart..prediction.nextPeriodEnd -> PhaseInfo(
@@ -222,22 +246,27 @@ class GetHomeDataUseCase @Inject constructor(
             today in prediction.fertileWindow && today !in prediction.ovulationWindow -> PhaseInfo(
                 phase = CyclePhase.FERTILE,
                 startDay = periodLength + 1,
-                endDay = cycleLength - 14 - 4,
+                endDay = (ovulationStartDay - 1).coerceAtLeast(periodLength + 1),
                 nextPhase = CyclePhase.OVULATION
             )
             today in prediction.ovulationWindow -> PhaseInfo(
                 phase = CyclePhase.OVULATION,
-                startDay = cycleLength - 14 - 3,
-                endDay = cycleLength - 14 + 3,
+                startDay = ovulationStartDay,
+                endDay = ovulationEndDay,
                 nextPhase = CyclePhase.LUTEAL
             )
             else -> PhaseInfo(
                 phase = CyclePhase.LUTEAL,
-                startDay = cycleLength - 14 + 4,
+                startDay = (fertileEndDay + 1).coerceAtMost(cycleLength),
                 endDay = cycleLength,
                 nextPhase = CyclePhase.MENSTRATION
             )
         }
+    }
+
+    /** 从设置中读取黄体期天数并钳制在合理范围（10~16），防止脏数据破坏相位计算。 */
+    private fun effectiveLutealPhase(settings: com.example.periodvibe.domain.model.Settings?): Int {
+        return (settings?.lutealPhaseDefault ?: 14).coerceIn(10, 16)
     }
 
     data class HomeData(

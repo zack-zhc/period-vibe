@@ -159,6 +159,33 @@ class CyclePredictionEngineTest {
     }
 
     @Test
+    fun `custom luteal phase shifts ovulation and windows`() {
+        val one = cycle(1, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 5))
+        // 黄体期 12 天：排卵日/窗口整体前移 2 天
+        val p = engine.predict(
+            listOf(one), emptyList(),
+            settings().copy(lutealPhaseDefault = 12)
+        )!!
+        val expectedStart = LocalDate.of(2024, 1, 1).plusDays(28)
+
+        assertEquals(expectedStart.minusDays(12), p.ovulationDate)
+        assertEquals(expectedStart.minusDays(15)..expectedStart.minusDays(9), p.ovulationWindow)
+        assertEquals(expectedStart.minusDays(17)..expectedStart.minusDays(7), p.fertileWindow)
+    }
+
+    @Test
+    fun `luteal phase is clamped to 10-16 range`() {
+        val one = cycle(1, LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 5))
+        // 越界值应被钳制，不产生非法窗口
+        val outOfRange = engine.predict(
+            listOf(one), emptyList(),
+            settings().copy(lutealPhaseDefault = 99)
+        )!!
+        val expectedStart = LocalDate.of(2024, 1, 1).plusDays(28)
+        assertEquals(expectedStart.minusDays(16), outOfRange.ovulationDate)
+    }
+
+    @Test
     fun `predictions from same data are consistent`() {
         // 两处调用引擎应得到一致的 nextPeriodStart（首页/日历一致性验证）
         val cycles = listOf(

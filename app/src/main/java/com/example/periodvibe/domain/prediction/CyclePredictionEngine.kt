@@ -82,6 +82,9 @@ class CyclePredictionEngine @Inject constructor() {
         val periodLength = predictPeriodLength(cycles, records, settings).coerceAtLeast(1)
 
         val nextPeriodStart = latestCycle.startDate.plusDays(cycleLength.toLong())
+        // 黄体期天数（排卵到下次经期的固定间隔），取决定位排卵日/窗口的基准
+        val lutealPhase = (settings?.lutealPhaseDefault ?: DEFAULT_LUTEAL_PHASE)
+            .coerceIn(MIN_LUTEAL_PHASE, MAX_LUTEAL_PHASE)
 
         val confidence = computeConfidence(
             cycleLengths = buildCycleLengthSeries(cycles),
@@ -92,9 +95,9 @@ class CyclePredictionEngine @Inject constructor() {
         return Prediction(
             nextPeriodStart = nextPeriodStart,
             nextPeriodEnd = nextPeriodStart.plusDays((periodLength - 1).toLong()),
-            ovulationDate = nextPeriodStart.minusDays(14),
-            ovulationWindow = nextPeriodStart.minusDays(17)..nextPeriodStart.minusDays(11),
-            fertileWindow = nextPeriodStart.minusDays(19)..nextPeriodStart.minusDays(9),
+            ovulationDate = nextPeriodStart.minusDays(lutealPhase.toLong()),
+            ovulationWindow = nextPeriodStart.minusDays((lutealPhase + 3).toLong())..nextPeriodStart.minusDays((lutealPhase - 3).toLong()),
+            fertileWindow = nextPeriodStart.minusDays((lutealPhase + 5).toLong())..nextPeriodStart.minusDays((lutealPhase - 5).toLong()),
             confidence = confidence,
             predictedCycleLength = cycleLength,
             predictedPeriodLength = periodLength
@@ -239,6 +242,9 @@ class CyclePredictionEngine @Inject constructor() {
     private companion object {
         const val DEFAULT_CYCLE_LENGTH = 28
         const val DEFAULT_PERIOD_LENGTH = 5
+        const val DEFAULT_LUTEAL_PHASE = 14
+        const val MIN_LUTEAL_PHASE = 10
+        const val MAX_LUTEAL_PHASE = 16
         const val MIN_PLAUSIBLE_CYCLE = 15
         const val MAX_PLAUSIBLE_CYCLE = 60
         const val MAX_PLAUSIBLE_PERIOD_LENGTH = 15

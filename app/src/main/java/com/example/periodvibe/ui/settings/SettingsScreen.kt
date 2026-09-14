@@ -562,6 +562,7 @@ private fun SettingsScreenPreview() {
                     periodLengthDefault = 5,
                     cycleLengthRange = 21..35,
                     periodLengthRange = 3..7,
+                    lutealPhaseDefault = 14,
                     notificationEnabled = true,
                     notificationDaysBefore = 2,
                     notificationTime = java.time.LocalTime.of(9, 0),

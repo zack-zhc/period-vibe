@@ -200,6 +200,7 @@ fun CycleParametersScreen(
         onToggleAutoCalculateCycle = { viewModel.toggleAutoCalculateCycle(it) },
         onUpdateCycleLength = { viewModel.updateCycleLength(it) },
         onUpdatePeriodLength = { viewModel.updatePeriodLength(it) },
+        onUpdateLutealPhase = { viewModel.updateLutealPhase(it) },
         modifier = modifier
     )
 }
@@ -213,6 +214,7 @@ private fun CycleParametersContent(
     onToggleAutoCalculateCycle: (Boolean) -> Unit,
     onUpdateCycleLength: (Int) -> Unit,
     onUpdatePeriodLength: (Int) -> Unit,
+    onUpdateLutealPhase: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -396,6 +398,50 @@ private fun CycleParametersContent(
                                 )
                             }
                         }
+
+                        // 黄体期天数：决定排卵日/易孕窗口的推导基准（始终显示，不依赖自动计算）
+                        SettingsDivider()
+                        SettingsItem(
+                            title = stringResource(R.string.set_luteal_phase),
+                            supporting = {
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.set_days_with_space, state.lutealPhaseDefault),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(AppSpacing.sm))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.set_days, 10),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                        var lutealPhaseValue by remember(state.lutealPhaseDefault) {
+                                            mutableFloatStateOf(state.lutealPhaseDefault.toFloat())
+                                        }
+                                        Slider(
+                                            value = lutealPhaseValue,
+                                            onValueChange = { lutealPhaseValue = it },
+                                            onValueChangeFinished = { onUpdateLutealPhase(lutealPhaseValue.toInt()) },
+                                            valueRange = 10f..16f,
+                                            steps = 5,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
+                                        Text(
+                                            text = stringResource(R.string.set_days, 16),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -1752,6 +1798,7 @@ private fun RemindersScreenEnabledPreview() {
                 periodLengthDefault = 5,
                 cycleLengthRange = 21..35,
                 periodLengthRange = 3..7,
+                lutealPhaseDefault = 14,
                 notificationEnabled = true,
                 notificationDaysBefore = 2,
                 notificationTime = LocalTime.of(9, 0),
@@ -1791,6 +1838,7 @@ private fun RemindersScreenDisabledPreview() {
                 periodLengthDefault = 5,
                 cycleLengthRange = 21..35,
                 periodLengthRange = 3..7,
+                lutealPhaseDefault = 14,
                 notificationEnabled = false,
                 notificationDaysBefore = 2,
                 notificationTime = LocalTime.of(9, 0),
@@ -1830,6 +1878,7 @@ private fun CycleParametersScreenAutoPreview() {
                 periodLengthDefault = 5,
                 cycleLengthRange = 21..35,
                 periodLengthRange = 3..7,
+                lutealPhaseDefault = 14,
                 notificationEnabled = true,
                 notificationDaysBefore = 2,
                 notificationTime = LocalTime.of(9, 0),
@@ -1847,7 +1896,8 @@ private fun CycleParametersScreenAutoPreview() {
             onNavigateBack = { },
             onToggleAutoCalculateCycle = { },
             onUpdateCycleLength = { },
-            onUpdatePeriodLength = { }
+            onUpdatePeriodLength = { },
+            onUpdateLutealPhase = { }
         )
     }
 }
@@ -1863,6 +1913,7 @@ private fun CycleParametersScreenManualPreview() {
                 periodLengthDefault = 6,
                 cycleLengthRange = 21..35,
                 periodLengthRange = 3..7,
+                lutealPhaseDefault = 14,
                 notificationEnabled = true,
                 notificationDaysBefore = 2,
                 notificationTime = LocalTime.of(9, 0),
@@ -1880,7 +1931,8 @@ private fun CycleParametersScreenManualPreview() {
             onNavigateBack = { },
             onToggleAutoCalculateCycle = { },
             onUpdateCycleLength = { },
-            onUpdatePeriodLength = { }
+            onUpdatePeriodLength = { },
+            onUpdateLutealPhase = { }
         )
     }
 }
@@ -1896,6 +1948,7 @@ private fun ThemeScreenPreview() {
                 periodLengthDefault = 5,
                 cycleLengthRange = 21..35,
                 periodLengthRange = 3..7,
+                lutealPhaseDefault = 14,
                 notificationEnabled = true,
                 notificationDaysBefore = 2,
                 notificationTime = LocalTime.of(9, 0),
@@ -1927,6 +1980,7 @@ private fun PrivacyScreenPreview() {
                 periodLengthDefault = 5,
                 cycleLengthRange = 21..35,
                 periodLengthRange = 3..7,
+                lutealPhaseDefault = 14,
                 notificationEnabled = true,
                 notificationDaysBefore = 2,
                 notificationTime = LocalTime.of(9, 0),

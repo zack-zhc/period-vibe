@@ -54,6 +54,7 @@ class GetCalendarDataUseCase @Inject constructor(
         val recordsByDate = records.associateBy { it.date }
 
         val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
+        val lutealPhase = (settings?.lutealPhaseDefault ?: 14).coerceIn(10, 16)
 
         for (i in 0 until firstDayOfWeek) {
             days.add(CalendarDay.Empty)
@@ -62,7 +63,7 @@ class GetCalendarDataUseCase @Inject constructor(
         for (day in 1..monthEnd.dayOfMonth) {
             val date = monthStart.withDayOfMonth(day)
             val record = recordsByDate[date]
-            val phase = CyclePhase.fromDate(date, prediction, currentCycle, record)
+            val phase = CyclePhase.fromDate(date, prediction, currentCycle, record, lutealPhase)
             val isToday = date == LocalDate.now()
 
             val dayType = determineDayType(date, record, cycles, prediction)

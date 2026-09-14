@@ -8,6 +8,8 @@ data class Settings(
     val periodLengthDefault: Int = 5,
     val cycleLengthRange: IntRange = 21..35,
     val periodLengthRange: IntRange = 3..7,
+    // 黄体期天数（排卵到下次经期的间隔，取决定排卵日/易孕窗口的推导基准）
+    val lutealPhaseDefault: Int = 14,
     val notificationEnabled: Boolean = true,
     val notificationDaysBefore: Int = 3,
     val notificationTime: LocalTime = LocalTime.of(9, 0),

@@ -267,6 +267,7 @@
     <string name="set_manual_values_description">使用手动设置的值</string>
     <string name="set_avg_cycle_days">平均周期天数</string>
     <string name="set_avg_period_days">平均经期天数</string>
+    <string name="set_luteal_phase">排卵到下次经期的间隔（黄体期）</string>
     <string name="set_days">%1$d天</string>
     <string name="set_days_with_space">%1$d 天</string>
 

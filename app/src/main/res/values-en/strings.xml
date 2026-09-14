@@ -267,6 +267,7 @@
     <string name="set_manual_values_description">Use manually set values</string>
     <string name="set_avg_cycle_days">Average cycle length</string>
     <string name="set_avg_period_days">Average period length</string>
+    <string name="set_luteal_phase">Ovulation to next period (luteal phase)</string>
     <string name="set_days">%1$d d</string>
     <string name="set_days_with_space">%1$d days</string>
 

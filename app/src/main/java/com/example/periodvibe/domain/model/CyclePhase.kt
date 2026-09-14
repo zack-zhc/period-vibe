@@ -20,7 +20,8 @@ enum class CyclePhase(
             date: LocalDate,
             prediction: Prediction?,
             currentCycle: Cycle?,
-            dailyRecord: DailyRecord? = null
+            dailyRecord: DailyRecord? = null,
+            lutealPhase: Int = 14
         ): CyclePhase {
             // 优先看当天是否有经期记录
             if (dailyRecord?.isPeriod == true) {
@@ -31,11 +32,12 @@ enum class CyclePhase(
                 val cycleDay = Period.between(currentCycle.startDate, date).days
                 val periodLength = currentCycle.periodLength ?: 5
                 val cycleLength = currentCycle.cycleLength ?: 28
+                val effLuteal = lutealPhase.coerceIn(10, 16)
 
                 return when {
                     cycleDay < periodLength -> MENSTRATION
-                    cycleDay < cycleLength - 14 - 3 -> FOLLICULAR
-                    cycleDay < cycleLength - 14 + 3 -> OVULATION
+                    cycleDay < cycleLength - effLuteal - 3 -> FOLLICULAR
+                    cycleDay < cycleLength - effLuteal + 3 -> OVULATION
                     else -> LUTEAL
                 }
             }

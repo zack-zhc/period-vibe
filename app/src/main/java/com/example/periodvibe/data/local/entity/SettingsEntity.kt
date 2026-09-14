@@ -30,6 +30,9 @@ data class SettingsEntity(
     @ColumnInfo(name = "period_length_max")
     val periodLengthMax: Int,
 
+    @ColumnInfo(name = "luteal_phase_default")
+    val lutealPhaseDefault: Int,
+
     @ColumnInfo(name = "notification_enabled")
     val notificationEnabled: Boolean,
 
