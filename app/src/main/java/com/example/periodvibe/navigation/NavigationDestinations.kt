@@ -34,6 +34,9 @@ sealed interface Screen : NavKey {
     data object History : Screen
 
     @Serializable
+    data object Statistics : Screen
+
+    @Serializable
     data object DeveloperOptions : Screen
 
     // 设置子页面

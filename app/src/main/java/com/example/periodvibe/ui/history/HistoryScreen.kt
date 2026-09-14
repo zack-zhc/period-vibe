@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Timelapse
@@ -68,10 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -81,6 +80,7 @@ import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.usecase.CycleWithRecords
+import com.example.periodvibe.ui.components.StatCard
 import com.example.periodvibe.ui.history.components.DailyRecordRow
 import com.example.periodvibe.ui.history.components.EditModeBottomBar
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
@@ -130,6 +130,7 @@ private val editModeExit = shrinkVertically(
 fun HistoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateHomeToRecord: () -> Unit,
+    onNavigateToStatistics: () -> Unit = {},
     darkTheme: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier,
     viewModel: HistoryViewModel = hiltViewModel()
@@ -173,6 +174,12 @@ fun HistoryScreen(
                 },
                 actions = {
                     if (hasData) {
+                        IconButton(onClick = onNavigateToStatistics) {
+                            Icon(
+                                Icons.Rounded.BarChart,
+                                contentDescription = stringResource(R.string.stat_title)
+                            )
+                        }
                         TextButton(onClick = { viewModel.toggleEditMode() }) {
                             Text(
                                 text = if (isEditMode) stringResource(R.string.history_cancel) else stringResource(R.string.history_edit),
@@ -432,8 +439,7 @@ private fun StatsCards(
                 valueStyle = MaterialTheme.typography.headlineSmallEmphasized,
                 unit = stringResource(R.string.history_unit_days),
                 modifier = Modifier.weight(1f)
-            )
-        }
+            )        }
 
         // 第二行
         Row(
@@ -464,60 +470,6 @@ private fun StatsCards(
                 unit = stringResource(R.string.history_unit_days),
                 modifier = Modifier.weight(1f)
             )
-        }
-    }
-}
-
-@Composable
-private fun StatCard(
-    icon: ImageVector,
-    iconColor: Color,
-    label: String,
-    value: String,
-    valueColor: Color,
-    valueStyle: TextStyle,
-    unit: String? = null,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = HistoryCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(24.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = value,
-                    style = valueStyle,
-                    color = valueColor
-                )
-                if (unit != null) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = unit,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
         }
     }
 }

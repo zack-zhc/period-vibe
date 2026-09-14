@@ -252,6 +252,30 @@
     <string name="history_flow_heavy">Heavy</string>
     <string name="history_selected_count">%1$d selected</string>
 
+    <!-- Statistics -->
+    <string name="stat_title">Statistics</string>
+    <string name="stat_back">Back</string>
+    <string name="stat_regularity_title">Cycle regularity</string>
+    <string name="stat_regularity_insufficient">Not enough data</string>
+    <string name="stat_regularity_insufficient_hint">Regularity appears after 3 recorded cycles</string>
+    <string name="stat_regularity_very_regular">Very regular</string>
+    <string name="stat_regularity_regular">Regular</string>
+    <string name="stat_regularity_somewhat_regular">Somewhat regular</string>
+    <string name="stat_regularity_irregular">Irregular</string>
+    <string name="stat_regularity_very_irregular">Very irregular</string>
+    <string name="stat_trend_title">Cycle length trend</string>
+    <string name="stat_range_last_6">Last 6</string>
+    <string name="stat_range_last_12">Last 12</string>
+    <string name="stat_range_all">All</string>
+    <string name="stat_legend_normal">Normal (21-35d)</string>
+    <string name="stat_legend_short">Short (&lt;21d)</string>
+    <string name="stat_legend_long">Long (&gt;35d)</string>
+    <string name="stat_legend_average">Average</string>
+    <string name="stat_selected_point">%1$s · %2$d days</string>
+    <string name="stat_empty_title">No statistics yet</string>
+    <string name="stat_empty_message">The cycle length trend appears here after two recorded cycles</string>
+    <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows cycle start dates, vertical axis shows cycle length in days</string>
+
     <!-- Settings common -->
     <string name="set_title">Settings</string>
     <string name="set_back">Back</string>
@@ -500,5 +524,11 @@
     <string name="dlg_export_format_json_hint">Recommended, preserves all data</string>
     <string name="dlg_export_format_csv">CSV format</string>
     <string name="dlg_export_format_csv_hint">Opens in Excel for easy viewing</string>
+    <string name="dlg_export_recommended">Recommended</string>
+    <string name="dlg_export_share">Share file</string>
+    <string name="dlg_import_file_info">File: %1$s</string>
+    <string name="set_processing_export">Exporting data…</string>
+    <string name="set_processing_import">Importing data…</string>
+    <string name="set_processing_clear">Clearing data…</string>
     <string name="dlg_unknown_error">Unknown error</string>
 </resources>

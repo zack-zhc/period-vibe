@@ -76,6 +76,7 @@ import com.example.periodvibe.ui.settings.SettingsDetailKey
 import com.example.periodvibe.ui.settings.SettingsScreen
 import com.example.periodvibe.ui.settings.ThemeScreen
 import com.example.periodvibe.ui.setup.InitialSetupScreen
+import com.example.periodvibe.ui.statistics.StatisticsScreen
 import com.example.periodvibe.ui.viewmodel.MainViewModel
 import com.example.periodvibe.util.AppLockGuard
 import kotlinx.coroutines.launch
@@ -598,6 +599,15 @@ fun PeriodVibeNavHost(
                     // 最简单直接的方案：重置到 Home
                     resetTo(Screen.Home)
                 },
+                onNavigateToStatistics = { navigateToDetail(Screen.Statistics) },
+                darkTheme = darkTheme
+            )
+        }
+
+        // 子页面 - 统计（带滑动动画）
+        entry<Screen.Statistics>(metadata = SlideInFromRightMetadata) {
+            StatisticsScreen(
+                onNavigateBack = goBack,
                 darkTheme = darkTheme
             )
         }

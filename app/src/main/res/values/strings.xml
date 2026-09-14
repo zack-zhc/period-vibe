@@ -252,6 +252,30 @@
     <string name="history_flow_heavy">量多</string>
     <string name="history_selected_count">已选择 %1$d 项</string>
 
+    <!-- 统计 -->
+    <string name="stat_title">统计</string>
+    <string name="stat_back">返回</string>
+    <string name="stat_regularity_title">周期规律性</string>
+    <string name="stat_regularity_insufficient">数据不足</string>
+    <string name="stat_regularity_insufficient_hint">记录满 3 个周期后展示规律性评估</string>
+    <string name="stat_regularity_very_regular">非常规律</string>
+    <string name="stat_regularity_regular">规律</string>
+    <string name="stat_regularity_somewhat_regular">基本规律</string>
+    <string name="stat_regularity_irregular">不够规律</string>
+    <string name="stat_regularity_very_irregular">很不规律</string>
+    <string name="stat_trend_title">周期长度趋势</string>
+    <string name="stat_range_last_6">最近6个</string>
+    <string name="stat_range_last_12">最近12个</string>
+    <string name="stat_range_all">全部</string>
+    <string name="stat_legend_normal">正常 (21-35天)</string>
+    <string name="stat_legend_short">偏短 (&lt;21天)</string>
+    <string name="stat_legend_long">偏长 (&gt;35天)</string>
+    <string name="stat_legend_average">平均</string>
+    <string name="stat_selected_point">%1$s · %2$d天</string>
+    <string name="stat_empty_title">暂无统计数据</string>
+    <string name="stat_empty_message">记录满两个周期后，这里会展示周期长度趋势</string>
+    <string name="stat_chart_description">周期长度趋势图，横轴为周期开始日期，纵轴为周期天数</string>
+
     <!-- 设置页通用 -->
     <string name="set_title">设置</string>
     <string name="set_back">返回</string>
@@ -500,5 +524,11 @@
     <string name="dlg_export_format_json_hint">推荐格式，完整保留所有数据</string>
     <string name="dlg_export_format_csv">CSV 格式</string>
     <string name="dlg_export_format_csv_hint">可在 Excel 中打开，便于查看</string>
+    <string name="dlg_export_recommended">推荐</string>
+    <string name="dlg_export_share">分享文件</string>
+    <string name="dlg_import_file_info">文件：%1$s</string>
+    <string name="set_processing_export">正在导出数据…</string>
+    <string name="set_processing_import">正在导入数据…</string>
+    <string name="set_processing_clear">正在清除数据…</string>
     <string name="dlg_unknown_error">未知错误</string>
 </resources>
