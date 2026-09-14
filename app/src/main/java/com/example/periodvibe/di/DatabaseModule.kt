@@ -168,6 +168,21 @@ object DatabaseModule {
         }
     }
 
+    private val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            // 每日记录新增症状/情绪/备注，全部可空，旧行默认 NULL（无数据）
+            database.execSQL(
+                "ALTER TABLE daily_records ADD COLUMN symptoms TEXT"
+            )
+            database.execSQL(
+                "ALTER TABLE daily_records ADD COLUMN mood TEXT"
+            )
+            database.execSQL(
+                "ALTER TABLE daily_records ADD COLUMN note TEXT"
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideAppDatabase(
@@ -178,7 +193,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "period_vibe_database"
         ).addMigrations(
-            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
+            MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
         ).build()
     }
 

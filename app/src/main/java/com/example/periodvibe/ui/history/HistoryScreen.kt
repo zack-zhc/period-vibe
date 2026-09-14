@@ -312,11 +312,14 @@ fun HistoryScreen(
                             viewModel.hideEditDialog()
                         }
                     },
-                    onSave = { date, flowLevel ->
+                    onSave = { date, flowLevel, symptoms, mood, note ->
                         scope.launch { sheetState.hide() }.invokeOnCompletion {
                             val updatedRecord = showEditDialog!!.copy(
                                 date = date,
-                                flowLevel = flowLevel
+                                flowLevel = flowLevel,
+                                symptoms = symptoms,
+                                mood = mood,
+                                note = note
                             )
                             viewModel.updateDailyRecord(updatedRecord)
                         }

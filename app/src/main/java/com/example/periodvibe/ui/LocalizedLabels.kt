@@ -5,6 +5,8 @@ import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.Symptom
 
 /** 领域模型展示名的资源映射（domain 层保持数据/颜色，文案由 UI 层按语言解析） */
 
@@ -35,6 +37,44 @@ fun FlowLevel.historyDisplayNameRes(): Int {
         FlowLevel.MEDIUM -> R.string.history_flow_medium
         FlowLevel.HEAVY -> R.string.history_flow_heavy
     }
+}
+
+/** 记录弹窗/历史行的症状名 */
+fun Symptom.displayNameRes(): Int {
+    return when (this) {
+        Symptom.CRAMPS -> R.string.symptom_cramps
+        Symptom.HEADACHE -> R.string.symptom_headache
+        Symptom.BLOATING -> R.string.symptom_bloating
+        Symptom.BREAST_TENDERNESS -> R.string.symptom_breast_tenderness
+        Symptom.ACNE -> R.string.symptom_acne
+        Symptom.BACKACHE -> R.string.symptom_backache
+        Symptom.INSOMNIA -> R.string.symptom_insomnia
+        Symptom.FATIGUE -> R.string.symptom_fatigue
+        Symptom.FOOD_CRAVINGS -> R.string.symptom_food_cravings
+        Symptom.NAUSEA -> R.string.symptom_nausea
+        Symptom.DIARRHEA -> R.string.symptom_diarrhea
+        Symptom.CONSTIPATION -> R.string.symptom_constipation
+    }
+}
+
+/** 记录弹窗/历史行的情绪名 */
+fun Mood.displayNameRes(): Int {
+    return when (this) {
+        Mood.HAPPY -> R.string.mood_happy
+        Mood.CALM -> R.string.mood_calm
+        Mood.IRRITABLE -> R.string.mood_irritable
+        Mood.ANXIOUS -> R.string.mood_anxious
+        Mood.SAD -> R.string.mood_sad
+    }
+}
+
+/** 情绪对应的展示 emoji（记录弹窗选择器与历史行共用） */
+fun Mood.emoji(): String = when (this) {
+    Mood.HAPPY -> "😊"
+    Mood.CALM -> "😌"
+    Mood.IRRITABLE -> "😠"
+    Mood.ANXIOUS -> "😟"
+    Mood.SAD -> "😢"
 }
 
 fun ExportFormat.displayNameRes(): Int {

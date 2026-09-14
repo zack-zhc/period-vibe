@@ -72,6 +72,16 @@ data class DailyRecordDto(
     @SerializedName("flow_level")
     val flowLevel: String? = null,
 
+    // 症状枚举名列表（可空：旧版本备份无此字段）
+    @SerializedName("symptoms")
+    val symptoms: List<String>? = null,
+
+    @SerializedName("mood")
+    val mood: String? = null,
+
+    @SerializedName("note")
+    val note: String? = null,
+
     @SerializedName("created_at")
     val createdAt: LocalDateTime? = null,
 

@@ -198,6 +198,33 @@
     <string name="record_confirm">确定</string>
     <string name="record_date_label">日期</string>
     <string name="record_flow_label">经量</string>
+    <string name="record_symptoms_label">症状</string>
+    <string name="record_mood_label">情绪</string>
+    <string name="record_note_label">备注</string>
+    <string name="record_note_hint">想记点什么…</string>
+    <string name="record_note_more">%1$d…</string>
+    <string name="record_symptom_more">+%1$d</string>
+
+    <!-- 症状（多选） -->
+    <string name="symptom_cramps">痉挛</string>
+    <string name="symptom_headache">头痛</string>
+    <string name="symptom_bloating">腹胀</string>
+    <string name="symptom_breast_tenderness">胸胀</string>
+    <string name="symptom_acne">痤疮</string>
+    <string name="symptom_backache">背痛</string>
+    <string name="symptom_insomnia">失眠</string>
+    <string name="symptom_fatigue">疲劳</string>
+    <string name="symptom_food_cravings">食欲旺盛</string>
+    <string name="symptom_nausea">恶心</string>
+    <string name="symptom_diarrhea">腹泻</string>
+    <string name="symptom_constipation">便秘</string>
+
+    <!-- 情绪（单选） -->
+    <string name="mood_happy">开心</string>
+    <string name="mood_calm">平静</string>
+    <string name="mood_irritable">烦躁</string>
+    <string name="mood_anxious">焦虑</string>
+    <string name="mood_sad">低落</string>
 
     <!-- 周期阶段/经量通用名 -->
     <string name="phase_menstruation">经期</string>

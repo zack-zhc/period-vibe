@@ -9,6 +9,8 @@ import com.example.periodvibe.data.mapper.DailyRecordMapper
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.Symptom
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializationContext
@@ -194,6 +196,9 @@ class DataExportImportService @Inject constructor(
             cycleDate = cycleDate,
             isPeriod = record.isPeriod,
             flowLevel = record.flowLevel?.name,
+            symptoms = record.symptoms.takeIf { it.isNotEmpty() }?.map { it.name },
+            mood = record.mood?.name,
+            note = record.note,
             createdAt = record.createdAt,
             updatedAt = record.updatedAt
         )
@@ -228,6 +233,13 @@ class DataExportImportService @Inject constructor(
             cycleId = cycleId,
             isPeriod = dto.isPeriod,
             flowLevel = dto.flowLevel?.let { FlowLevel.valueOf(it) },
+            // 未知症状名逐项跳过（前向兼容旧备份/枚举变动）
+            symptoms = dto.symptoms
+                ?.mapNotNull { runCatching { Symptom.valueOf(it.trim()) }.getOrNull() }
+                ?.toSet()
+                ?: emptySet(),
+            mood = dto.mood?.let { runCatching { Mood.valueOf(it) }.getOrNull() },
+            note = dto.note,
             createdAt = dto.createdAt ?: LocalDateTime.now(),
             updatedAt = dto.updatedAt ?: LocalDateTime.now()
         )

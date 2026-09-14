@@ -332,9 +332,17 @@ fun CalendarScreen(
                             showRecordSheet = false
                         }
                     },
-                    onSave = { date, flowLevel ->
+                    onSave = { date, flowLevel, symptoms, mood, note ->
                         scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            viewModel.saveRecord(date, recordMode, flowLevel, selectedDateRecord)
+                            viewModel.saveRecord(
+                                date = date,
+                                mode = recordMode,
+                                flowLevel = flowLevel,
+                                existingRecord = selectedDateRecord,
+                                symptoms = symptoms,
+                                mood = mood,
+                                note = note
+                            )
                             showRecordSheet = false
                         }
                     }

@@ -11,6 +11,9 @@ data class DailyRecord(
     val cycleId: Long?,
     val isPeriod: Boolean,
     val flowLevel: FlowLevel? = null,
+    val symptoms: Set<Symptom> = emptySet(),
+    val mood: Mood? = null,
+    val note: String? = null,
     val createdAt: LocalDateTime = LocalDateTime.now(),
     val updatedAt: LocalDateTime = LocalDateTime.now()
 ) {

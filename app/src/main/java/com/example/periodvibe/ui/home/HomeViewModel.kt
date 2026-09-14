@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.GetHomeDataUseCase
 import com.example.periodvibe.utils.NotificationScheduler
@@ -51,6 +53,9 @@ class HomeViewModel @Inject constructor(
 
     private var pendingNewCycleDate: LocalDate? = null
     private var pendingNewCycleFlowLevel: FlowLevel? = null
+    private var pendingNewCycleSymptoms: Set<Symptom> = emptySet()
+    private var pendingNewCycleMood: Mood? = null
+    private var pendingNewCycleNote: String? = null
 
     private var loadJob: Job? = null
 
@@ -116,10 +121,13 @@ class HomeViewModel @Inject constructor(
 
     fun saveDailyRecord(
         date: LocalDate,
-        flowLevel: com.example.periodvibe.domain.model.FlowLevel?
+        flowLevel: com.example.periodvibe.domain.model.FlowLevel?,
+        symptoms: Set<Symptom> = emptySet(),
+        mood: Mood? = null,
+        note: String? = null
     ) {
         viewModelScope.launch {
-            saveRecordUseCase(date, _recordMode.value, flowLevel, _existingRecord.value)
+            saveRecordUseCase(date, _recordMode.value, flowLevel, symptoms, mood, note, _existingRecord.value)
                 .onSuccess {
                     hideRecordSheet()
                     refresh()
@@ -134,16 +142,22 @@ class HomeViewModel @Inject constructor(
 
     fun saveNewCycle(
         date: LocalDate,
-        flowLevel: com.example.periodvibe.domain.model.FlowLevel?
+        flowLevel: com.example.periodvibe.domain.model.FlowLevel?,
+        symptoms: Set<Symptom> = emptySet(),
+        mood: Mood? = null,
+        note: String? = null
     ) {
         viewModelScope.launch {
             val hasActiveCycle = cycleRepository.getActiveCycle() != null
             if (hasActiveCycle) {
                 pendingNewCycleDate = date
                 pendingNewCycleFlowLevel = flowLevel
+                pendingNewCycleSymptoms = symptoms
+                pendingNewCycleMood = mood
+                pendingNewCycleNote = note
                 _showNewCycleConfirmation.value = true
             } else {
-                saveNewCycleInternal(date, flowLevel)
+                saveNewCycleInternal(date, flowLevel, symptoms, mood, note)
             }
         }
     }
@@ -151,11 +165,17 @@ class HomeViewModel @Inject constructor(
     fun confirmNewCycle() {
         val date = pendingNewCycleDate ?: return
         val flowLevel = pendingNewCycleFlowLevel
+        val symptoms = pendingNewCycleSymptoms
+        val mood = pendingNewCycleMood
+        val note = pendingNewCycleNote
         viewModelScope.launch {
-            saveNewCycleInternal(date, flowLevel)
+            saveNewCycleInternal(date, flowLevel, symptoms, mood, note)
             _showNewCycleConfirmation.value = false
             pendingNewCycleDate = null
             pendingNewCycleFlowLevel = null
+            pendingNewCycleSymptoms = emptySet()
+            pendingNewCycleMood = null
+            pendingNewCycleNote = null
         }
     }
 
@@ -163,13 +183,19 @@ class HomeViewModel @Inject constructor(
         _showNewCycleConfirmation.value = false
         pendingNewCycleDate = null
         pendingNewCycleFlowLevel = null
+        pendingNewCycleSymptoms = emptySet()
+        pendingNewCycleMood = null
+        pendingNewCycleNote = null
     }
 
     private suspend fun saveNewCycleInternal(
         date: LocalDate,
-        flowLevel: com.example.periodvibe.domain.model.FlowLevel?
+        flowLevel: com.example.periodvibe.domain.model.FlowLevel?,
+        symptoms: Set<Symptom> = emptySet(),
+        mood: Mood? = null,
+        note: String? = null
     ) {
-        saveRecordUseCase(date, RecordMode.NEW_CYCLE, flowLevel)
+        saveRecordUseCase(date, RecordMode.NEW_CYCLE, flowLevel, symptoms, mood, note)
             .onSuccess {
                 hideNewCycleSheet()
                 refresh()

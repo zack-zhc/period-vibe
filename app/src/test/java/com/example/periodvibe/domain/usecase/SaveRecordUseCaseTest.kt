@@ -4,11 +4,14 @@ import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.RecordMode
+import com.example.periodvibe.domain.model.Symptom
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -59,7 +62,7 @@ class SaveRecordUseCaseTest {
             cycleRepository.reassignCycleForDate(match { it.id == 5L && it.date == newDate })
         } returns original.copy(id = 5, date = newDate, cycleId = 2, flowLevel = FlowLevel.HEAVY)
 
-        val result = useCase(newDate, RecordMode.EDIT, FlowLevel.HEAVY, original)
+        val result = useCase(newDate, RecordMode.EDIT, FlowLevel.HEAVY, existingRecord = original)
 
         assertTrue(result.isSuccess)
         coVerify {
@@ -71,6 +74,90 @@ class SaveRecordUseCaseTest {
             )
         }
         coVerify(exactly = 0) { cycleRepository.saveDailyRecord(any()) }
+    }
+
+    @Test
+    fun `EDIT 携带症状情绪备注更新`() = runTest {
+        val original = DailyRecord(
+            id = 6,
+            date = LocalDate.of(2024, 1, 3),
+            cycleId = 1,
+            isPeriod = true,
+            flowLevel = FlowLevel.LIGHT
+        )
+        coEvery { cycleRepository.reassignCycleForDate(any()) } answers { firstArg() }
+
+        val result = useCase(
+            date = original.date,
+            mode = RecordMode.EDIT,
+            flowLevel = FlowLevel.MEDIUM,
+            symptoms = setOf(Symptom.CRAMPS, Symptom.HEADACHE),
+            mood = Mood.IRRITABLE,
+            note = "今天疼得厉害",
+            existingRecord = original
+        )
+
+        assertTrue(result.isSuccess)
+        coVerify {
+            cycleRepository.updateDailyRecord(
+                match {
+                    it.id == 6L &&
+                        it.symptoms == setOf(Symptom.CRAMPS, Symptom.HEADACHE) &&
+                        it.mood == Mood.IRRITABLE &&
+                        it.note == "今天疼得厉害"
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `AUTO 新建记录携带症状情绪备注`() = runTest {
+        val date = LocalDate.of(2024, 1, 3)
+        coEvery { cycleRepository.getDailyRecordByDate(date) } returns null
+        coEvery { cycleRepository.getCycleForDate(date) } returns historicalCycle
+
+        val result = useCase(
+            date = date,
+            mode = RecordMode.AUTO,
+            flowLevel = FlowLevel.HEAVY,
+            symptoms = setOf(Symptom.FATIGUE),
+            mood = Mood.CALM,
+            note = "有点累"
+        )
+
+        assertTrue(result.isSuccess)
+        coVerify {
+            cycleRepository.saveDailyRecord(
+                match {
+                    it.date == date && it.cycleId == 1L &&
+                        it.symptoms == setOf(Symptom.FATIGUE) &&
+                        it.mood == Mood.CALM &&
+                        it.note == "有点累"
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `EDIT 不传症状时以空集覆盖（弹窗总是传完整状态）`() = runTest {
+        val original = DailyRecord(
+            id = 7,
+            date = LocalDate.of(2024, 1, 3),
+            cycleId = 1,
+            isPeriod = true,
+            flowLevel = FlowLevel.LIGHT,
+            symptoms = setOf(Symptom.BLOATING)
+        )
+        coEvery { cycleRepository.reassignCycleForDate(any()) } answers { firstArg() }
+
+        val result = useCase(original.date, RecordMode.EDIT, FlowLevel.HEAVY, existingRecord = original)
+
+        assertTrue(result.isSuccess)
+        coVerify {
+            cycleRepository.updateDailyRecord(
+                match { it.id == 7L && it.symptoms.isEmpty() }
+            )
+        }
     }
 
     @Test

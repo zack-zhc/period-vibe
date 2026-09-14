@@ -40,6 +40,16 @@ data class DailyRecordEntity(
     @ColumnInfo(name = "flow_level")
     val flowLevel: String?,
 
+    // 症状枚举名集合，逗号分隔（CRAMPS,HEADACHE），空集存 null
+    @ColumnInfo(name = "symptoms")
+    val symptoms: String? = null,
+
+    @ColumnInfo(name = "mood")
+    val mood: String? = null,
+
+    @ColumnInfo(name = "note")
+    val note: String? = null,
+
     @ColumnInfo(name = "created_at")
     val createdAt: LocalDateTime,
 

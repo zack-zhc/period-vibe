@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,14 +58,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.ui.displayNameRes
+import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecordBottomSheetContent(
     initialDate: LocalDate = LocalDate.now(),
@@ -70,10 +76,19 @@ fun RecordBottomSheetContent(
     hasCurrentCycle: Boolean = false,
     existingRecord: com.example.periodvibe.domain.model.DailyRecord? = null,
     onDismiss: () -> Unit,
-    onSave: (date: LocalDate, flowLevel: FlowLevel?) -> Unit
+    onSave: (
+        date: LocalDate,
+        flowLevel: FlowLevel?,
+        symptoms: Set<Symptom>,
+        mood: Mood?,
+        note: String?
+    ) -> Unit
 ) {
     var selectedDate by remember { mutableStateOf(existingRecord?.date ?: initialDate) }
     var flowLevel by remember { mutableStateOf(existingRecord?.flowLevel ?: initialFlowLevel) }
+    var symptoms by remember { mutableStateOf(existingRecord?.symptoms ?: emptySet()) }
+    var mood by remember { mutableStateOf(existingRecord?.mood) }
+    var note by remember { mutableStateOf(existingRecord?.note ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val locale = LocalConfiguration.current.locales[0]
@@ -154,6 +169,34 @@ fun RecordBottomSheetContent(
 
             Spacer(modifier = Modifier.height(AppSpacing.xxl))
 
+            SymptomSelector(
+                selectedSymptoms = symptoms,
+                accent = accent,
+                onSymptomToggled = { symptom ->
+                    symptoms = if (symptom in symptoms) symptoms - symptom else symptoms + symptom
+                }
+            )
+
+            Spacer(modifier = Modifier.height(AppSpacing.xxl))
+
+            MoodSelector(
+                selectedMood = mood,
+                accent = accent,
+                onMoodSelected = { selected ->
+                    // 再点一次取消选择
+                    mood = if (mood == selected) null else selected
+                }
+            )
+
+            Spacer(modifier = Modifier.height(AppSpacing.xxl))
+
+            NoteField(
+                note = note,
+                onNoteChanged = { note = it }
+            )
+
+            Spacer(modifier = Modifier.height(AppSpacing.xxl))
+
             // 底部操作按钮：取消（描边）+ 保存（填充）
             val actionHeight = 52.dp
             Row(
@@ -177,7 +220,11 @@ fun RecordBottomSheetContent(
                     )
                 }
                 Button(
-                    onClick = { onSave(selectedDate, flowLevel) },
+                    onClick = {
+                        // 空白备注统一存 null
+                        val trimmedNote = note.trim().takeIf { it.isNotEmpty() }
+                        onSave(selectedDate, flowLevel, symptoms, mood, trimmedNote)
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .height(actionHeight)
@@ -404,6 +451,167 @@ private fun FlowLevelButton(
         }
     }
 }
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = AppSpacing.sm)
+    )
+}
+
+/** 症状多选：FlowRow chip 网格，选中态主色填充（复用 FlowLevelButton 的动画色模式） */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SymptomSelector(
+    selectedSymptoms: Set<Symptom>,
+    accent: Color,
+    onSymptomToggled: (Symptom) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionLabel(text = stringResource(R.string.record_symptoms_label))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+        ) {
+            Symptom.entries.forEach { symptom ->
+                val isSelected = symptom in selectedSymptoms
+                val containerColor by animateColorAsState(
+                    targetValue = if (isSelected) accent else MaterialTheme.colorScheme.surfaceContainer,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "symptomContainer"
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "symptomContent"
+                )
+                Surface(
+                    onClick = { onSymptomToggled(symptom) },
+                    shape = PillShape,
+                    color = containerColor,
+                    contentColor = contentColor,
+                    modifier = Modifier.semantics {
+                        selected = isSelected
+                        role = Role.Checkbox
+                    }
+                ) {
+                    Text(
+                        text = stringResource(symptom.displayNameRes()),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 情绪单选：5 个圆形 emoji 按钮，再点一次取消选择 */
+@Composable
+private fun MoodSelector(
+    selectedMood: Mood?,
+    accent: Color,
+    onMoodSelected: (Mood) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionLabel(text = stringResource(R.string.record_mood_label))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = PillShape,
+            color = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(AppSpacing.xs)
+            ) {
+                Mood.entries.forEach { moodEntry ->
+                    val isSelected = selectedMood == moodEntry
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) accent else Color.Transparent,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "moodContainer"
+                    )
+                    Surface(
+                        onClick = { onMoodSelected(moodEntry) },
+                        shape = CircleShape,
+                        color = containerColor,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = AppSpacing.sm)
+                            .semantics {
+                                selected = isSelected
+                                role = Role.RadioButton
+                            }
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)
+                        ) {
+                            Text(
+                                text = moodEntry.emoji(),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = stringResource(moodEntry.displayNameRes()),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 备注输入：1~3 行自适应 */
+@Composable
+private fun NoteField(
+    note: String,
+    onNoteChanged: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionLabel(text = stringResource(R.string.record_note_label))
+        OutlinedTextField(
+            value = note,
+            onValueChange = { onNoteChanged(it.take(NOTE_MAX_LENGTH)) },
+            placeholder = {
+                Text(text = stringResource(R.string.record_note_hint))
+            },
+            minLines = 1,
+            maxLines = 3,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+// 备注软上限：防止误粘贴超长文本撑爆行高
+private const val NOTE_MAX_LENGTH = 200
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

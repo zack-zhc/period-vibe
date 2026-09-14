@@ -211,12 +211,12 @@ fun HomeScreen(
                             else viewModel.hideNewCycleSheet()
                         }
                     },
-                    onSave = { date, flowLevel ->
+                    onSave = { date, flowLevel, symptoms, mood, note ->
                         scope.launch { sheetState.hide() }.invokeOnCompletion {
                             if (showNewCycleSheet) {
-                                viewModel.saveNewCycle(date, flowLevel)
+                                viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
                             } else {
-                                viewModel.saveDailyRecord(date, flowLevel)
+                                viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
                             }
                         }
                     }

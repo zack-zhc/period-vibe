@@ -6,6 +6,8 @@ import com.example.periodvibe.data.mapper.DailyRecordMapper
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.Symptom
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -123,6 +125,77 @@ class DataExportImportServiceTest {
         assertEquals(LocalDateTime.of(2024, 1, 1, 8, 0), importedCycle1.createdAt)
         assertEquals(FlowLevel.HEAVY, recordForC1.flowLevel)
         assertEquals(true, recordForC1.isPeriod)
+    }
+
+    @Test
+    fun `export and import roundtrip preserves symptoms mood and note`() = runTest {
+        val cycle = Cycle(
+            id = 10,
+            startDate = LocalDate.of(2024, 1, 1),
+            endDate = LocalDate.of(2024, 1, 5),
+            cycleLength = 28,
+            periodLength = 5,
+            isCompleted = true,
+            createdAt = LocalDateTime.of(2024, 1, 1, 8, 0),
+            updatedAt = LocalDateTime.of(2024, 1, 6, 8, 0)
+        )
+        val record = DailyRecord(
+            id = 100,
+            date = LocalDate.of(2024, 1, 3),
+            cycleId = 10,
+            isPeriod = true,
+            flowLevel = FlowLevel.HEAVY,
+            symptoms = setOf(Symptom.CRAMPS, Symptom.INSOMNIA),
+            mood = Mood.ANXIOUS,
+            note = "备注 with, comma and 中文",
+            createdAt = LocalDateTime.of(2024, 1, 3, 9, 0),
+            updatedAt = LocalDateTime.of(2024, 1, 3, 9, 0)
+        )
+
+        val json = service.exportToJson(listOf(cycle), listOf(record))
+        val result = service.importFromJson(json)
+
+        assertTrue(result is ImportResult.Success)
+        val imported = (result as ImportResult.Success).dailyRecords.first { it.date == record.date }
+        assertEquals(setOf(Symptom.CRAMPS, Symptom.INSOMNIA), imported.symptoms)
+        assertEquals(Mood.ANXIOUS, imported.mood)
+        assertEquals("备注 with, comma and 中文", imported.note)
+    }
+
+    @Test
+    fun `import accepts legacy json without symptom fields`() = runTest {
+        // 旧版本导出的 JSON 没有 symptoms/mood/note 字段，导入应按默认值处理
+        val legacyJson = """
+            {
+              "version": 1,
+              "exported_at": "2024-01-06T08:00:00",
+              "cycles": [
+                {
+                  "start_date": "2024-01-01",
+                  "end_date": "2024-01-05",
+                  "cycle_length": 28,
+                  "period_length": 5,
+                  "is_completed": true
+                }
+              ],
+              "daily_records": [
+                {
+                  "date": "2024-01-03",
+                  "cycle_date": "2024-01-01",
+                  "is_period": true,
+                  "flow_level": "MEDIUM"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val result = service.importFromJson(legacyJson)
+
+        assertTrue(result is ImportResult.Success)
+        val imported = (result as ImportResult.Success).dailyRecords.first { it.date == LocalDate.of(2024, 1, 3) }
+        assertEquals(emptySet<Symptom>(), imported.symptoms)
+        assertEquals(null, imported.mood)
+        assertEquals(null, imported.note)
     }
 
     @Test

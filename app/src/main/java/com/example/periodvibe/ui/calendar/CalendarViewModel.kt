@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.GetCalendarDataUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,6 +48,9 @@ class CalendarViewModel @Inject constructor(
 
     private var pendingNewCycleDate: LocalDate? = null
     private var pendingNewCycleFlowLevel: FlowLevel? = null
+    private var pendingNewCycleSymptoms: Set<Symptom> = emptySet()
+    private var pendingNewCycleMood: Mood? = null
+    private var pendingNewCycleNote: String? = null
 
     private val _activeCycle = MutableStateFlow<com.example.periodvibe.domain.model.Cycle?>(null)
     val activeCycle: StateFlow<com.example.periodvibe.domain.model.Cycle?> = _activeCycle.asStateFlow()
@@ -205,28 +210,40 @@ class CalendarViewModel @Inject constructor(
         date: LocalDate,
         mode: RecordMode,
         flowLevel: FlowLevel?,
-        existingRecord: DailyRecord? = null
+        existingRecord: DailyRecord? = null,
+        symptoms: Set<Symptom> = emptySet(),
+        mood: Mood? = null,
+        note: String? = null
     ) {
         viewModelScope.launch {
             // 与首页一致：存在活动周期时，开始新周期需用户确认（会结束当前周期）
             if (mode == RecordMode.NEW_CYCLE && cycleRepository.getActiveCycle() != null) {
                 pendingNewCycleDate = date
                 pendingNewCycleFlowLevel = flowLevel
+                pendingNewCycleSymptoms = symptoms
+                pendingNewCycleMood = mood
+                pendingNewCycleNote = note
                 _showNewCycleConfirmation.value = true
                 return@launch
             }
-            doSaveRecord(date, mode, flowLevel, existingRecord)
+            doSaveRecord(date, mode, flowLevel, existingRecord, symptoms, mood, note)
         }
     }
 
     fun confirmNewCycle() {
         val date = pendingNewCycleDate ?: return
         val flowLevel = pendingNewCycleFlowLevel
+        val symptoms = pendingNewCycleSymptoms
+        val mood = pendingNewCycleMood
+        val note = pendingNewCycleNote
         viewModelScope.launch {
-            doSaveRecord(date, RecordMode.NEW_CYCLE, flowLevel, null)
+            doSaveRecord(date, RecordMode.NEW_CYCLE, flowLevel, null, symptoms, mood, note)
             _showNewCycleConfirmation.value = false
             pendingNewCycleDate = null
             pendingNewCycleFlowLevel = null
+            pendingNewCycleSymptoms = emptySet()
+            pendingNewCycleMood = null
+            pendingNewCycleNote = null
         }
     }
 
@@ -234,15 +251,21 @@ class CalendarViewModel @Inject constructor(
         _showNewCycleConfirmation.value = false
         pendingNewCycleDate = null
         pendingNewCycleFlowLevel = null
+        pendingNewCycleSymptoms = emptySet()
+        pendingNewCycleMood = null
+        pendingNewCycleNote = null
     }
 
     private suspend fun doSaveRecord(
         date: LocalDate,
         mode: RecordMode,
         flowLevel: FlowLevel?,
-        existingRecord: DailyRecord?
+        existingRecord: DailyRecord?,
+        symptoms: Set<Symptom> = emptySet(),
+        mood: Mood? = null,
+        note: String? = null
     ) {
-        saveRecordUseCase(date, mode, flowLevel, existingRecord)
+        saveRecordUseCase(date, mode, flowLevel, symptoms, mood, note, existingRecord)
             .onSuccess {
                 loadActiveCycle()
                 refreshAllCachedMonths()

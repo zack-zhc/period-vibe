@@ -198,6 +198,33 @@
     <string name="record_confirm">Confirm</string>
     <string name="record_date_label">Date</string>
     <string name="record_flow_label">Flow</string>
+    <string name="record_symptoms_label">Symptoms</string>
+    <string name="record_mood_label">Mood</string>
+    <string name="record_note_label">Note</string>
+    <string name="record_note_hint">Anything to note…</string>
+    <string name="record_note_more">%1$d more…</string>
+    <string name="record_symptom_more">+%1$d</string>
+
+    <!-- Symptoms (multi-select) -->
+    <string name="symptom_cramps">Cramps</string>
+    <string name="symptom_headache">Headache</string>
+    <string name="symptom_bloating">Bloating</string>
+    <string name="symptom_breast_tenderness">Breast tenderness</string>
+    <string name="symptom_acne">Acne</string>
+    <string name="symptom_backache">Backache</string>
+    <string name="symptom_insomnia">Insomnia</string>
+    <string name="symptom_fatigue">Fatigue</string>
+    <string name="symptom_food_cravings">Food cravings</string>
+    <string name="symptom_nausea">Nausea</string>
+    <string name="symptom_diarrhea">Diarrhea</string>
+    <string name="symptom_constipation">Constipation</string>
+
+    <!-- Mood (single select) -->
+    <string name="mood_happy">Happy</string>
+    <string name="mood_calm">Calm</string>
+    <string name="mood_irritable">Irritable</string>
+    <string name="mood_anxious">Anxious</string>
+    <string name="mood_sad">Sad</string>
 
     <!-- Phase / flow level names -->
     <string name="phase_menstruation">Period</string>
