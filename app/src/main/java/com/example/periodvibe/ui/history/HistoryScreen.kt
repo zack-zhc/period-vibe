@@ -174,11 +174,14 @@ fun HistoryScreen(
                 },
                 actions = {
                     if (hasData) {
-                        IconButton(onClick = onNavigateToStatistics) {
-                            Icon(
-                                Icons.Rounded.BarChart,
-                                contentDescription = stringResource(R.string.stat_title)
-                            )
+                        // 编辑模式下隐藏统计入口，避免批量操作时误触
+                        if (!isEditMode) {
+                            IconButton(onClick = onNavigateToStatistics) {
+                                Icon(
+                                    Icons.Rounded.BarChart,
+                                    contentDescription = stringResource(R.string.stat_title)
+                                )
+                            }
                         }
                         TextButton(onClick = { viewModel.toggleEditMode() }) {
                             Text(

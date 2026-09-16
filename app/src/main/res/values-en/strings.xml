@@ -191,19 +191,24 @@
     <!-- Record bottom sheet -->
     <string name="record_edit_title">Edit record</string>
     <string name="record_new_cycle_title">Start new cycle</string>
-    <string name="record_today_title">Log today</string>
+    <string name="record_today_title">Log status &amp; feelings</string>
     <string name="record_close">Close</string>
     <string name="record_cancel">Cancel</string>
-    <string name="record_save">Save</string>
+    <string name="record_save">Save record</string>
     <string name="record_confirm">Confirm</string>
     <string name="record_date_label">Date</string>
-    <string name="record_flow_label">Flow</string>
-    <string name="record_symptoms_label">Symptoms</string>
-    <string name="record_mood_label">Mood</string>
+    <string name="record_flow_label">Period flow</string>
+    <string name="record_symptoms_label">Body symptoms</string>
+    <string name="record_mood_label">Today\'s mood</string>
     <string name="record_note_label">Note</string>
     <string name="record_note_hint">Anything to note…</string>
     <string name="record_note_more">%1$d more…</string>
     <string name="record_symptom_more">+%1$d</string>
+    <string name="record_symptoms_multi_hint">(multi-select)</string>
+    <string name="record_flow_none">None</string>
+    <string name="record_flow_light">Light</string>
+    <string name="record_flow_medium">Medium</string>
+    <string name="record_flow_heavy">Heavy</string>
 
     <!-- Symptoms (multi-select) -->
     <string name="symptom_cramps">Cramps</string>

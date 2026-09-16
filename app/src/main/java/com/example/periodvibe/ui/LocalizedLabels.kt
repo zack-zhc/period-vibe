@@ -30,6 +30,16 @@ fun FlowLevel.displayNameRes(): Int {
     }
 }
 
+/** 记录弹窗的经量短名（设计稿 4 档：无/轻微/中等/较多，"无"对应 flowLevel = null） */
+fun FlowLevel?.recordDisplayNameRes(): Int {
+    return when (this) {
+        null -> R.string.record_flow_none
+        FlowLevel.LIGHT -> R.string.record_flow_light
+        FlowLevel.MEDIUM -> R.string.record_flow_medium
+        FlowLevel.HEAVY -> R.string.record_flow_heavy
+    }
+}
+
 /** 历史记录行的经量名（少量/中等/大量） */
 fun FlowLevel.historyDisplayNameRes(): Int {
     return when (this) {
