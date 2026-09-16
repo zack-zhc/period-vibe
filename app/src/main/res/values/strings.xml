@@ -307,6 +307,14 @@
     <string name="stat_empty_title">暂无统计数据</string>
     <string name="stat_empty_message">记录满两个周期后，这里会展示周期长度趋势</string>
     <string name="stat_chart_description">周期长度趋势图，横轴为周期开始日期，纵轴为周期天数</string>
+    <string name="stat_symptom_title">症状统计</string>
+    <string name="stat_symptom_subtitle">%1$d 天记录 · 其中 %2$d 天有症状</string>
+    <string name="stat_symptom_empty">记录症状后，这里会显示你最常出现的症状</string>
+    <string name="stat_mood_title">情绪分布</string>
+    <string name="stat_mood_subtitle">%1$d 天记录了情绪</string>
+    <string name="stat_mood_empty">记录情绪后，这里会显示情绪分布</string>
+    <string name="stat_occurrences_format">%1$d 次</string>
+    <string name="stat_mood_legend_format">%1$d 次 · %2$d%%</string>
 
     <!-- 设置页通用 -->
     <string name="set_title">设置</string>

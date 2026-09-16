@@ -52,6 +52,9 @@ class GetHistoryDataUseCase @Inject constructor(
 
             HistoryData(
                 cycles = cycleWithRecords,
+                // 扁平记录列表（按日期升序）：症状/情绪统计用。
+                // 不能从 cycles 反推——cycleId 为 null 的记录不在任何 CycleWithRecords 里
+                dailyRecords = records.sortedBy { it.date },
                 totalCycles = cycles.size,
                 hasData = cycles.isNotEmpty(),
                 avgCycleLength = avgCycleLength,
@@ -93,7 +96,8 @@ data class HistoryData(
     val avgCycleLength: Int? = null,
     val longestCycle: Int? = null,
     val shortestCycle: Int? = null,
-    val avgPeriodLength: Int? = null
+    val avgPeriodLength: Int? = null,
+    val dailyRecords: List<DailyRecord> = emptyList()
 )
 
 data class CycleWithRecords(

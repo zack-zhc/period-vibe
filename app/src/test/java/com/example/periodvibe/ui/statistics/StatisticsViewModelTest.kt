@@ -2,6 +2,9 @@ package com.example.periodvibe.ui.statistics
 
 import app.cash.turbine.test
 import com.example.periodvibe.domain.model.Cycle
+import com.example.periodvibe.domain.model.DailyRecord
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
 import com.example.periodvibe.domain.usecase.HistoryData
@@ -56,6 +59,16 @@ class StatisticsViewModelTest {
     @Test
     fun `有数据时映射为 Success 且趋势点升序、剔除进行中周期`() = runTest {
         val base = LocalDate.of(2026, 3, 1)
+        val dailyRecords = listOf(
+            DailyRecord(
+                date = base,
+                cycleId = 1,
+                isPeriod = true,
+                symptoms = setOf(Symptom.CRAMPS),
+                mood = Mood.HAPPY
+            ),
+            DailyRecord(date = base.plusDays(1), cycleId = 1, isPeriod = true)
+        )
         every { getHistoryDataUseCase() } returns flowOf(
             HistoryData(
                 cycles = listOf(
@@ -68,7 +81,8 @@ class StatisticsViewModelTest {
                 avgCycleLength = 29,
                 longestCycle = 30,
                 shortestCycle = 28,
-                avgPeriodLength = 5
+                avgPeriodLength = 5,
+                dailyRecords = dailyRecords
             )
         )
 
@@ -87,6 +101,8 @@ class StatisticsViewModelTest {
             assertTrue(state.hasData)
             // 均值按趋势点口径计算：(30 + 28) / 2 = 29.0
             assertEquals(29.0, state.statistics.averageCycleLength, 0.001)
+            // 症状/情绪统计所需的扁平记录列表原样透传
+            assertEquals(dailyRecords, state.dailyRecords)
         }
     }
 

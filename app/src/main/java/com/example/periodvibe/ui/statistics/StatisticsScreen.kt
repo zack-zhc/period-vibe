@@ -171,6 +171,15 @@ internal fun StatisticsContent(
     val visiblePoints = remember(state.trendPoints, range) {
         range.count?.let { state.trendPoints.takeLast(it) } ?: state.trendPoints
     }
+    // 症状/情绪统计与趋势图共用区间：以第 N 新周期的起始日为日期下限
+    val visibleRecords = remember(state.dailyRecords, state.trendPoints, range) {
+        val cutoff = state.trendPoints.symptomRangeStartDate(range)
+        if (cutoff == null) {
+            state.dailyRecords
+        } else {
+            state.dailyRecords.filter { !it.date.isBefore(cutoff) }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -186,7 +195,7 @@ internal fun StatisticsContent(
         // 2. 规律性评分卡
         RegularityCard(state = state)
 
-        // 3. 范围切换（点数不足 6 个时无切换意义，隐藏）
+        // 3. 范围切换（点数不足 6 个时无切换意义，隐藏）：作用于趋势图与症状/情绪统计
         if (state.trendPoints.size > (TrendRange.LAST_6.count ?: 0)) {
             RangeSegmentedButtons(
                 range = range,
@@ -218,6 +227,10 @@ internal fun StatisticsContent(
                 )
             }
         }
+
+        // 5. 症状统计 + 情绪分布（与趋势图共用同一区间：取第 N 新周期起始日为下限）
+        SymptomStatsCard(records = visibleRecords)
+        MoodStatsCard(records = visibleRecords, isDark = isDark)
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
@@ -388,7 +401,7 @@ private fun TrendCard(
 
     Surface(
         shape = StatCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(

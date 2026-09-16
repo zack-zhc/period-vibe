@@ -307,6 +307,14 @@
     <string name="stat_empty_title">No statistics yet</string>
     <string name="stat_empty_message">The cycle length trend appears here after two recorded cycles</string>
     <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows cycle start dates, vertical axis shows cycle length in days</string>
+    <string name="stat_symptom_title">Symptom stats</string>
+    <string name="stat_symptom_subtitle">%1$d days logged · symptoms on %2$d</string>
+    <string name="stat_symptom_empty">Log symptoms to see which ones you experience most</string>
+    <string name="stat_mood_title">Mood distribution</string>
+    <string name="stat_mood_subtitle">Mood logged on %1$d days</string>
+    <string name="stat_mood_empty">Log your mood to see its distribution here</string>
+    <string name="stat_occurrences_format">%1$d times</string>
+    <string name="stat_mood_legend_format">%1$d times · %2$d%%</string>
 
     <!-- Settings common -->
     <string name="set_title">Settings</string>
