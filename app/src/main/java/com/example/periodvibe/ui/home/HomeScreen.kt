@@ -395,6 +395,8 @@ private fun MainStatusCard(
 ) {
     // 预测模式且预测日期已过时，不再显示误导性的"第 X 天"
     val showPredictedCountdown = !hasCurrentCycle && daysUntilPeriod > 0
+    // 环心文字色与轮盘高亮弧一致：按当日所处弧段取色（预测模式下安全期/易孕期无独立弧段）
+    val ringAccent = phaseData(emphasisPhaseFor(cycleDay, cycleLength, periodLength, phase)).accent
     // 预测已过经期开始日（推迟）时优先降级为"已推迟 X 天"提示
     val overdue = overdueDays?.takeIf { it > 0 }
     val mainText = when {
@@ -512,7 +514,7 @@ private fun MainStatusCard(
                                 stringResource(R.string.home_ring_day_suffix_short)
                             ),
                             sub = stringResource(R.string.home_ring_day_sub, cycleLength),
-                            accent = phaseData.accent,
+                            accent = ringAccent,
                             scale = numberScale.value
                         )
                     } else if (showPredictedCountdown) {
@@ -524,7 +526,7 @@ private fun MainStatusCard(
                                 stringResource(R.string.home_ring_left_suffix_short)
                             ),
                             sub = stringResource(R.string.home_ring_left_sub),
-                            accent = phaseData.accent,
+                            accent = ringAccent,
                             scale = numberScale.value
                         )
                     } else {
@@ -532,7 +534,7 @@ private fun MainStatusCard(
                             label = stringResource(R.string.home_ring_today_label),
                             big = bigDayLine("", stringResource(R.string.home_ring_today), ""),
                             sub = null,
-                            accent = phaseData.accent,
+                            accent = ringAccent,
                             scale = numberScale.value
                         )
                     }

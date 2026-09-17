@@ -55,13 +55,14 @@ internal data class PhaseSegment(
     val endDay: Int
 )
 
-// 与 GetHomeDataUseCase.determinePhase 保持一致的相位边界，带 clamp 保证每段至少 1 天
+// 与 GetHomeDataUseCase.determinePhase 保持一致的相位边界；
+// clamp 保证四段各至少 1 天（周期够长时），避免极端经期设置把某段挤成 0 天
 internal fun buildPhaseSegments(cycleLength: Int, periodLength: Int): List<PhaseSegment> {
     val c = cycleLength.coerceAtLeast(2)
     val p = periodLength.coerceIn(1, c - 1)
-    val mEnd = p
-    val fEnd = (c - 17).coerceAtLeast(p + 1)
-    val oEnd = (c - 11).coerceAtLeast(fEnd + 1)
+    val mEnd = p.coerceAtMost((c - 3).coerceAtLeast(1))
+    val fEnd = (c - 17).coerceAtLeast(mEnd + 1).coerceAtMost((c - 2).coerceAtLeast(mEnd + 1))
+    val oEnd = (c - 11).coerceAtLeast(fEnd + 1).coerceAtMost((c - 1).coerceAtLeast(fEnd + 1))
     val lEnd = c
     return listOf(
         PhaseSegment(CyclePhase.MENSTRATION, 1, mEnd),
@@ -69,6 +70,27 @@ internal fun buildPhaseSegments(cycleLength: Int, periodLength: Int): List<Phase
         PhaseSegment(CyclePhase.OVULATION, fEnd + 1, oEnd),
         PhaseSegment(CyclePhase.LUTEAL, oEnd + 1, lEnd)
     )
+}
+
+internal data class SegmentArc(
+    val phase: CyclePhase,
+    val startAngle: Float,
+    val sweep: Float
+)
+
+// 各段弧角度：-90°（12 点）起顺时针；段两端留隙随弧段角宽自适应收缩，
+// 保证超短段（如长周期下 1 天经期）扣隙后仍有可见 sweep，不会整段消失
+internal fun segmentArcs(cycleLength: Int, periodLength: Int): List<SegmentArc> {
+    val length = cycleLength.coerceAtLeast(1).toFloat()
+    return buildPhaseSegments(cycleLength, periodLength).map { segment ->
+        val segDegrees = (segment.endDay - segment.startDay + 1).toFloat() / length * 360f
+        val gap = SEGMENT_GAP_DEGREES.coerceAtMost(segDegrees * 0.25f)
+        SegmentArc(
+            phase = segment.phase,
+            startAngle = (segment.startDay - 1).toFloat() / length * 360f - 90f + gap,
+            sweep = segDegrees - gap * 2f
+        )
+    }
 }
 
 // 当前阶段已完成占比（0..1），供下一阶段卡的波浪进度条使用
@@ -93,11 +115,24 @@ private fun accentColor(phase: CyclePhase, isDark: Boolean): Color = when (phase
     CyclePhase.LUTEAL, CyclePhase.SAFE -> if (isDark) CalendarLutealDark else CalendarLutealLight
 }
 
-// 预测模式下易孕/安全期没有独立弧段，映射到对应相位弧高亮
-private fun emphasisSegmentFor(currentPhase: CyclePhase): CyclePhase = when (currentPhase) {
-    CyclePhase.FERTILE -> CyclePhase.OVULATION
-    CyclePhase.SAFE -> CyclePhase.LUTEAL
+// 预测模式下易孕/安全期没有独立弧段：按当日在周期中的位置落到对应弧段，
+// 保证高亮弧覆盖当日标记点（排卵前的安全日落在卵泡期弧，而非固定映射到黄体期弧）
+internal fun emphasisPhaseFor(
+    cycleDay: Int,
+    cycleLength: Int,
+    periodLength: Int,
+    currentPhase: CyclePhase
+): CyclePhase = when (currentPhase) {
+    CyclePhase.FERTILE, CyclePhase.SAFE -> buildPhaseSegments(cycleLength, periodLength)
+        .firstOrNull { cycleDay in it.startDay..it.endDay }
+        ?.phase ?: emphasisFallback(currentPhase)
     else -> currentPhase
+}
+
+// cycleDay 越界（如推迟超过预测周期）时回退到语义相位弧
+private fun emphasisFallback(phase: CyclePhase): CyclePhase = when (phase) {
+    CyclePhase.FERTILE -> CyclePhase.OVULATION
+    else -> CyclePhase.LUTEAL
 }
 
 @Composable
@@ -116,9 +151,9 @@ fun CyclePhaseWheel(
     // 依据实际生效主题（含手动明暗/动态色覆盖）选择日历配色
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val trackColor = MaterialTheme.colorScheme.surfaceContainer
-    val emphasized = emphasisSegmentFor(currentPhase)
+    val emphasized = emphasisPhaseFor(cycleDay, cycleLength, periodLength, currentPhase)
     val currentAccent by animateColorAsState(
-        targetValue = accentColor(currentPhase, isDark),
+        targetValue = accentColor(emphasized, isDark),
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -134,8 +169,8 @@ fun CyclePhaseWheel(
         ),
         label = "dayMarker"
     )
-    val segments = remember(cycleLength, periodLength) {
-        buildPhaseSegments(cycleLength, periodLength)
+    val arcs = remember(cycleLength, periodLength) {
+        segmentArcs(cycleLength, periodLength)
     }
 
     // 阶段切换时强调弧弹性"膨胀"入场
@@ -183,13 +218,13 @@ fun CyclePhaseWheel(
                 style = Stroke(width = trackWidthPx)
             )
 
-            for (segment in segments) {
-                val startAngle = (segment.startDay - 1).toFloat() / validLength.toFloat() * 360f - 90f + SEGMENT_GAP_DEGREES
-                val sweep = (segment.endDay - segment.startDay + 1).toFloat() / validLength.toFloat() * 360f - SEGMENT_GAP_DEGREES * 2f
+            for (arc in arcs) {
+                val startAngle = arc.startAngle
+                val sweep = arc.sweep
                 if (sweep <= 0f) continue
 
-                val isEmphasized = segment.phase == emphasized
-                val segmentAccent = accentColor(segment.phase, isDark)
+                val isEmphasized = arc.phase == emphasized
+                val segmentAccent = accentColor(arc.phase, isDark)
                 val roundStyle = Stroke(
                     width = if (isEmphasized) activeWidthPx else strokeWidthPx,
                     cap = StrokeCap.Round
