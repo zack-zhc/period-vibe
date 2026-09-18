@@ -1,6 +1,7 @@
 package com.example.periodvibe.ui.history.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -16,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.R
@@ -27,6 +29,8 @@ import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.historyDisplayNameRes
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
+import com.example.periodvibe.ui.theme.PhaseFollicularDark
+import com.example.periodvibe.ui.theme.PhaseFollicularLight
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -48,6 +52,13 @@ fun DailyRecordRow(
         )
     }
     val periodColor = if (darkTheme) CalendarPeriodDark else CalendarPeriodLight
+    // 症状 chip 展示数量随窗口宽度自适应：窄屏（compact）1 个，宽屏 2 个，其余折叠为 "+N"，
+    // 避免窄屏上 chips 挤占编辑/删除按钮空间
+    val symptomChipMax = if (LocalConfiguration.current.screenWidthDp >= WIDE_SCREEN_DP) {
+        SYMPTOM_CHIP_MAX_WIDE
+    } else {
+        SYMPTOM_CHIP_MAX_NARROW
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -66,7 +77,7 @@ fun DailyRecordRow(
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(periodColor)
+                            .background(periodColor.copy(alpha = flowDotAlpha(record.flowLevel)))
                     )
                 } else {
                     Box(modifier = Modifier.size(8.dp))
@@ -79,15 +90,15 @@ fun DailyRecordRow(
                 )
                 if (record.isPeriod) {
                     record.flowLevel?.let { flowLevel ->
-                        FlowPill(level = flowLevel)
+                        FlowPill(level = flowLevel, darkTheme = darkTheme)
                     }
                 }
-                // 症状标签：最多 2 个，超出部分 "+N" 收纳
-                record.symptoms.take(SYMPTOM_CHIP_MAX).forEach { symptom ->
+                // 症状标签：窄屏 1 个 / 宽屏 2 个，超出部分 "+N" 收纳
+                record.symptoms.take(symptomChipMax).forEach { symptom ->
                     SymptomChip(symptom = symptom)
                 }
-                if (record.symptoms.size > SYMPTOM_CHIP_MAX) {
-                    SymptomOverflowChip(count = record.symptoms.size - SYMPTOM_CHIP_MAX)
+                if (record.symptoms.size > symptomChipMax) {
+                    SymptomOverflowChip(count = record.symptoms.size - symptomChipMax)
                 }
                 // 情绪以 emoji 展示
                 record.mood?.let { mood ->
@@ -108,24 +119,47 @@ fun DailyRecordRow(
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onEditClick) {
+                // tonal 圆形图标按钮：编辑 = 中性 tonal，删除 = 经期色 tonal（破坏性语义）
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f))
+                        .clickable(
+                            onClickLabel = stringResource(R.string.history_edit),
+                            role = Role.Button,
+                            onClick = onEditClick
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
-                        contentDescription = stringResource(R.string.history_edit),
+                        contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
 
-                IconButton(onClick = onDeleteClick) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(periodColor.copy(alpha = if (darkTheme) 0.28f else 0.12f))
+                        .clickable(
+                            onClickLabel = stringResource(R.string.history_delete),
+                            role = Role.Button,
+                            onClick = onDeleteClick
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Delete,
-                        contentDescription = stringResource(R.string.history_delete),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp)
+                        contentDescription = null,
+                        tint = if (darkTheme) MaterialTheme.colorScheme.secondary else periodColor,
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -147,15 +181,28 @@ fun DailyRecordRow(
     }
 }
 
-// 行内最多展示 2 个症状 chip，其余折叠为 "+N"
-private const val SYMPTOM_CHIP_MAX = 2
+// 症状 chip 展示上限：宽屏（>=600dp，Material compact 分界以上）2 个，窄屏 1 个
+private const val SYMPTOM_CHIP_MAX_WIDE = 2
+private const val SYMPTOM_CHIP_MAX_NARROW = 1
+private const val WIDE_SCREEN_DP = 600
+
+// 经量点透明度：light .40 / medium .70 / heavy 1.0，与周期卡节奏点带同一映射
+private fun flowDotAlpha(level: FlowLevel?): Float = when (level) {
+    FlowLevel.LIGHT -> 0.40f
+    FlowLevel.MEDIUM -> 0.70f
+    FlowLevel.HEAVY -> 1f
+    null -> 0.40f
+}
 
 @Composable
-private fun FlowPill(level: FlowLevel) {
-    val container = when (level) {
-        FlowLevel.LIGHT -> MaterialTheme.colorScheme.primaryFixed.copy(alpha = 0.5f)
-        FlowLevel.MEDIUM -> MaterialTheme.colorScheme.primaryFixed.copy(alpha = 0.6f)
-        FlowLevel.HEAVY -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
+private fun FlowPill(level: FlowLevel, darkTheme: Boolean) {
+    // 与周期卡 flow chip 同一相色映射：follicular tonal 底 + 主题对应字色
+    val container = (if (darkTheme) PhaseFollicularDark else PhaseFollicularLight)
+        .copy(alpha = if (darkTheme) 0.30f else 0.45f)
+    val content = if (darkTheme) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
     }
     Surface(
         shape = PillShape,
@@ -166,8 +213,8 @@ private fun FlowPill(level: FlowLevel) {
         Text(
             text = stringResource(level.historyDisplayNameRes()),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimaryFixedVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+            color = content,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 
@@ -34,15 +35,26 @@ fun StatCard(
     valueColor: Color,
     valueStyle: TextStyle,
     unit: String? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    showBorder: Boolean = true,
+    showUnit: Boolean = true,
+    shape: androidx.compose.ui.graphics.Shape = StatCardShape,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    unitColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    iconSize: androidx.compose.ui.unit.Dp = 24.dp,
     modifier: Modifier = Modifier
 ) {
     Surface(
         modifier = modifier,
-        shape = StatCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = containerColor,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        border = if (showBorder) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+        } else {
+            null
+        }
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -53,25 +65,27 @@ fun StatCard(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(iconSize)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = labelColor
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row {
                 Text(
                     text = value,
                     style = valueStyle,
-                    color = valueColor
+                    color = valueColor,
+                    modifier = Modifier.alignBy(FirstBaseline)
                 )
-                if (unit != null) {
+                if (unit != null && showUnit) {
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = unit,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = unitColor,
+                        modifier = Modifier.alignBy(FirstBaseline)
                     )
                 }
             }
