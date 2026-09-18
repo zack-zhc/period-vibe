@@ -1,7 +1,6 @@
 package com.example.periodvibe.ui.history.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -14,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +36,7 @@ fun DailyRecordRow(
     record: DailyRecord,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]

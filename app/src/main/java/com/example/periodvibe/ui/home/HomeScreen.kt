@@ -3,14 +3,17 @@ package com.example.periodvibe.ui.home
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -91,6 +95,7 @@ import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.home.FeaturePreviewCard
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.AuraCardShape
+import com.example.periodvibe.ui.theme.HomeHeroShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
 import com.example.periodvibe.ui.theme.PillShape
@@ -105,7 +110,7 @@ fun HomeScreen(
     onHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     showRecordSheetOnStart: Boolean = false,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -343,7 +348,7 @@ private fun GreetingSection(phase: CyclePhase, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = greeting,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
@@ -359,11 +364,26 @@ private fun GreetingSection(phase: CyclePhase, modifier: Modifier = Modifier) {
             contentColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(top = AppSpacing.md)
         ) {
-            Text(
-                text = stringResource(greetingSubtitleRes(phase)),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = AppSpacing.md, vertical = AppSpacing.xs)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                modifier = Modifier.padding(
+                    start = AppSpacing.md,
+                    end = AppSpacing.lg,
+                    top = AppSpacing.sm,
+                    bottom = AppSpacing.sm
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = stringResource(greetingSubtitleRes(phase)),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
         }
     }
 }
@@ -397,6 +417,7 @@ private fun MainStatusCard(
     val showPredictedCountdown = !hasCurrentCycle && daysUntilPeriod > 0
     // 环心文字色与轮盘高亮弧一致：按当日所处弧段取色（预测模式下安全期/易孕期无独立弧段）
     val ringAccent = phaseData(emphasisPhaseFor(cycleDay, cycleLength, periodLength, phase)).accent
+    val isDarkScheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     // 预测已过经期开始日（推迟）时优先降级为"已推迟 X 天"提示
     val overdue = overdueDays?.takeIf { it > 0 }
     val mainText = when {
@@ -447,42 +468,17 @@ private fun MainStatusCard(
         )
     }
 
-    // Hero 背景主题色晕染：顶部主色线性渐变 Aura（柔和，随配色跟随），与日历卡片一致
-    val auraColor = MaterialTheme.colorScheme.primary
-
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 2.dp,
-                shape = AuraCardShape,
-                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                clip = false
-            ),
-        shape = AuraCardShape,
+        modifier = modifier.fillMaxWidth(),
+        shape = HomeHeroShape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             contentColor = MaterialTheme.colorScheme.onSurface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    // 顶部主题色的线性渐变 Aura：从主色向卡片底色淡出，营造"呼吸感"
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    auraColor.copy(alpha = 0.12f),
-                                    auraColor.copy(alpha = 0f)
-                                ),
-                                startY = 0f,
-                                endY = 40.dp.toPx()
-                            )
-                    )
-                }
                 .padding(AppSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
@@ -497,7 +493,7 @@ private fun MainStatusCard(
                     cycleLength = cycleLength,
                     periodLength = periodLength,
                     currentPhase = phase,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     size = (maxWidth * 0.9f).coerceAtMost(256.dp),
                     contentDescription = if (hasCurrentCycle) {
                         stringResource(R.string.home_cd_cycle_progress, cycleDay)
@@ -541,8 +537,9 @@ private fun MainStatusCard(
                 }
             }
 
-            // 操作按钮：记录（填充强调色 + 白字）在上，状态按钮（描边强调色）在下
-            val buttonHeight = 52.dp
+            // 操作按钮：记录（填充主色胶囊）在上，状态按钮（阶段色 tonal 胶囊）在下
+            val buttonHeight = 58.dp
+            val statusHeight = 50.dp
             val recordTextStyle = MaterialTheme.typography.labelLarge
             val recordIconSize = with(LocalDensity.current) { recordTextStyle.fontSize.toDp() }
             Column(
@@ -576,20 +573,41 @@ private fun MainStatusCard(
                         maxLines = 1
                     )
                 }
-                OutlinedButton(
+                Button(
                     onClick = onPhaseClick,
                     shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(buttonHeight)
+                        .height(statusHeight)
                         .graphicsLayer {
                             scaleX = badgeScale.value
                             scaleY = badgeScale.value
                         },
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDarkScheme) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryFixed
+                        },
+                        contentColor = if (isDarkScheme) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryFixed
+                        }
+                    ),
+                    contentPadding = ButtonDefaults.contentPaddingFor(statusHeight)
                 ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WaterDrop,
+                        contentDescription = null,
+                        tint = if (isDarkScheme) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            ringAccent
+                        },
+                        modifier = Modifier.size(recordIconSize)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = mainText,
                         style = MaterialTheme.typography.labelLarge,
@@ -609,22 +627,41 @@ private fun MainStatusCard(
                         locale
                     )
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically
+                // 预计排卵日：薰衣草 tonal 胶囊（与排卵期相位色呼应）
+                Surface(
+                    shape = PillShape,
+                    color = if (isDarkScheme) {
+                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryFixed.copy(alpha = 0.75f)
+                    },
+                    contentColor = if (isDarkScheme) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onTertiaryFixedVariant
+                    }
                 ) {
-                    // 浅蓝光点 + label 元数据行（设计稿预计排卵日指示）
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondaryFixedDim)
-                    )
-                    Text(
-                        text = stringResource(R.string.home_ovulation_date, ovulationDate.format(formatter)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(
+                            horizontal = AppSpacing.lg,
+                            vertical = AppSpacing.sm
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(phaseData(CyclePhase.OVULATION).accent)
+                        )
+                        Text(
+                            text = stringResource(R.string.home_ovulation_date, ovulationDate.format(formatter)),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -648,14 +685,17 @@ private fun RingCenter(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = big,
             style = MaterialTheme.typography.displayLarge.copy(
-                fontSize = 48.sp,
-                lineHeight = 58.sp
+                fontSize = 64.sp,
+                lineHeight = 72.sp
             ),
             color = accent,
             textAlign = TextAlign.Center,
@@ -674,12 +714,12 @@ private fun RingCenter(
     }
 }
 
-// 构建「第 X 天」风格的大号文本：数字加粗，其余半粗
+// 构建「第 X 天」风格的大号文本：数字特粗放大，汉字半粗缩小，形成尺度对比
 private fun bigDayLine(prefix: String, number: String, suffix: String): AnnotatedString =
     buildAnnotatedString {
-        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(prefix) }
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, fontSize = 24.sp)) { append(prefix) }
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(number) }
-        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(suffix) }
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, fontSize = 24.sp)) { append(suffix) }
     }
 
 // 面板拖拽条（设计稿统一样式：48x6 surface-variant 胶囊）
@@ -767,9 +807,9 @@ private fun NoDataState(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppSpacing.xl, vertical = AppSpacing.lg),
+            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.xxxl)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.xxl)
     ) {
         // 问候语区域（沿用 GreetingSection 风格，左对齐）
         Column(
@@ -783,7 +823,7 @@ private fun NoDataState(
         ) {
             Text(
                 text = stringResource(R.string.home_welcome),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
@@ -802,71 +842,88 @@ private fun NoDataState(
                     scaleY = heroScale
                     alpha = heroAlpha
                 },
-            shape = AuraCardShape,
+            shape = HomeHeroShape,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            )
         ) {
             // 光晕色在组合侧捕获，drawBehind 的 DrawScope 非 @Composable；空状态用配色主题色
             val haloColor = MaterialTheme.colorScheme.primary
-            val auraAlpha = if (darkTheme) 0.25f else 0.15f
+            // 插画外呼吸光环：无限循环反向补间，平滑往复
+            val haloTransition = rememberInfiniteTransition(label = "illoHalo")
+            val haloPhase by haloTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "haloPhase"
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
-                        // 顶部主题色线性渐变 Aura：向卡片底淡出，营造"呼吸感"
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    haloColor.copy(alpha = auraAlpha),
-                                    haloColor.copy(alpha = 0f)
-                                ),
-                                startY = 0f,
-                                endY = 40.dp.toPx()
-                            )
-                        )
-                    }
                     .padding(AppSpacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
             ) {
-                // 圆形图：保留本地图片，spring 缩放入场
+                // 圆形图：保留本地图片，spring 缩放入场；tonal 高阶层底 + 外层呼吸光环
                 Box(
                     modifier = Modifier
-                        .size(192.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        .size(176.dp)
+                        .drawBehind {
+                            val baseRadius = size.minDimension / 2f
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        haloColor.copy(alpha = 0.14f * (0.8f + 0.2f * haloPhase)),
+                                        haloColor.copy(alpha = 0f)
+                                    ),
+                                    center = center,
+                                    radius = baseRadius
+                                ),
+                                radius = baseRadius * (1f + 0.08f * haloPhase),
+                                center = center
+                            )
+                        },
                     contentAlignment = Alignment.Center
                 ) {
-                    Image(
-                        painter = painterResource(
-                            id = if (darkTheme) R.drawable.welcome_image_dark else R.drawable.welcome_image
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(148.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(
+                                id = if (darkTheme) R.drawable.welcome_image_dark else R.drawable.welcome_image
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                 }
 
                 // 标题
                 Text(
                     text = stringResource(R.string.home_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
                 // 描述
                 Text(
                     text = stringResource(R.string.home_empty_message),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
 
-                // 开始按钮：主题色全宽胶囊 CTA（与设计稿 primary-container 一致；py-4 → 高 52dp）
-                val buttonHeight = 52.dp
+                // 开始按钮：主题色全宽胶囊 CTA，与有数据页「记录」同规格
+                val buttonHeight = 56.dp
                 val buttonTextStyle = MaterialTheme.typography.labelLarge
                 // 图标不单独设大小，跟随文本字号（含系统字体缩放）推导
                 val buttonIconSize = with(LocalDensity.current) { buttonTextStyle.fontSize.toDp() }

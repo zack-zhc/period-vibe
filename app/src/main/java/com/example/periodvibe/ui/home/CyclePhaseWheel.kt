@@ -2,9 +2,15 @@ package com.example.periodvibe.ui.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -45,8 +51,10 @@ import kotlin.math.sin
 
 private const val SEGMENT_GAP_DEGREES = 4f
 private val RING_PADDING = 5.dp
-private val MARKER_RING_RADIUS = 10.dp
+// 当日标记：呼吸光晕 + 白芯 + 强调色圆心
+private val MARKER_HALO_RADIUS = 12.dp
 private val MARKER_CORE_RADIUS = 8.dp
+private val MARKER_CENTER_RADIUS = 3.5.dp
 private val DEG_TO_RAD = PI.toFloat() / 180f
 
 internal data class PhaseSegment(
@@ -115,6 +123,15 @@ private fun accentColor(phase: CyclePhase, isDark: Boolean): Color = when (phase
     CyclePhase.LUTEAL, CyclePhase.SAFE -> if (isDark) CalendarLutealDark else CalendarLutealLight
 }
 
+// 非当前段背景弧透明度：各段色固有对比不同（粉近卡底需更高透明度才可见，
+// 蓝/紫存在感强用较低透明度压住），按相位分别取值，明暗主题各一套
+private fun dimmedAlpha(phase: CyclePhase, isDark: Boolean): Float = when (phase) {
+    CyclePhase.MENSTRATION -> if (isDark) 0.30f else 0.22f
+    CyclePhase.FOLLICULAR -> if (isDark) 0.55f else 0.95f
+    CyclePhase.OVULATION, CyclePhase.FERTILE -> if (isDark) 0.50f else 0.60f
+    CyclePhase.LUTEAL, CyclePhase.SAFE -> if (isDark) 0.50f else 0.55f
+}
+
 // 预测模式下易孕/安全期没有独立弧段：按当日在周期中的位置落到对应弧段，
 // 保证高亮弧覆盖当日标记点（排卵前的安全日落在卵泡期弧，而非固定映射到黄体期弧）
 internal fun emphasisPhaseFor(
@@ -144,13 +161,12 @@ fun CyclePhaseWheel(
     containerColor: Color,
     modifier: Modifier = Modifier,
     size: Dp = 240.dp,
-    strokeWidth: Dp = 10.dp,
+    strokeWidth: Dp = 14.dp,
     contentDescription: String? = null,
     content: @Composable () -> Unit
 ) {
     // 依据实际生效主题（含手动明暗/动态色覆盖）选择日历配色
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val trackColor = MaterialTheme.colorScheme.surfaceContainer
     val emphasized = emphasisPhaseFor(cycleDay, cycleLength, periodLength, currentPhase)
     val currentAccent by animateColorAsState(
         targetValue = accentColor(emphasized, isDark),
@@ -161,17 +177,25 @@ fun CyclePhaseWheel(
         label = "currentAccent"
     )
     val validLength = cycleLength.coerceAtLeast(1)
-    val animatedFraction by animateFloatAsState(
-        targetValue = ((cycleDay - 0.5f).coerceAtLeast(0.5f) / validLength.toFloat()).coerceIn(0f, 1f),
+    val arcs = remember(cycleLength, periodLength) {
+        segmentArcs(cycleLength, periodLength)
+    }
+    // 当日标记角：与当前相位弧段内已完成实弧的末端对齐（spring 跟随）
+    val emphasizedArc = arcs.firstOrNull { it.phase == emphasized }
+    val targetMarkerAngle = if (emphasizedArc != null) {
+        val progress = phaseProgress(cycleDay, cycleLength, periodLength, emphasized)
+        emphasizedArc.startAngle + emphasizedArc.sweep * progress
+    } else {
+        -90f + ((cycleDay - 0.5f).coerceAtLeast(0.5f) / validLength.toFloat()).coerceIn(0f, 1f) * 360f
+    }
+    val animatedMarkerAngle by animateFloatAsState(
+        targetValue = targetMarkerAngle,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "dayMarker"
     )
-    val arcs = remember(cycleLength, periodLength) {
-        segmentArcs(cycleLength, periodLength)
-    }
 
     // 阶段切换时强调弧弹性"膨胀"入场
     val emphasisGrow = remember(emphasized) { Animatable(0.7f) }
@@ -184,6 +208,18 @@ fun CyclePhaseWheel(
             )
         )
     }
+
+    // 当日标记呼吸光晕：无限循环，驱动 Canvas 逐帧重绘
+    val haloTransition = rememberInfiniteTransition(label = "markerHalo")
+    val haloPhase by haloTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "haloPhase"
+    )
 
     Box(
         modifier = modifier
@@ -199,25 +235,17 @@ fun CyclePhaseWheel(
     ) {
         Canvas(modifier = Modifier.size(size)) {
             val strokeWidthPx = strokeWidth.toPx()
-            // 活动段加粗（随 emphasisGrow 弹性膨胀），非活动段保持基线细宽度
-            val activeWidthPx = strokeWidthPx * 2f * emphasisGrow.value
-            val trackWidthPx = 5.dp.toPx()
+            // 活动段加粗（随 emphasisGrow 弹性膨胀），非活动段保持基线宽度
+            val activeWidthPx = strokeWidthPx * 1.35f * emphasisGrow.value
             val center = Offset(size.toPx() / 2f, size.toPx() / 2f)
 
             val arcOuter = size.toPx() / 2f - RING_PADDING.toPx()
             val arcRadius = arcOuter - strokeWidthPx / 2f
             val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
             val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
-            val markerAngleDeg = -90f + animatedFraction * 360f
+            val markerAngleDeg = animatedMarkerAngle
 
-            // 背景细轨道：浅色 surface-container 环
-            drawCircle(
-                color = trackColor,
-                radius = arcRadius,
-                center = center,
-                style = Stroke(width = trackWidthPx)
-            )
-
+            // 各阶段弧段：活动段浅色底弧 + 已完成实弧，非活动段降透明退为背景层
             for (arc in arcs) {
                 val startAngle = arc.startAngle
                 val sweep = arc.sweep
@@ -225,61 +253,65 @@ fun CyclePhaseWheel(
 
                 val isEmphasized = arc.phase == emphasized
                 val segmentAccent = accentColor(arc.phase, isDark)
-                val roundStyle = Stroke(
-                    width = if (isEmphasized) activeWidthPx else strokeWidthPx,
-                    cap = StrokeCap.Round
-                )
 
                 if (isEmphasized) {
-                    // 软光晕：更宽更淡的强调色弧，营造"发光"
+                    // 底弧：整段浅色，作为进度背景
                     drawArc(
-                        color = segmentAccent.copy(alpha = 0.25f),
+                        color = segmentAccent.copy(alpha = 0.22f),
                         startAngle = startAngle,
                         sweepAngle = sweep,
                         useCenter = false,
-                        style = Stroke(width = activeWidthPx + 12.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
                         size = arcSize,
                         topLeft = arcTopLeft
                     )
-                    // 主弧：整段实心强调色加粗
-                    drawArc(
-                        color = segmentAccent,
-                        startAngle = startAngle,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        style = roundStyle,
-                        size = arcSize,
-                        topLeft = arcTopLeft
-                    )
+                    // 已完成部分：实心加粗弧（随 emphasisGrow 弹性膨胀）
+                    val progress = phaseProgress(cycleDay, cycleLength, periodLength, arc.phase)
+                    if (progress > 0f) {
+                        drawArc(
+                            color = segmentAccent,
+                            startAngle = startAngle,
+                            sweepAngle = sweep * progress,
+                            useCenter = false,
+                            style = Stroke(width = activeWidthPx, cap = StrokeCap.Round),
+                            size = arcSize,
+                            topLeft = arcTopLeft
+                        )
+                    }
                 } else {
-                    // 非活动段：更细、半透明
                     drawArc(
-                        color = segmentAccent.copy(alpha = 0.35f),
+                        color = segmentAccent.copy(alpha = dimmedAlpha(arc.phase, isDark)),
                         startAngle = startAngle,
                         sweepAngle = sweep,
                         useCenter = false,
-                        style = roundStyle,
+                        style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
                         size = arcSize,
                         topLeft = arcTopLeft
                     )
                 }
             }
 
-            // 当日圆点：强调色描边 + 卡片底色核心（浅色下为白色，贴合设计稿）
+            // 当日标记点：呼吸光晕 + 白芯 + 强调色圆心
             val angleRad = markerAngleDeg * DEG_TO_RAD
             val markerPos = Offset(
                 center.x + arcRadius * cos(angleRad),
                 center.y + arcRadius * sin(angleRad)
             )
+            val haloScale = 1f + haloPhase * 0.9f
+            val haloAlpha = 0.35f * (1f - haloPhase)
             drawCircle(
-                color = currentAccent,
-                radius = MARKER_RING_RADIUS.toPx(),
-                center = markerPos,
-                style = Stroke(width = 2.dp.toPx())
+                color = currentAccent.copy(alpha = haloAlpha),
+                radius = MARKER_HALO_RADIUS.toPx() * haloScale,
+                center = markerPos
             )
             drawCircle(
                 color = containerColor,
                 radius = MARKER_CORE_RADIUS.toPx(),
+                center = markerPos
+            )
+            drawCircle(
+                color = currentAccent,
+                radius = MARKER_CENTER_RADIUS.toPx(),
                 center = markerPos
             )
         }

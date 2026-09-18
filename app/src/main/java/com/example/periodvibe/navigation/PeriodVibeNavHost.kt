@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -165,8 +167,6 @@ fun PeriodVibeNavHost(
     val showOnboarding by mainViewModel.showOnboarding.collectAsStateWithLifecycle()
     val settings by mainViewModel.getSettings().collectAsStateWithLifecycle(initialValue = null)
 
-    var themeMode by remember { mutableStateOf(Settings.ThemeMode.SYSTEM) }
-
     var showPinSetupSheet by remember { mutableStateOf(false) }
     var pinSetupMode by remember { mutableStateOf(PinSetupMode.SETUP) }
     // 锁定发生前的当前返回栈（含二级页面），解锁后恢复到原位置
@@ -256,19 +256,10 @@ fun PeriodVibeNavHost(
         }
     }
 
-    val darkTheme = when (themeMode) {
-        Settings.ThemeMode.LIGHT -> false
-        Settings.ThemeMode.DARK -> true
-        Settings.ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
-        Settings.ThemeMode.DYNAMIC -> androidx.compose.foundation.isSystemInDarkTheme()
-    }
-
-    // 更新主题模式
-    LaunchedEffect(settings) {
-        settings?.let {
-            themeMode = it.themeMode
-        }
-    }
+    // 明暗判定基于实际渲染的主题色值：MainActivity 提供的是本地化 Configuration 快照
+    // （uiMode 变化时 LocalConfiguration 不刷新），isSystemInDarkTheme() 会停留在启动时的
+    // 明暗，与已切换的 colorScheme 分叉（如浅色 UI 加载深色插画）
+    val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     // 关键安全修复：导航逻辑 - 修复竞态条件
     LaunchedEffect(showOnboarding, settings, isUnlocked) {
@@ -412,27 +403,36 @@ fun PeriodVibeNavHost(
                 showRecordSheetOnHome = false
             }
 
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                bottomBar = {
-                    if (!showRail) {
-                        PeriodBottomNavigation(
-                            currentTopLevel = navState.topLevelKey,
-                            onNavigate = navigateToTopLevel
-                        )
+            // 底色用主题 surface 实心填充（纯色无渐变）：Activity 主题为纯浅色 windowBackground，
+            // 透明 Scaffold 下必须由这里提供页面底色，否则深色模式露出浅色窗口背景
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+            ) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = Color.Transparent,
+                    bottomBar = {
+                        if (!showRail) {
+                            PeriodBottomNavigation(
+                                currentTopLevel = navState.topLevelKey,
+                                onNavigate = navigateToTopLevel
+                            )
+                        }
                     }
+                ) { innerPadding ->
+                    HomeScreen(
+                        onCalendarClick = { navigateToTopLevel(Screen.Calendar) },
+                        onHistoryClick = { navigateToDetail(Screen.History) },
+                        onSettingsClick = { navigateToTopLevel(Screen.Settings) },
+                        showRecordSheetOnStart = showRecordSheetOnHome,
+                        darkTheme = darkTheme,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    )
                 }
-            ) { innerPadding ->
-                HomeScreen(
-                    onCalendarClick = { navigateToTopLevel(Screen.Calendar) },
-                    onHistoryClick = { navigateToDetail(Screen.History) },
-                    onSettingsClick = { navigateToTopLevel(Screen.Settings) },
-                    showRecordSheetOnStart = showRecordSheetOnHome,
-                    darkTheme = darkTheme,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
             }
         }
 

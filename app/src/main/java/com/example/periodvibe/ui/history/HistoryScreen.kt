@@ -1,9 +1,11 @@
 package com.example.periodvibe.ui.history
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,7 +15,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +25,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -62,18 +66,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
 import com.example.periodvibe.LocalizedAppContent
@@ -92,6 +105,12 @@ import com.example.periodvibe.ui.theme.OnCalendarPeriodDark
 import com.example.periodvibe.ui.theme.OnCalendarPeriodLight
 import com.example.periodvibe.ui.theme.PhaseFollicularDark
 import com.example.periodvibe.ui.theme.PhaseFollicularLight
+import com.example.periodvibe.ui.theme.PhaseLutealDark
+import com.example.periodvibe.ui.theme.PhaseLutealLight
+import com.example.periodvibe.ui.theme.PhaseMenstrualDark
+import com.example.periodvibe.ui.theme.PhaseMenstrualLight
+import com.example.periodvibe.ui.theme.PhaseOvulationDark
+import com.example.periodvibe.ui.theme.PhaseOvulationLight
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -99,6 +118,24 @@ import kotlinx.coroutines.launch
 
 // 历史页卡片统一圆角：与设计稿 rounded-xl (3rem = 48dp) 一致
 private val HistoryCardShape = RoundedCornerShape(48.dp)
+
+// 空状态"未点亮的周期环"四段弧：与首页圆环同构（经/卵泡/排卵/黄体），
+// 段间留 16° 隙，低透明表示尚无数据
+private class EmptyRingSegment(
+    val startAngle: Float,
+    val sweep: Float,
+    val lightColor: Color,
+    val lightAlpha: Float,
+    val darkColor: Color,
+    val darkAlpha: Float
+)
+
+private val EmptyRingSegments = listOf(
+    EmptyRingSegment(-82f, 56f, PhaseMenstrualLight, 0.30f, PhaseMenstrualDark, 0.62f),
+    EmptyRingSegment(-10f, 92f, PhaseFollicularLight, 0.60f, PhaseFollicularDark, 0.42f),
+    EmptyRingSegment(98f, 56f, PhaseOvulationLight, 0.48f, PhaseOvulationDark, 0.42f),
+    EmptyRingSegment(170f, 92f, PhaseLutealLight, 0.48f, PhaseLutealDark, 0.36f)
+)
 
 // 编辑模式显隐统计卡/年份分组头的 spring 过渡（已降低弹性，临界阻尼不反弹）
 private val editModeEnter = expandVertically(
@@ -131,7 +168,7 @@ fun HistoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateHomeToRecord: () -> Unit,
     onNavigateToStatistics: () -> Unit = {},
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
     modifier: Modifier = Modifier,
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
@@ -252,6 +289,7 @@ fun HistoryScreen(
                     } else {
                         EmptyState(
                             onNavigateHomeToRecord = onNavigateHomeToRecord,
+                            isDark = isDark,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -510,92 +548,162 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 @Composable
 internal fun EmptyState(
     onNavigateHomeToRecord: () -> Unit,
+    isDark: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val entered = remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered.value = true }
+
+    // 入场动线：四弧顺时针依次 draw-in，随后环心标题、文案、CTA 依次上浮
+    val drawEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val arcProgress = EmptyRingSegments.indices.map { index ->
+        animateFloatAsState(
+            targetValue = if (entered.value) 1f else 0f,
+            animationSpec = tween(
+                durationMillis = 850,
+                delayMillis = 100 + index * 120,
+                easing = drawEasing
+            ),
+            label = "emptyRingArc$index"
+        )
+    }
+    val titleRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(600, 550, drawEasing),
+        label = "emptyTitleRise"
+    )
+    val messageRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(600, 720, drawEasing),
+        label = "emptyMessageRise"
+    )
+    val ctaRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(600, 880, drawEasing),
+        label = "emptyCtaRise"
+    )
+
+    // 环后同心涟漪："节奏"隐喻的背景层次
+    val rippleInner = if (isDark) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)
+    }
+    val rippleOuter = if (isDark) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.045f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.07f)
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = 32.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top
+        verticalArrangement = Arrangement.Center
     ) {
-        // 无数据态欢迎卡：白色圆角大卡，靠上对齐，内容窄栏
-        Surface(
-            shape = HistoryCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 1.dp,
-            shadowElevation = 2.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 400.dp)
+        // 未点亮的周期环：四段低透明弧 + 同心涟漪，环心即标题画框
+        Box(
+            modifier = Modifier.size(372.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 40.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                // 大圆形主色图标容器（淡主色底 + 主色 filled 图标）
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
-                    modifier = Modifier.size(96.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(48.dp)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val rippleStroke = 1.5.dp.toPx()
+                drawCircle(
+                    color = rippleInner,
+                    radius = 150.dp.toPx(),
+                    style = Stroke(rippleStroke)
+                )
+                drawCircle(
+                    color = rippleOuter,
+                    radius = size.minDimension / 2 - rippleStroke / 2,
+                    style = Stroke(rippleStroke)
+                )
+
+                val ringDiameter = 214.dp.toPx()
+                val ringTopLeft = Offset(
+                    x = center.x - ringDiameter / 2,
+                    y = center.y - ringDiameter / 2
+                )
+                val ringSize = Size(ringDiameter, ringDiameter)
+                EmptyRingSegments.forEachIndexed { index, segment ->
+                    val progress = arcProgress[index].value
+                    if (progress > 0.01f) {
+                        drawArc(
+                            color = if (isDark) {
+                                segment.darkColor.copy(alpha = segment.darkAlpha)
+                            } else {
+                                segment.lightColor.copy(alpha = segment.lightAlpha)
+                            },
+                            startAngle = segment.startAngle,
+                            sweepAngle = segment.sweep * progress,
+                            useCenter = false,
+                            topLeft = ringTopLeft,
+                            size = ringSize,
+                            style = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Round)
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    text = stringResource(R.string.history_empty_title),
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = stringResource(R.string.history_empty_message),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 260.dp)
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Button(
-                    onClick = onNavigateHomeToRecord,
-                    shape = PillShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 2.dp,
-                        pressedElevation = 0.dp
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.history_go_record),
-                        style = MaterialTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.Bold)
-                    )
-                }
             }
+            Text(
+                text = stringResource(R.string.history_empty_title),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .widthIn(max = 180.dp)
+                    .alpha(titleRise)
+                    .offset(y = 16.dp * (1f - titleRise))
+            )
+        }
+
+        Spacer(modifier = Modifier.height(30.dp))
+
+        Text(
+            text = stringResource(R.string.history_empty_message),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .widthIn(max = 260.dp)
+                .alpha(messageRise)
+                .offset(y = 16.dp * (1f - messageRise))
+        )
+
+        Spacer(modifier = Modifier.height(34.dp))
+
+        Button(
+            onClick = onNavigateHomeToRecord,
+            shape = PillShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
+            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 2.dp,
+                pressedElevation = 0.dp
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 320.dp)
+                .height(60.dp)
+                .alpha(ctaRise)
+                .offset(y = 16.dp * (1f - ctaRise))
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.history_go_record),
+                style = MaterialTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.Bold)
+            )
         }
     }
 }
