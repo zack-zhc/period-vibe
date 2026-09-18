@@ -18,12 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,9 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,9 +55,10 @@ import androidx.compose.ui.unit.dp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.usecase.CalendarDay
+import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.AuraCardShape
+import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
 import java.time.Period
@@ -75,7 +76,6 @@ fun SmartActionCard(
     modifier: Modifier = Modifier
 ) {
     val context = determineActionContext(day, activeCycle)
-    val auraColor = MaterialTheme.colorScheme.primary
 
     // 选中日期变化时，卡片内容 spring 缩放入场
     val contentScale = remember { Animatable(0.96f) }
@@ -92,12 +92,16 @@ fun SmartActionCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = AuraCardShape,
+        shape = RoundedCornerShape(32.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        ),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -105,18 +109,6 @@ fun SmartActionCard(
                 .graphicsLayer {
                     scaleX = contentScale.value
                     scaleY = contentScale.value
-                }
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                auraColor.copy(alpha = 0.12f),
-                                auraColor.copy(alpha = 0f)
-                            ),
-                            startY = 0f,
-                            endY = 28.dp.toPx()
-                        )
-                    )
                 }
                 .padding(
                     vertical = AppSpacing.lg,
@@ -157,25 +149,41 @@ private fun DateHeader(
         )
     }
     val subtitle = rememberSubtitle(day, context, activeCycle)
+    val calendarColors = MaterialThemeCalendarColors
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    // 相色圆日期 hero：记录经期/预测经期/排卵易孕/黄体 各取相色，无相位则中性底
+    val (heroContainer, heroContent) = when {
+        day.dayType == CalendarDayType.PERIOD ->
+            calendarColors.period to Color.White
+        day.isPredictedPeriod ->
+            calendarColors.predictedPeriod.copy(alpha = if (isDark) 0.75f else 0.50f) to
+                if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer
+        day.dayType == CalendarDayType.OVULATION || day.dayType == CalendarDayType.FERTILE ->
+            calendarColors.ovulation.copy(alpha = 0.38f) to
+                if (isDark) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer
+        day.dayType == CalendarDayType.LUTEAL ->
+            calendarColors.luteal.copy(alpha = 0.38f) to MaterialTheme.colorScheme.onSurface
+        else ->
+            MaterialTheme.colorScheme.surfaceContainer to MaterialTheme.colorScheme.primary
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.lg),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Leading 圆形图标容器：中性底 + 主色水滴图标
+        // Leading：52dp 相色圆，日期数字即 hero
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(52.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer),
+                .background(heroContainer),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.WaterDrop,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+            Text(
+                text = day.dayOfMonth.toString(),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+                color = heroContent
             )
         }
 
@@ -196,18 +204,31 @@ private fun DateHeader(
             )
         }
 
-        // Trailing：今天 pill（淡主色底 + 主色文字）
+        // Trailing：今天 pill / 预测 pill（相色 tonal）
         if (day.isToday) {
             Surface(
                 shape = PillShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.30f else 0.10f),
                 tonalElevation = 0.dp
             ) {
                 Text(
                     text = stringResource(R.string.cal_today),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (isDark) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        } else if (day.isPredictedPeriod || day.isPredictedOvulation || day.isPredictedFertile) {
+            Surface(
+                shape = PillShape,
+                color = calendarColors.ovulation.copy(alpha = 0.38f),
+                tonalElevation = 0.dp
+            ) {
+                Text(
+                    text = stringResource(R.string.cal_predicted_short),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (isDark) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
         }

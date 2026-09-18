@@ -12,6 +12,7 @@
     <string name="cal_recorded_flow">Recorded · %1$s</string>
     <string name="cal_period">Period</string>
     <string name="cal_predicted_period">Predicted period</string>
+    <string name="cal_predicted_short">Predicted</string>
     <string name="cal_ovulation_short">Ovulation</string>
     <string name="cal_fertile_short">Fertile</string>
     <string name="cal_cycle_day">Cycle day %1$d</string>

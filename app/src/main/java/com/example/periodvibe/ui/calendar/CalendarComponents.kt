@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
@@ -42,11 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -62,7 +63,6 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.AuraCardShape
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.YearMonth
@@ -81,51 +81,66 @@ fun CalendarMonthHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 左边：左箭头（圆形浅底按钮）
+        // 左：上月 tonal 圆钮
         Surface(
             modifier = Modifier.size(40.dp),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.secondaryContainer,
             tonalElevation = 0.dp
         ) {
             IconButton(onClick = onPreviousMonth) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronLeft,
                     contentDescription = stringResource(R.string.cal_prev_month),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(20.dp)
                 )
             }
         }
 
-        // 中间：月份标题
-        Text(
-            text = stringResource(
-                R.string.cal_month_title,
-                yearMonth.year,
-                yearMonth.month.getDisplayName(TextStyle.FULL, LocalConfiguration.current.locales[0])
-            ),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        // 中：左对齐 display 月名 + 年份 tonal chip
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = yearMonth.month.getDisplayName(TextStyle.FULL, LocalConfiguration.current.locales[0]),
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Surface(
+                shape = PillShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                tonalElevation = 0.dp
+            ) {
+                Text(
+                    text = yearMonth.year.toString(),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
 
-        // 右边：右箭头（圆形浅底按钮）
+        // 右：下月 tonal 圆钮
         Surface(
             modifier = Modifier.size(40.dp),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = MaterialTheme.colorScheme.secondaryContainer,
             tonalElevation = 0.dp
         ) {
             IconButton(onClick = onNextMonth) {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = stringResource(R.string.cal_next_month),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -135,6 +150,14 @@ fun CalendarMonthHeader(
 
 // ==================== 日历网格 ====================
 
+// 网格卡形状：36dp 大圆角 + 左下 12dp 切角（与统计卡轮转切角同族）
+private val CalendarGridShape = androidx.compose.foundation.shape.RoundedCornerShape(
+    topStart = 36.dp,
+    topEnd = 36.dp,
+    bottomEnd = 36.dp,
+    bottomStart = 12.dp
+)
+
 @Composable
 fun CalendarGrid(
     yearMonth: YearMonth,
@@ -143,29 +166,24 @@ fun CalendarGrid(
     onDateClick: (java.time.LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val auraColor = MaterialTheme.colorScheme.primary
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = AuraCardShape,
+        modifier = modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = CalendarGridShape
+            ),
+        shape = CalendarGridShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    // 顶部主色线性渐变 Aura（柔和）
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(auraColor.copy(alpha = 0.12f), auraColor.copy(alpha = 0f)),
-                            startY = 0f,
-                            endY = 28.dp.toPx()
-                        )
-                    )
-                }
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -190,8 +208,8 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
     }
     // 周日：中文数组首位（日），英文数组末位（S）
     val sundayIndex = if (isChinese) 0 else weekdays.lastIndex
-    // 周日：高亮用主色（珊瑚），其余用 on-surface-variant
-    val sundayColor = MaterialTheme.colorScheme.primary
+    // 周日：高亮用周日专用色（柔和砖红），其余用 on-surface-variant
+    val sundayColor = MaterialThemeCalendarColors.sundayHighlight
 
     Row(
         modifier = modifier.fillMaxWidth()
@@ -306,8 +324,8 @@ private fun DayContent(
         animationSpec = tween(durationMillis = 200),
         label = "border_color"
     )
-    // 今天+选中：主色外发光（弱）
-    val todayGlow = if (isTodaySelected) {
+    // 今天：主色外发光（弱）
+    val todayGlow = if (day.isToday) {
         Modifier.shadow(
             elevation = 12.dp,
             shape = CircleShape,
@@ -323,80 +341,67 @@ private fun DayContent(
         modifier = modifier
             .aspectRatio(1f)
             .padding(1.dp)
-            .scale(scale)
-            .then(todayGlow)
-            // M3 用色调高度而非阴影表达层级；今天+选中态靠 primary 实底 + ring 区分
-            .clip(CircleShape)
-            .background(backgroundColor)
-            .then(
-                if (cellColors.borderWidth > 0.dp) {
-                    Modifier.border(
-                        width = cellColors.borderWidth,
-                        color = borderColor,
-                        shape = CircleShape
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .semantics {
-                role = Role.Button
-                selected = isSelected
-                stateDescription = stateDescriptionText
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(),
-                onClick = onClick
-            ),
+            .scale(scale),
         contentAlignment = Alignment.Center
     ) {
-        // 今天+选中：内侧白色半透明 ring
-        if (isTodaySelected) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(4.dp)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
-                        shape = CircleShape
-                    )
+        // 内层圆形：裁剪 + 相位底色 + 选中描边环 + 点击（ripple 限制在圆内）
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(todayGlow)
+                .clip(CircleShape)
+                .background(backgroundColor)
+                .then(
+                    if (cellColors.borderWidth > 0.dp) {
+                        Modifier.border(
+                            width = cellColors.borderWidth,
+                            color = borderColor,
+                            shape = CircleShape
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .semantics {
+                    role = Role.Button
+                    selected = isSelected
+                    stateDescription = stateDescriptionText
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(),
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            // 今天/选中态用 emphasized 字体（Expressive 激活态），其他用 titleMedium
+            Text(
+                text = day.dayOfMonth.toString(),
+                style = if (day.isToday || isSelected) {
+                    MaterialTheme.typography.titleMediumEmphasized
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
+                color = textColor
             )
         }
 
-        // 今天/选中态用 emphasized 字体（Expressive 激活态），其他用 titleMedium
-        Text(
-            text = day.dayOfMonth.toString(),
-            style = if (day.isToday || isSelected) {
-                MaterialTheme.typography.titleMediumEmphasized
-            } else {
-                MaterialTheme.typography.titleMedium
-            },
-            color = textColor
-        )
-
-        // 右上角：已记录对勾（白色圆底 + 主色勾）
+        // 已记录徽标：白圆底 + 主色勾（外层不裁剪；内收到圆面内避免浅色背景下出圆部分不可见）
         if (day.record?.flowLevel != null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 2.dp, end = 2.dp)
-                    .size(16.dp)
+                    .padding(top = 6.dp, end = 6.dp)
+                    .size(14.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = CircleShape
-                    ),
+                    .background(MaterialTheme.colorScheme.onPrimary),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = stringResource(R.string.cal_recorded),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(10.dp)
+                    tint = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(9.dp)
                 )
             }
         }
@@ -418,8 +423,8 @@ private fun getCellColors(
     val primary = MaterialTheme.colorScheme.primary
     val onPrimary = MaterialTheme.colorScheme.onPrimary
     val onSurface = MaterialTheme.colorScheme.onSurface
-    val tertiary = MaterialTheme.colorScheme.tertiary
-    val primaryFixedDim = MaterialTheme.colorScheme.primaryFixedDim
+    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     val calendarColors = MaterialThemeCalendarColors
     val periodColor = calendarColors.period
@@ -428,36 +433,35 @@ private fun getCellColors(
     val fertileColor = calendarColors.fertile
     val lutealColor = calendarColors.luteal
 
-    // 先获取基础背景色（非今天、非选中状态）
-    // 视觉层级：已记录经期 > 预测经期 > 排卵/易孕 > 黄体期，预测区域用更淡背景 + 虚线框区分
+    // 相位面板：整月按相位归属着色，视觉层级 记录经期 > 预测经期 > 排卵/易孕 > 黄体期
     val baseState = when {
         day.dayType == CalendarDayType.PERIOD -> {
             CellColors(
-                container = periodColor.copy(alpha = 0.85f),
-                text = onSurface,
+                container = periodColor,
+                text = Color.White,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
             )
         }
         day.isPredictedPeriod -> {
             CellColors(
-                container = predictedPeriodColor.copy(alpha = 0.6f),
+                container = predictedPeriodColor.copy(alpha = if (isDark) 0.75f else 0.50f),
                 text = onSurface,
-                border = primaryFixedDim,
-                borderWidth = 1.dp,
+                border = Color.Transparent,
+                borderWidth = 0.dp,
             )
         }
         day.dayType == CalendarDayType.OVULATION -> {
             CellColors(
-                container = ovulationColor.copy(alpha = 0.5f),
-                text = tertiary,
+                container = ovulationColor.copy(alpha = 0.38f),
+                text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
             )
         }
         day.dayType == CalendarDayType.FERTILE -> {
             CellColors(
-                container = fertileColor.copy(alpha = 0.35f),
+                container = fertileColor.copy(alpha = 0.38f),
                 text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
@@ -465,7 +469,7 @@ private fun getCellColors(
         }
         day.dayType == CalendarDayType.LUTEAL -> {
             CellColors(
-                container = lutealColor.copy(alpha = 0.35f),
+                container = lutealColor.copy(alpha = 0.38f),
                 text = onSurface,
                 border = Color.Transparent,
                 borderWidth = 0.dp,
@@ -481,28 +485,17 @@ private fun getCellColors(
         }
     }
 
-    // 叠加今天和选中状态
+    // 叠加今天（实底 + 白点徽标）与选中（2dp 描边环）状态
     return when {
-        day.isToday && isSelected -> {
-            // 今天 + 选中：Primary实底 + 白色描边 ring，与未选中的今天区分明显
-            CellColors(
-                container = primary,
-                text = onPrimary,
-                border = onPrimary,
-                borderWidth = 2.dp,
-            )
-        }
         day.isToday -> {
-            // 今天（未选中）：透明底 + Primary边框（outline 风格），选中时才有实底填充
             CellColors(
-                container = Color.Transparent,
-                text = primary,
-                border = primary,
-                borderWidth = 2.dp,
+                container = primaryContainer,
+                text = onPrimary,
+                border = if (isSelected) onPrimary else Color.Transparent,
+                borderWidth = if (isSelected) 2.dp else 0.dp,
             )
         }
         isSelected -> {
-            // 选中（非今天）：普通日叠加 Primary 淡填充，有色底保持原背景 + Primary 边框
             CellColors(
                 container = if (baseState.container == Color.Transparent) {
                     primary.copy(alpha = 0.15f)
@@ -510,7 +503,7 @@ private fun getCellColors(
                     baseState.container
                 },
                 text = baseState.text,
-                border = primary,
+                border = primaryContainer,
                 borderWidth = 2.dp,
             )
         }
@@ -528,61 +521,68 @@ fun CalendarLegend(
     modifier: Modifier = Modifier
 ) {
     val calendarColors = MaterialThemeCalendarColors
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val periodColor = calendarColors.period
     val predictedPeriodColor = calendarColors.predictedPeriod
     val ovulationColor = calendarColors.ovulation
     val lutealColor = calendarColors.luteal
 
-    Surface(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        shape = PillShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 0.dp
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            LegendItem(color = periodColor, label = stringResource(R.string.cal_period), isPredicted = false)
-            LegendItem(color = predictedPeriodColor, label = stringResource(R.string.cal_predicted_period), isPredicted = true)
-            LegendItem(color = ovulationColor, label = stringResource(R.string.cal_legend_ovulation_fertile), isPredicted = false)
-            LegendItem(color = lutealColor, label = stringResource(R.string.cal_luteal_short), isPredicted = false)
-        }
+        LegendChip(
+            color = periodColor,
+            label = stringResource(R.string.cal_period),
+            container = periodColor.copy(alpha = if (isDark) 0.30f else 0.10f),
+            content = if (isDark) MaterialTheme.colorScheme.secondary else periodColor
+        )
+        LegendChip(
+            color = predictedPeriodColor,
+            label = stringResource(R.string.cal_predicted_period),
+            container = predictedPeriodColor.copy(alpha = if (isDark) 0.75f else 0.50f),
+            content = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer
+        )
+        LegendChip(
+            color = ovulationColor,
+            label = stringResource(R.string.cal_legend_ovulation_fertile),
+            container = ovulationColor.copy(alpha = 0.38f),
+            content = if (isDark) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.tertiaryContainer
+        )
+        LegendChip(
+            color = lutealColor,
+            label = stringResource(R.string.cal_luteal_short),
+            container = lutealColor.copy(alpha = 0.38f),
+            content = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
 @Composable
-private fun LegendItem(color: Color, label: String, isPredicted: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+private fun LegendChip(color: Color, label: String, container: Color, content: Color) {
+    Surface(
+        shape = PillShape,
+        color = container,
+        tonalElevation = 0.dp
     ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(if (isPredicted) color.copy(alpha = 0.6f) else color)
-                .then(
-                    if (isPredicted) {
-                        Modifier.border(
-                            width = 1.5.dp,
-                            color = MaterialTheme.colorScheme.primaryFixedDim,
-                            shape = CircleShape
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = content
+            )
+        }
     }
 }
 
@@ -590,28 +590,22 @@ private fun LegendItem(color: Color, label: String, isPredicted: Boolean) {
 
 @Composable
 fun EmptySelectionCard(modifier: Modifier = Modifier) {
-    val auraColor = MaterialTheme.colorScheme.primary
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = AuraCardShape,
+        shape = RoundedCornerShape(32.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        ),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(auraColor.copy(alpha = 0.12f), auraColor.copy(alpha = 0f)),
-                            startY = 0f,
-                            endY = 28.dp.toPx()
-                        )
-                    )
-                }
                 .padding(vertical = AppSpacing.lg, horizontal = AppSpacing.md),
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.lg),
             verticalAlignment = Alignment.CenterVertically

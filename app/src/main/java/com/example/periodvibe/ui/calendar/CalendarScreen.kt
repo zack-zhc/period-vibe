@@ -66,6 +66,7 @@ import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
+import com.example.periodvibe.ui.theme.PillShape
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -252,7 +253,7 @@ fun CalendarScreen(
                     .padding(20.dp),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.large,
+                shape = PillShape,
                 icon = {
                     Icon(
                         imageVector = Icons.Rounded.Today,
