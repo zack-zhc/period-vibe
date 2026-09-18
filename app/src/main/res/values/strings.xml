@@ -318,6 +318,9 @@
     <string name="stat_mood_legend_format">%1$d 次 · %2$d%%</string>
 
     <!-- 设置页通用 -->
+    <string name="set_group_cycle">周期</string>
+    <string name="set_group_personalize">个性化</string>
+    <string name="set_group_data">数据与隐私</string>
     <string name="set_title">设置</string>
     <string name="set_back">返回</string>
     <string name="set_confirm">确定</string>

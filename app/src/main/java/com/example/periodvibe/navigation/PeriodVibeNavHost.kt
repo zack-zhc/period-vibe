@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -74,7 +75,6 @@ import com.example.periodvibe.ui.settings.DeveloperOptionsScreen
 import com.example.periodvibe.ui.settings.PrivacyScreen
 import com.example.periodvibe.ui.settings.RemindersScreen
 import com.example.periodvibe.ui.settings.LanguageScreen
-import com.example.periodvibe.ui.settings.SettingsDetailKey
 import com.example.periodvibe.ui.settings.SettingsScreen
 import com.example.periodvibe.ui.settings.ThemeScreen
 import com.example.periodvibe.ui.setup.InitialSetupScreen
@@ -320,22 +320,6 @@ fun PeriodVibeNavHost(
         navState.goBack()
     }
 
-    // 小屏→大屏切换：如果在设置子页面，自动回到设置首页展示双栏布局。
-    // 弹栈前记录子页 key，供 SettingsScreen 双栏恢复右侧栏对应页面
-    // 注意：key 只用 showRail，不能加 navState.backStack——
-    // 否则每次导航（含在 showRail 已为 true 时点进设置子页）都会重新执行，
-    // 导致子页刚压栈就被 goBack() 弹回（真机横屏「设置子页进不去」的根因）
-    LaunchedEffect(showRail) {
-        if (showRail) {
-            val lastScreen = navState.backStack.lastOrNull()
-            val detailKey = lastScreen?.let { SettingsDetailKey.fromScreen(it) }
-            if (detailKey != null) {
-                com.example.periodvibe.ui.settings.setPendingSettingsDetail(detailKey)
-                navState.goBack()
-            }
-        }
-    }
-
     // 重置到指定页面（用于完成引导等场景）
     val resetTo: (Screen) -> Unit = { screen ->
         navState.resetTo(screen)
@@ -501,16 +485,6 @@ fun PeriodVibeNavHost(
 
         // 顶部级路由 - 设置
         entry<Screen.Settings> {
-            // 小屏 → 大屏切换：如果当前在设置子页面，提取对应的 detail key
-            val initialDetail = remember(showRail, navState.backStack) {
-                if (showRail) {
-                    val lastScreen = navState.backStack.lastOrNull()
-                    if (lastScreen != null) SettingsDetailKey.fromScreen(lastScreen) else null
-                } else {
-                    null
-                }
-            }
-
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 topBar = {
@@ -518,7 +492,10 @@ fun PeriodVibeNavHost(
                         title = {
                             Text(
                                 text = stringResource(com.example.periodvibe.R.string.set_title),
-                                // 标题使用品牌主色，与设计稿一致
+                                // 标题使用品牌主色 + display 字重（Expressive 同族）
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.Black
+                                ),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         },
@@ -546,43 +523,6 @@ fun PeriodVibeNavHost(
                     onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
                     onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
                     onNavigateToAbout = { navigateToDetail(Screen.About) },
-                    // 大屏双栏：右栏内嵌子页面（embedded 模式无返回键），小屏此参数为 null 走整页跳转
-                    detailContent = if (showRail) {
-                        { key ->
-                            when (key) {
-                                SettingsDetailKey.CYCLE_PARAMETERS ->
-                                    CycleParametersScreen(onNavigateBack = goBack, embedded = true)
-                                SettingsDetailKey.REMINDERS ->
-                                    RemindersScreen(onNavigateBack = goBack, embedded = true)
-                                SettingsDetailKey.THEME ->
-                                    ThemeScreen(onNavigateBack = goBack, embedded = true)
-                                SettingsDetailKey.LANGUAGE ->
-                                    LanguageScreen(onNavigateBack = goBack, embedded = true)
-                                SettingsDetailKey.PRIVACY ->
-                                    PrivacyScreen(
-                                        onNavigateBack = goBack,
-                                        onNavigateToPinSetup = { mode ->
-                                            pinSetupMode = mode
-                                            showPinSetupSheet = true
-                                        },
-                                        embedded = true
-                                    )
-                                SettingsDetailKey.DATA_MANAGEMENT ->
-                                    DataManagementScreen(onNavigateBack = goBack, embedded = true)
-                                SettingsDetailKey.ABOUT ->
-                                    AboutScreen(
-                                        onNavigateBack = goBack,
-                                        onNavigateToDeveloperOptions = {
-                                            navigateToDetail(Screen.DeveloperOptions)
-                                        },
-                                        embedded = true
-                                    )
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                    initialDetail = initialDetail,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)

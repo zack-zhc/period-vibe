@@ -318,6 +318,9 @@
     <string name="stat_mood_legend_format">%1$d times · %2$d%%</string>
 
     <!-- Settings common -->
+    <string name="set_group_cycle">Cycle</string>
+    <string name="set_group_personalize">Personalize</string>
+    <string name="set_group_data">Data &amp; privacy</string>
     <string name="set_title">Settings</string>
     <string name="set_back">Back</string>
     <string name="set_confirm">Confirm</string>

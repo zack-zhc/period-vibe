@@ -27,18 +27,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
@@ -61,7 +58,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -72,8 +68,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TonalToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,7 +95,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.components.AboutDialog
 import com.example.periodvibe.ui.settings.components.ClearDataConfirmationDialog
-import com.example.periodvibe.ui.settings.components.CycleParametersDialog
 import com.example.periodvibe.ui.settings.components.ExportFormatDialog
 import com.example.periodvibe.ui.settings.components.ExportResultDialog
 import com.example.periodvibe.ui.settings.components.ImportConfirmationDialog
@@ -196,7 +189,6 @@ internal fun SettingsItem(
 fun CycleParametersScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -204,7 +196,6 @@ fun CycleParametersScreen(
     CycleParametersContent(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
-        embedded = embedded,
         onToggleAutoCalculateCycle = { viewModel.toggleAutoCalculateCycle(it) },
         onUpdateCycleLength = { viewModel.updateCycleLength(it) },
         onUpdatePeriodLength = { viewModel.updatePeriodLength(it) },
@@ -218,7 +209,6 @@ fun CycleParametersScreen(
 private fun CycleParametersContent(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
-    embedded: Boolean = false,
     onToggleAutoCalculateCycle: (Boolean) -> Unit,
     onUpdateCycleLength: (Int) -> Unit,
     onUpdatePeriodLength: (Int) -> Unit,
@@ -227,27 +217,17 @@ private fun CycleParametersContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_cycle_parameters)) },
-                colors = if (embedded) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
-                navigationIcon = if (embedded) {
-                    {}
-                } else {
-                    {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.set_back)
-                            )
-                        }
+                colors = TopAppBarDefaults.topAppBarColors(),
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.set_back)
+                        )
                     }
                 }
             )
@@ -464,7 +444,6 @@ private fun CycleParametersContent(
 fun RemindersScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -492,7 +471,6 @@ fun RemindersScreen(
         uiState = uiState,
         showTimeDialog = showTimeDialog,
         onNavigateBack = onNavigateBack,
-        embedded = embedded,
         onToggleNotificationEnabled = { viewModel.toggleNotificationEnabled(it) },
         onUpdateNotificationDaysBefore = { viewModel.updateNotificationDaysBefore(it) },
         onShowTimeDialog = { viewModel.showTimeDialog() },
@@ -523,7 +501,6 @@ private fun RemindersContent(
     uiState: SettingsUiState,
     showTimeDialog: Boolean,
     onNavigateBack: () -> Unit,
-    embedded: Boolean = false,
     onToggleNotificationEnabled: (Boolean) -> Unit,
     onUpdateNotificationDaysBefore: (Int) -> Unit,
     onShowTimeDialog: () -> Unit,
@@ -543,27 +520,17 @@ private fun RemindersContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_reminders)) },
-                colors = if (embedded) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
-                navigationIcon = if (embedded) {
-                    {}
-                } else {
-                    {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.set_back)
-                            )
-                        }
+                colors = TopAppBarDefaults.topAppBarColors(),
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.set_back)
+                        )
                     }
                 }
             )
@@ -906,7 +873,6 @@ private fun RemindersContent(
 fun ThemeScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -914,7 +880,6 @@ fun ThemeScreen(
     ThemeContent(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
-        embedded = embedded,
         onUpdateThemeMode = { viewModel.updateThemeMode(it) },
         modifier = modifier
     )
@@ -925,33 +890,22 @@ fun ThemeScreen(
 private fun ThemeContent(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
-    embedded: Boolean = false,
     onUpdateThemeMode: (com.example.periodvibe.domain.model.Settings.ThemeMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_theme)) },
-                colors = if (embedded) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
-                navigationIcon = if (embedded) {
-                    {}
-                } else {
-                    {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.set_back)
-                            )
-                        }
+                colors = TopAppBarDefaults.topAppBarColors(),
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.set_back)
+                        )
                     }
                 }
             )
@@ -1037,7 +991,6 @@ private fun ThemeContent(
 fun LanguageScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1046,7 +999,6 @@ fun LanguageScreen(
     LanguageContent(
         uiState = uiState,
         onNavigateBack = onNavigateBack,
-        embedded = embedded,
         onSelectLanguage = { language ->
             AppLockGuard.skipNextLockDueToLanguageChange = true
             viewModel.updateLanguage(language)
@@ -1074,33 +1026,22 @@ fun LanguageScreen(
 private fun LanguageContent(
     uiState: SettingsUiState,
     onNavigateBack: () -> Unit,
-    embedded: Boolean = false,
     onSelectLanguage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_language)) },
-                colors = if (embedded) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
-                navigationIcon = if (embedded) {
-                    {}
-                } else {
-                    {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.set_back)
-                            )
-                        }
+                colors = TopAppBarDefaults.topAppBarColors(),
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.set_back)
+                        )
                     }
                 }
             )
@@ -1177,7 +1118,6 @@ fun PrivacyScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPinSetup: (com.example.periodvibe.ui.applock.PinSetupMode) -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1189,7 +1129,6 @@ fun PrivacyScreen(
         onShowDisableAppLockSheet = { showDisableAppLockSheet = true },
         onDismissDisableAppLockSheet = { showDisableAppLockSheet = false },
         onNavigateBack = onNavigateBack,
-        embedded = embedded,
         onNavigateToPinSetup = onNavigateToPinSetup,
         onTogglePrivacyMode = { viewModel.togglePrivacyMode(it) },
         onToggleAppLock = { viewModel.toggleAppLock(it) },
@@ -1208,7 +1147,6 @@ private fun PrivacyContent(
     onShowDisableAppLockSheet: () -> Unit,
     onDismissDisableAppLockSheet: () -> Unit,
     onNavigateBack: () -> Unit,
-    embedded: Boolean = false,
     onNavigateToPinSetup: (com.example.periodvibe.ui.applock.PinSetupMode) -> Unit,
     onTogglePrivacyMode: (Boolean) -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
@@ -1219,27 +1157,17 @@ private fun PrivacyContent(
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_privacy)) },
-                colors = if (embedded) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
-                navigationIcon = if (embedded) {
-                    {}
-                } else {
-                    {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.set_back)
-                            )
-                        }
+                colors = TopAppBarDefaults.topAppBarColors(),
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.set_back)
+                        )
                     }
                 }
             )
@@ -1425,7 +1353,6 @@ private fun PrivacyContent(
 fun DataManagementScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
@@ -1514,7 +1441,6 @@ fun DataManagementScreen(
 
     DataManagementContent(
         onNavigateBack = onNavigateBack,
-        embedded = embedded,
         onExportDataClick = { viewModel.showExportFormatDialog() },
         onImportDataClick = {
             // 豁免自动锁定：系统文件选择器打开期间切回 app 不要求重新解锁
@@ -1614,7 +1540,6 @@ fun DataManagementScreen(
 @Composable
 private fun DataManagementContent(
     onNavigateBack: () -> Unit,
-    embedded: Boolean = false,
     onExportDataClick: () -> Unit,
     onImportDataClick: () -> Unit,
     onClearDataClick: () -> Unit,
@@ -1628,28 +1553,18 @@ private fun DataManagementContent(
     ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
+        containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_data_management)) },
-                colors = if (embedded) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
-                navigationIcon = if (embedded) {
-                    {}
-                } else {
-                    {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.set_back)
-                            )
-                        }
+                colors = TopAppBarDefaults.topAppBarColors(),
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.set_back)
+                        )
                     }
                 }
             )
@@ -1801,11 +1716,9 @@ fun AboutScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false
 ) {
     AboutContent(
         onNavigateBack = onNavigateBack,
-        embedded = embedded,
         onNavigateToDeveloperOptions = onNavigateToDeveloperOptions,
         modifier = modifier
     )
@@ -1815,7 +1728,6 @@ fun AboutScreen(
 @Composable
 private fun AboutContent(
     onNavigateBack: () -> Unit,
-    embedded: Boolean = false,
     onNavigateToDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1828,27 +1740,17 @@ private fun AboutContent(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.surface,
-        contentWindowInsets = if (embedded) WindowInsets(0.dp) else ScaffoldDefaults.contentWindowInsets,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.set_about)) },
-                colors = if (embedded) {
-                    TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                } else {
-                    TopAppBarDefaults.topAppBarColors()
-                },
-                windowInsets = if (embedded) WindowInsets(0.dp) else TopAppBarDefaults.windowInsets,
-                navigationIcon = if (embedded) {
-                    {}
-                } else {
-                    {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.set_back)
-                            )
-                        }
+                colors = TopAppBarDefaults.topAppBarColors(),
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.set_back)
+                        )
                     }
                 }
             )
