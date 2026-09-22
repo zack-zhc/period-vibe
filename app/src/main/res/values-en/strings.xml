@@ -321,6 +321,9 @@
     <string name="set_group_cycle">Cycle</string>
     <string name="set_group_personalize">Personalize</string>
     <string name="set_group_data">Data &amp; privacy</string>
+    <string name="set_group_general">General</string>
+    <string name="set_group_period">Period</string>
+    <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>
     <string name="set_back">Back</string>
     <string name="set_confirm">Confirm</string>
@@ -344,8 +347,8 @@
     <string name="set_exact_alarm_title">Reminders may be late</string>
     <string name="set_exact_alarm_message">Android 12+ requires the "Exact alarm" permission for on-time reminders. Enable it in system settings.</string>
     <string name="set_exact_alarm_action">Enable</string>
-    <string name="set_period_reminder">Period reminder</string>
-    <string name="set_period_reminder_description">Remind you before your period</string>
+    <string name="set_reminders_master">Enable reminders</string>
+    <string name="set_reminders_master_description">Period and ovulation reminders</string>
     <string name="set_all_notifications_off">All reminders off</string>
     <string name="set_period_start_reminder">Period start reminder</string>
     <string name="set_period_start_reminder_description">Remind before the expected period start</string>

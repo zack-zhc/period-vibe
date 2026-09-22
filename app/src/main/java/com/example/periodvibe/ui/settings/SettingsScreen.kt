@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,12 +18,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -84,11 +83,11 @@ import kotlinx.coroutines.delay
 // 手机单列堆叠；大屏（≥600dp）2×2 tile 网格、限宽 760dp 居中。
 // 导航栈不随屏幕尺寸变化：设置子页一律整页跳转（与手机一致）。
 
-// 分组卡轮转切角：28dp 大圆角 + 一个 10dp 小圆角，位置依次轮转（统计卡同族）
-private val GroupCutA = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 10.dp)
-private val GroupCutB = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 10.dp, bottomStart = 28.dp)
-private val GroupCutC = RoundedCornerShape(topStart = 28.dp, topEnd = 10.dp, bottomEnd = 28.dp, bottomStart = 28.dp)
-private val GroupCutD = RoundedCornerShape(topStart = 10.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 28.dp)
+// 分组卡统一 28dp 大圆角（统计卡同族）
+private val GroupCutA = RoundedCornerShape(28.dp)
+private val GroupCutB = RoundedCornerShape(28.dp)
+private val GroupCutC = RoundedCornerShape(28.dp)
+private val GroupCutD = RoundedCornerShape(28.dp)
 
 // 大屏 2×2 网格限宽
 private val WideGridMaxWidth = 760.dp
@@ -219,7 +218,6 @@ private fun SettingsContent(
                                     rows = groupRows(navigate).drop(4)
                                 )
                                 SettingsPrivacyCard(
-                                    shieldSize = 52.dp,
                                     textMaxWidth = 280.dp,
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 )
@@ -273,21 +271,21 @@ private fun SettingsContent(
 
 // 分组相色 tonal 底（与统计卡/日历同族）
 @Composable
-private fun groupFollicular(): Color {
+internal fun groupFollicular(): Color {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return (if (isDark) PhaseFollicularDark else PhaseFollicularLight)
         .copy(alpha = if (isDark) 0.20f else 0.30f)
 }
 
 @Composable
-private fun groupOvulation(): Color {
+internal fun groupOvulation(): Color {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return (if (isDark) PhaseOvulationDark else PhaseOvulationLight)
         .copy(alpha = if (isDark) 0.20f else 0.26f)
 }
 
 @Composable
-private fun groupLuteal(): Color {
+internal fun groupLuteal(): Color {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return (if (isDark) PhaseLutealDark else PhaseLutealLight)
         .copy(alpha = if (isDark) 0.18f else 0.30f)
@@ -378,11 +376,10 @@ private fun SettingsGroupCard(
     }
 }
 
-// 隐私承诺卡：盾牌 + 文案，与分组卡同族（对角切角 + 发丝边框）
+// 隐私承诺卡：盾牌 + 文案，与分组卡同族（统一圆角 + 发丝边框）
 @Composable
 private fun SettingsPrivacyCard(
     modifier: Modifier = Modifier,
-    shieldSize: Dp = 48.dp,
     textMaxWidth: Dp = 260.dp
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -431,23 +428,12 @@ private fun SettingsPrivacyCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm, Alignment.CenterVertically)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(shieldSize)
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Shield,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            Icon(
+                imageVector = Icons.Default.Shield,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(34.dp)
+            )
             Text(
                 text = stringResource(R.string.set_local_data_privacy),
                 style = MaterialTheme.typography.bodySmall,
@@ -459,7 +445,7 @@ private fun SettingsPrivacyCard(
     }
 }
 
-// 设置行：36dp（大屏 38dp）主色实底圆图标 + 15px/600 标签 + chevron
+// 设置行：主题色裸图标（无圆底）+ 15px/600 标签 + chevron
 @Composable
 private fun SettingsRow(
     icon: ImageVector,
@@ -470,24 +456,18 @@ private fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 50.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(iconSize)
-                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(

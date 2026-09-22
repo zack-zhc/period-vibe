@@ -39,7 +39,11 @@ fun DeveloperOptionsScreen(
         )
 
         // 重置欢迎引导页
-        SettingsCard {
+        SettingsCard(
+            containerColor = groupLuteal(),
+            shape = SubCutA,
+            delayIndex = 0
+        ) {
             SettingsItem(
                 title = stringResource(R.string.dev_reset_onboarding),
                 supporting = {
@@ -56,13 +60,12 @@ fun DeveloperOptionsScreen(
         Spacer(modifier = Modifier.height(AppSpacing.xl))
 
         // 通知测试
-        Text(
-            text = stringResource(R.string.dev_section_notifications),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = AppSpacing.md)
-        )
-        SettingsCard {
+        SettingsCard(
+            containerColor = groupLuteal(),
+            shape = SubCutA,
+            caption = stringResource(R.string.dev_section_notifications),
+            delayIndex = 1
+        ) {
             SettingsItem(
                 title = stringResource(R.string.dev_test_immediate),
                 supporting = {
@@ -127,13 +130,12 @@ fun DeveloperOptionsScreen(
         Spacer(modifier = Modifier.height(AppSpacing.xl))
 
         // 设置快速切换
-        Text(
-            text = stringResource(R.string.dev_section_quick_switch),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = AppSpacing.md)
-        )
-        SettingsCard {
+        SettingsCard(
+            containerColor = groupLuteal(),
+            shape = SubCutA,
+            caption = stringResource(R.string.dev_section_quick_switch),
+            delayIndex = 2
+        ) {
             SettingsItem(
                 title = stringResource(R.string.dev_enable_privacy),
                 supporting = {

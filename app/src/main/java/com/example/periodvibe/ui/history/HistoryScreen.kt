@@ -125,11 +125,11 @@ import kotlinx.coroutines.launch
 private val CycleCardShape = RoundedCornerShape(32.dp)
 private val HistoryCardShape = RoundedCornerShape(48.dp)
 
-// 统计四卡"轮转切角"：28dp 大圆角 + 一个 10dp 小圆角，位置依次轮转（同族不同形）
-private val StatCutA = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 10.dp)
-private val StatCutB = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomEnd = 10.dp, bottomStart = 28.dp)
-private val StatCutC = RoundedCornerShape(topStart = 28.dp, topEnd = 10.dp, bottomEnd = 28.dp, bottomStart = 28.dp)
-private val StatCutD = RoundedCornerShape(topStart = 10.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 28.dp)
+// 统计四卡统一 28dp 大圆角（同族同形）
+private val StatCutA = RoundedCornerShape(28.dp)
+private val StatCutB = RoundedCornerShape(28.dp)
+private val StatCutC = RoundedCornerShape(28.dp)
+private val StatCutD = RoundedCornerShape(28.dp)
 
 // 统计卡统一行高：四卡等高（与预览稿一致），内容顶部对齐
 private val StatCardHeight = 124.dp

@@ -1,8 +1,10 @@
 package com.example.periodvibe.ui.settings.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -37,6 +40,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -60,19 +64,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.settings.SubCutA
 import com.example.periodvibe.ui.applock.PIN_LENGTH
 import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.utils.AppUtils
 import java.time.LocalTime
+
+// 对话框/Sheet 统一 28dp 大圆角（与设置卡同族）
+private val DlgShape = RoundedCornerShape(28.dp)
+private val SheetTopShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 // ======================= Dialogs =======================
 
@@ -92,7 +103,8 @@ fun CycleParametersDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dlg_cycle_parameters_title)) },
+        shape = DlgShape,
+        title = { Text(stringResource(R.string.dlg_cycle_parameters_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
         text = {
             Column {
                 OutlinedTextField(
@@ -171,7 +183,8 @@ fun NotificationTimeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dlg_notification_time_title)) },
+        shape = DlgShape,
+        title = { Text(stringResource(R.string.dlg_notification_time_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState())
@@ -203,7 +216,8 @@ fun ClearDataConfirmationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dlg_clear_data_title)) },
+        shape = DlgShape,
+        title = { Text(stringResource(R.string.dlg_clear_data_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
         text = {
             Text(stringResource(R.string.dlg_clear_data_message))
         },
@@ -241,7 +255,8 @@ fun ImportConfirmationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dlg_import_confirm_title)) },
+        shape = DlgShape,
+        title = { Text(stringResource(R.string.dlg_import_confirm_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
         text = {
             Column {
                 // 待导入文件信息行
@@ -351,6 +366,7 @@ fun ResultDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DlgShape,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -362,7 +378,10 @@ fun ResultDialog(
                     tint = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(24.dp)
                 )
-                Text(if (success) successTitle else failureTitle)
+                Text(
+                    text = if (success) successTitle else failureTitle,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
             }
         },
         text = { Text(message) },
@@ -398,6 +417,7 @@ fun ExportResultDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DlgShape,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -503,7 +523,8 @@ fun ExportFormatDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dlg_export_format_title)) },
+        shape = DlgShape,
+        title = { Text(stringResource(R.string.dlg_export_format_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
                 ExportFormatOption(
@@ -543,8 +564,20 @@ fun AboutDialog(
             .asImageBitmap()
     }
 
+    // Dialog 窗口会用自身 view context 覆盖本地化 LocalContext，窗口内 stringResource
+    // 不跟随应用语言；文本在窗口外解析后再传入弹窗
+    val appNameText = stringResource(R.string.app_name)
+    val versionText = stringResource(R.string.set_version_format, versionName)
+    val descriptionText = stringResource(R.string.set_about_description)
+    val cyclePredictionText = stringResource(R.string.set_feature_cycle_prediction)
+    val smartRemindersText = stringResource(R.string.set_feature_smart_reminders)
+    val privacyText = stringResource(R.string.set_feature_privacy)
+    val dataExportText = stringResource(R.string.set_feature_data_export)
+    val closeText = stringResource(R.string.set_close)
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DlgShape,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
@@ -558,12 +591,12 @@ fun AboutDialog(
                 Spacer(modifier = Modifier.width(AppSpacing.lg))
                 Column {
                     Text(
-                        text = stringResource(R.string.app_name),
+                        text = appNameText,
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = stringResource(R.string.set_version_format, versionName),
+                        text = versionText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -573,31 +606,31 @@ fun AboutDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
                 Text(
-                    text = stringResource(R.string.set_about_description),
+                    text = descriptionText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 AboutFeatureItem(
                     icon = Icons.Rounded.CalendarMonth,
-                    text = stringResource(R.string.set_feature_cycle_prediction)
+                    text = cyclePredictionText
                 )
                 AboutFeatureItem(
                     icon = Icons.Rounded.Notifications,
-                    text = stringResource(R.string.set_feature_smart_reminders)
+                    text = smartRemindersText
                 )
                 AboutFeatureItem(
                     icon = Icons.Rounded.Lock,
-                    text = stringResource(R.string.set_feature_privacy)
+                    text = privacyText
                 )
                 AboutFeatureItem(
                     icon = Icons.Rounded.FileDownload,
-                    text = stringResource(R.string.set_feature_data_export)
+                    text = dataExportText
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.set_close))
+                Text(closeText)
             }
         }
     )
@@ -651,6 +684,7 @@ fun VerifyPinSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = SheetTopShape,
         modifier = Modifier.fillMaxSize()
     ) {
         Column(
@@ -660,18 +694,40 @@ fun VerifyPinSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = stringResource(R.string.set_verify_pin_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(AppSpacing.lg))
-            Text(
-                text = stringResource(R.string.set_verify_pin_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+            // 头部 tonal 卡（统一圆角 + 发丝边）：主题色 tonal 底（跟随浅/深主题），主题色盾牌 + 主色标题 + 说明
+            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            Surface(
+                shape = SubCutA,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.22f else 0.10f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Spacer(modifier = Modifier.width(AppSpacing.md))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.set_verify_pin_title),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(AppSpacing.xxs))
+                        Text(
+                            text = stringResource(R.string.set_verify_pin_message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(AppSpacing.lg))
             PinDotRow(entered = pin.length)
             Spacer(modifier = Modifier.height(AppSpacing.lg))

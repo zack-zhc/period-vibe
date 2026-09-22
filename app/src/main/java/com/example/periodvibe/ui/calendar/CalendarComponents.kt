@@ -150,13 +150,8 @@ fun CalendarMonthHeader(
 
 // ==================== 日历网格 ====================
 
-// 网格卡形状：36dp 大圆角 + 左下 12dp 切角（与统计卡轮转切角同族）
-private val CalendarGridShape = androidx.compose.foundation.shape.RoundedCornerShape(
-    topStart = 36.dp,
-    topEnd = 36.dp,
-    bottomEnd = 36.dp,
-    bottomStart = 12.dp
-)
+// 网格卡形状：36dp 统一大圆角
+private val CalendarGridShape = androidx.compose.foundation.shape.RoundedCornerShape(36.dp)
 
 @Composable
 fun CalendarGrid(

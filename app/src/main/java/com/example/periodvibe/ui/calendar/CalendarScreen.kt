@@ -577,11 +577,22 @@ fun LegendDialog(
     val ovulationColor = calendarColors.ovulation
     val lutealColor = calendarColors.luteal
 
+    // Dialog 窗口会用自身 view context 覆盖本地化 LocalContext，窗口内 stringResource
+    // 不跟随应用语言；文本在窗口外解析后再传入弹窗
+    val title = stringResource(R.string.cal_legend_title)
+    val todaySelectedLabel = stringResource(R.string.cal_legend_today_selected)
+    val recordedPeriodLabel = stringResource(R.string.cal_legend_recorded_period)
+    val predictedPeriodLabel = stringResource(R.string.cal_legend_predicted_period)
+    val ovulationFertileLabel = stringResource(R.string.cal_legend_ovulation_fertile)
+    val lutealLabel = stringResource(R.string.cal_legend_luteal)
+    val hintText = stringResource(R.string.cal_legend_hint)
+    val okText = stringResource(R.string.cal_legend_ok)
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = stringResource(R.string.cal_legend_title),
+                text = title,
                 style = MaterialTheme.typography.headlineSmallEmphasized
             )
         },
@@ -591,16 +602,16 @@ fun LegendDialog(
             ) {
                 LegendItem(
                     color = MaterialTheme.colorScheme.primary,
-                    label = stringResource(R.string.cal_legend_today_selected),
+                    label = todaySelectedLabel,
                     isPredicted = false,
                     isTodayOrSelected = true
                 )
-                LegendItem(color = periodColor, label = stringResource(R.string.cal_legend_recorded_period), isPredicted = false)
-                LegendItem(color = periodColor, label = stringResource(R.string.cal_legend_predicted_period), isPredicted = true)
-                LegendItem(color = ovulationColor, label = stringResource(R.string.cal_legend_ovulation_fertile), isPredicted = false)
-                LegendItem(color = lutealColor, label = stringResource(R.string.cal_legend_luteal), isPredicted = false)
+                LegendItem(color = periodColor, label = recordedPeriodLabel, isPredicted = false)
+                LegendItem(color = periodColor, label = predictedPeriodLabel, isPredicted = true)
+                LegendItem(color = ovulationColor, label = ovulationFertileLabel, isPredicted = false)
+                LegendItem(color = lutealColor, label = lutealLabel, isPredicted = false)
                 Text(
-                    text = stringResource(R.string.cal_legend_hint),
+                    text = hintText,
                     style = MaterialTheme.typography.bodySmall,
                     // onSurfaceVariant 本身已是低强调色，不再叠加 alpha 以保证 WCAG 对比度
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -609,7 +620,7 @@ fun LegendDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cal_legend_ok))
+                Text(okText)
             }
         }
     )
