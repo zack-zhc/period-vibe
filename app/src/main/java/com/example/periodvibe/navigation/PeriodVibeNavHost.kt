@@ -1,7 +1,6 @@
 package com.example.periodvibe.navigation
 
 import android.os.SystemClock
-import android.util.Log
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -88,9 +87,6 @@ import kotlinx.coroutines.launch
  * 动画时长（毫秒）
  */
 private const val ANIMATION_DURATION = 300
-
-// PIN 设置/应用锁流程诊断日志 TAG：adb logcat -s PinFlowDebug 过滤
-internal const val PIN_FLOW_TAG = "PinFlowDebug"
 
 /**
  * 二级页面的滑动动画 metadata
@@ -206,7 +202,6 @@ fun PeriodVibeNavHost(
     // 解锁：恢复导航到原位置（冷启动锁定则回首页）。
     // FLAG_SECURE 由 MainActivity 按应用锁开关常驻管理（不做动态切换，避免 recents 预览失效）
     val unlockAndRestore: () -> Unit = {
-        Log.d(PIN_FLOW_TAG, "unlockAndRestore: isUnlocked=${isUnlocked} → true, restoreStack=${preLockBackStack?.joinToString("→")}")
         isUnlocked = true
         lastUnlockedAt = SystemClock.elapsedRealtime()
         lastStoppedAt = 0L
@@ -274,7 +269,7 @@ fun PeriodVibeNavHost(
 
             // 计算是否需要 AppLock。
             // PIN 设置 Sheet 打开期间不抢跑锁定：设置成功落库后 Room settings 流先回传
-            // appLockEnabled=true，而 onPinSet 下一帧才把 isUnlocked 置 true（见 PinFlowDebug 日志），
+            // appLockEnabled=true，而 onPinSet 下一帧才把 isUnlocked 置 true，
             // 这个窗口内 LOCKING→LEAVING 会把页面闪跳一遍锁屏页；onPinSet 关 Sheet 前会自行
             // 置已解锁，等它处理即可。Sheet 开着时 appLock 翻 true 只可能来自设置流程本身
             val needsAppLock = currentSettings.appLockEnabled && !isUnlocked && !showPinSetupSheet
@@ -285,12 +280,6 @@ fun PeriodVibeNavHost(
                 showOnboardingUpdated == true -> Screen.Onboarding
                 else -> Screen.Home
             }
-
-            Log.d(
-                PIN_FLOW_TAG,
-                "navEffect: settings.appLock=${currentSettings.appLockEnabled} isUnlocked=$isUnlocked " +
-                    "pinSheetOpen=$showPinSetupSheet needsAppLock=$needsAppLock currentDest=$currentDest target=$targetDestination"
-            )
 
             when {
                 currentDest == Screen.Loading -> {
@@ -309,22 +298,13 @@ fun PeriodVibeNavHost(
                 }
                 needsAppLock && currentDest != Screen.AppLock -> {
                     // 需要 AppLock 但不在 AppLock 页面：强制去 AppLock，并记住锁定前的当前返回栈（含二级页面）
-                    Log.d(
-                        PIN_FLOW_TAG,
-                        "navEffect: → LOCKING, replaceWith(AppLock), saved preLockStack=${navStateUpdated.getCurrentStack().joinToString("→")}"
-                    )
                     preLockBackStack = navStateUpdated.getCurrentStack()
                     navStateUpdated.replaceWith(Screen.AppLock)
                 }
                 !needsAppLock && currentDest == Screen.AppLock -> {
                     // 已解锁或锁已关闭，但页面仍停在锁屏：恢复到锁定前的位置，而不是跳到 Home
-                    Log.d(
-                        PIN_FLOW_TAG,
-                        "navEffect: → LEAVING AppLock, restore=${(preLockBackStack ?: listOf(Screen.Home)).joinToString("→")}"
-                    )
                     navStateUpdated.restoreCurrentStack(preLockBackStack ?: listOf(Screen.Home))
                 }
-                else -> Log.d(PIN_FLOW_TAG, "navEffect: no-op (no branch taken)")
             }
         }
     }
@@ -640,7 +620,6 @@ fun PeriodVibeNavHost(
             PrivacyScreen(
                 onNavigateBack = goBack,
                 onNavigateToPinSetup = { mode ->
-                    Log.d(PIN_FLOW_TAG, "onNavigateToPinSetup: mode=$mode → open sheet")
                     // ViewModel 跨 Sheet 存活：清掉上次会话残留的 PinSet 终态与已输 PIN，
                     // 否则重新开启应用锁时 Sheet 一打开就触发 onPinSet 直接关闭，无法再次开启
                     pinSetupViewModel.resetPin()
@@ -707,16 +686,11 @@ fun PeriodVibeNavHost(
     }
 
     if (showPinSetupSheet) {
-        DisposableEffect(Unit) {
-            Log.d(PIN_FLOW_TAG, "PinSetup sheet: composed")
-            onDispose { Log.d(PIN_FLOW_TAG, "PinSetup sheet: disposed (showPinSetupSheet → false)") }
-        }
         val sheetState = rememberModalBottomSheetState(
             skipPartiallyExpanded = true
         )
         ModalBottomSheet(
             onDismissRequest = {
-                Log.d(PIN_FLOW_TAG, "PinSetup sheet: onDismissRequest (user gesture) → close")
                 pinSetupViewModel.resetPin()
                 showPinSetupSheet = false
             },
@@ -727,17 +701,13 @@ fun PeriodVibeNavHost(
                 PinSetupScreen(
                     onPinSet = {
                         // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
-                        Log.d(PIN_FLOW_TAG, "onPinSet: PIN 设置成功 → isUnlocked=true, 开始隐藏 Sheet")
                         isUnlocked = true
                         lastUnlockedAt = SystemClock.elapsedRealtime()
                         scope.launch {
                             sheetState.hide()
                         }.invokeOnCompletion {
                             if (!sheetState.isVisible) {
-                                Log.d(PIN_FLOW_TAG, "onPinSet: hide 动画完成 → showPinSetupSheet=false")
                                 showPinSetupSheet = false
-                            } else {
-                                Log.d(PIN_FLOW_TAG, "onPinSet: hide 完成但 sheet 仍可见（异常）")
                             }
                         }
                     },

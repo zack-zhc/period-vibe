@@ -47,12 +47,9 @@ fun PinSetupScreen(
     var verifyError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uiState) {
-        android.util.Log.d("PinFlowDebug", "PinSetupScreen LaunchedEffect(uiState=${uiState::class.simpleName})")
         if (uiState is PinSetupUiState.PinSet) {
-            android.util.Log.d("PinFlowDebug", "PinSetupScreen: uiState=PinSet → 调用 onPinSet()")
             onPinSet()
         } else if (uiState is PinSetupUiState.Error) {
-            android.util.Log.d("PinFlowDebug", "PinSetupScreen: uiState=Error → snackbar + resetPin")
             snackbarHostState.showSnackbar(
                 context.getString((uiState as PinSetupUiState.Error).messageRes)
             )

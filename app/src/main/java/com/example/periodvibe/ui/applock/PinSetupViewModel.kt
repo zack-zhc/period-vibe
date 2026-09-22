@@ -54,19 +54,16 @@ class PinSetupViewModel @Inject constructor(
 
     fun onSetPin() {
         if (_pin.value.length < 4) {
-            android.util.Log.d("PinFlowDebug", "onSetPin: 拒绝（长度不足）")
             _uiState.value = PinSetupUiState.Error(com.example.periodvibe.R.string.pin_error_length)
             return
         }
 
         if (_pin.value != _confirmPin.value) {
-            android.util.Log.d("PinFlowDebug", "onSetPin: 拒绝（两次不一致）→ Error + resetPin")
             _uiState.value = PinSetupUiState.Error(com.example.periodvibe.R.string.pin_error_mismatch)
             return
         }
 
         viewModelScope.launch {
-            android.util.Log.d("PinFlowDebug", "onSetPin: 开始保存 PIN → appLockEnabled=true")
             _uiState.value = PinSetupUiState.Loading
             securityRepository.savePin(_pin.value)
             val currentSettings = settingsRepository.getSettingsSync()
@@ -74,13 +71,11 @@ class PinSetupViewModel @Inject constructor(
                 val updatedSettings = it.copy(appLockEnabled = true)
                 settingsRepository.updateSettings(updatedSettings)
             }
-            android.util.Log.d("PinFlowDebug", "onSetPin: 保存完成 → uiState=PinSet")
             _uiState.value = PinSetupUiState.PinSet
         }
     }
 
     fun resetPin() {
-        android.util.Log.d("PinFlowDebug", "resetPin: uiState=${_uiState.value::class.simpleName} → Idle，清空输入")
         _pin.value = ""
         _confirmPin.value = ""
         _uiState.value = PinSetupUiState.Idle
