@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -118,7 +123,11 @@ fun InitialSetupScreen(
         }
     }
 
-    val systemBarPadding = WindowInsets.systemBars.asPaddingValues()
+    val systemBarPadding = WindowInsets.safeDrawing.asPaddingValues()
+    // edge-to-edge：横向挖孔/系统栏为永久遮挡，与 24dp 页边距叠加避开
+    val horizontalSafePadding = WindowInsets.safeDrawing
+        .only(WindowInsetsSides.Horizontal)
+        .asPaddingValues()
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -127,8 +136,8 @@ fun InitialSetupScreen(
             .padding(
                 top = systemBarPadding.calculateTopPadding() + 24.dp,
                 bottom = systemBarPadding.calculateBottomPadding() + 24.dp,
-                start = 24.dp,
-                end = 24.dp
+                start = horizontalSafePadding.calculateStartPadding(LocalLayoutDirection.current) + 24.dp,
+                end = horizontalSafePadding.calculateEndPadding(LocalLayoutDirection.current) + 24.dp
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

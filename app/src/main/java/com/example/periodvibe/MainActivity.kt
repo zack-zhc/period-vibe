@@ -151,6 +151,10 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // edge-to-edge：应用有自绘底部导航栏，关闭系统导航栏半透明遮罩，
+        // 让底栏/rail 的颜色真正延伸到屏幕底边（minSdk 31，属性 API 29+ 无需版本判断）
+        window.isNavigationBarContrastEnforced = false
+
         // 请求通知权限 (Android 13+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

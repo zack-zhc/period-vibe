@@ -413,12 +413,13 @@ fun PeriodVibeNavHost(
                     HomeScreen(
                         onCalendarClick = { navigateToTopLevel(Screen.Calendar) },
                         onHistoryClick = { navigateToDetail(Screen.History) },
-                        onSettingsClick = { navigateToTopLevel(Screen.Settings) },
+                        onSettingsClick = { navigateToDetail(Screen.Settings) },
                         showRecordSheetOnStart = showRecordSheetOnHome,
                         darkTheme = darkTheme,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
+                        // edge-to-edge：底部 inset 交给页面内滚动体做 contentPadding（横屏无底栏时内容可滑到手势条后方），不在外层裁剪视口
+                        modifier = Modifier.fillMaxSize(),
+                        contentTopInset = innerPadding.calculateTopPadding(),
+                        contentBottomInset = innerPadding.calculateBottomPadding()
                     )
                 }
             }
@@ -474,9 +475,9 @@ fun PeriodVibeNavHost(
                     onNavigateToHistory = { navigateToDetail(Screen.History) },
                     onNavigateToSettings = { navigateToTopLevel(Screen.Settings) },
                     onDateClick = {},
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
+                    // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = paddingValues
                 )
             }
 
@@ -527,9 +528,9 @@ fun PeriodVibeNavHost(
                     onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
                     onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
                     onNavigateToAbout = { navigateToDetail(Screen.About) },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
+                    // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = paddingValues
                 )
             }
         }
@@ -575,9 +576,10 @@ fun PeriodVibeNavHost(
                 }
             ) { paddingValues ->
                 DeveloperOptionsScreen(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
+                    // edge-to-edge：底部 inset 交给页面内滚动体，不在外层裁剪视口
+                    modifier = Modifier.fillMaxSize(),
+                    contentTopInset = paddingValues.calculateTopPadding(),
+                    contentBottomInset = paddingValues.calculateBottomPadding(),
                     onResetOnboarding = {
                         mainViewModel.resetOnboarding {
                             resetTo(Screen.Onboarding)

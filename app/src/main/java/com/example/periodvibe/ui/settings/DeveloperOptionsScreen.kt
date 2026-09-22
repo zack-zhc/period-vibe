@@ -1,6 +1,11 @@
 package com.example.periodvibe.ui.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
@@ -20,16 +26,26 @@ import com.example.periodvibe.ui.theme.AppSpacing
 
 @Composable
 fun DeveloperOptionsScreen(
+    // edge-to-edge：顶/底 inset 挂进 verticalScroll 之后的 padding，静止避开顶栏、内容可滑到屏幕底边
+    contentTopInset: Dp = 0.dp,
+    contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
     onResetOnboarding: () -> Unit,
     viewModel: DeveloperOptionsViewModel = hiltViewModel()
 ) {
     Column(
         modifier = modifier
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .fillMaxWidth()
             .widthIn(max = 560.dp)
             .verticalScroll(rememberScrollState())
-            .padding(AppSpacing.lg)
+            .padding(
+                start = AppSpacing.lg,
+                top = AppSpacing.lg + contentTopInset,
+                end = AppSpacing.lg,
+                bottom = AppSpacing.lg + contentBottomInset
+            )
     ) {
         Text(
             text = stringResource(R.string.dev_intro),

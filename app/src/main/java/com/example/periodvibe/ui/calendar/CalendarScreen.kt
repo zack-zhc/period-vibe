@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +41,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -79,6 +84,8 @@ fun CalendarScreen(
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onDateClick: (java.time.LocalDate) -> Unit,
+    // edge-to-edge：Scaffold insets 交给滚动体 contentPadding 与 FAB 避让，不在外层裁剪视口
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
@@ -163,7 +170,12 @@ fun CalendarScreen(
     val todayYearMonth = remember { YearMonth.now() }
     val isCurrentMonth = currentPageYearMonth == todayYearMonth
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费（FAB 随之避开）；纵向 inset 交给滚动体
+        modifier = modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+    ) {
         // 与 MainActivity 判定 rail 的方式一致：按内容区宽度切布局，不依赖 WindowSizeClass
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // rail 可见且内容区足够宽 → 双栏一屏布局；否则维持手机单栏。
@@ -173,14 +185,17 @@ fun CalendarScreen(
             val compactTwoPane = twoPane && maxWidth < 840.dp
 
             Column(
+                // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
                 modifier = if (twoPane) {
                     // 双栏：一屏放下，内容整体居中；高度不足时可滚动兜底
                     Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(
-                            horizontal = if (compactTwoPane) 16.dp else 24.dp,
-                            vertical = 16.dp
+                            start = if (compactTwoPane) 16.dp else 24.dp,
+                            top = contentPadding.calculateTopPadding() + 16.dp,
+                            end = if (compactTwoPane) 16.dp else 24.dp,
+                            bottom = 16.dp + contentPadding.calculateBottomPadding()
                         )
                 } else {
                     Modifier
@@ -188,7 +203,12 @@ fun CalendarScreen(
                         .widthIn(max = 560.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                        .padding(
+                            start = 20.dp,
+                            top = contentPadding.calculateTopPadding() + 16.dp,
+                            end = 20.dp,
+                            bottom = 16.dp + contentPadding.calculateBottomPadding()
+                        )
                 },
                 verticalArrangement = if (twoPane) Arrangement.Top else Arrangement.spacedBy(16.dp),
                 horizontalAlignment = if (twoPane) Alignment.CenterHorizontally else Alignment.Start
@@ -250,7 +270,11 @@ fun CalendarScreen(
                 onClick = { viewModel.navigateToToday() },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(20.dp),
+                    // FAB 悬浮不随滚动：显式避开底部系统 inset，避免压在手势条上
+                    .padding(
+                        end = 20.dp,
+                        bottom = 20.dp + contentPadding.calculateBottomPadding()
+                    ),
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 shape = PillShape,
@@ -382,8 +406,8 @@ private fun CalendarContent(
         null
     }
 
-    // Loading 作为整页状态：当前月数据未就绪时整页只显示 Bloom Loading，
-    // 就绪后（双栏为两栏整体、单栏为整列）一起入场，避免下方卡片先于日历出现
+    // 数据未就绪时整页留白（不再叠加 Bloom Loading），
+    // 就绪后（双栏为两栏整体、单栏为整列）随过渡一起入场，避免下方卡片先于日历出现
     androidx.compose.animation.AnimatedContent(
         targetState = currentUiState is CalendarUiState.Success,
         transitionSpec = {
@@ -411,7 +435,8 @@ private fun CalendarContent(
         label = "calendar_page"
     ) { isReady ->
         if (!isReady) {
-            LoadingState()
+            // 元素自带入场动画，加载期留白即可，不显示 spinner
+            Box(Modifier.fillMaxWidth())
         } else if (twoPane) {
             // 大屏双栏：左栏月份+日历网格（随剩余宽度伸缩、封顶 560dp），右栏图例+详情卡固定宽度。
             // 紧凑双栏（展开折叠屏）收窄右栏到 300dp，把更多宽度留给日历
@@ -512,7 +537,7 @@ private fun CalendarMonthArea(
             val yearMonth = startMonth.plusMonths(page.toLong())
             val uiState = calendarPages[yearMonth]
 
-            // 相邻月未加载时直接显示 Loading 占位，等数据流回填
+            // 相邻月未加载时留白占位，等数据流回填（不显示 spinner）
             when (uiState) {
                 is CalendarUiState.Success -> {
                     CalendarGrid(
@@ -523,7 +548,7 @@ private fun CalendarMonthArea(
                     )
                 }
                 else -> {
-                    LoadingState()
+                    Box(Modifier.fillMaxWidth())
                 }
             }
         }
@@ -553,18 +578,6 @@ private fun CalendarSideArea(
         )
     } else {
         EmptySelectionCard()
-    }
-}
-
-@Composable
-private fun LoadingState() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(64.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        BloomLoadingIndicator()
     }
 }
 

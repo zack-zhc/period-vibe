@@ -28,6 +28,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -373,8 +378,10 @@ private fun CycleParametersContent(
     ) { paddingValues ->
         // 大屏：内容居中收窄，避免靠左贴边
         Box(
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             Column(
                 modifier = Modifier
@@ -682,8 +689,10 @@ private fun RemindersContent(
     ) { paddingValues ->
         // 大屏：内容居中收窄，避免靠左贴边
         Box(
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             Column(
                 modifier = Modifier
@@ -1125,8 +1134,10 @@ private fun ThemeContent(
     ) { paddingValues ->
         // 大屏：内容居中收窄，避免靠左贴边
         Box(
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             Column(
                 modifier = Modifier
@@ -1257,8 +1268,10 @@ private fun LanguageContent(
     ) { paddingValues ->
         // 大屏：内容居中收窄，避免靠左贴边
         Box(
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             Column(
                 modifier = Modifier
@@ -1393,8 +1406,10 @@ private fun PrivacyContent(
         }
         // 大屏：内容居中收窄，避免靠左贴边
         Box(
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             Column(
                 modifier = Modifier
@@ -1813,8 +1828,10 @@ private fun DataManagementContent(
     ) { paddingValues ->
         // 大屏：内容居中收窄，避免靠左贴边
         Box(
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             Column(
                 modifier = Modifier
@@ -1985,8 +2002,10 @@ private fun AboutContent(
     ) { paddingValues ->
         // 大屏：内容居中收窄，避免靠左贴边
         Box(
+            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         ) {
             Column(
                 modifier = Modifier

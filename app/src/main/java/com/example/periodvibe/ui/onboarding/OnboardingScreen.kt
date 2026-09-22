@@ -15,13 +15,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -96,7 +101,11 @@ fun OnboardingScreen(
         }
     }
 
-    val systemBarPadding = WindowInsets.systemBars.asPaddingValues()
+    val systemBarPadding = WindowInsets.safeDrawing.asPaddingValues()
+    // edge-to-edge：横向挖孔/系统栏为永久遮挡，与 24dp 页边距叠加避开（背景光斑仍铺满全屏）
+    val horizontalSafePadding = WindowInsets.safeDrawing
+        .only(WindowInsetsSides.Horizontal)
+        .asPaddingValues()
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -111,8 +120,8 @@ fun OnboardingScreen(
                 .padding(
                     top = systemBarPadding.calculateTopPadding() + 24.dp,
                     bottom = systemBarPadding.calculateBottomPadding() + 24.dp,
-                    start = 24.dp,
-                    end = 24.dp
+                    start = horizontalSafePadding.calculateStartPadding(LocalLayoutDirection.current) + 24.dp,
+                    end = horizontalSafePadding.calculateEndPadding(LocalLayoutDirection.current) + 24.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween

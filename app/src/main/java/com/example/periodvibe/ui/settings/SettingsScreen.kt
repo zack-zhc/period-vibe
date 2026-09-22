@@ -62,6 +62,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,6 +113,8 @@ fun SettingsScreen(
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    // edge-to-edge：Scaffold insets 交给滚动体 contentPadding，不在外层裁剪视口
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -121,6 +129,7 @@ fun SettingsScreen(
         onNavigateToPrivacy = onNavigateToPrivacy,
         onNavigateToDataManagement = onNavigateToDataManagement,
         onNavigateToAbout = onNavigateToAbout,
+        contentPadding = contentPadding,
         modifier = modifier
     )
 }
@@ -136,6 +145,7 @@ private fun SettingsContent(
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
 ) {
     when (uiState) {
@@ -160,21 +170,34 @@ private fun SettingsContent(
                 }
             }
 
-            BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
+                modifier = modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            ) {
+                // 宽窗（含手机横屏）统一 2×2 tile 网格；竖屏窄窗单列。
+                // 垂直方向靠 align(Center) 自适应：内容矮于视口时整体居中（大屏观感），
+                // 高于视口（手机横屏矮窗）时滚动 Column 撑满视口、贴顶可完整滚到首行
                 val twoColumns = maxWidth >= 600.dp
                 if (twoColumns) {
-                    // 大屏：2×2 tile 网格，限宽居中 + 垂直居中（矮窗可滚动兜底）
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    // 大屏：2×2 tile 网格，限宽居中；矮窗可滚动兜底。
+                    // 居中用 align(Center) 而非 contentAlignment：内容矮于视口时整体居中，
+                    // 高于视口时 Column 撑满视口从顶部开始滚，首行不会被裁到滚不到的区域
+                    Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
+                                .align(Alignment.Center)
                                 .widthIn(max = WideGridMaxWidth)
                                 .fillMaxWidth()
-                                .padding(AppSpacing.lg),
+                                .verticalScroll(rememberScrollState())
+                                // edge-to-edge：顶/底 inset 挂进 verticalScroll 之后的 padding，静止避开顶栏、滚到底贴屏幕底边
+                                .padding(
+                                    start = AppSpacing.lg,
+                                    top = contentPadding.calculateTopPadding() + AppSpacing.lg,
+                                    end = AppSpacing.lg,
+                                    bottom = AppSpacing.lg + contentPadding.calculateBottomPadding()
+                                ),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Row(
@@ -233,7 +256,13 @@ private fun SettingsContent(
                                 .widthIn(max = 560.dp)
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState())
-                                .padding(AppSpacing.lg),
+                                // edge-to-edge：顶/底 inset 挂进 verticalScroll 之后的 padding，静止避开顶栏、滚到底贴屏幕底边
+                                .padding(
+                                    start = AppSpacing.lg,
+                                    top = contentPadding.calculateTopPadding() + AppSpacing.lg,
+                                    end = AppSpacing.lg,
+                                    bottom = AppSpacing.lg + contentPadding.calculateBottomPadding()
+                                ),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             SettingsGroupCard(

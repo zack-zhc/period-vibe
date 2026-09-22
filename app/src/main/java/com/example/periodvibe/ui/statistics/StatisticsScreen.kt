@@ -51,6 +51,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -121,9 +127,11 @@ fun StatisticsScreen(
         modifier = modifier
     ) { paddingValues ->
         Box(
+            // edge-to-edge：底部 inset 交给滚动体 padding；横向挖孔在滚动体外消费
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(top = paddingValues.calculateTopPadding())
         ) {
             when (val state = uiState) {
                 is StatisticsUiState.Loading -> {
@@ -139,6 +147,8 @@ fun StatisticsScreen(
                         StatisticsContent(
                             state = state,
                             isDark = darkTheme,
+                            // edge-to-edge：底部 inset 进滚动体 contentPadding，内容可滑到屏幕底边
+                            contentBottomInset = paddingValues.calculateBottomPadding(),
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -154,6 +164,7 @@ fun StatisticsScreen(
 internal fun StatisticsContent(
     state: StatisticsUiState.Success,
     isDark: Boolean,
+    contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -186,7 +197,8 @@ internal fun StatisticsContent(
             .fillMaxWidth()
             .widthIn(max = 720.dp)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 20.dp)
+            .padding(bottom = contentBottomInset),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // 1. 2×2 指标卡（与历史页同款）

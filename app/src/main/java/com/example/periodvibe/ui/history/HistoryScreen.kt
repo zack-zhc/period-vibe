@@ -21,6 +21,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -266,9 +271,11 @@ fun HistoryScreen(
         modifier = modifier
     ) { paddingValues ->
         Box(
+            // edge-to-edge：底部 inset 交给 LazyColumn contentPadding；横向挖孔在滚动体外消费
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(top = paddingValues.calculateTopPadding())
         ) {
             when (val state = historyData) {
                 is HistoryUiState.Loading -> {
@@ -308,6 +315,8 @@ fun HistoryScreen(
                             shortestCycle = state.shortestCycle,
                             avgPeriodLength = state.avgPeriodLength,
                             isDark = isDark,
+                            // edge-to-edge：底部 inset 进 LazyColumn contentPadding，列表可滑到屏幕底边
+                            contentBottomInset = paddingValues.calculateBottomPadding(),
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -410,6 +419,7 @@ internal fun HistoryContent(
     shortestCycle: Int?,
     avgPeriodLength: Int?,
     isDark: Boolean,
+    contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val cyclesByYear = remember(cycles) {
@@ -419,7 +429,10 @@ internal fun HistoryContent(
     LazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = if (isEditMode) 100.dp else 16.dp)
+        contentPadding = PaddingValues(
+            top = 16.dp,
+            bottom = 16.dp + contentBottomInset + if (isEditMode) 100.dp else 0.dp
+        )
     ) {
         // 统计卡：编辑模式隐藏，带弹性 spring 显隐动画
         item {

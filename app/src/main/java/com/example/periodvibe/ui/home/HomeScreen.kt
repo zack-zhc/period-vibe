@@ -85,6 +85,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -111,6 +118,9 @@ fun HomeScreen(
     onSettingsClick: () -> Unit,
     showRecordSheetOnStart: Boolean = false,
     darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+    // edge-to-edge：顶部/底部系统 inset 交给滚动体 padding，横屏无底栏时内容可滑到手势条后方
+    contentTopInset: Dp = 0.dp,
+    contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -154,7 +164,10 @@ fun HomeScreen(
     }
 
     Box(
-        modifier = modifier.fillMaxSize()
+        // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
+        modifier = modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         when (val state = homeData) {
             is HomeUiState.Loading -> {
@@ -163,7 +176,9 @@ fun HomeScreen(
             is HomeUiState.NoData -> {
                 NoDataState(
                     darkTheme = darkTheme,
-                    onStartClick = { viewModel.showNewCycleSheet() }
+                    onStartClick = { viewModel.showNewCycleSheet() },
+                    contentTopInset = contentTopInset,
+                    contentBottomInset = contentBottomInset
                 )
             }
             is HomeUiState.Success -> {
@@ -183,7 +198,9 @@ fun HomeScreen(
                         } else {
                             viewModel.showNewCycleSheet()
                         }
-                    }
+                    },
+                    contentTopInset = contentTopInset,
+                    contentBottomInset = contentBottomInset
                 )
             }
         }
@@ -267,7 +284,9 @@ private fun HomeContent(
     ovulationDate: java.time.LocalDate?,
     overdueDays: Int? = null,
     onPhaseClick: () -> Unit = {},
-    onRecordClick: () -> Unit = {}
+    onRecordClick: () -> Unit = {},
+    contentTopInset: Dp = 0.dp,
+    contentBottomInset: Dp = 0.dp
 ) {
     val phaseData = phaseData(phase)
 
@@ -298,7 +317,13 @@ private fun HomeContent(
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
+                // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
+                .padding(
+                    start = AppSpacing.lg,
+                    top = contentTopInset + AppSpacing.md,
+                    end = AppSpacing.lg,
+                    bottom = AppSpacing.md + contentBottomInset
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
         ) {
@@ -760,6 +785,8 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 private fun NoDataState(
     darkTheme: Boolean,
     onStartClick: () -> Unit,
+    contentTopInset: Dp = 0.dp,
+    contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     // Hero 入场动效：淡入 + 轻微缩放（与 HomeContent 同款 tween 淡入 + spring 收尾）
@@ -807,7 +834,13 @@ private fun NoDataState(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
+            // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
+            .padding(
+                start = AppSpacing.lg,
+                top = contentTopInset + AppSpacing.md,
+                end = AppSpacing.lg,
+                bottom = AppSpacing.md + contentBottomInset
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(AppSpacing.xxl)
     ) {
