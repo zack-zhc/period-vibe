@@ -1,7 +1,10 @@
 package com.example.periodvibe.ui.home
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarViewMonth
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -49,7 +52,8 @@ fun PeriodBottomNavigation(
                 onClick = { onNavigate(item.screen) },
                 icon = {
                     Icon(
-                        imageVector = item.icon,
+                        // Material 规范：未选中空心（outline）、选中实心（filled/rounded）
+                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                         contentDescription = stringResource(item.labelRes)
                     )
                 },
@@ -78,22 +82,26 @@ fun PeriodBottomNavigation(
 sealed class BottomNavItem(
     val screen: Screen,
     val labelRes: Int,
-    val icon: ImageVector
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
 ) {
     object Home : BottomNavItem(
         screen = Screen.Home,
         labelRes = com.example.periodvibe.R.string.nav_home,
-        icon = Icons.Rounded.Home
+        selectedIcon = Icons.Rounded.Home,
+        unselectedIcon = Icons.Outlined.Home
     )
     object Calendar : BottomNavItem(
         screen = Screen.Calendar,
         labelRes = com.example.periodvibe.R.string.nav_calendar,
-        icon = Icons.Rounded.CalendarViewMonth
+        selectedIcon = Icons.Rounded.CalendarMonth,
+        unselectedIcon = Icons.Outlined.CalendarMonth
     )
     object Settings : BottomNavItem(
         screen = Screen.Settings,
         labelRes = com.example.periodvibe.R.string.nav_settings,
-        icon = Icons.Rounded.Settings
+        selectedIcon = Icons.Rounded.Settings,
+        unselectedIcon = Icons.Outlined.Settings
     )
 }
 
@@ -121,7 +129,8 @@ fun PeriodNavigationRail(
                 onClick = { onNavigate(item.screen) },
                 icon = {
                     Icon(
-                        imageVector = item.icon,
+                        // Material 规范：未选中空心（outline）、选中实心（filled/rounded）
+                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                         contentDescription = stringResource(item.labelRes)
                     )
                 },
