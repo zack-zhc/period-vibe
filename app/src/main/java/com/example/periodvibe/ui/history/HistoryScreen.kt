@@ -240,7 +240,8 @@ fun HistoryScreen(
                             shape = PillShape,
                             colors = ButtonDefaults.textButtonColors(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                // onSecondaryContainer 在浅粉容器上对比仅约 4.5:1，小字号发糊；改用 onSurface 保证可读性
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             ),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                             modifier = Modifier.padding(end = 16.dp)
