@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -174,9 +176,12 @@ fun StatisticsScreen(
                         )
                     } else {
                         StatisticsEmptyState(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = topInset)
+                            scrollState = scrollState,
+                            backdrop = backdrop,
+                            band = rubberBand,
+                            contentTopInset = topInset,
+                            contentBottomInset = paddingValues.calculateBottomPadding(),
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
@@ -868,14 +873,40 @@ private fun LegendDash(label: String) {
 }
 
 @Composable
-internal fun StatisticsEmptyState(modifier: Modifier = Modifier) {
+internal fun StatisticsEmptyState(
+    scrollState: ScrollState = rememberScrollState(),
+    backdrop: GraphicsLayer = rememberFrostedBackdrop(),
+    band: IosRubberBandState = rememberIosRubberBand(scrollState),
+    contentTopInset: Dp = 0.dp,
+    contentBottomInset: Dp = 0.dp,
+    modifier: Modifier = Modifier
+) {
+    // 内容不足一屏时保持垂直居中，高于一屏自然滚动（与历史页空状态同款）
+    val density = LocalDensity.current
+    var viewportHeight by remember { mutableStateOf(0.dp) }
     Column(
         modifier = modifier
             .fillMaxSize()
-            // 顶部让出悬浮导航（46dp），返回钮之下开始内容
-            .padding(start = 20.dp, end = 20.dp, top = 62.dp, bottom = 24.dp),
+            .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
+            // 与有数据页同一套磨砂三件套：录制 backdrop、接橡皮筋，
+            // 内容不足一屏时仍可拖拽过滚回弹
+            .frostedBackdropSource(backdrop)
+            .iosRubberBandSource(band)
+            .verticalScroll(scrollState)
+            // edge-to-edge：顶部预留磨砂顶栏高度（状态栏 + 46dp），卡片不钻到顶栏下；
+            // 底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
+            .padding(
+                start = 20.dp,
+                end = 20.dp,
+                top = contentTopInset + 46.dp + 16.dp,
+                bottom = 24.dp + contentBottomInset
+            )
+            .defaultMinSize(
+                minHeight = (viewportHeight - contentTopInset - 46.dp - 40.dp - contentBottomInset)
+                    .coerceAtLeast(0.dp)
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top
+        verticalArrangement = Arrangement.Center
     ) {
         Surface(
             shape = StatCardShape,
