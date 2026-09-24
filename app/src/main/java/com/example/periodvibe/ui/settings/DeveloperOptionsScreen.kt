@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +63,9 @@ fun DeveloperOptionsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // 底色用主题 surface 实心填充：windowBackground 跟随系统深浅，
+            // 应用内浅色 + 系统深色时本页无底色会露出黑色窗口背景（其余子页由 Scaffold containerColor 提供）
+            .background(MaterialTheme.colorScheme.surface)
             // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
