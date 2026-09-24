@@ -84,12 +84,11 @@ val CALENDAR_HEADER_FADE_HEIGHT = 12.dp
 fun calendarHeaderBackground(): Color =
     MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)
 
-// 头部底缘渐隐（预览 .cal-header::after：浅 6% / 深 45% → 透明，替代分割线）
+// 头部底缘渐隐（与 FrostedTopBar 同源的 7% 雾边，替代分割线；
+// 深色曾按预览稿用 45% 白，压在深色内容上亮成一条白带，收敛为全站同值）
 @Composable
 fun calendarHeaderFadeColor(): Color =
-    MaterialTheme.colorScheme.onSurface.copy(
-        alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.45f else 0.06f
-    )
+    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
 
 // ==================== 月份头部 ====================
 

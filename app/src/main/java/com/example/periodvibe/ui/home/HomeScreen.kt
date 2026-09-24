@@ -195,6 +195,9 @@ fun HomeScreen(
                 NoDataState(
                     darkTheme = darkTheme,
                     onStartClick = { viewModel.showNewCycleSheet() },
+                    scrollState = homeScroll,
+                    backdrop = homeBackdrop,
+                    band = homeBand,
                     contentTopInset = contentTopInset,
                     contentBottomInset = contentBottomInset
                 )
@@ -987,6 +990,9 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 private fun NoDataState(
     darkTheme: Boolean,
     onStartClick: () -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
+    backdrop: GraphicsLayer = rememberFrostedBackdrop(),
+    band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
@@ -1035,11 +1041,16 @@ private fun NoDataState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
+            // 与有数据页同一套磨砂三件套：空状态也录制 backdrop、接橡皮筋，
+            // 内容不足一屏时仍可拖拽过滚回弹
+            .frostedBackdropSource(backdrop)
+            .iosRubberBandSource(band)
+            .verticalScroll(scrollState)
+            // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边；
+            // 顶部预留磨砂顶栏高度（状态栏 + 46dp），大标题不钻到顶栏材质下方
             .padding(
                 start = AppSpacing.lg + AppSpacing.xs,
-                top = contentTopInset + AppSpacing.lg,
+                top = contentTopInset + 46.dp + AppSpacing.lg,
                 end = AppSpacing.lg + AppSpacing.xs,
                 bottom = AppSpacing.md + contentBottomInset
             ),
