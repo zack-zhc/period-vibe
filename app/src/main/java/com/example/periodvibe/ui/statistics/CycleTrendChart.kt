@@ -1,21 +1,23 @@
 package com.example.periodvibe.ui.statistics
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,93 +28,212 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.periodvibe.ui.theme.CalendarLutealDark
-import com.example.periodvibe.ui.theme.CalendarLutealLight
-import com.example.periodvibe.ui.theme.CalendarPeriodDark
-import com.example.periodvibe.ui.theme.CalendarPeriodLight
-import com.example.periodvibe.ui.theme.PhaseFollicularDark
-import com.example.periodvibe.ui.theme.PhaseFollicularLight
+import com.example.periodvibe.ui.theme.SysIndigoDark
+import com.example.periodvibe.ui.theme.SysIndigoLight
+import com.example.periodvibe.ui.theme.SysOrangeDark
+import com.example.periodvibe.ui.theme.SysOrangeLight
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
-// 布局尺寸（dp）
-private val CHART_HEIGHT = 220.dp
-private val MIN_POINT_SPACING = 28.dp
-private val LABEL_AREA_TOP = 22.dp
-private val LABEL_AREA_BOTTOM = 30.dp
+// ============================================================================
+// 周期长度趋势折线图（Apple 风格擦洗交互，design-preview/statistics-apple-preview.html）
+// - 按住横向拖动：指示线 1:1 跟手（§2），越界橡皮筋（§9），纵向意图交还页面滚动（§10）
+// - 松手：动量投射（§6，d≈0.998）选落点，弹簧吸附并继承手势速度（§5，damping 0.8）
+// - 点按：弹簧定位最近点（damping 1.0）
+// ============================================================================
 
-// 绘制参数
+// 画布内边距（预览 padL 14 / padR 34 / padT 26 / padB 30）
+private val CHART_HEIGHT = 210.dp
+private val PAD_LEFT = 14.dp
+private val PAD_RIGHT = 34.dp
+private val PAD_TOP = 26.dp
+private val PAD_BOTTOM = 30.dp
+
+// 绘制参数（预览：折线 2.5、点 4.5、选中 6.5、光晕 13、指示线 1.5）
 private const val LINE_WIDTH = 2.5f
-private const val POINT_RADIUS = 5f
+private const val POINT_RADIUS = 4.5f
 private const val POINT_STROKE_WIDTH = 2f
-private const val SELECTED_RADIUS = 7f
-private const val DASH_INTERVALS = 12f
+private const val SELECTED_RADIUS = 6.5f
+private const val HALO_RADIUS = 13f
+private const val INDICATOR_WIDTH = 1.5f
+private const val DASH_INTERVAL_DP = 5f
 
 // Y 轴最小跨度与 X 轴标签上限，避免数据平坦时坐标挤压、点多时标签重叠
 private const val MIN_Y_RANGE = 8f
 private const val Y_AXIS_LABEL_COUNT = 4
 private const val X_LABEL_MAX_COUNT = 6
 
+// Apple 动量投射衰减率（§6）与擦洗弹簧（吸附 damping 0.8 / response 0.3s，点按 damping 1.0 / response 0.35s）
+private const val DECELERATION_RATE = 0.998f
+private val ScrubSnapSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 438f)
+private val ScrubTapSpring = spring<Float>(dampingRatio = 1f, stiffness = 322f)
+
+// 速度采样窗口：松手前 110ms 内的位移历史（预览同款）
+private const val VELOCITY_WINDOW_MS = 110L
+private const val VELOCITY_HISTORY_MAX = 6
+
+/** 画布几何：数据点坐标 + 坐标轴换算，绘制与手势共用同一份 */
+private class ChartGeometry(
+    val width: Float,
+    val height: Float,
+    val centers: List<Offset>,
+    val x0: Float,
+    val x1: Float,
+    val plotW: Float,
+    val yMin: Float,
+    val yMax: Float,
+    val bandTop: Float,
+    val bandBottom: Float,
+    val avgY: Float,
+    val padTopPx: Float,
+    val padBottomPx: Float
+)
+
+/** Apple 橡皮筋公式（§9）：越拉越沉 */
+private fun rubberband(over: Float, dim: Float, c: Float = 0.55f): Float =
+    over * dim * c / (dim + c * abs(over))
+
+private fun nearestIndex(centers: List<Offset>, x: Float): Int {
+    var best = 0
+    var bestDistance = Float.MAX_VALUE
+    centers.forEachIndexed { index, center ->
+        val distance = abs(center.x - x)
+        if (distance < bestDistance) {
+            bestDistance = distance
+            best = index
+        }
+    }
+    return best
+}
+
+/** 松手速度：取最近 110ms 的位移历史，px/s（预览 releaseVelocity 同款） */
+private fun releaseVelocity(history: List<Pair<Long, Float>>): Float {
+    val now = SystemClock.uptimeMillis()
+    val recent = history.filter { now - it.first < VELOCITY_WINDOW_MS }
+    if (recent.size < 2) return 0f
+    val first = recent.first()
+    val last = recent.last()
+    val dtSeconds = (last.first - first.first) / 1000f
+    return if (dtSeconds > 0.008f) (last.second - first.second) / dtSeconds else 0f
+}
+
+private fun buildGeometry(
+    points: List<CycleTrendPoint>,
+    averageCycleLength: Float,
+    canvasSize: IntSize,
+    density: Density
+): ChartGeometry? {
+    if (points.isEmpty() || canvasSize.width <= 0 || canvasSize.height <= 0) return null
+    with(density) {
+        val w = canvasSize.width.toFloat()
+        val h = canvasSize.height.toFloat()
+        val padL = PAD_LEFT.toPx()
+        val padR = PAD_RIGHT.toPx()
+        val padT = PAD_TOP.toPx()
+        val padB = PAD_BOTTOM.toPx()
+        val plotW = w - padL - padR
+        val plotH = h - padT - padB
+        if (plotW <= 0f || plotH <= 0f) return null
+
+        val lengths = points.map { it.cycleLength }
+        val dataMin = minOf(lengths.min(), NORMAL_RANGE_START).toFloat()
+        val dataMax = maxOf(
+            lengths.max(),
+            NORMAL_RANGE_END,
+            averageCycleLength.roundToInt()
+        ).toFloat()
+        val span = (dataMax - dataMin).coerceAtLeast(MIN_Y_RANGE)
+        val yMin = dataMin - span * 0.1f
+        val yMax = dataMin + span * 1.1f
+
+        val n = points.size
+        fun xFor(index: Int): Float =
+            if (n == 1) padL + plotW / 2f else padL + plotW * index / (n - 1)
+
+        fun yFor(days: Float): Float = padT + plotH * (1f - (days - yMin) / (yMax - yMin))
+
+        val centers = points.mapIndexed { index, point ->
+            Offset(xFor(index), yFor(point.cycleLength.toFloat()))
+        }
+        return ChartGeometry(
+            width = w,
+            height = h,
+            centers = centers,
+            x0 = xFor(0),
+            x1 = xFor(n - 1),
+            plotW = plotW,
+            yMin = yMin,
+            yMax = yMax,
+            bandTop = yFor(NORMAL_RANGE_END.toFloat()),
+            bandBottom = yFor(NORMAL_RANGE_START.toFloat()),
+            avgY = yFor(averageCycleLength),
+            padTopPx = padT,
+            padBottomPx = padB
+        )
+    }
+}
+
 /**
  * 周期长度趋势折线图（纯 Canvas 手绘，无第三方图表库）。
  *
- * - 折线品牌红，数据点按健康度着色（正常=红 / 偏短<21天=卵泡粉 / 偏长>35天=黄体蓝）
+ * - 折线主色，数据点按健康度着色（正常=systemPink / 偏短<21天=systemOrange / 偏长>35天=systemIndigo）
  * - 21-35 正常范围浅色背景带 + 全量均值虚线（不随显示范围变化）
- * - X 轴按周期序号等距；点多时内容加宽并支持横向滚动（外层量视口、内层定内容宽）
- * - 点击数据点选中，入场折线揭示动画
+ * - X 轴按周期序号等距铺满画布；入场折线揭示动画
+ * - 擦洗指示线常驻选中点：按住拖动跟手、松手动量投射吸附、点按弹簧定位
  */
 @Composable
 fun CycleTrendChart(
     points: List<CycleTrendPoint>,
     averageCycleLength: Double,
     chartContentDescription: String,
-    modifier: Modifier = Modifier,
-    initialSelectedIndex: Int? = null,
-    onPointSelected: (Int) -> Unit = {}
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    onScrubIndexChange: (Int?) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     if (points.isEmpty()) return
 
     val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale.language == Locale.CHINESE.language
-    val dateLabelFormatter = remember(locale) {
+    val dateFormatter = remember(locale) {
         DateTimeFormatter.ofPattern(if (isChinese) "M月d日" else "MMM d", locale)
     }
     val textMeasurer = rememberTextMeasurer()
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val trackColor = MaterialTheme.colorScheme.surfaceContainer
+    val normalColor = MaterialTheme.colorScheme.primary
+    val shortColor = if (isDark) SysOrangeDark else SysOrangeLight
+    val longColor = if (isDark) SysIndigoDark else SysIndigoLight
+    val faintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    val gridColor = MaterialTheme.colorScheme.surfaceVariant.let { it.copy(alpha = it.alpha * 0.75f) }
+    val ringColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val axisLabelStyle = TextStyle(fontSize = 10.sp, color = faintColor)
 
-    val normalColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
-    val shortColor = if (isDark) PhaseFollicularDark else PhaseFollicularLight
-    val longColor = if (isDark) CalendarLutealDark else CalendarLutealLight
-
-    fun categoryColor(category: CycleLengthCategory): Color = when (category) {
-        CycleLengthCategory.NORMAL -> normalColor
-        CycleLengthCategory.SHORT -> shortColor
-        CycleLengthCategory.LONG -> longColor
+    val density = LocalDensity.current
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val geometry = remember(points, averageCycleLength, canvasSize) {
+        buildGeometry(points, averageCycleLength.toFloat(), canvasSize, density)
     }
-
-    val axisLabelStyle = TextStyle(fontSize = 10.sp, color = labelColor)
-
-    // 点击选中的数据点索引
-    var selectedIndex by remember { mutableStateOf(initialSelectedIndex) }
-    // 绘制阶段写入的数据点中心坐标，供点击命中检测复用（同一列表实例）
-    val pointCenters = remember { mutableListOf<Offset>() }
 
     // 入场折线揭示动画：数据变化时重新播放
     val revealProgress = remember { Animatable(0f) }
@@ -121,182 +242,281 @@ fun CycleTrendChart(
         revealProgress.animateTo(1f, animationSpec = tween(durationMillis = 600))
     }
 
-    // 外层量视口宽，内层按点数决定内容宽（不足视口则铺满）
-    val density = LocalDensity.current
-    var viewportWidthPx by remember { mutableStateOf(0) }
-    val minSpacingPx = with(density) { MIN_POINT_SPACING.toPx() }
-    val neededWidthPx =
-        if (points.size <= 1) 0f else (points.size - 1) * minSpacingPx + viewportWidthPx / 2f
-    val scrollable = viewportWidthPx > 0 && neededWidthPx > viewportWidthPx
-    val contentWidthPx = if (scrollable) neededWidthPx else viewportWidthPx.toFloat()
-    val contentWidthDp = with(density) { contentWidthPx.toDp() }
+    // 擦洗指示线位置（px）：几何变化（首帧/切范围/转屏）时吸附到选中点；
+    // 手势期间由 snapTo 直接驱动，松手后由弹簧接管——不在 selectedIndex 变化时重吸附，
+    // 避免抢在松手弹簧启动前 snap 到终点、丢掉速度接管（§5）
+    val scrubX = remember { Animatable(-1f) }
+    LaunchedEffect(geometry) {
+        val g = geometry ?: return@LaunchedEffect
+        scrubX.snapTo(g.centers[selectedIndex.coerceIn(0, g.centers.lastIndex)].x)
+    }
+
+    val scope = rememberCoroutineScope()
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .onSizeChanged { viewportWidthPx = it.width }
+            .height(CHART_HEIGHT)
+            .onSizeChanged { canvasSize = it }
+            .semantics { contentDescription = chartContentDescription }
     ) {
         Canvas(
             modifier = Modifier
-                .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-                .width(contentWidthDp)
-                .height(CHART_HEIGHT)
-                .pointerInput(points) {
-                    detectTapGestures { tapOffset ->
-                        // 命中最近的数据点（半径放宽到点间距，便于点中）
-                        var bestIndex = -1
-                        var bestDistance = Float.MAX_VALUE
-                        pointCenters.forEachIndexed { index, center ->
-                            val distance = (tapOffset - center).getDistance()
-                            if (distance < bestDistance) {
-                                bestDistance = distance
-                                bestIndex = index
+                .fillMaxSize()
+                .pointerInput(geometry) {
+                    val g = geometry ?: return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        val touchSlop = viewConfiguration.touchSlop
+                        // 1:1 直接操控：记住抓取点与指示线的偏移（§2）
+                        val grabOffset = down.position.x - scrubX.value
+                        var dragging = false
+                        val history = mutableListOf(SystemClock.uptimeMillis() to down.position.x)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            when (event.type) {
+                                PointerEventType.Move -> {
+                                    if (change.isConsumed) {
+                                        // 父级滚动接管：清理擦洗态后退出
+                                        if (dragging) onScrubIndexChange(null)
+                                        break
+                                    }
+                                    val dx = change.position.x - down.position.x
+                                    val dy = change.position.y - down.position.y
+                                    if (!dragging) {
+                                        when {
+                                            // 横向意图胜出：图表接管（并行识别后裁定，§10）
+                                            abs(dx) > touchSlop && abs(dx) >= abs(dy) -> {
+                                                dragging = true
+                                                change.consume()
+                                            }
+                                            // 纵向意图：图表弃权，页面滚动接管
+                                            abs(dy) > touchSlop -> break
+                                        }
+                                    } else {
+                                        change.consume()
+                                        val target = change.position.x - grabOffset
+                                        val display = when {
+                                            target < g.x0 -> g.x0 + rubberband(target - g.x0, g.plotW)
+                                            target > g.x1 -> g.x1 + rubberband(target - g.x1, g.plotW)
+                                            else -> target
+                                        }
+                                        // snapTo 是挂起函数，awaitEachGesture 为受限作用域，经外部 scope 执行
+                                        scope.launch { scrubX.snapTo(display) }
+                                        history.add(SystemClock.uptimeMillis() to change.position.x)
+                                        while (history.size > VELOCITY_HISTORY_MAX) history.removeAt(0)
+                                        onScrubIndexChange(nearestIndex(g.centers, display))
+                                    }
+                                }
+                                PointerEventType.Release -> {
+                                    if (dragging) {
+                                        // 速度接管 + 动量投射（§5/§6）：轻扫能"扔"到远处的数据点
+                                        val velocity = releaseVelocity(history)
+                                        val projected = (scrubX.value +
+                                            velocity / 1000f * DECELERATION_RATE / (1f - DECELERATION_RATE))
+                                            .coerceIn(g.x0, g.x1)
+                                        val index = nearestIndex(g.centers, projected)
+                                        onScrubIndexChange(null)
+                                        onSelectedIndexChange(index)
+                                        scope.launch {
+                                            scrubX.animateTo(
+                                                targetValue = g.centers[index].x,
+                                                animationSpec = ScrubSnapSpring,
+                                                initialVelocity = velocity
+                                            )
+                                        }
+                                    } else {
+                                        // 点按：弹簧定位最近点（damping 1.0，无过冲）
+                                        val index = nearestIndex(g.centers, down.position.x)
+                                        onSelectedIndexChange(index)
+                                        scope.launch {
+                                            scrubX.animateTo(
+                                                targetValue = g.centers[index].x,
+                                                animationSpec = ScrubTapSpring,
+                                                initialVelocity = scrubX.velocity
+                                            )
+                                        }
+                                    }
+                                    break
+                                }
+                                else -> Unit
                             }
                         }
-                        if (bestIndex >= 0 && bestDistance <= minSpacingPx) {
-                            selectedIndex = bestIndex
-                            onPointSelected(bestIndex)
-                        }
                     }
                 }
-                .semantics { contentDescription = chartContentDescription }
         ) {
-            val topPad = LABEL_AREA_TOP.toPx()
-            val bottomPad = LABEL_AREA_BOTTOM.toPx()
-            val plotHeight = size.height - topPad - bottomPad
-            if (plotHeight <= 0) return@Canvas
-
-            // Y 轴范围：数据与正常范围带整体外扩 10%，保证背景带完整可见
-            val dataMin = minOf(points.minOf { it.cycleLength }, NORMAL_RANGE_START).toFloat()
-            val dataMax = maxOf(
-                points.maxOf { it.cycleLength },
-                NORMAL_RANGE_END,
-                averageCycleLength.toInt()
-            ).toFloat()
-            val yRange = (dataMax - dataMin).coerceAtLeast(MIN_Y_RANGE)
-            val yMin = dataMin - yRange * 0.1f
-            val yMax = dataMin + yRange * 1.1f
-
-            fun yFor(days: Float): Float =
-                topPad + plotHeight * (1f - (days - yMin) / (yMax - yMin))
-
-            fun xFor(index: Int): Float =
-                if (points.size == 1) size.width / 2
-                else size.width * index / (points.size - 1)
-
-            // 1. 21-35 天正常范围浅色背景带
-            val bandTop = yFor(NORMAL_RANGE_END.toFloat())
-            val bandBottom = yFor(NORMAL_RANGE_START.toFloat())
-            drawRect(
-                color = normalColor.copy(alpha = if (isDark) 0.10f else 0.06f),
-                topLeft = Offset(0f, bandTop),
-                size = Size(size.width, (bandBottom - bandTop).coerceAtLeast(0f))
+            val g = geometry ?: return@Canvas
+            drawTrendChart(
+                geometry = g,
+                points = points,
+                reveal = revealProgress.value,
+                scrubPosition = scrubX.value,
+                normalColor = normalColor,
+                shortColor = shortColor,
+                longColor = longColor,
+                faintColor = faintColor,
+                gridColor = gridColor,
+                ringColor = ringColor,
+                bandAlpha = if (isDark) 0.12f else 0.08f,
+                axisLabelStyle = axisLabelStyle,
+                textMeasurer = textMeasurer,
+                dateFormatter = dateFormatter
             )
-
-            // 2. Y 轴横向网格线 + 刻度文字（右对齐，随内容滚动）
-            val yStep = (yMax - yMin) / (Y_AXIS_LABEL_COUNT - 1)
-            repeat(Y_AXIS_LABEL_COUNT) { i ->
-                val value = (yMin + yStep * i).roundToInt()
-                val y = yFor(value.toFloat())
-                drawLine(
-                    color = gridColor.copy(alpha = 0.4f),
-                    start = Offset(0f, y),
-                    end = Offset(size.width, y),
-                    strokeWidth = 1f
-                )
-                val measured = textMeasurer.measure("$value", axisLabelStyle)
-                drawText(
-                    textLayoutResult = measured,
-                    topLeft = Offset(
-                        size.width - measured.size.width - 4f,
-                        y - measured.size.height / 2f
-                    )
-                )
-            }
-
-            // 3. 平均值虚线
-            val avgY = yFor(averageCycleLength.toFloat())
-            drawLine(
-                color = labelColor.copy(alpha = 0.7f),
-                start = Offset(0f, avgY),
-                end = Offset(size.width, avgY),
-                strokeWidth = 1.5f,
-                pathEffect = PathEffect.dashPathEffect(
-                    floatArrayOf(DASH_INTERVALS, DASH_INTERVALS), 0f
-                )
-            )
-
-            // 4. 数据点坐标
-            pointCenters.clear()
-            points.forEachIndexed { index, point ->
-                pointCenters.add(Offset(xFor(index), yFor(point.cycleLength.toFloat())))
-            }
-
-            // 5. 折线（按揭示动画截断路径）
-            val linePath = Path()
-            pointCenters.forEachIndexed { index, center ->
-                if (index == 0) linePath.moveTo(center.x, center.y) else linePath.lineTo(center.x, center.y)
-            }
-            val pathMeasure = PathMeasure().apply { setPath(linePath, false) }
-            val revealedLength = pathMeasure.length * revealProgress.value
-            val revealedPath = Path()
-            pathMeasure.getSegment(0f, revealedLength, revealedPath, true)
-            drawPath(
-                path = revealedPath,
-                color = normalColor,
-                style = Stroke(width = LINE_WIDTH, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-
-            // 6. 数据点（按路径进度依次出现；选中点放大 + 光晕）
-            val cumulativeLengths = FloatArray(points.size)
-            for (i in 1 until points.size) {
-                cumulativeLengths[i] =
-                    cumulativeLengths[i - 1] + (pointCenters[i] - pointCenters[i - 1]).getDistance()
-            }
-            points.forEachIndexed { index, point ->
-                if (cumulativeLengths[index] <= revealedLength + 1f) {
-                    val center = pointCenters[index]
-                    val isSelected = index == selectedIndex
-                    val color = categoryColor(point.category)
-                    if (isSelected) {
-                        drawCircle(
-                            color = color.copy(alpha = 0.25f),
-                            radius = SELECTED_RADIUS + 6f,
-                            center = center
-                        )
-                    }
-                    drawCircle(
-                        color = color,
-                        radius = if (isSelected) SELECTED_RADIUS else POINT_RADIUS,
-                        center = center
-                    )
-                    // 底色描边增强对比（浅色点在浅背景上尤其需要）
-                    drawCircle(
-                        color = trackColor,
-                        radius = if (isSelected) SELECTED_RADIUS else POINT_RADIUS,
-                        center = center,
-                        style = Stroke(width = POINT_STROKE_WIDTH)
-                    )
-                }
-            }
-
-            // 7. X 轴日期标签（抽稀至 ≤6 个，首尾必有）
-            val labelCount = minOf(X_LABEL_MAX_COUNT, points.size)
-            val step = if (labelCount <= 1) points.size else (points.size - 1) / (labelCount - 1)
-            var index = 0
-            while (true) {
-                val label = points[index].startDate.format(dateLabelFormatter)
-                val measured = textMeasurer.measure(label, axisLabelStyle)
-                // 首尾标签向内容区内收，避免半截
-                val x = (pointCenters[index].x - measured.size.width / 2f)
-                    .coerceIn(0f, (size.width - measured.size.width).coerceAtLeast(0f))
-                drawText(
-                    textLayoutResult = measured,
-                    topLeft = Offset(x, size.height - measured.size.height - 2f)
-                )
-                if (index >= points.size - 1) break
-                index = (index + step).coerceAtMost(points.size - 1)
-            }
         }
+    }
+}
+
+private fun categoryColor(
+    category: CycleLengthCategory,
+    normalColor: Color,
+    shortColor: Color,
+    longColor: Color
+): Color = when (category) {
+    CycleLengthCategory.NORMAL -> normalColor
+    CycleLengthCategory.SHORT -> shortColor
+    CycleLengthCategory.LONG -> longColor
+}
+
+@Suppress("LongParameterList")
+private fun DrawScope.drawTrendChart(
+    geometry: ChartGeometry,
+    points: List<CycleTrendPoint>,
+    reveal: Float,
+    scrubPosition: Float,
+    normalColor: Color,
+    shortColor: Color,
+    longColor: Color,
+    faintColor: Color,
+    gridColor: Color,
+    ringColor: Color,
+    bandAlpha: Float,
+    axisLabelStyle: TextStyle,
+    textMeasurer: TextMeasurer,
+    dateFormatter: DateTimeFormatter
+) {
+    val w = geometry.width
+    val h = geometry.height
+    val centers = geometry.centers
+    val scrubActive = scrubPosition >= 0f
+    val focusIndex = if (scrubActive) nearestIndex(centers, scrubPosition) else -1
+
+    // 1. 21-35 天正常范围浅色背景带
+    drawRect(
+        color = normalColor.copy(alpha = bandAlpha),
+        topLeft = Offset(0f, geometry.bandTop),
+        size = Size(w, (geometry.bandBottom - geometry.bandTop).coerceAtLeast(0f))
+    )
+
+    // 2. Y 轴横向网格线 + 刻度文字（右对齐）
+    val yStep = (geometry.yMax - geometry.yMin) / (Y_AXIS_LABEL_COUNT - 1)
+    val labelInsetPx = 8.dp.toPx()
+    repeat(Y_AXIS_LABEL_COUNT) { i ->
+        val value = (geometry.yMin + yStep * i).roundToInt()
+        val y = geometry.padTopPx +
+            (h - geometry.padTopPx - geometry.padBottomPx) *
+            (1f - (value - geometry.yMin) / (geometry.yMax - geometry.yMin))
+        drawLine(
+            color = gridColor,
+            start = Offset(0f, y),
+            end = Offset(w, y),
+            strokeWidth = 1f
+        )
+        val measured = textMeasurer.measure("$value", axisLabelStyle)
+        drawText(
+            textLayoutResult = measured,
+            topLeft = Offset(
+                w - labelInsetPx - measured.size.width,
+                y - measured.size.height / 2f
+            )
+        )
+    }
+
+    // 3. 平均值虚线
+    val dashPx = DASH_INTERVAL_DP.dp.toPx()
+    drawLine(
+        color = faintColor.copy(alpha = 0.7f),
+        start = Offset(0f, geometry.avgY),
+        end = Offset(w, geometry.avgY),
+        strokeWidth = 1.4f,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashPx, dashPx), 0f)
+    )
+
+    // 4. 折线（按揭示动画截断路径）
+    val linePath = Path()
+    centers.forEachIndexed { index, center ->
+        if (index == 0) linePath.moveTo(center.x, center.y) else linePath.lineTo(center.x, center.y)
+    }
+    val pathMeasure = PathMeasure().apply { setPath(linePath, false) }
+    val totalLength = pathMeasure.length.coerceAtLeast(1f)
+    val revealedLength = totalLength * reveal.coerceIn(0f, 1f)
+    val revealedPath = Path()
+    pathMeasure.getSegment(0f, revealedLength, revealedPath, true)
+    drawPath(
+        path = revealedPath,
+        color = normalColor,
+        style = Stroke(width = LINE_WIDTH.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+
+    // 5. 擦洗指示线 + 最近点光晕（预览：指示线 28% 主色，光晕 22% 分类色 r13）
+    if (scrubActive && focusIndex >= 0) {
+        drawLine(
+            color = normalColor.copy(alpha = 0.28f),
+            start = Offset(scrubPosition, geometry.padTopPx - 8.dp.toPx()),
+            end = Offset(scrubPosition, h - geometry.padBottomPx + 6.dp.toPx()),
+            strokeWidth = INDICATOR_WIDTH.dp.toPx()
+        )
+        val focus = centers[focusIndex]
+        drawCircle(
+            color = categoryColor(points[focusIndex].category, normalColor, shortColor, longColor)
+                .copy(alpha = 0.22f),
+            radius = HALO_RADIUS.dp.toPx(),
+            center = focus
+        )
+    }
+
+    // 6. 数据点（按路径进度依次出现；指示线最近点放大 + 卡面色描边环）
+    val cumulativeLengths = FloatArray(centers.size)
+    for (i in 1 until centers.size) {
+        cumulativeLengths[i] = cumulativeLengths[i - 1] + (centers[i] - centers[i - 1]).getDistance()
+    }
+    val pointStrokePx = POINT_STROKE_WIDTH.dp.toPx()
+    points.forEachIndexed { index, point ->
+        if (cumulativeLengths[index] <= revealedLength + 1f) {
+            val center = centers[index]
+            val isFocused = index == focusIndex
+            val radius = (if (isFocused) SELECTED_RADIUS else POINT_RADIUS).dp.toPx()
+            val color = categoryColor(point.category, normalColor, shortColor, longColor)
+            drawCircle(color = color, radius = radius, center = center)
+            drawCircle(
+                color = ringColor,
+                radius = radius,
+                center = center,
+                style = Stroke(width = pointStrokePx)
+            )
+        }
+    }
+
+    // 7. X 轴日期标签（抽稀至 ≤6 个，首尾必有）
+    val labelCount = minOf(X_LABEL_MAX_COUNT, points.size)
+    val labelIndexes = (0 until labelCount)
+        .map { k ->
+            if (labelCount <= 1) 0
+            else ((k.toFloat() * (points.size - 1)) / (labelCount - 1)).roundToInt()
+        }
+        .distinct()
+    val edgeInsetPx = 22.dp.toPx()
+    labelIndexes.forEach { index ->
+        val label = points[index].startDate.format(dateFormatter)
+        val measured = textMeasurer.measure(label, axisLabelStyle)
+        val centerX = centers[index].x.coerceIn(edgeInsetPx, w - edgeInsetPx)
+        drawText(
+            textLayoutResult = measured,
+            topLeft = Offset(
+                (centerX - measured.size.width / 2f)
+                    .coerceIn(0f, (w - measured.size.width).coerceAtLeast(0f)),
+                h - measured.size.height - 4f
+            )
+        )
     }
 }

@@ -2,6 +2,8 @@ package com.example.periodvibe.ui.history.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -10,16 +12,21 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
@@ -29,11 +36,15 @@ import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.historyDisplayNameRes
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
-import com.example.periodvibe.ui.theme.PhaseFollicularDark
-import com.example.periodvibe.ui.theme.PhaseFollicularLight
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+// ============================================================================
+// 每日记录行（预览 .rec-row）：8dp 经量点（透明度=经量；非经期为 ghost 占位）+
+// 13sp SemiBold 日期 + 经量 tint 芯片 + 症状 track 芯片 + emoji + 备注图标；
+// 右侧 32dp 圆形图标钮（track 底 / danger 红底），按压缩放 0.86
+// ============================================================================
 
 @Composable
 fun DailyRecordRow(
@@ -64,33 +75,41 @@ fun DailyRecordRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (record.isPeriod) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(periodColor.copy(alpha = flowDotAlpha(record.flowLevel)))
-                    )
-                } else {
-                    Box(modifier = Modifier.size(8.dp))
-                }
+                // 经量点：period 按经量透明度；非 period 为 ghost 透明占位
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (record.isPeriod) {
+                                periodColor.copy(alpha = flowDotAlpha(record.flowLevel))
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                )
                 Text(
                     text = record.date.format(formatter),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        letterSpacing = 0.sp
+                    ),
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.widthIn(min = 48.dp)
+                    modifier = Modifier.widthIn(min = 46.dp)
                 )
                 if (record.isPeriod) {
                     record.flowLevel?.let { flowLevel ->
-                        FlowPill(level = flowLevel, darkTheme = darkTheme)
+                        FlowPill(level = flowLevel)
                     }
                 }
                 // 症状标签：窄屏 1 个 / 宽屏 2 个，超出部分 "+N" 收纳
@@ -100,11 +119,11 @@ fun DailyRecordRow(
                 if (record.symptoms.size > symptomChipMax) {
                     SymptomOverflowChip(count = record.symptoms.size - symptomChipMax)
                 }
-                // 情绪以 emoji 展示
+                // 情绪以 emoji 展示（预览 .rec-mood 14sp）
                 record.mood?.let { mood ->
                     Text(
                         text = mood.emoji(),
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp)
                     )
                 }
                 // 有备注时给一个小图标提示（全文在下方二级行）
@@ -112,56 +131,33 @@ fun DailyRecordRow(
                     Icon(
                         imageVector = Icons.Rounded.Notes,
                         contentDescription = stringResource(R.string.record_note_label),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // tonal 圆形图标按钮：编辑 = 中性 tonal，删除 = 经期色 tonal（破坏性语义）
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f))
-                        .clickable(
-                            onClickLabel = stringResource(R.string.history_edit),
-                            role = Role.Button,
-                            onClick = onEditClick
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(periodColor.copy(alpha = if (darkTheme) 0.28f else 0.12f))
-                        .clickable(
-                            onClickLabel = stringResource(R.string.history_delete),
-                            role = Role.Button,
-                            onClick = onDeleteClick
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Delete,
-                        contentDescription = null,
-                        tint = if (darkTheme) MaterialTheme.colorScheme.secondary else periodColor,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
+                // 预览 .icon-btn：32dp 圆钮 track 底 + 二级字色；danger = 红 12% 底 + destructive
+                RecordIconButton(
+                    icon = Icons.Rounded.Edit,
+                    contentDescription = stringResource(R.string.history_edit),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    background = MaterialTheme.colorScheme.surfaceVariant,
+                    onClick = onEditClick
+                )
+                RecordIconButton(
+                    icon = Icons.Rounded.Delete,
+                    contentDescription = stringResource(R.string.history_delete),
+                    tint = MaterialTheme.colorScheme.error,
+                    background = MaterialTheme.colorScheme.error.copy(
+                        alpha = if (darkTheme) 0.18f else 0.12f
+                    ),
+                    onClick = onDeleteClick
+                )
             }
         }
 
@@ -181,6 +177,49 @@ fun DailyRecordRow(
     }
 }
 
+// 32dp 圆形图标按钮（预览 .icon-btn）：按压缩放 0.86
+@Composable
+private fun RecordIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    tint: Color,
+    background: Color,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.86f else 1f,
+        animationSpec = androidx.compose.animation.core.tween(100),
+        label = "recIconBtnScale"
+    )
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClickLabel = contentDescription,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(15.dp)
+        )
+    }
+}
+
 // 症状 chip 展示上限：宽屏（>=600dp，Material compact 分界以上）2 个，窄屏 1 个
 private const val SYMPTOM_CHIP_MAX_WIDE = 2
 private const val SYMPTOM_CHIP_MAX_NARROW = 1
@@ -194,31 +233,29 @@ private fun flowDotAlpha(level: FlowLevel?): Float = when (level) {
     null -> 0.40f
 }
 
+// 经量芯片（预览 .chip）：tint-soft 底 + 主色文字 11.5sp SemiBold
 @Composable
-private fun FlowPill(level: FlowLevel, darkTheme: Boolean) {
-    // 与周期卡 flow chip 同一相色映射：follicular tonal 底 + 主题对应字色
-    val container = (if (darkTheme) PhaseFollicularDark else PhaseFollicularLight)
-        .copy(alpha = if (darkTheme) 0.30f else 0.45f)
-    val content = if (darkTheme) {
-        MaterialTheme.colorScheme.secondary
-    } else {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    }
+private fun FlowPill(level: FlowLevel) {
     Surface(
         shape = PillShape,
-        color = container,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Text(
             text = stringResource(level.historyDisplayNameRes()),
-            style = MaterialTheme.typography.labelSmall,
-            color = content,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.1.sp
+            ),
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )
     }
 }
 
+// 症状芯片（预览 .rec-sym）：track 底 + 二级文字 11sp SemiBold
 @Composable
 private fun SymptomChip(symptom: Symptom) {
     Surface(
@@ -229,9 +266,13 @@ private fun SymptomChip(symptom: Symptom) {
     ) {
         Text(
             text = stringResource(symptom.displayNameRes()),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }
@@ -246,9 +287,13 @@ private fun SymptomOverflowChip(count: Int) {
     ) {
         Text(
             text = stringResource(R.string.record_symptom_more, count),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }

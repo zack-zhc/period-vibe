@@ -9,99 +9,42 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DataUsage
-import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.EventBusy
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.VpnKey
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileUpload
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -109,23 +52,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.components.AboutDialog
+import com.example.periodvibe.ui.settings.components.AppleCheckRow
+import com.example.periodvibe.ui.settings.components.AppleGroup
+import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
+import com.example.periodvibe.ui.settings.components.AppleNavRow
+import com.example.periodvibe.ui.settings.components.AppleRowDivider
+import com.example.periodvibe.ui.settings.components.AppleSegmented
+import com.example.periodvibe.ui.settings.components.AppleSegmentedBlock
+import com.example.periodvibe.ui.settings.components.AppleStaticRow
+import com.example.periodvibe.ui.settings.components.AppleStepperRow
+import com.example.periodvibe.ui.settings.components.AppleSubPage
+import com.example.periodvibe.ui.settings.components.AppleSwitchRow
 import com.example.periodvibe.ui.settings.components.ClearDataConfirmationDialog
 import com.example.periodvibe.ui.settings.components.ExportFormatDialog
 import com.example.periodvibe.ui.settings.components.ExportResultDialog
@@ -133,209 +80,42 @@ import com.example.periodvibe.ui.settings.components.ImportConfirmationDialog
 import com.example.periodvibe.ui.settings.components.ImportResultDialog
 import com.example.periodvibe.ui.settings.components.NotificationTimeDialog
 import com.example.periodvibe.ui.settings.components.VerifyPinSheet
+import com.example.periodvibe.ui.settings.components.sysBlue
+import com.example.periodvibe.ui.settings.components.sysGreen
+import com.example.periodvibe.ui.settings.components.sysIndigo
+import com.example.periodvibe.ui.settings.components.sysOrange
+import com.example.periodvibe.ui.settings.components.sysRed
+import com.example.periodvibe.ui.settings.components.sysTeal
+import com.example.periodvibe.ui.settings.components.textFaint
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.util.AppLockGuard
-import com.example.periodvibe.utils.AppUtils
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-// ==================== 设置子页面共享组件 ====================
-// 与设置主页同族：页相色 tonal 卡 + 统一圆角 + 发丝边；行 = 主题色裸图标（无圆底）+ 15sp/600 标签；
-// 页相色沿用主设置三大分组：周期/提醒 = follicular、主题/语言 = ovulation、隐私/数据/关于 = luteal。
+// ============================================================================
+// 设置子页（design-preview/settings-apple-preview.html）：iOS 分组列表风格。
+// 每页 = AppleSubPage（悬浮导航 + 24sp 页题 + 滚动分组卡），
+// 行控件 = 开关 / 步进器 / 分段 / 单选 / 导航行，依赖组用 dimmed 联动淡出。
+// ============================================================================
 
-// 子页统一 28dp 大圆角（与主设置 GroupCut 同族）
-internal val SubCutA = RoundedCornerShape(28.dp)
-internal val SubCutB = RoundedCornerShape(28.dp)
-internal val SubCutC = RoundedCornerShape(28.dp)
-internal val SubCutD = RoundedCornerShape(28.dp)
+// 瓷贴行发丝线缩进（预览 left:58px）
+private val TileDividerInset = 58.dp
 
-// 子页 tonal 卡：页相色 + 统一圆角 + 发丝边 + staggered 上浮入场（参数同主设置分组卡）
 @Composable
-internal fun SettingsCard(
-    modifier: Modifier = Modifier,
-    containerColor: Color,
-    shape: Shape,
-    caption: String? = null,
-    delayIndex: Int = 0,
-    content: @Composable () -> Unit
-) {
-    val entered = remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered.value = true }
-    val alpha by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0f,
-        animationSpec = tween(350, delayIndex * 70, CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
-        label = "subCardAlpha$delayIndex"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0.95f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "subCardScale$delayIndex"
-    )
-
-    Surface(
-        shape = shape,
-        color = containerColor,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = modifier
+private fun LoadingBlock() {
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                this.alpha = alpha
-            }
+            .padding(vertical = AppSpacing.xl),
+        contentAlignment = Alignment.Center
     ) {
-        Column {
-            if (caption != null) {
-                Text(
-                    text = caption.uppercase(),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 2.dp)
-                )
-            }
-            content()
-        }
+        BloomLoadingIndicator()
     }
-}
-
-// 组内 hairline：与图标左缘对齐、两端等缩进（同主设置）
-@Composable
-internal fun SettingsDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(
-        modifier = modifier.padding(horizontal = 20.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    )
-}
-
-// 设置行：主题色裸图标（无圆底）+ 15sp/600 标签 + supporting + trailing
-@Composable
-internal fun SettingsItem(
-    title: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
-    onClick: (() -> Unit)? = null,
-    supporting: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier
-                }
-            )
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(AppSpacing.md))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = titleColor
-            )
-            if (supporting != null) {
-                Spacer(modifier = Modifier.height(AppSpacing.xs))
-                supporting()
-            }
-        }
-        if (trailing != null) {
-            Spacer(modifier = Modifier.width(AppSpacing.md))
-            trailing()
-        }
-    }
-}
-
-// Expressive 开关：开 = 主色轨 + 白拇指勾；关 = 描边轨 + 小拇指叉（M3 icon thumb 语义）
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun ExpressiveSwitch(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        modifier = modifier,
-        thumbContent = {
-            Icon(
-                imageVector = if (checked) Icons.Default.Check else Icons.Default.Close,
-                contentDescription = null,
-                tint = if (checked) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(SwitchDefaults.IconSize)
-            )
-        },
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-            checkedBorderColor = MaterialTheme.colorScheme.primaryContainer,
-            uncheckedTrackColor = Color.Transparent,
-            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    )
-}
-
-// 子页顶栏：返回钮 + 28sp/900 主色标题（与设置主页/日历月头同族）
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun SettingsSubTopBar(
-    title: String,
-    onNavigateBack: () -> Unit
-) {
-    TopAppBar(
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                color = MaterialTheme.colorScheme.primary
-            )
-        },
-        colors = TopAppBarDefaults.topAppBarColors(),
-        navigationIcon = {
-            IconButton(onClick = onNavigateBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.set_back)
-                )
-            }
-        }
-    )
 }
 
 // ==================== 周期参数设置页面 ====================
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CycleParametersScreen(
     onNavigateBack: () -> Unit,
@@ -355,7 +135,6 @@ fun CycleParametersScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CycleParametersContent(
     uiState: SettingsUiState,
@@ -366,239 +145,60 @@ private fun CycleParametersContent(
     onUpdateLutealPhase: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            SettingsSubTopBar(
-                title = stringResource(R.string.set_cycle_parameters),
-                onNavigateBack = onNavigateBack
+    AppleSubPage(
+        title = stringResource(R.string.set_cycle_parameters),
+        onBack = onNavigateBack,
+        modifier = modifier
+    ) {
+        if (uiState !is SettingsUiState.Success) {
+            LoadingBlock()
+            return@AppleSubPage
+        }
+        val state = uiState
+
+        AppleGroup {
+            AppleSwitchRow(
+                label = stringResource(R.string.set_auto_calculate_cycle),
+                description = stringResource(R.string.set_auto_calculate_description),
+                checked = state.autoCalculateCycle,
+                onCheckedChange = onToggleAutoCalculateCycle
             )
         }
-    ) { paddingValues ->
-        // 大屏：内容居中收窄，避免靠左贴边
-        Box(
-            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+
+        // 手动值组：自动计算开启时整组淡出不可点（值由历史数据推导，手动值不生效）
+        AppleGroup(
+            header = stringResource(R.string.set_manual_group_header),
+            dimmed = state.autoCalculateCycle
         ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    // edge-to-edge：Scaffold insets（含底部手势条）的 padding 挂在 verticalScroll 之后，随内容滚动、视口延伸到屏幕边缘
-                    .padding(
-                        start = AppSpacing.lg,
-                        top = paddingValues.calculateTopPadding() + AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        bottom = paddingValues.calculateBottomPadding() + AppSpacing.lg
-                    )
-            ) {
-            if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = AppSpacing.xl),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BloomLoadingIndicator()
-                }
-                return@Column
-            }
-            if (uiState is SettingsUiState.Success) {
-                val state = uiState
-                SettingsCard(
-                    containerColor = groupFollicular(),
-                    shape = SubCutA,
-                    caption = stringResource(R.string.set_cycle_parameters),
-                    delayIndex = 0
-                ) {
-                    Column(modifier = Modifier.animateContentSize()) {
-                        SettingsItem(
-                            title = stringResource(R.string.set_auto_calculate_cycle),
-                            icon = Icons.Default.DataUsage,
-                            onClick = { onToggleAutoCalculateCycle(!state.autoCalculateCycle) },
-                            supporting = {
-                                Text(
-                                    text = if (state.autoCalculateCycle) {
-                                        stringResource(R.string.set_auto_calculate_description)
-                                    } else {
-                                        stringResource(R.string.set_manual_values_description)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            trailing = {
-                                ExpressiveSwitch(
-                                    checked = state.autoCalculateCycle,
-                                    onCheckedChange = { onToggleAutoCalculateCycle(it) }
-                                )
-                            }
-                        )
-
-                        // 滑块条目始终加入卡片，显隐交由 AnimatedVisibility 过渡
-                        AnimatedVisibility(
-                            visible = !state.autoCalculateCycle,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Column {
-                                SettingsDivider()
-                                SettingsItem(
-                                    title = stringResource(R.string.set_avg_cycle_days),
-                                    icon = Icons.Default.Event,
-                                    supporting = {
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.set_days_with_space, state.cycleLengthDefault),
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.set_days, state.cycleLengthRange.first),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                var cycleLengthValue by remember(state.cycleLengthDefault) {
-                                                    mutableFloatStateOf(state.cycleLengthDefault.toFloat())
-                                                }
-                                                Slider(
-                                                    value = cycleLengthValue,
-                                                    onValueChange = { cycleLengthValue = it },
-                                                    onValueChangeFinished = { onUpdateCycleLength(cycleLengthValue.toInt()) },
-                                                    valueRange = state.cycleLengthRange.first.toFloat()..state.cycleLengthRange.last.toFloat(),
-                                                    steps = (state.cycleLengthRange.last - state.cycleLengthRange.first - 1).coerceAtLeast(0),
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                Text(
-                                                    text = stringResource(R.string.set_days, state.cycleLengthRange.last),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(
-                            visible = !state.autoCalculateCycle,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Column {
-                                SettingsDivider()
-                                SettingsItem(
-                                    title = stringResource(R.string.set_avg_period_days),
-                                    icon = Icons.Default.Favorite,
-                                    supporting = {
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.set_days_with_space, state.periodLengthDefault),
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.set_days, state.periodLengthRange.first),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                var periodLengthValue by remember(state.periodLengthDefault) {
-                                                    mutableFloatStateOf(state.periodLengthDefault.toFloat())
-                                                }
-                                                Slider(
-                                                    value = periodLengthValue,
-                                                    onValueChange = { periodLengthValue = it },
-                                                    onValueChangeFinished = { onUpdatePeriodLength(periodLengthValue.toInt()) },
-                                                    valueRange = state.periodLengthRange.first.toFloat()..state.periodLengthRange.last.toFloat(),
-                                                    steps = (state.periodLengthRange.last - state.periodLengthRange.first - 1).coerceAtLeast(0),
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                Text(
-                                                    text = stringResource(R.string.set_days, state.periodLengthRange.last),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        }
-
-                        // 黄体期天数：决定排卵日/易孕窗口的推导基准（始终显示，不依赖自动计算）
-                        SettingsDivider()
-                        SettingsItem(
-                            title = stringResource(R.string.set_luteal_phase),
-                            icon = Icons.Default.Timer,
-                            supporting = {
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.set_days_with_space, state.lutealPhaseDefault),
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.set_days, 10),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                        var lutealPhaseValue by remember(state.lutealPhaseDefault) {
-                                            mutableFloatStateOf(state.lutealPhaseDefault.toFloat())
-                                        }
-                                        Slider(
-                                            value = lutealPhaseValue,
-                                            onValueChange = { lutealPhaseValue = it },
-                                            onValueChangeFinished = { onUpdateLutealPhase(lutealPhaseValue.toInt()) },
-                                            valueRange = 10f..16f,
-                                            steps = 5,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                        Text(
-                                            text = stringResource(R.string.set_days, 16),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-        }
+            AppleStepperRow(
+                label = stringResource(R.string.set_avg_cycle_days),
+                value = state.cycleLengthDefault,
+                range = state.cycleLengthRange,
+                valueText = stringResource(R.string.set_days_with_space, state.cycleLengthDefault),
+                onValueChange = onUpdateCycleLength
+            )
+            AppleRowDivider()
+            AppleStepperRow(
+                label = stringResource(R.string.set_avg_period_days),
+                value = state.periodLengthDefault,
+                range = state.periodLengthRange,
+                valueText = stringResource(R.string.set_days_with_space, state.periodLengthDefault),
+                onValueChange = onUpdatePeriodLength
+            )
+            AppleRowDivider()
+            AppleStepperRow(
+                label = stringResource(R.string.set_luteal_phase_short),
+                description = stringResource(R.string.set_luteal_phase_desc),
+                value = state.lutealPhaseDefault,
+                range = 10..16,
+                valueText = stringResource(R.string.set_days_with_space, state.lutealPhaseDefault),
+                onValueChange = onUpdateLutealPhase
+            )
         }
     }
 }
 
 // ==================== 提醒设置页面 ====================
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RemindersScreen(
     onNavigateBack: () -> Unit,
@@ -654,7 +254,6 @@ fun RemindersScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RemindersContent(
     uiState: SettingsUiState,
@@ -677,412 +276,182 @@ private fun RemindersContent(
     onRequestExactAlarmPermission: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            SettingsSubTopBar(
-                title = stringResource(R.string.set_reminders),
-                onNavigateBack = onNavigateBack
-            )
+    AppleSubPage(
+        title = stringResource(R.string.set_reminders),
+        onBack = onNavigateBack,
+        modifier = modifier
+    ) {
+        if (uiState !is SettingsUiState.Success) {
+            LoadingBlock()
+            return@AppleSubPage
         }
-    ) { paddingValues ->
-        // 大屏：内容居中收窄，避免靠左贴边
-        Box(
-            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        ) {
-            Column(
+        val state = uiState
+
+        if (showExactAlarmHint) {
+            // 精确闹钟权限横幅：iOS 分组卡同族（14dp 圆角白卡 + 红瓷贴）
+            Surface(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    // edge-to-edge：Scaffold insets（含底部手势条）的 padding 挂在 verticalScroll 之后，随内容滚动、视口延伸到屏幕边缘
-                    .padding(
-                        start = AppSpacing.lg,
-                        top = paddingValues.calculateTopPadding() + AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        bottom = paddingValues.calculateBottomPadding() + AppSpacing.lg
-                    ),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+                    .padding(bottom = 26.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest
             ) {
-            if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = AppSpacing.xl),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    BloomLoadingIndicator()
-                }
-                return@Column
-            }
-            if (uiState is SettingsUiState.Success) {
-                val state = uiState
-
-                if (showExactAlarmHint) {
-                    // 精确闹钟权限横幅：error tonal + 统一圆角 + 发丝边（与分组卡同族），动作改主色实底胶囊
-                    Surface(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = AppSpacing.md),
-                        shape = SubCutA,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            .size(30.dp)
+                            .background(sysRed(), RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .padding(horizontal = 8.dp)
-                                    .size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(AppSpacing.md))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.set_exact_alarm_title),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(AppSpacing.xxs))
-                                Text(
-                                    text = stringResource(R.string.set_exact_alarm_message),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(AppSpacing.md))
-                            Button(
-                                onClick = onRequestExactAlarmPermission,
-                                shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.set_exact_alarm_action),
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier.size(17.dp)
+                        )
                     }
-                }
-
-                // 通用区：总开关 + 提醒时间（同页相色，不按分区换色）
-                SettingsCard(
-                    containerColor = groupFollicular(),
-                    shape = SubCutA,
-                    caption = stringResource(R.string.set_group_general),
-                    delayIndex = 0
-                ) {
-                    SettingsItem(
-                        title = stringResource(R.string.set_reminders_master),
-                        icon = Icons.Default.Notifications,
-                        onClick = { onToggleNotificationEnabled(!state.notificationEnabled) },
-                        supporting = {
-                            Text(
-                                text = if (state.notificationEnabled) {
-                                    stringResource(R.string.set_reminders_master_description)
-                                } else {
-                                    stringResource(R.string.set_all_notifications_off)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        trailing = {
-                            ExpressiveSwitch(
-                                checked = state.notificationEnabled,
-                                onCheckedChange = { onToggleNotificationEnabled(it) }
-                            )
-                        }
-                    )
-
-                    if (state.notificationEnabled) {
-                        SettingsDivider()
-                        SettingsItem(
-                            title = stringResource(R.string.set_reminder_time),
-                            icon = Icons.Default.Schedule,
-                            onClick = { onShowTimeDialog() },
-                            trailing = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-                                ) {
-                                    Text(
-                                        text = "${state.notificationTime.hour.toString().padStart(2, '0')}:${state.notificationTime.minute.toString().padStart(2, '0')}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.set_exact_alarm_title),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.set_exact_alarm_message),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = textFaint(),
+                            modifier = Modifier.padding(top = 1.dp)
+                        )
+                    }
+                    Button(
+                        onClick = onRequestExactAlarmPermission,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.set_exact_alarm_action),
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
-
-                if (state.notificationEnabled) {
-                    // 经期区：开始/当天/结束 + 护理与记录
-                    SettingsCard(
-                        containerColor = groupFollicular(),
-                        shape = SubCutB,
-                        caption = stringResource(R.string.set_group_period),
-                        delayIndex = 1
-                    ) {
-                        Column(modifier = Modifier.animateContentSize()) {
-                            SettingsItem(
-                                title = stringResource(R.string.set_period_start_reminder),
-                                icon = Icons.Default.Event,
-                                onClick = { onTogglePeriodNotification(!state.periodNotificationEnabled) },
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_period_start_reminder_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.periodNotificationEnabled,
-                                        onCheckedChange = { onTogglePeriodNotification(it) }
-                                    )
-                                }
-                            )
-
-                            if (state.periodNotificationEnabled) {
-                                SettingsDivider()
-                                SettingsItem(
-                                    title = stringResource(R.string.set_days_before),
-                                    icon = Icons.Default.Timer,
-                                    supporting = {
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.set_days_with_space, state.notificationDaysBefore),
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.set_days, 1),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                var daysBeforeValue by remember(state.notificationDaysBefore) {
-                                                    mutableFloatStateOf(state.notificationDaysBefore.toFloat())
-                                                }
-                                                Slider(
-                                                    value = daysBeforeValue,
-                                                    onValueChange = { daysBeforeValue = it },
-                                                    onValueChangeFinished = { onUpdateNotificationDaysBefore(daysBeforeValue.toInt()) },
-                                                    valueRange = 1f..7f,
-                                                    steps = 5,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                Text(
-                                                    text = stringResource(R.string.set_days, 7),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_period_due_reminder),
-                                icon = Icons.Default.EventBusy,
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_period_due_reminder_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.periodDueNotificationEnabled,
-                                        onCheckedChange = { onTogglePeriodDueNotification(it) }
-                                    )
-                                }
-                            )
-
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_period_end_reminder),
-                                icon = Icons.Default.CheckCircle,
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_period_end_reminder_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.periodEndNotificationEnabled,
-                                        onCheckedChange = { onTogglePeriodEndNotification(it) }
-                                    )
-                                }
-                            )
-
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_pad_change_reminder),
-                                icon = Icons.Default.Inventory2,
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_pad_change_reminder_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.padChangeNotificationEnabled,
-                                        onCheckedChange = { onTogglePadChangeNotification(it) }
-                                    )
-                                }
-                            )
-
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_missed_log_reminder),
-                                icon = Icons.Default.EditNote,
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_missed_log_reminder_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.missedLogNotificationEnabled,
-                                        onCheckedChange = { onToggleMissedLogNotification(it) }
-                                    )
-                                }
-                            )
-                        }
-                    }
-
-                    // 排卵与易孕区：排卵日 + 提前天数 + 易孕窗口
-                    SettingsCard(
-                        containerColor = groupFollicular(),
-                        shape = SubCutC,
-                        caption = stringResource(R.string.set_group_fertility),
-                        delayIndex = 2
-                    ) {
-                        Column(modifier = Modifier.animateContentSize()) {
-                            SettingsItem(
-                                title = stringResource(R.string.set_ovulation_reminder),
-                                icon = Icons.Default.Favorite,
-                                onClick = { onToggleOvulationNotification(!state.ovulationNotificationEnabled) },
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_ovulation_reminder_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.ovulationNotificationEnabled,
-                                        onCheckedChange = { onToggleOvulationNotification(it) }
-                                    )
-                                }
-                            )
-
-                            if (state.ovulationNotificationEnabled) {
-                                SettingsDivider()
-                                SettingsItem(
-                                    title = stringResource(R.string.set_days_before),
-                                    icon = Icons.Default.Timer,
-                                    supporting = {
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.set_days_with_space, state.ovulationNotificationDaysBefore),
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(modifier = Modifier.height(AppSpacing.sm))
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.set_days, 1),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                var ovulationDaysValue by remember(state.ovulationNotificationDaysBefore) {
-                                                    mutableFloatStateOf(state.ovulationNotificationDaysBefore.toFloat())
-                                                }
-                                                Slider(
-                                                    value = ovulationDaysValue,
-                                                    onValueChange = { ovulationDaysValue = it },
-                                                    onValueChangeFinished = { onUpdateOvulationDaysBefore(ovulationDaysValue.toInt()) },
-                                                    valueRange = 1f..7f,
-                                                    steps = 5,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Spacer(modifier = Modifier.width(AppSpacing.sm))
-                                                Text(
-                                                    text = stringResource(R.string.set_days, 7),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_fertile_start_reminder),
-                                icon = Icons.Default.Eco,
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_fertile_start_reminder_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.fertileStartNotificationEnabled,
-                                        onCheckedChange = { onToggleFertileStartNotification(it) }
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
             }
         }
+
+        // 主开关
+        AppleGroup {
+            AppleSwitchRow(
+                label = stringResource(R.string.set_reminders_master),
+                description = if (state.notificationEnabled) {
+                    stringResource(R.string.set_reminders_master_description)
+                } else {
+                    stringResource(R.string.set_all_notifications_off)
+                },
+                checked = state.notificationEnabled,
+                onCheckedChange = onToggleNotificationEnabled
+            )
+        }
+
+        // 经期组：主开关关闭时整组联动淡出且不可点（预览 dep:master）
+        AppleGroup(
+            header = stringResource(R.string.set_group_period),
+            dimmed = !state.notificationEnabled
+        ) {
+            AppleSwitchRow(
+                label = stringResource(R.string.set_period_start_reminder),
+                description = stringResource(R.string.set_period_start_reminder_description),
+                checked = state.periodNotificationEnabled,
+                onCheckedChange = onTogglePeriodNotification
+            )
+            AppleRowDivider()
+            AppleStepperRow(
+                label = stringResource(R.string.set_days_before),
+                value = state.notificationDaysBefore,
+                range = 1..7,
+                valueText = stringResource(R.string.set_days_with_space, state.notificationDaysBefore),
+                onValueChange = onUpdateNotificationDaysBefore,
+                dimmed = !state.periodNotificationEnabled
+            )
+            AppleRowDivider()
+            AppleSwitchRow(
+                label = stringResource(R.string.set_period_due_reminder),
+                description = stringResource(R.string.set_period_due_reminder_description),
+                checked = state.periodDueNotificationEnabled,
+                onCheckedChange = onTogglePeriodDueNotification
+            )
+            AppleRowDivider()
+            AppleSwitchRow(
+                label = stringResource(R.string.set_period_end_reminder),
+                description = stringResource(R.string.set_period_end_reminder_description),
+                checked = state.periodEndNotificationEnabled,
+                onCheckedChange = onTogglePeriodEndNotification
+            )
+            AppleRowDivider()
+            AppleSwitchRow(
+                label = stringResource(R.string.set_pad_change_reminder),
+                description = stringResource(R.string.set_pad_change_reminder_description),
+                checked = state.padChangeNotificationEnabled,
+                onCheckedChange = onTogglePadChangeNotification
+            )
+        }
+
+        // 排卵与易孕组
+        AppleGroup(
+            header = stringResource(R.string.set_group_fertility),
+            dimmed = !state.notificationEnabled
+        ) {
+            AppleSwitchRow(
+                label = stringResource(R.string.set_ovulation_reminder),
+                description = stringResource(R.string.set_ovulation_reminder_description),
+                checked = state.ovulationNotificationEnabled,
+                onCheckedChange = onToggleOvulationNotification
+            )
+            AppleRowDivider()
+            AppleStepperRow(
+                label = stringResource(R.string.set_days_before),
+                value = state.ovulationNotificationDaysBefore,
+                range = 1..7,
+                valueText = stringResource(R.string.set_days_with_space, state.ovulationNotificationDaysBefore),
+                onValueChange = onUpdateOvulationDaysBefore,
+                dimmed = !state.ovulationNotificationEnabled
+            )
+            AppleRowDivider()
+            AppleSwitchRow(
+                label = stringResource(R.string.set_fertile_start_reminder),
+                description = stringResource(R.string.set_fertile_start_reminder_description),
+                checked = state.fertileStartNotificationEnabled,
+                onCheckedChange = onToggleFertileStartNotification
+            )
+        }
+
+        // 通用组：每日记录 + 提醒时间（橙色时钟瓷贴行）
+        AppleGroup(
+            header = stringResource(R.string.set_group_general),
+            dimmed = !state.notificationEnabled
+        ) {
+            AppleSwitchRow(
+                label = stringResource(R.string.set_missed_log_reminder),
+                description = stringResource(R.string.set_missed_log_reminder_description),
+                checked = state.missedLogNotificationEnabled,
+                onCheckedChange = onToggleMissedLogNotification
+            )
+            AppleRowDivider(insetStart = TileDividerInset)
+            AppleNavRow(
+                label = stringResource(R.string.set_reminder_time),
+                icon = Icons.Default.Schedule,
+                iconTint = sysOrange(),
+                value = "%02d:%02d".format(state.notificationTime.hour, state.notificationTime.minute),
+                onClick = onShowTimeDialog
+            )
         }
     }
 
@@ -1097,7 +466,6 @@ private fun RemindersContent(
 }
 
 // ==================== 主题设置页面 ====================
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ThemeScreen(
     onNavigateBack: () -> Unit,
@@ -1114,7 +482,6 @@ fun ThemeScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ThemeContent(
     uiState: SettingsUiState,
@@ -1122,98 +489,66 @@ private fun ThemeContent(
     onUpdateThemeMode: (com.example.periodvibe.domain.model.Settings.ThemeMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            SettingsSubTopBar(
-                title = stringResource(R.string.set_theme),
-                onNavigateBack = onNavigateBack
+    AppleSubPage(
+        title = stringResource(R.string.set_theme),
+        onBack = onNavigateBack,
+        modifier = modifier
+    ) {
+        if (uiState !is SettingsUiState.Success) {
+            LoadingBlock()
+            return@AppleSubPage
+        }
+        val state = uiState
+        val themeMode = state.themeMode
+
+        // 外观分段：浅色 / 深色 / 系统（DYNAMIC 归入"系统"显示，由下方开关表达）
+        AppleGroup(header = stringResource(R.string.set_theme_group_header)) {
+            AppleSegmentedBlock(
+                options = listOf(
+                    stringResource(R.string.set_theme_light),
+                    stringResource(R.string.set_theme_dark),
+                    stringResource(R.string.set_theme_system)
+                ),
+                selectedIndex = when (themeMode) {
+                    com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT -> 0
+                    com.example.periodvibe.domain.model.Settings.ThemeMode.DARK -> 1
+                    else -> 2
+                },
+                onSelect = { index ->
+                    onUpdateThemeMode(
+                        when (index) {
+                            0 -> com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT
+                            1 -> com.example.periodvibe.domain.model.Settings.ThemeMode.DARK
+                            else -> com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM
+                        }
+                    )
+                }
             )
         }
-    ) { paddingValues ->
-        // 大屏：内容居中收窄，避免靠左贴边
-        Box(
-            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    // edge-to-edge：Scaffold insets（含底部手势条）的 padding 挂在 verticalScroll 之后，随内容滚动、视口延伸到屏幕边缘
-                    .padding(
-                        start = AppSpacing.lg,
-                        top = paddingValues.calculateTopPadding() + AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        bottom = paddingValues.calculateBottomPadding() + AppSpacing.lg
-                    )
-            ) {
-            if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = AppSpacing.xl),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BloomLoadingIndicator()
-                }
-                return@Column
-            }
-            if (uiState is SettingsUiState.Success) {
-                val state = uiState
-                Text(
-                    text = stringResource(R.string.set_theme_preference_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = AppSpacing.md)
-                )
-                val themeOptions = buildList {
-                    add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT, stringResource(R.string.set_theme_light), Icons.Default.LightMode))
-                    add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.DARK, stringResource(R.string.set_theme_dark), Icons.Default.DarkMode))
-                    add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM, stringResource(R.string.set_theme_system), Icons.Default.PhoneAndroid))
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                        add(Triple(com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC, stringResource(R.string.set_theme_dynamic), Icons.Default.Brush))
-                    }
-                }
-                SettingsCard(
-                    containerColor = groupOvulation(),
-                    shape = SubCutA,
-                    caption = stringResource(R.string.set_theme),
-                    delayIndex = 0
-                ) {
-                    themeOptions.forEachIndexed { index, (mode, label, icon) ->
-                        SettingsItem(
-                            title = label,
-                            onClick = { onUpdateThemeMode(mode) },
-                            icon = icon,
-                            trailing = {
-                                if (state.themeMode == mode) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
+
+        // 动态取色（Android 12+）：开关 = ThemeMode.DYNAMIC；关闭回退"系统"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AppleGroup {
+                AppleSwitchRow(
+                    label = stringResource(R.string.set_theme_dynamic),
+                    description = stringResource(R.string.set_theme_dynamic_desc),
+                    checked = themeMode == com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC,
+                    onCheckedChange = { enabled ->
+                        onUpdateThemeMode(
+                            if (enabled) {
+                                com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC
+                            } else {
+                                com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM
                             }
                         )
-                        if (index != themeOptions.lastIndex) {
-                            SettingsDivider()
-                        }
                     }
-                }
+                )
             }
-        }
         }
     }
 }
 
 // ==================== 语言设置页面 ====================
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LanguageScreen(
     onNavigateBack: () -> Unit,
@@ -1232,7 +567,7 @@ fun LanguageScreen(
             // API 31-32 无 LocaleManager，需手动重启 Activity 使新语言生效。
             // 用 finish+startActivity+overridePendingTransition(0,0) 替代 recreate()，
             // 消除重建时的过渡动画（黑屏闪烁）
-            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 val activity = context as? android.app.Activity
                 if (activity != null) {
                     val intent = Intent(activity, activity::class.java)
@@ -1248,7 +583,6 @@ fun LanguageScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LanguageContent(
     uiState: SettingsUiState,
@@ -1256,95 +590,38 @@ private fun LanguageContent(
     onSelectLanguage: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            SettingsSubTopBar(
-                title = stringResource(R.string.set_language),
-                onNavigateBack = onNavigateBack
-            )
+    AppleSubPage(
+        title = stringResource(R.string.set_language),
+        onBack = onNavigateBack,
+        modifier = modifier
+    ) {
+        if (uiState !is SettingsUiState.Success) {
+            LoadingBlock()
+            return@AppleSubPage
         }
-    ) { paddingValues ->
-        // 大屏：内容居中收窄，避免靠左贴边
-        Box(
-            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    // edge-to-edge：Scaffold insets（含底部手势条）的 padding 挂在 verticalScroll 之后，随内容滚动、视口延伸到屏幕边缘
-                    .padding(
-                        start = AppSpacing.lg,
-                        top = paddingValues.calculateTopPadding() + AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        bottom = paddingValues.calculateBottomPadding() + AppSpacing.lg
-                    )
-            ) {
-            if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = AppSpacing.xl),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BloomLoadingIndicator()
-                }
-                return@Column
-            }
-            if (uiState is SettingsUiState.Success) {
-                val state = uiState
-                Text(
-                    text = stringResource(R.string.set_language_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = AppSpacing.md)
+        val state = uiState
+        val languageOptions = listOf(
+            com.example.periodvibe.util.LanguageManager.LANG_SYSTEM to stringResource(R.string.set_language_system),
+            com.example.periodvibe.util.LanguageManager.LANG_ZH to stringResource(R.string.set_language_zh),
+            com.example.periodvibe.util.LanguageManager.LANG_EN to stringResource(R.string.set_language_en)
+        )
+
+        AppleGroup(header = stringResource(R.string.set_language_hint)) {
+            languageOptions.forEachIndexed { index, (value, label) ->
+                AppleCheckRow(
+                    label = label,
+                    checked = state.language == value,
+                    onClick = { onSelectLanguage(value) }
                 )
-                val languageOptions = listOf(
-                    Pair(com.example.periodvibe.util.LanguageManager.LANG_SYSTEM, stringResource(R.string.set_language_system)),
-                    Pair(com.example.periodvibe.util.LanguageManager.LANG_ZH, stringResource(R.string.set_language_zh)),
-                    Pair(com.example.periodvibe.util.LanguageManager.LANG_EN, stringResource(R.string.set_language_en))
-                )
-                SettingsCard(
-                    containerColor = groupOvulation(),
-                    shape = SubCutA,
-                    caption = stringResource(R.string.set_language),
-                    delayIndex = 0
-                ) {
-                    languageOptions.forEachIndexed { index, (value, label) ->
-                        SettingsItem(
-                            title = label,
-                            onClick = { onSelectLanguage(value) },
-                            icon = Icons.Default.Language,
-                            trailing = {
-                                if (state.language == value) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        )
-                        if (index != languageOptions.lastIndex) {
-                            SettingsDivider()
-                        }
-                    }
+                if (index != languageOptions.lastIndex) {
+                    AppleRowDivider()
                 }
             }
-        }
         }
     }
 }
 
 // ==================== 隐私设置页面 ====================
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PrivacyScreen(
     onNavigateBack: () -> Unit,
@@ -1371,7 +648,6 @@ fun PrivacyScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PrivacyContent(
     uiState: SettingsUiState,
@@ -1387,215 +663,98 @@ private fun PrivacyContent(
     onVerifyCurrentPin: (String) -> Boolean,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            SettingsSubTopBar(
-                title = stringResource(R.string.set_privacy),
-                onNavigateBack = onNavigateBack
-            )
+    val context = LocalContext.current
+    // 设备是否支持生物识别（指纹等）
+    val biometricAvailable = remember(context) {
+        BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    AppleSubPage(
+        title = stringResource(R.string.set_privacy),
+        onBack = onNavigateBack,
+        modifier = modifier
+    ) {
+        if (uiState !is SettingsUiState.Success) {
+            LoadingBlock()
+            return@AppleSubPage
         }
-    ) { paddingValues ->
-        val context = LocalContext.current
-        // 设备是否支持生物识别（指纹等）
-        val biometricAvailable = remember(context) {
-            BiometricManager.from(context).canAuthenticate(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG
-            ) == BiometricManager.BIOMETRIC_SUCCESS
-        }
-        // 大屏：内容居中收窄，避免靠左贴边
-        Box(
-            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    // edge-to-edge：Scaffold insets（含底部手势条）的 padding 挂在 verticalScroll 之后，随内容滚动、视口延伸到屏幕边缘
-                    .padding(
-                        start = AppSpacing.lg,
-                        top = paddingValues.calculateTopPadding() + AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        bottom = paddingValues.calculateBottomPadding() + AppSpacing.lg
-                    )
-            ) {
-            if (uiState !is SettingsUiState.Success) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = AppSpacing.xl),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BloomLoadingIndicator()
-                }
-                return@Column
-            }
-            if (uiState is SettingsUiState.Success) {
-                val state = uiState
+        val state = uiState
 
-                SettingsCard(
-                    containerColor = groupLuteal(),
-                    shape = SubCutA,
-                    caption = stringResource(R.string.set_privacy),
-                    delayIndex = 0
-                ) {
-                    Column(modifier = Modifier.animateContentSize()) {
-                        SettingsItem(
-                            title = stringResource(R.string.set_app_lock),
-                            icon = Icons.Default.Lock,
-                            onClick = {
-                                if (state.appLockEnabled) {
-                                    // 关闭应用锁：跳过确认弹窗，直接弹全屏 PIN 验证 Sheet
-                                    onShowDisableAppLockSheet()
-                                } else {
-                                    onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
-                                }
-                            },
-                            supporting = {
-                                Text(
-                                    text = stringResource(R.string.set_app_lock_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            trailing = {
-                                ExpressiveSwitch(
-                                    checked = state.appLockEnabled,
-                                    onCheckedChange = { enabled ->
-                                        if (enabled) {
-                                            onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
-                                        } else {
-                                            onShowDisableAppLockSheet()
-                                        }
-                                    }
-                                )
-                            }
-                        )
-
-                        // 自动锁定时机（仅应用锁开启时显示）
-                        if (state.appLockEnabled) {
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_app_lock_delay),
-                                icon = Icons.Default.Timer,
-                                supporting = {
-                                    // Expressive 分段条：整条 pill 容器（track tonal）+ 选中段主色实底胶囊白字
-                                    val delayOptions = listOf(
-                                        0 to stringResource(R.string.set_app_lock_delay_immediate),
-                                        1 to stringResource(R.string.set_app_lock_delay_1min),
-                                        5 to stringResource(R.string.set_app_lock_delay_5min)
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = AppSpacing.sm)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                            .padding(4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        delayOptions.forEach { (minutes, label) ->
-                                            val selected = state.appLockDelayMinutes == minutes
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        if (selected) {
-                                                            MaterialTheme.colorScheme.primaryContainer
-                                                        } else {
-                                                            Color.Transparent
-                                                        }
-                                                    )
-                                                    .clickable(role = Role.RadioButton) { onUpdateAppLockDelay(minutes) }
-                                                    .padding(vertical = 8.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = label,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = if (selected) {
-                                                        MaterialTheme.colorScheme.onPrimary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            )
-                        }
-
-                        // 生物识别解锁（仅应用锁开启且设备支持时显示）
-                        if (state.appLockEnabled && biometricAvailable) {
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_app_lock_biometric),
-                                icon = Icons.Default.Fingerprint,
-                                onClick = { onToggleAppLockBiometric(!state.appLockBiometricEnabled) },
-                                supporting = {
-                                    Text(
-                                        text = stringResource(R.string.set_app_lock_biometric_description),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                trailing = {
-                                    ExpressiveSwitch(
-                                        checked = state.appLockBiometricEnabled,
-                                        onCheckedChange = { onToggleAppLockBiometric(it) }
-                                    )
-                                }
-                            )
-                        }
-
-                        SettingsDivider()
-                        SettingsItem(
-                            title = stringResource(R.string.set_privacy_mode),
-                            icon = Icons.Default.VisibilityOff,
-                            onClick = { onTogglePrivacyMode(!state.privacyModeEnabled) },
-                            supporting = {
-                                Text(
-                                    text = stringResource(R.string.set_privacy_mode_description),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            trailing = {
-                                ExpressiveSwitch(
-                                    checked = state.privacyModeEnabled,
-                                    onCheckedChange = { onTogglePrivacyMode(it) }
-                                )
-                            }
-                        )
-
-                        // 修改 PIN（仅应用锁开启时显示）
-                        if (state.appLockEnabled) {
-                            SettingsDivider()
-                            SettingsItem(
-                                title = stringResource(R.string.set_change_pin),
-                                icon = Icons.Default.VpnKey,
-                                onClick = { onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.CHANGE) },
-                                trailing = {
-                                    Icon(
-                                        imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            )
-                        }
+        // 应用锁主开关：开 = 进入 PIN 设置；关 = 弹全屏 PIN 验证单
+        AppleGroup {
+            AppleSwitchRow(
+                label = stringResource(R.string.set_app_lock),
+                description = stringResource(R.string.set_app_lock_description),
+                checked = state.appLockEnabled,
+                onCheckedChange = { enabled ->
+                    if (enabled) {
+                        onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
+                    } else {
+                        onShowDisableAppLockSheet()
                     }
                 }
-            }
+            )
         }
+
+        // 锁定组：应用锁关闭时整组联动淡出（预览 dep:applock）
+        AppleGroup(
+            header = stringResource(R.string.set_group_lock),
+            dimmed = !state.appLockEnabled
+        ) {
+            // 自动锁定时机分段（卡内标签 + 分段控件）
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.set_app_lock_delay),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.24).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp)
+                )
+                val delayOptionsMinutes = listOf(0, 1, 5)
+                AppleSegmentedBlock(
+                    options = listOf(
+                        stringResource(R.string.set_app_lock_delay_immediate),
+                        stringResource(R.string.set_app_lock_delay_1min),
+                        stringResource(R.string.set_app_lock_delay_5min)
+                    ),
+                    selectedIndex = delayOptionsMinutes.indexOf(state.appLockDelayMinutes).coerceAtLeast(0),
+                    onSelect = { index -> onUpdateAppLockDelay(delayOptionsMinutes[index]) },
+                    enabled = state.appLockEnabled
+                )
+            }
+            if (biometricAvailable) {
+                AppleRowDivider()
+                AppleSwitchRow(
+                    label = stringResource(R.string.set_app_lock_biometric),
+                    description = stringResource(R.string.set_app_lock_biometric_description),
+                    checked = state.appLockBiometricEnabled,
+                    onCheckedChange = onToggleAppLockBiometric,
+                    dimmed = !state.appLockEnabled
+                )
+            }
+            AppleRowDivider(insetStart = if (biometricAvailable) 14.dp else TileDividerInset)
+            AppleNavRow(
+                label = stringResource(R.string.set_change_pin),
+                icon = Icons.Default.VpnKey,
+                iconTint = sysIndigo(),
+                onClick = { onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.CHANGE) },
+                enabled = state.appLockEnabled
+            )
+        }
+
+        // 隐私模式
+        AppleGroup {
+            AppleSwitchRow(
+                label = stringResource(R.string.set_privacy_mode),
+                description = stringResource(R.string.set_privacy_mode_description),
+                checked = state.privacyModeEnabled,
+                onCheckedChange = onTogglePrivacyMode
+            )
         }
     }
 
@@ -1612,7 +771,6 @@ private fun PrivacyContent(
 }
 
 // ==================== 数据管理页面 ====================
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DataManagementScreen(
     onNavigateBack: () -> Unit,
@@ -1724,7 +882,7 @@ fun DataManagementScreen(
     )
 
     if (showClearDataConfirmationDialog) {
-        com.example.periodvibe.ui.settings.components.ClearDataConfirmationDialog(
+        ClearDataConfirmationDialog(
             onDismiss = { viewModel.hideClearDataConfirmationDialog() },
             onConfirm = { viewModel.clearAllData() }
         )
@@ -1732,7 +890,7 @@ fun DataManagementScreen(
 
     if (showImportConfirmationDialog) {
         val (cycleCount, recordCount) = viewModel.getPendingImportDataCount()
-        com.example.periodvibe.ui.settings.components.ImportConfirmationDialog(
+        ImportConfirmationDialog(
             cycleCount = cycleCount,
             recordCount = recordCount,
             onDismiss = { viewModel.hideImportConfirmationDialog() },
@@ -1765,7 +923,7 @@ fun DataManagementScreen(
             is com.example.periodvibe.data.exportimport.ImportResult.Failure -> Pair(false, result.errorMessage)
             null -> Pair(false, stringResource(R.string.dlg_unknown_error))
         }
-        com.example.periodvibe.ui.settings.components.ImportResultDialog(
+        ImportResultDialog(
             success = success,
             message = message,
             onDismiss = { viewModel.hideImportResultDialog() }
@@ -1775,7 +933,7 @@ fun DataManagementScreen(
     if (showExportResultDialog && exportResult != null) {
         val (success, message) = exportResult ?: Pair(false, stringResource(R.string.dlg_unknown_error))
         val exportedFile = lastExportedFile
-        com.example.periodvibe.ui.settings.components.ExportResultDialog(
+        ExportResultDialog(
             success = success,
             message = message,
             onDismiss = { viewModel.hideExportResultDialog() },
@@ -1788,7 +946,7 @@ fun DataManagementScreen(
     }
 
     if (showExportFormatDialog) {
-        com.example.periodvibe.ui.settings.components.ExportFormatDialog(
+        ExportFormatDialog(
             onDismiss = { viewModel.hideExportFormatDialog() },
             onFormatSelected = { format ->
                 viewModel.setSelectedExportFormat(format)
@@ -1800,7 +958,6 @@ fun DataManagementScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DataManagementContent(
     onNavigateBack: () -> Unit,
@@ -1812,97 +969,55 @@ private fun DataManagementContent(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier.fillMaxSize()
-    ) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-            SettingsSubTopBar(
-                title = stringResource(R.string.set_data_management),
-                onNavigateBack = onNavigateBack
-            )
-        }
-    ) { paddingValues ->
-        // 大屏：内容居中收窄，避免靠左贴边
-        Box(
-            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+    Box(modifier = modifier.fillMaxSize()) {
+        AppleSubPage(
+            title = stringResource(R.string.set_data_management),
+            onBack = onNavigateBack,
+            snackbarHostState = snackbarHostState
         ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    // edge-to-edge：Scaffold insets（含底部手势条）的 padding 挂在 verticalScroll 之后，随内容滚动、视口延伸到屏幕边缘
-                    .padding(
-                        start = AppSpacing.lg,
-                        top = paddingValues.calculateTopPadding() + AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        bottom = paddingValues.calculateBottomPadding() + AppSpacing.lg
-                    ),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
-            ) {
-            SettingsCard(
-                containerColor = groupLuteal(),
-                shape = SubCutA,
-                caption = stringResource(R.string.set_data_management),
-                delayIndex = 0
-            ) {
-                DataManagementActionRow(
-                    icon = Icons.Rounded.FileUpload,
-                    title = stringResource(R.string.set_export_data),
-                    supporting = stringResource(R.string.set_export_format_hint),
+            AppleGroup {
+                AppleNavRow(
+                    label = stringResource(R.string.set_export_data),
+                    description = stringResource(R.string.set_export_format_hint),
+                    icon = Icons.Default.Upload,
+                    iconTint = sysBlue(),
                     onClick = onExportDataClick
                 )
-
-                SettingsDivider()
-
-                DataManagementActionRow(
-                    icon = Icons.Rounded.FileDownload,
-                    title = stringResource(R.string.set_import_data),
-                    supporting = stringResource(R.string.set_import_description),
+                AppleRowDivider(insetStart = TileDividerInset)
+                AppleNavRow(
+                    label = stringResource(R.string.set_import_data),
+                    description = stringResource(R.string.set_import_description),
+                    icon = Icons.Default.Download,
+                    iconTint = sysTeal(),
                     onClick = onImportDataClick
                 )
             }
 
-            // 危险区：删除性操作独立成卡并用错误色警示
-            SettingsCard(
-                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
-                shape = SubCutB,
-                delayIndex = 1
-            ) {
-                DataManagementActionRow(
-                    icon = Icons.Rounded.Delete,
-                    iconTint = MaterialTheme.colorScheme.error,
-                    title = stringResource(R.string.set_clear_data),
-                    supporting = stringResource(R.string.set_clear_data_description),
-                    titleColor = MaterialTheme.colorScheme.error,
+            // 危险区：systemRed 行内警示（预览 destructive 行）
+            AppleGroup {
+                AppleNavRow(
+                    label = stringResource(R.string.set_clear_data),
+                    description = stringResource(R.string.set_clear_data_description),
+                    icon = Icons.Default.Delete,
+                    iconTint = sysRed(),
+                    destructive = true,
                     onClick = onClearDataClick
                 )
             }
         }
-        }
-    }
-    }
 
-    // 导入/导出/清除数据进行中的悬浮进度指示（文案随操作类型切换）
-    if (isProcessing && processingLabelRes != null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {}
-                )
-        ) {
+        // 导入/导出/清除数据进行中的悬浮进度指示（文案随操作类型切换）
+        if (isProcessing && processingLabelRes != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.3f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+            ) {
                 Surface(
                     shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1916,53 +1031,20 @@ private fun DataManagementContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
                     ) {
-                    BloomLoadingIndicator()
-                    Text(
-                        text = stringResource(processingLabelRes),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        BloomLoadingIndicator()
+                        Text(
+                            text = stringResource(processingLabelRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-/** 数据管理操作行：主题色裸图标 + 标题/副标题 */
-@Composable
-private fun DataManagementActionRow(
-    icon: ImageVector,
-    title: String,
-    supporting: String,
-    onClick: () -> Unit,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    SettingsItem(
-        title = title,
-        onClick = onClick,
-        titleColor = titleColor,
-        icon = icon,
-        iconTint = iconTint,
-        supporting = {
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        trailing = {
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    )
-}
-
 // ==================== 关于页面 ====================
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
     onNavigateBack: () -> Unit,
@@ -1976,117 +1058,71 @@ fun AboutScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AboutContent(
     onNavigateBack: () -> Unit,
     onNavigateToDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val versionName = remember { com.example.periodvibe.utils.AppUtils.getVersionName(context) }
 
     var showDialog by remember { mutableStateOf(false) }
     var clickCount by remember { mutableIntStateOf(0) }
     var firstClickTime by remember { mutableLongStateOf(0L) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            SettingsSubTopBar(
-                title = stringResource(R.string.set_about),
-                onNavigateBack = onNavigateBack
+    AppleSubPage(
+        title = stringResource(R.string.set_about),
+        onBack = onNavigateBack,
+        modifier = modifier
+    ) {
+        AppleGroup {
+            // 版本行：8 秒内连点 10 次进入开发者选项（隐藏入口，保留原彩蛋）
+            AppleStaticRow(
+                label = stringResource(R.string.set_version_info),
+                value = stringResource(R.string.set_version_prefix, versionName),
+                onClick = {
+                    val currentTime = System.currentTimeMillis()
+
+                    if (firstClickTime == 0L) {
+                        firstClickTime = currentTime
+                        clickCount = 1
+                    } else {
+                        val elapsedTime = currentTime - firstClickTime
+                        if (elapsedTime > 8000) {
+                            clickCount = 1
+                            firstClickTime = currentTime
+                        } else {
+                            clickCount++
+                        }
+                    }
+
+                    if (clickCount >= 10) {
+                        clickCount = 1
+                        firstClickTime = currentTime
+                        onNavigateToDeveloperOptions()
+                    }
+                }
+            )
+            AppleRowDivider(insetStart = TileDividerInset)
+            AppleNavRow(
+                label = stringResource(R.string.set_app_intro),
+                icon = Icons.Default.Info,
+                iconTint = sysIndigo(),
+                onClick = { showDialog = true }
             )
         }
-    ) { paddingValues ->
-        // 大屏：内容居中收窄，避免靠左贴边
-        Box(
-            // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    // edge-to-edge：Scaffold insets（含底部手势条）的 padding 挂在 verticalScroll 之后，随内容滚动、视口延伸到屏幕边缘
-                    .padding(
-                        start = AppSpacing.lg,
-                        top = paddingValues.calculateTopPadding() + AppSpacing.lg,
-                        end = AppSpacing.lg,
-                        bottom = paddingValues.calculateBottomPadding() + AppSpacing.lg
-                    )
-            ) {
-            SettingsCard(
-                containerColor = groupLuteal(),
-                shape = SubCutA,
-                caption = stringResource(R.string.set_about),
-                delayIndex = 0
-            ) {
-                // 应用介绍
-                SettingsItem(
-                    title = stringResource(R.string.set_app_intro),
-                    icon = Icons.Default.Favorite,
-                    onClick = { showDialog = true },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                )
 
-                SettingsDivider()
-
-                // 版本信息
-                SettingsItem(
-                    title = stringResource(R.string.set_version_info),
-                    icon = Icons.Default.Info,
-                    onClick = {
-                        val currentTime = System.currentTimeMillis()
-
-                        if (firstClickTime == 0L) {
-                            firstClickTime = currentTime
-                            clickCount = 1
-                        } else {
-                            val elapsedTime = currentTime - firstClickTime
-                            if (elapsedTime > 8000) {
-                                clickCount = 1
-                                firstClickTime = currentTime
-                            } else {
-                                clickCount++
-                            }
-                        }
-
-                        if (clickCount >= 10) {
-                            clickCount = 1
-                            firstClickTime = currentTime
-                            onNavigateToDeveloperOptions()
-                        }
-                    },
-                    supporting = {
-                        Text(
-                            text = stringResource(R.string.set_version_prefix, versionName),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                )
-            }
-        }
-        }
+        // 页脚注：应用一句话介绍 + 特性清单（预览 about.foot）
+        AppleGroupFootnote(
+            icon = Icons.Default.Shield,
+            iconTint = sysGreen(),
+            text = stringResource(R.string.set_about_description) + " · " +
+                stringResource(R.string.set_feature_cycle_prediction) + " / " +
+                stringResource(R.string.set_feature_smart_reminders) + " / " +
+                stringResource(R.string.set_feature_privacy) + " / " +
+                stringResource(R.string.set_feature_data_export)
+        )
     }
 
     if (showDialog) {
@@ -2098,37 +1134,44 @@ private fun AboutContent(
 
 // ==================== Previews ====================
 
+private fun previewState(
+    autoCalculateCycle: Boolean = true,
+    notificationEnabled: Boolean = true,
+    appLockEnabled: Boolean = false,
+    themeMode: com.example.periodvibe.domain.model.Settings.ThemeMode =
+        com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM
+) = SettingsUiState.Success(
+    autoCalculateCycle = autoCalculateCycle,
+    cycleLengthDefault = 28,
+    periodLengthDefault = 5,
+    cycleLengthRange = 21..35,
+    periodLengthRange = 3..7,
+    lutealPhaseDefault = 14,
+    notificationEnabled = notificationEnabled,
+    notificationDaysBefore = 2,
+    notificationTime = LocalTime.of(9, 0),
+    themeMode = themeMode,
+    appLockEnabled = appLockEnabled,
+    appLockDelayMinutes = 0,
+    appLockBiometricEnabled = false,
+    privacyModeEnabled = false,
+    language = "system",
+    periodNotificationEnabled = true,
+    ovulationNotificationEnabled = true,
+    ovulationNotificationDaysBefore = 1,
+    padChangeNotificationEnabled = false,
+    missedLogNotificationEnabled = false,
+    periodEndNotificationEnabled = false,
+    periodDueNotificationEnabled = false,
+    fertileStartNotificationEnabled = false
+)
+
 @Preview(showBackground = true, name = "提醒设置 - 开启")
 @Composable
 private fun RemindersScreenEnabledPreview() {
     PeriodVibeTheme {
         RemindersContent(
-            uiState = SettingsUiState.Success(
-                autoCalculateCycle = true,
-                cycleLengthDefault = 28,
-                periodLengthDefault = 5,
-                cycleLengthRange = 21..35,
-                periodLengthRange = 3..7,
-                lutealPhaseDefault = 14,
-                notificationEnabled = true,
-                notificationDaysBefore = 2,
-                notificationTime = LocalTime.of(9, 0),
-                themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                appLockEnabled = false,
-                appLockDelayMinutes = 0,
-                appLockBiometricEnabled = false,
-                privacyModeEnabled = false,
-                language = "system",
-
-                periodNotificationEnabled = true,
-                ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1,
-                padChangeNotificationEnabled = false,
-                missedLogNotificationEnabled = false,
-                periodEndNotificationEnabled = false,
-                periodDueNotificationEnabled = false,
-                fertileStartNotificationEnabled = false
-            ),
+            uiState = previewState(),
             showTimeDialog = false,
             onNavigateBack = { },
             onToggleNotificationEnabled = { },
@@ -2153,32 +1196,7 @@ private fun RemindersScreenEnabledPreview() {
 private fun RemindersScreenDisabledPreview() {
     PeriodVibeTheme {
         RemindersContent(
-            uiState = SettingsUiState.Success(
-                autoCalculateCycle = true,
-                cycleLengthDefault = 28,
-                periodLengthDefault = 5,
-                cycleLengthRange = 21..35,
-                periodLengthRange = 3..7,
-                lutealPhaseDefault = 14,
-                notificationEnabled = false,
-                notificationDaysBefore = 2,
-                notificationTime = LocalTime.of(9, 0),
-                themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                appLockEnabled = false,
-                appLockDelayMinutes = 0,
-                appLockBiometricEnabled = false,
-                privacyModeEnabled = false,
-                language = "system",
-
-                periodNotificationEnabled = true,
-                ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1,
-                padChangeNotificationEnabled = false,
-                missedLogNotificationEnabled = false,
-                periodEndNotificationEnabled = false,
-                periodDueNotificationEnabled = false,
-                fertileStartNotificationEnabled = false
-            ),
+            uiState = previewState(notificationEnabled = false),
             showTimeDialog = false,
             onNavigateBack = { },
             onToggleNotificationEnabled = { },
@@ -2203,32 +1221,7 @@ private fun RemindersScreenDisabledPreview() {
 private fun CycleParametersScreenAutoPreview() {
     PeriodVibeTheme {
         CycleParametersContent(
-            uiState = SettingsUiState.Success(
-                autoCalculateCycle = true,
-                cycleLengthDefault = 28,
-                periodLengthDefault = 5,
-                cycleLengthRange = 21..35,
-                periodLengthRange = 3..7,
-                lutealPhaseDefault = 14,
-                notificationEnabled = true,
-                notificationDaysBefore = 2,
-                notificationTime = LocalTime.of(9, 0),
-                themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                appLockEnabled = false,
-                appLockDelayMinutes = 0,
-                appLockBiometricEnabled = false,
-                privacyModeEnabled = false,
-                language = "system",
-
-                periodNotificationEnabled = true,
-                ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1,
-                padChangeNotificationEnabled = false,
-                missedLogNotificationEnabled = false,
-                periodEndNotificationEnabled = false,
-                periodDueNotificationEnabled = false,
-                fertileStartNotificationEnabled = false
-            ),
+            uiState = previewState(),
             onNavigateBack = { },
             onToggleAutoCalculateCycle = { },
             onUpdateCycleLength = { },
@@ -2243,32 +1236,7 @@ private fun CycleParametersScreenAutoPreview() {
 private fun CycleParametersScreenManualPreview() {
     PeriodVibeTheme {
         CycleParametersContent(
-            uiState = SettingsUiState.Success(
-                autoCalculateCycle = false,
-                cycleLengthDefault = 30,
-                periodLengthDefault = 6,
-                cycleLengthRange = 21..35,
-                periodLengthRange = 3..7,
-                lutealPhaseDefault = 14,
-                notificationEnabled = true,
-                notificationDaysBefore = 2,
-                notificationTime = LocalTime.of(9, 0),
-                themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                appLockEnabled = false,
-                appLockDelayMinutes = 0,
-                appLockBiometricEnabled = false,
-                privacyModeEnabled = false,
-                language = "system",
-
-                periodNotificationEnabled = true,
-                ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1,
-                padChangeNotificationEnabled = false,
-                missedLogNotificationEnabled = false,
-                periodEndNotificationEnabled = false,
-                periodDueNotificationEnabled = false,
-                fertileStartNotificationEnabled = false
-            ),
+            uiState = previewState(autoCalculateCycle = false),
             onNavigateBack = { },
             onToggleAutoCalculateCycle = { },
             onUpdateCycleLength = { },
@@ -2283,32 +1251,7 @@ private fun CycleParametersScreenManualPreview() {
 private fun ThemeScreenPreview() {
     PeriodVibeTheme {
         ThemeContent(
-            uiState = SettingsUiState.Success(
-                autoCalculateCycle = true,
-                cycleLengthDefault = 28,
-                periodLengthDefault = 5,
-                cycleLengthRange = 21..35,
-                periodLengthRange = 3..7,
-                lutealPhaseDefault = 14,
-                notificationEnabled = true,
-                notificationDaysBefore = 2,
-                notificationTime = LocalTime.of(9, 0),
-                themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                appLockEnabled = false,
-                appLockDelayMinutes = 0,
-                appLockBiometricEnabled = false,
-                privacyModeEnabled = false,
-                language = "system",
-
-                periodNotificationEnabled = true,
-                ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1,
-                padChangeNotificationEnabled = false,
-                missedLogNotificationEnabled = false,
-                periodEndNotificationEnabled = false,
-                periodDueNotificationEnabled = false,
-                fertileStartNotificationEnabled = false
-            ),
+            uiState = previewState(),
             onNavigateBack = { },
             onUpdateThemeMode = { }
         )
@@ -2320,32 +1263,7 @@ private fun ThemeScreenPreview() {
 private fun PrivacyScreenPreview() {
     PeriodVibeTheme {
         PrivacyContent(
-            uiState = SettingsUiState.Success(
-                autoCalculateCycle = true,
-                cycleLengthDefault = 28,
-                periodLengthDefault = 5,
-                cycleLengthRange = 21..35,
-                periodLengthRange = 3..7,
-                lutealPhaseDefault = 14,
-                notificationEnabled = true,
-                notificationDaysBefore = 2,
-                notificationTime = LocalTime.of(9, 0),
-                themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                appLockEnabled = true,
-                appLockDelayMinutes = 0,
-                appLockBiometricEnabled = false,
-                privacyModeEnabled = true,
-                language = "system",
-
-                periodNotificationEnabled = true,
-                ovulationNotificationEnabled = true,
-                ovulationNotificationDaysBefore = 1,
-                padChangeNotificationEnabled = false,
-                missedLogNotificationEnabled = false,
-                periodEndNotificationEnabled = false,
-                periodDueNotificationEnabled = false,
-                fertileStartNotificationEnabled = false
-            ),
+            uiState = previewState(appLockEnabled = true),
             showDisableAppLockSheet = false,
             onShowDisableAppLockSheet = { },
             onDismissDisableAppLockSheet = { },

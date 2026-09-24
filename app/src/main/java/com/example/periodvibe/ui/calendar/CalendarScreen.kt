@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,31 +19,21 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,11 +45,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -68,10 +68,14 @@ import com.example.periodvibe.R
 import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
+import com.example.periodvibe.ui.components.FrostedBackdropBand
+import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.frostedBackdropSource
+import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.rememberFrostedBackdrop
+import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
-import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
-import com.example.periodvibe.ui.theme.PillShape
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -185,43 +189,30 @@ fun CalendarScreen(
             val compactTwoPane = twoPane && maxWidth < 840.dp
 
             Column(
-                // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
-                modifier = if (twoPane) {
-                    // 双栏：一屏放下，内容整体居中；高度不足时可滚动兜底
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = if (compactTwoPane) 16.dp else 24.dp,
-                            top = contentPadding.calculateTopPadding() + 16.dp,
-                            end = if (compactTwoPane) 16.dp else 24.dp,
-                            bottom = 16.dp + contentPadding.calculateBottomPadding()
-                        )
-                } else {
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .widthIn(max = 560.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = 20.dp,
-                            top = contentPadding.calculateTopPadding() + 16.dp,
-                            end = 20.dp,
-                            bottom = 16.dp + contentPadding.calculateBottomPadding()
-                        )
-                },
-                verticalArrangement = if (twoPane) Arrangement.Top else Arrangement.spacedBy(16.dp),
+                // edge-to-edge：底部 inset 挂进滚动体之后的 padding，视口延伸到屏幕底边；
+                // 悬浮头部紧贴状态栏 inset，滚动内容从头部材质层下起滚
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = if (twoPane) if (compactTwoPane) 16.dp else 24.dp else 0.dp,
+                        end = if (twoPane) if (compactTwoPane) 16.dp else 24.dp else 0.dp
+                    ),
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = if (twoPane) Alignment.CenterHorizontally else Alignment.Start
             ) {
                 CalendarContent(
                     twoPane = twoPane,
                     compactTwoPane = compactTwoPane,
+                    topInset = contentPadding.calculateTopPadding(),
                     pagerState = pagerState,
                     startMonth = startMonth,
                     currentPageYearMonth = currentPageYearMonth,
                     calendarPages = calendarPages,
                     selectedDate = selectedDate,
                     activeCycle = activeCycle,
+                    showTodayButton = !isCurrentMonth,
+                    onTodayClick = { viewModel.navigateToToday() },
+                    onNavigateToHistory = onNavigateToHistory,
                     onDateClick = { date ->
                         viewModel.selectDate(date)
                         onDateClick(date)
@@ -255,50 +246,18 @@ fun CalendarScreen(
                         recordDate = date
                         recordMode = RecordMode.EDIT
                         showRecordSheet = true
-                    }
+                    },
+                    contentBottomInset = contentPadding.calculateBottomPadding()
                 )
-
-                if (!twoPane) {
-                    Spacer(modifier = Modifier.height(80.dp))
-                }
             }
         }
 
-        // 今天按钮 ExtendedFAB - 仅在不在当前月份时显示
-        if (!isCurrentMonth) {
-            ExtendedFloatingActionButton(
-                onClick = { viewModel.navigateToToday() },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    // FAB 悬浮不随滚动：显式避开底部系统 inset，避免压在手势条上
-                    .padding(
-                        end = 20.dp,
-                        bottom = 20.dp + contentPadding.calculateBottomPadding()
-                    ),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = PillShape,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Today,
-                        contentDescription = null
-                    )
-                },
-                text = {
-                    Text(
-                        text = stringResource(R.string.cal_today_fab),
-                        style = MaterialTheme.typography.labelLargeEmphasized
-                    )
-                }
-            )
-        }
-
-        // 操作失败的 Snackbar - FAB 可见时抬高，避免重叠
+        // 操作失败的 Snackbar
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (!isCurrentMonth) 104.dp else 24.dp)
+                .padding(bottom = 24.dp)
         )
     }
 
@@ -381,21 +340,27 @@ fun CalendarScreen(
 private fun CalendarContent(
     twoPane: Boolean,
     compactTwoPane: Boolean,
+    topInset: Dp = 0.dp,
     pagerState: androidx.compose.foundation.pager.PagerState,
     startMonth: YearMonth,
     currentPageYearMonth: YearMonth,
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: java.time.LocalDate?,
     activeCycle: com.example.periodvibe.domain.model.Cycle?,
+    showTodayButton: Boolean,
+    onTodayClick: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onDateClick: (java.time.LocalDate) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onRecordClick: (java.time.LocalDate) -> Unit,
     onEndCycleClick: () -> Unit,
     onNewCycleClick: (java.time.LocalDate) -> Unit,
-    onEditClick: (java.time.LocalDate) -> Unit
+    onEditClick: (java.time.LocalDate) -> Unit,
+    contentBottomInset: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val currentUiState = calendarPages[currentPageYearMonth]
+    val hasData = (currentUiState as? CalendarUiState.Success)?.hasData ?: true
 
     // 选中的日期在当前月才显示操作卡；否则显示空状态卡，避免翻页过渡时空白
     val selectedDayInMonth = if (currentUiState is CalendarUiState.Success && selectedDate != null) {
@@ -441,242 +406,223 @@ private fun CalendarContent(
             // 大屏双栏：左栏月份+日历网格（随剩余宽度伸缩、封顶 560dp），右栏图例+详情卡固定宽度。
             // 紧凑双栏（展开折叠屏）收窄右栏到 300dp，把更多宽度留给日历
             val sidePanelWidth = if (compactTwoPane) 300.dp else 340.dp
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp + 24.dp + sidePanelWidth),
-                horizontalArrangement = Arrangement.spacedBy(if (compactTwoPane) 16.dp else 24.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                CalendarMonthArea(
-                    pagerState = pagerState,
-                    startMonth = startMonth,
-                    currentPageYearMonth = currentPageYearMonth,
-                    calendarPages = calendarPages,
-                    selectedDate = selectedDate,
-                    onDateClick = onDateClick,
+            val twoPaneScroll = rememberScrollState()
+            val twoPaneBackdrop = rememberFrostedBackdrop()
+            val twoPaneBand = rememberIosRubberBand(twoPaneScroll)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    // 双栏：撑满视口（空白区也可拖拽）；高度不足时可滚动兜底；内容从悬浮头部下起滚
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .frostedBackdropSource(twoPaneBackdrop)
+                        .iosRubberBandSource(twoPaneBand)
+                        .verticalScroll(twoPaneScroll)
+                        .padding(top = topInset + CALENDAR_HEADER_HEIGHT + CALENDAR_HEADER_FADE_HEIGHT)
+                ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 560.dp + 24.dp + sidePanelWidth)
+                        .padding(bottom = 16.dp + contentBottomInset),
+                    horizontalArrangement = Arrangement.spacedBy(if (compactTwoPane) 16.dp else 24.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    CalendarPagerArea(
+                        pagerState = pagerState,
+                        startMonth = startMonth,
+                        currentPageYearMonth = currentPageYearMonth,
+                        calendarPages = calendarPages,
+                        selectedDate = selectedDate,
+                        onDateClick = onDateClick,
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(max = 560.dp)
+                    )
+                    Column(
+                        modifier = Modifier.width(sidePanelWidth),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        CalendarLegend()
+                        CalendarDetailCard(
+                            day = selectedDayInMonth,
+                            hasData = hasData,
+                            activeCycle = activeCycle,
+                            onRecordClick = { selectedDayInMonth?.let { onRecordClick(it.date) } },
+                            onEndCycleClick = onEndCycleClick,
+                            onNewCycleClick = { selectedDayInMonth?.let { onNewCycleClick(it.date) } },
+                            onEditClick = { selectedDayInMonth?.let { onEditClick(it.date) } }
+                        )
+                    }
+                }
+                }
+                FloatingMonthHeader(
+                    yearMonth = currentPageYearMonth,
+                    pageOffsetFraction = pagerState.currentPageOffsetFraction,
+                    showTodayButton = showTodayButton,
                     onPreviousMonth = onPreviousMonth,
                     onNextMonth = onNextMonth,
-                    modifier = Modifier
-                        .weight(1f)
-                        .widthIn(max = 560.dp)
+                    onTodayClick = onTodayClick,
+                    onHistoryClick = onNavigateToHistory,
+                    topInset = topInset,
+                    backdrop = twoPaneBackdrop,
+                    rubberBand = twoPaneBand,
+                    modifier = Modifier.align(Alignment.TopCenter)
                 )
-                Column(
-                    modifier = Modifier.width(sidePanelWidth),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    CalendarSideArea(
-                        selectedDayInMonth = selectedDayInMonth,
-                        activeCycle = activeCycle,
-                        onRecordClick = onRecordClick,
-                        onEndCycleClick = onEndCycleClick,
-                        onNewCycleClick = onNewCycleClick,
-                        onEditClick = onEditClick
-                    )
-                }
             }
         } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CalendarMonthArea(
-                    pagerState = pagerState,
-                    startMonth = startMonth,
-                    currentPageYearMonth = currentPageYearMonth,
-                    calendarPages = calendarPages,
-                    selectedDate = selectedDate,
-                    onDateClick = onDateClick,
+            // 手机单栏：滚动视口铺满（含空白区，任意位置可拖拽/橡皮筋），
+            // 录制画面供悬浮头部磨砂；内容从头部下滚过
+            val phoneScroll = rememberScrollState()
+            val phoneBackdrop = rememberFrostedBackdrop()
+            val phoneBand = rememberIosRubberBand(phoneScroll)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .frostedBackdropSource(phoneBackdrop)
+                        .iosRubberBandSource(phoneBand)
+                        .verticalScroll(phoneScroll)
+                        .padding(
+                            top = topInset + CALENDAR_HEADER_HEIGHT + CALENDAR_HEADER_FADE_HEIGHT,
+                            bottom = 16.dp + contentBottomInset
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    CalendarPagerArea(
+                        pagerState = pagerState,
+                        startMonth = startMonth,
+                        currentPageYearMonth = currentPageYearMonth,
+                        calendarPages = calendarPages,
+                        selectedDate = selectedDate,
+                        onDateClick = onDateClick
+                    )
+                    CalendarLegend(
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 0.dp)
+                    )
+                    CalendarDetailCard(
+                        day = selectedDayInMonth,
+                        hasData = hasData,
+                        activeCycle = activeCycle,
+                        onRecordClick = { selectedDayInMonth?.let { onRecordClick(it.date) } },
+                        onEndCycleClick = onEndCycleClick,
+                        onNewCycleClick = { selectedDayInMonth?.let { onNewCycleClick(it.date) } },
+                        onEditClick = { selectedDayInMonth?.let { onEditClick(it.date) } },
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                }
+                FloatingMonthHeader(
+                    yearMonth = currentPageYearMonth,
+                    pageOffsetFraction = pagerState.currentPageOffsetFraction,
+                    showTodayButton = showTodayButton,
                     onPreviousMonth = onPreviousMonth,
-                    onNextMonth = onNextMonth
-                )
-                CalendarSideArea(
-                    selectedDayInMonth = selectedDayInMonth,
-                    activeCycle = activeCycle,
-                    onRecordClick = onRecordClick,
-                    onEndCycleClick = onEndCycleClick,
-                    onNewCycleClick = onNewCycleClick,
-                    onEditClick = onEditClick
+                    onNextMonth = onNextMonth,
+                    onTodayClick = onTodayClick,
+                    onHistoryClick = onNavigateToHistory,
+                    topInset = topInset,
+                    backdrop = phoneBackdrop,
+                    rubberBand = phoneBand,
+                    modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
         }
     }
 }
 
-// 月份头部 + 日历 Pager：单栏主列与双栏左栏共用
+// 悬浮月份头部：半透明材质层 + 底缘渐隐（内容从其下滚过；预览 .cal-header）
 @Composable
-private fun CalendarMonthArea(
+private fun FloatingMonthHeader(
+    yearMonth: YearMonth,
+    pageOffsetFraction: Float,
+    showTodayButton: Boolean,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onTodayClick: () -> Unit,
+    onHistoryClick: () -> Unit,
+    topInset: Dp = 0.dp,
+    backdrop: GraphicsLayer? = null,
+    rubberBand: IosRubberBandState? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        // 磨砂带自屏幕顶边起（含状态栏区），与 FrostedTopBar 同构：
+        // 录制层按屏幕坐标重绘才对齐；头部行内容下移 topInset 落在带内
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(topInset + CALENDAR_HEADER_HEIGHT)
+        ) {
+            if (backdrop != null) {
+                FrostedBackdropBand(
+                    backdrop = backdrop,
+                    height = topInset + CALENDAR_HEADER_HEIGHT
+                )
+            }
+            // 材质色覆盖整条带（状态栏区 + 月份行），两段同色融为一体
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(calendarHeaderBackground())
+            )
+            CalendarMonthHeader(
+                yearMonth = yearMonth,
+                onPreviousMonth = onPreviousMonth,
+                onNextMonth = onNextMonth,
+                pageOffsetFraction = pageOffsetFraction,
+                showTodayButton = showTodayButton,
+                onTodayClick = onTodayClick,
+                onHistoryClick = onHistoryClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = topInset)
+                    .height(CALENDAR_HEADER_HEIGHT)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(CALENDAR_HEADER_FADE_HEIGHT)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(calendarHeaderFadeColor(), Color.Transparent)
+                    )
+                )
+        )
+    }
+}
+
+// 日历 Pager：月份网格滑动区域（头部已上移固定）
+@Composable
+private fun CalendarPagerArea(
     pagerState: androidx.compose.foundation.pager.PagerState,
     startMonth: YearMonth,
     currentPageYearMonth: YearMonth,
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: java.time.LocalDate?,
     onDateClick: (java.time.LocalDate) -> Unit,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // 月份头部 - 固定显示当前页面的月份
-        CalendarMonthHeader(
-            yearMonth = currentPageYearMonth,
-            onPreviousMonth = onPreviousMonth,
-            onNextMonth = onNextMonth
-        )
+    HorizontalPager(
+        state = pagerState,
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        key = { page -> startMonth.plusMonths(page.toLong()) }
+    ) { page ->
+        val yearMonth = startMonth.plusMonths(page.toLong())
+        val uiState = calendarPages[yearMonth]
 
-        // HorizontalPager - 日历内容滑动区域
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            key = { page -> startMonth.plusMonths(page.toLong()) }
-        ) { page ->
-            val yearMonth = startMonth.plusMonths(page.toLong())
-            val uiState = calendarPages[yearMonth]
-
-            // 相邻月未加载时留白占位，等数据流回填（不显示 spinner）
-            when (uiState) {
-                is CalendarUiState.Success -> {
-                    CalendarGrid(
-                        yearMonth = yearMonth,
-                        days = uiState.days,
-                        selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
-                        onDateClick = onDateClick
-                    )
-                }
-                else -> {
-                    Box(Modifier.fillMaxWidth())
-                }
+        // 相邻月未加载时留白占位，等数据流回填（不显示 spinner）
+        when (uiState) {
+            is CalendarUiState.Success -> {
+                CalendarGrid(
+                    yearMonth = yearMonth,
+                    days = uiState.days,
+                    selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
+                    onDateClick = onDateClick
+                )
+            }
+            else -> {
+                Box(Modifier.fillMaxWidth())
             }
         }
-    }
-}
-
-// 图例 + 选中日操作卡：单栏下半部分与双栏右栏共用
-@Composable
-private fun CalendarSideArea(
-    selectedDayInMonth: CalendarDay.Data?,
-    activeCycle: com.example.periodvibe.domain.model.Cycle?,
-    onRecordClick: (java.time.LocalDate) -> Unit,
-    onEndCycleClick: () -> Unit,
-    onNewCycleClick: (java.time.LocalDate) -> Unit,
-    onEditClick: (java.time.LocalDate) -> Unit
-) {
-    CalendarLegend()
-
-    if (selectedDayInMonth != null) {
-        SmartActionCard(
-            day = selectedDayInMonth,
-            activeCycle = activeCycle,
-            onRecordClick = { onRecordClick(selectedDayInMonth.date) },
-            onEndCycleClick = onEndCycleClick,
-            onNewCycleClick = { onNewCycleClick(selectedDayInMonth.date) },
-            onEditClick = { onEditClick(selectedDayInMonth.date) }
-        )
-    } else {
-        EmptySelectionCard()
-    }
-}
-
-@Composable
-fun LegendDialog(
-    onDismiss: () -> Unit
-) {
-    val calendarColors = MaterialThemeCalendarColors
-    val periodColor = calendarColors.period
-    val ovulationColor = calendarColors.ovulation
-    val lutealColor = calendarColors.luteal
-
-    // Dialog 窗口会用自身 view context 覆盖本地化 LocalContext，窗口内 stringResource
-    // 不跟随应用语言；文本在窗口外解析后再传入弹窗
-    val title = stringResource(R.string.cal_legend_title)
-    val todaySelectedLabel = stringResource(R.string.cal_legend_today_selected)
-    val recordedPeriodLabel = stringResource(R.string.cal_legend_recorded_period)
-    val predictedPeriodLabel = stringResource(R.string.cal_legend_predicted_period)
-    val ovulationFertileLabel = stringResource(R.string.cal_legend_ovulation_fertile)
-    val lutealLabel = stringResource(R.string.cal_legend_luteal)
-    val hintText = stringResource(R.string.cal_legend_hint)
-    val okText = stringResource(R.string.cal_legend_ok)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmallEmphasized
-            )
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                LegendItem(
-                    color = MaterialTheme.colorScheme.primary,
-                    label = todaySelectedLabel,
-                    isPredicted = false,
-                    isTodayOrSelected = true
-                )
-                LegendItem(color = periodColor, label = recordedPeriodLabel, isPredicted = false)
-                LegendItem(color = periodColor, label = predictedPeriodLabel, isPredicted = true)
-                LegendItem(color = ovulationColor, label = ovulationFertileLabel, isPredicted = false)
-                LegendItem(color = lutealColor, label = lutealLabel, isPredicted = false)
-                Text(
-                    text = hintText,
-                    style = MaterialTheme.typography.bodySmall,
-                    // onSurfaceVariant 本身已是低强调色，不再叠加 alpha 以保证 WCAG 对比度
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(okText)
-            }
-        }
-    )
-}
-
-@Composable
-private fun LegendItem(
-    color: Color,
-    label: String,
-    isPredicted: Boolean,
-    isTodayOrSelected: Boolean = false
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(16.dp)
-                .clip(CircleShape)
-                .then(
-                    if (isTodayOrSelected) {
-                        Modifier.background(color)
-                    } else {
-                        Modifier.background(color.copy(alpha = if (isPredicted) 0.5f else 1f))
-                    }
-                )
-                .then(
-                    if (isPredicted) {
-                        Modifier.border(
-                            width = 1.5.dp,
-                            color = color,
-                            shape = CircleShape
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }

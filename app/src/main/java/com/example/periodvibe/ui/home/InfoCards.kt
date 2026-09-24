@@ -1,29 +1,40 @@
 package com.example.periodvibe.ui.home
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,7 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.FeatureCardShape
+import com.example.periodvibe.ui.theme.HomeListShape
+import com.example.periodvibe.ui.theme.phaseData
 
 // 获取今日贴士（按阶段从 string-array 中随机取一条，返回资源 ID 数组由组合侧解析）
 fun getTodayTipResArray(phase: CyclePhase): Int {
@@ -45,112 +57,188 @@ fun getTodayTipResArray(phase: CyclePhase): Int {
     }
 }
 
-// 空状态功能预告区（Material 3 Expressive）：eyebrow 小节标题 + 两张双色 tonal 卡
+// ============================================================================
+// iOS 分组列表卡（design-preview/home-apple-preview.html 的 .list-card/.row）：
+// 白卡 22dp 圆角，行 = 图标瓦片 + 标题 + 值 + 可选披露箭头，行高 ≥54dp，
+// 行间发丝分隔线；可点击行按压整行缩放 0.98 + track 底。
+// ============================================================================
+
+// 分组列表卡容器：白底（surfaceContainerLowest）+ HomeListShape 圆角
+@Composable
+fun GroupedListCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = HomeListShape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        )
+    ) {
+        Column { content() }
+    }
+}
+
+// 行间发丝分隔线（iOS separator 0.5px，与预览一致为整行通宽）
+@Composable
+fun GroupedRowDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier,
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.outline
+    )
+}
+
+// 分组列表行：30dp 圆角瓦片图标 + 15sp 标题 + 15sp 二级值（+ 披露箭头 / 点击按压反馈）
+@Composable
+fun GroupedRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    value: String? = null,
+    showChevron: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val clickable = onClick != null
+    val scale by animateFloatAsState(
+        targetValue = if (clickable && pressed) 0.98f else 1f,
+        animationSpec = tween(100),
+        label = "rowScale"
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .then(
+                if (clickable) {
+                    Modifier.background(
+                        if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                if (clickable) {
+                    Modifier.clickableRow(interaction, onClick!!)
+                } else {
+                    Modifier
+                }
+            )
+            .heightIn(min = 54.dp)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 图标瓦片：30dp 方块 9dp 圆角，相位色 12% tint 底 + 相位色图标
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(iconTint.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
+        )
+        if (value != null) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.widthIn(max = 200.dp)
+            )
+        }
+        if (showChevron) {
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+// 无涟漪点击（按压反馈由缩放/底色承担，iOS 风格不用 Material ripple）
+private fun Modifier.clickableRow(
+    interactionSource: MutableInteractionSource,
+    onClick: () -> Unit
+): Modifier = this.then(
+    Modifier.clickable(
+        interactionSource = interactionSource,
+        indication = null,
+        onClick = onClick
+    )
+)
+
+// ============================================================================
+// 空状态功能预告区：eyebrow 小节标题 + 分组列表卡两行
+// ============================================================================
 @Composable
 fun FeaturePreviewCard(
     modifier: Modifier = Modifier
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val isDark = scheme.surface.luminance() < 0.5f
-
-    // 两张功能卡双色区分：珊瑚粉（周期预测）与薰衣草（个性化贴士），呼应相位色体系
-    val predictionContainer = scheme.surfaceContainer
-    val predictionIconBg = scheme.primary.copy(alpha = 0.12f)
-    val predictionIcon = scheme.primary
-    val tipsContainer = if (isDark) {
-        scheme.tertiaryContainer.copy(alpha = 0.5f)
-    } else {
-        scheme.tertiaryFixed.copy(alpha = 0.55f)
-    }
-    val tipsIconColor = if (isDark) scheme.onTertiaryContainer else scheme.onTertiaryFixedVariant
-    val tipsIconBg = tipsIconColor.copy(alpha = 0.12f)
+    val primary = MaterialTheme.colorScheme.primary
+    val tipsAccent = phaseData(CyclePhase.OVULATION).accent
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
     ) {
+        // eyebrow：11sp Bold 正字距（iOS feat-eyebrow）
         Text(
-            text = stringResource(R.string.home_feature_preview_title).uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 1.5.sp,
-            modifier = Modifier.padding(horizontal = AppSpacing.sm)
+            text = stringResource(R.string.home_feature_preview_title),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.3.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            modifier = Modifier.padding(start = 6.dp)
         )
 
-        FeatureCard(
-            icon = Icons.Rounded.CalendarMonth,
-            title = stringResource(R.string.home_feature_prediction),
-            description = stringResource(R.string.home_feature_prediction_desc),
-            containerColor = predictionContainer,
-            iconBgColor = predictionIconBg,
-            iconColor = predictionIcon
-        )
-        FeatureCard(
-            icon = Icons.Rounded.AutoAwesome,
-            title = stringResource(R.string.home_feature_tips),
-            description = stringResource(R.string.home_feature_tips_desc),
-            containerColor = tipsContainer,
-            iconBgColor = tipsIconBg,
-            iconColor = tipsIconColor
-        )
-    }
-}
-
-// 单一功能预告 tonal 卡：tonal 底色 + 大圆角，无阴影（深度靠色层表达）
-@Composable
-private fun FeatureCard(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    containerColor: Color,
-    iconBgColor: Color,
-    iconColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = FeatureCardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md + AppSpacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // 图标圆形容器：阶段色 tonal 底 + 阶段色图标
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(iconBgColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconColor,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xxs)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        GroupedListCard {
+            GroupedRow(
+                icon = Icons.Outlined.CalendarMonth,
+                iconTint = primary,
+                title = stringResource(R.string.home_feature_prediction),
+                value = stringResource(R.string.home_feature_prediction_desc)
+            )
+            GroupedRowDivider()
+            GroupedRow(
+                icon = Icons.Outlined.AutoAwesome,
+                iconTint = tipsAccent,
+                title = stringResource(R.string.home_feature_tips),
+                value = stringResource(R.string.home_feature_tips_desc)
+            )
         }
     }
 }

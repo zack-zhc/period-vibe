@@ -2,6 +2,7 @@ package com.example.periodvibe.ui.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -12,13 +13,19 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -27,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -40,14 +49,21 @@ import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
 import com.example.periodvibe.ui.theme.PhaseFollicularDark
 import com.example.periodvibe.ui.theme.PhaseFollicularLight
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// Material 3 Expressive 分段圆环进度条
-// 4 段相位弧按天数比例分配，每段两端圆角、段间留隙；
-// 当前阶段以 Material Expressive 波浪进度条同款的流动波浪带填充（中心线正弦起伏，随相位沿弧流动），
-// 当前日期处标注圆点。全部动效基于 spring 物理，深度用色调分层，不使用阴影。
+// Apple 风格分段相位环 + 可擦洗当日标记（对应 design-preview/home-apple-preview.html）。
+// 4 段相位弧按天数比例分配、每段两端圆角、段间留隙；当前相位以底弧 + 已完成实弧表达；
+// 当日标记（呼吸光晕 + 白芯 + 强调色圆心）可沿圆周擦洗：拖拽 1:1 跟手、松手按 Apple 指数
+// 衰减公式做动量投射后弹簧吸附到最近的日子，环心数字与强调色随擦洗日连续联动。
+// 全部动效基于 spring 物理，深度用色调分层，不使用阴影。
 
 private const val SEGMENT_GAP_DEGREES = 4f
 private val RING_PADDING = 5.dp
@@ -55,7 +71,17 @@ private val RING_PADDING = 5.dp
 private val MARKER_HALO_RADIUS = 12.dp
 private val MARKER_CORE_RADIUS = 8.dp
 private val MARKER_CENTER_RADIUS = 3.5.dp
-private val DEG_TO_RAD = PI.toFloat() / 180f
+private const val DEG_TO_RAD = PI.toFloat() / 180f
+
+// ---- 擦洗物理常量（对齐预览：Apple 弹簧 / 指数衰减投射）----
+// response ≈ 0.3s → 刚度 ω² = (2π/0.3)²
+private const val RING_STIFFNESS = 438f
+// 甩动阈值：角速度超过则用轻微回弹（damping 0.8），否则临界阻尼（1.0）
+private const val FLICK_VELOCITY = 240f
+// 指数衰减投射系数：d/(1-d)，d = 0.998
+private const val PROJECT_FACTOR = 0.998f / (1f - 0.998f)
+// 手势速度取样窗口（ms）
+private const val VELOCITY_WINDOW_MS = 110L
 
 internal data class PhaseSegment(
     val phase: CyclePhase,
@@ -115,6 +141,11 @@ internal fun phaseProgress(
     return ((day - segment.startDay + 1).toFloat() / length).coerceIn(0f, 1f)
 }
 
+// 某一天所属的相位段（与轮盘弧段一致），供擦洗时强调/取色使用
+internal fun phaseForDay(day: Int, cycleLength: Int, periodLength: Int): CyclePhase =
+    buildPhaseSegments(cycleLength, periodLength)
+        .firstOrNull { day in it.startDay..it.endDay }?.phase ?: CyclePhase.LUTEAL
+
 // 轮盘分段配色：复用统一的四个阶段色，明暗主题下都能分辨
 private fun accentColor(phase: CyclePhase, isDark: Boolean): Color = when (phase) {
     CyclePhase.MENSTRATION -> if (isDark) CalendarPeriodDark else CalendarPeriodLight
@@ -123,14 +154,8 @@ private fun accentColor(phase: CyclePhase, isDark: Boolean): Color = when (phase
     CyclePhase.LUTEAL, CyclePhase.SAFE -> if (isDark) CalendarLutealDark else CalendarLutealLight
 }
 
-// 非当前段背景弧透明度：各段色固有对比不同（粉近卡底需更高透明度才可见，
-// 蓝/紫存在感强用较低透明度压住），按相位分别取值，明暗主题各一套
-private fun dimmedAlpha(phase: CyclePhase, isDark: Boolean): Float = when (phase) {
-    CyclePhase.MENSTRATION -> if (isDark) 0.30f else 0.22f
-    CyclePhase.FOLLICULAR -> if (isDark) 0.55f else 0.95f
-    CyclePhase.OVULATION, CyclePhase.FERTILE -> if (isDark) 0.50f else 0.60f
-    CyclePhase.LUTEAL, CyclePhase.SAFE -> if (isDark) 0.50f else 0.55f
-}
+// 非当前段背景弧透明度：Apple 预览取统一低透明（浅 0.30 / 深 0.40）
+private fun dimmedAlpha(isDark: Boolean): Float = if (isDark) 0.40f else 0.30f
 
 // 预测模式下易孕/安全期没有独立弧段：按当日在周期中的位置落到对应弧段，
 // 保证高亮弧覆盖当日标记点（排卵前的安全日落在卵泡期弧，而非固定映射到黄体期弧）
@@ -152,6 +177,184 @@ private fun emphasisFallback(phase: CyclePhase): CyclePhase = when (phase) {
     else -> CyclePhase.LUTEAL
 }
 
+// ---- 角度 ↔ 天数 映射（均匀映射，对齐预览 dayToAngle / angleToDay）----
+internal fun dayToAngle(day: Int, cycleLength: Int): Float {
+    val length = cycleLength.coerceAtLeast(1)
+    return (day - 0.5f) / length * 360f - 90f
+}
+
+internal fun angleToDay(angle: Float, cycleLength: Int): Int {
+    val length = cycleLength.coerceAtLeast(1)
+    val a = ((angle + 90f) % 360f + 360f) % 360f
+    return (a / 360f * length + 0.5f).roundToInt().coerceIn(1, length)
+}
+
+// 圆周最短差（-180..180），用于连续展开角累加、避免跨 0° 跳变
+private fun shortDiffDeg(a: Float, b: Float): Float = ((a - b + 180f) % 360f + 360f) % 360f - 180f
+
+// 把目标角折算到与当前展开角最近的等价角（±360k），保证弹簧走最短路径
+private fun nearestEquivalentAngle(target: Float, current: Float): Float =
+    current + shortDiffDeg(target, current)
+
+// 指针相对环心的极角（度）
+private fun pointerAngleDeg(pos: Offset, center: Offset): Float =
+    atan2(pos.y - center.y, pos.x - center.x) / DEG_TO_RAD
+
+// Apple 指数衰减投射：由释放角速度推算惯性滑行的额外角度
+private fun projectDeg(velocity: Float): Float = velocity / 1000f * PROJECT_FACTOR
+
+/**
+ * 相位环擦洗状态：持有连续展开角弹簧，暴露实时擦洗日与预览态，供环心数字、
+ * 强调色、相位胶囊、"回到今天"按钮联动。仅在存在当前周期（可擦洗）时创建。
+ */
+@Stable
+class CycleRingScrubState internal constructor(
+    internal val ringAngle: Animatable<Float, AnimationVector1D>,
+    internal val cycleLength: Int,
+    internal val scope: CoroutineScope
+) {
+    // 今天的周期日（随数据刷新在组合侧更新）
+    internal var todayDay: Int = angleToDay(ringAngle.value, cycleLength)
+
+    var isScrubbing by mutableStateOf(false)
+        internal set
+
+    // 实时擦洗日：由当前环角换算，拖拽/弹簧途中每帧更新
+    val previewDay: Int
+        get() = angleToDay(ringAngle.value, cycleLength).coerceIn(1, cycleLength)
+
+    // 是否偏离今天：驱动"回到今天"按钮与胶囊预览文案
+    val isPreviewing: Boolean
+        get() = previewDay != todayDay
+
+    internal fun settle(unwrapped: Float, history: List<Pair<Long, Float>>) {
+        var v = 0f
+        if (history.size >= 2) {
+            val a = history.first()
+            val b = history.last()
+            val dt = (b.first - a.first) / 1000f
+            if (dt > 0.008f) v = (b.second - a.second) / dt
+        }
+        val projDay = angleToDay(unwrapped + projectDeg(v), cycleLength).coerceIn(1, cycleLength)
+        val target = nearestEquivalentAngle(dayToAngle(projDay, cycleLength), unwrapped)
+        val zeta = if (abs(v) > FLICK_VELOCITY) 0.8f else Spring.DampingRatioNoBouncy
+        scope.launch {
+            ringAngle.animateTo(
+                targetValue = target,
+                animationSpec = spring(dampingRatio = zeta, stiffness = RING_STIFFNESS),
+                initialVelocity = v
+            )
+        }
+    }
+
+    fun backToToday() {
+        scope.launch {
+            val target = nearestEquivalentAngle(dayToAngle(todayDay, cycleLength), ringAngle.value)
+            ringAngle.animateTo(
+                targetValue = target,
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = RING_STIFFNESS),
+                initialVelocity = ringAngle.velocity
+            )
+        }
+    }
+}
+
+/**
+ * 创建并记忆相位环擦洗状态。[enabled] 为 false（预测模式/无当前周期）时返回 null，
+ * 环退回静态展示。数据刷新时若未在擦洗，弹簧跟随到新的"今天"。
+ */
+@Composable
+fun rememberCycleRingScrubState(
+    todayDay: Int,
+    cycleLength: Int,
+    enabled: Boolean
+): CycleRingScrubState? {
+    val scope = rememberCoroutineScope()
+    val state = remember(cycleLength, enabled) {
+        if (!enabled) null else CycleRingScrubState(
+            ringAngle = Animatable(dayToAngle(todayDay.coerceIn(1, cycleLength), cycleLength)),
+            cycleLength = cycleLength.coerceAtLeast(1),
+            scope = scope
+        )
+    }
+    if (state != null) {
+        state.todayDay = todayDay.coerceIn(1, cycleLength)
+        LaunchedEffect(todayDay, cycleLength) {
+            if (!state.isScrubbing) {
+                val target = nearestEquivalentAngle(
+                    dayToAngle(todayDay.coerceIn(1, cycleLength), cycleLength),
+                    state.ringAngle.value
+                )
+                state.ringAngle.animateTo(
+                    targetValue = target,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = RING_STIFFNESS
+                    )
+                )
+            }
+        }
+    }
+    return state
+}
+
+// 环擦洗手势：起手判向（横向占优则接管、纵向则让位页面滚动），拖拽 1:1 跟手，
+// 松手动量投射 + 弹簧吸附（速度接管）。子级消费 positionChange 后父级 verticalScroll 不再滚动。
+private fun Modifier.ringScrubGesture(state: CycleRingScrubState): Modifier =
+    pointerInput(state) {
+        val slop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val grabOffset = state.ringAngle.value - pointerAngleDeg(down.position, center)
+            var unwrapped = state.ringAngle.value
+            var scrubbing = false
+            var canceled = false
+            val history = ArrayList<Pair<Long, Float>>()
+            history.add(down.uptimeMillis to unwrapped)
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.changes.any { it.isConsumed || it.changedToUpIgnoreConsumed() }) {
+                    canceled = true
+                    break
+                }
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                if (!scrubbing) {
+                    if (hypot(dx, dy) > slop) {
+                        if (abs(dx) >= abs(dy)) {
+                            scrubbing = true
+                            state.isScrubbing = true
+                        } else {
+                            break // 纵向意图：环弃权，页面滚动接管
+                        }
+                    }
+                }
+                if (scrubbing) {
+                    change.consume()
+                    val pa = pointerAngleDeg(change.position, center)
+                    unwrapped += shortDiffDeg(pa + grabOffset, unwrapped)
+                    // 拖拽期 1:1 直写（打断进行中的弹簧）；snapTo 为挂起函数，经状态协程作用域派发
+                    state.scope.launch { state.ringAngle.snapTo(unwrapped) }
+                    history.add(change.uptimeMillis to unwrapped)
+                    val cutoff = change.uptimeMillis - VELOCITY_WINDOW_MS
+                    while (history.size > 2 && history.first().first < cutoff) history.removeAt(0)
+                }
+            }
+            state.isScrubbing = false
+            // 手势被父级滚动抢走时不做投射，直接按当前角就近吸附
+            if (scrubbing) {
+                if (canceled) {
+                    state.settle(unwrapped, emptyList())
+                } else {
+                    state.settle(unwrapped, history)
+                }
+            }
+        }
+    }
+
 @Composable
 fun CyclePhaseWheel(
     cycleDay: Int,
@@ -161,13 +364,22 @@ fun CyclePhaseWheel(
     containerColor: Color,
     modifier: Modifier = Modifier,
     size: Dp = 240.dp,
-    strokeWidth: Dp = 14.dp,
+    strokeWidth: Dp = 16.dp,
+    scrubState: CycleRingScrubState? = null,
     contentDescription: String? = null,
     content: @Composable () -> Unit
 ) {
     // 依据实际生效主题（含手动明暗/动态色覆盖）选择日历配色
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val emphasized = emphasisPhaseFor(cycleDay, cycleLength, periodLength, currentPhase)
+    val interactive = scrubState != null
+    // 擦洗时展示日随环角连续变化；静态时即当日
+    val displayDay = if (interactive) scrubState!!.previewDay else cycleDay
+    // 强调弧：擦洗时按展示日所属段，静态时按语义相位（预测模式易孕/安全期落到对应弧）
+    val emphasized = if (interactive) {
+        phaseForDay(displayDay, cycleLength, periodLength)
+    } else {
+        emphasisPhaseFor(cycleDay, cycleLength, periodLength, currentPhase)
+    }
     val currentAccent by animateColorAsState(
         targetValue = accentColor(emphasized, isDark),
         animationSpec = spring(
@@ -180,22 +392,23 @@ fun CyclePhaseWheel(
     val arcs = remember(cycleLength, periodLength) {
         segmentArcs(cycleLength, periodLength)
     }
-    // 当日标记角：与当前相位弧段内已完成实弧的末端对齐（spring 跟随）
+    // 当日标记角：擦洗时取连续展开环角（1:1 跟手/弹簧吸附），静态时对齐已完成实弧末端
     val emphasizedArc = arcs.firstOrNull { it.phase == emphasized }
-    val targetMarkerAngle = if (emphasizedArc != null) {
+    val staticTargetAngle = if (emphasizedArc != null) {
         val progress = phaseProgress(cycleDay, cycleLength, periodLength, emphasized)
         emphasizedArc.startAngle + emphasizedArc.sweep * progress
     } else {
         -90f + ((cycleDay - 0.5f).coerceAtLeast(0.5f) / validLength.toFloat()).coerceIn(0f, 1f) * 360f
     }
-    val animatedMarkerAngle by animateFloatAsState(
-        targetValue = targetMarkerAngle,
+    val animatedStaticAngle by animateFloatAsState(
+        targetValue = staticTargetAngle,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "dayMarker"
     )
+    val markerAngleDeg = if (interactive) scrubState!!.ringAngle.value else animatedStaticAngle
 
     // 阶段切换时强调弧弹性"膨胀"入场
     val emphasisGrow = remember(emphasized) { Animatable(0.7f) }
@@ -230,7 +443,8 @@ fun CyclePhaseWheel(
                 } else {
                     Modifier
                 }
-            ),
+            )
+            .then(if (interactive) Modifier.ringScrubGesture(scrubState!!) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(size)) {
@@ -243,7 +457,6 @@ fun CyclePhaseWheel(
             val arcRadius = arcOuter - strokeWidthPx / 2f
             val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
             val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
-            val markerAngleDeg = animatedMarkerAngle
 
             // 各阶段弧段：活动段浅色底弧 + 已完成实弧，非活动段降透明退为背景层
             for (arc in arcs) {
@@ -265,8 +478,8 @@ fun CyclePhaseWheel(
                         size = arcSize,
                         topLeft = arcTopLeft
                     )
-                    // 已完成部分：实心加粗弧（随 emphasisGrow 弹性膨胀）
-                    val progress = phaseProgress(cycleDay, cycleLength, periodLength, arc.phase)
+                    // 已完成部分：实心加粗弧（随 emphasisGrow 弹性膨胀），擦洗时跟随展示日
+                    val progress = phaseProgress(displayDay, cycleLength, periodLength, arc.phase)
                     if (progress > 0f) {
                         drawArc(
                             color = segmentAccent,
@@ -280,7 +493,7 @@ fun CyclePhaseWheel(
                     }
                 } else {
                     drawArc(
-                        color = segmentAccent.copy(alpha = dimmedAlpha(arc.phase, isDark)),
+                        color = segmentAccent.copy(alpha = dimmedAlpha(isDark)),
                         startAngle = startAngle,
                         sweepAngle = sweep,
                         useCenter = false,

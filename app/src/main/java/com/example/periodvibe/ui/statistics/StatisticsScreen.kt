@@ -1,42 +1,50 @@
 package com.example.periodvibe.ui.statistics
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.QueryStats
-import androidx.compose.material.icons.rounded.Timelapse
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,52 +53,70 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.domain.model.CycleStatistics
+import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.components.NavBarRoundButton
+import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.frostedBackdropSource
+import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.displayNameRes
-import com.example.periodvibe.ui.components.StatCard
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
-import com.example.periodvibe.ui.theme.CalendarLutealDark
-import com.example.periodvibe.ui.theme.CalendarLutealLight
-import com.example.periodvibe.ui.theme.CalendarOvulationDark
-import com.example.periodvibe.ui.theme.CalendarOvulationLight
-import com.example.periodvibe.ui.theme.CalendarPeriodDark
-import com.example.periodvibe.ui.theme.CalendarPeriodLight
-import com.example.periodvibe.ui.theme.PhaseFollicularDark
-import com.example.periodvibe.ui.theme.PhaseFollicularLight
 import com.example.periodvibe.ui.theme.PillShape
-import com.example.periodvibe.ui.displayNameRes
+import com.example.periodvibe.ui.theme.SegPillDark
+import com.example.periodvibe.ui.theme.SegPillLight
+import com.example.periodvibe.ui.theme.SegTrackDark
+import com.example.periodvibe.ui.theme.SegTrackLight
+import com.example.periodvibe.ui.theme.SysIndigoDark
+import com.example.periodvibe.ui.theme.SysIndigoLight
+import com.example.periodvibe.ui.theme.SysOrangeDark
+import com.example.periodvibe.ui.theme.SysOrangeLight
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
-// 统计页卡片统一圆角：与历史页 HistoryCardShape（48dp）一致
-private val StatCardShape = RoundedCornerShape(48.dp)
+// ============================================================================
+// 分析页（Apple 风格重设计，design-preview/statistics-apple-preview.html）：
+// 悬浮材质导航 + iOS 大标题收缩、规律性 hero 卡（主色洗色渐变 + 错峰弹出圆点）、
+// 2×2 指标瓷砖、弹簧滑块分段控件、可擦洗趋势图、弹簧数据条症状/情绪卡。
+// ============================================================================
+
+// 卡片统一圆角：预览 .card 22dp / .stat-tile 20dp / .segmented 14dp
+private val StatCardShape = RoundedCornerShape(22.dp)
+private val StatTileShape = RoundedCornerShape(20.dp)
+private val SegmentedShape = RoundedCornerShape(14.dp)
+private val SegmentedPillShape = RoundedCornerShape(11.dp)
 
 // 数据点最小间距与图表范围默认档位
 private const val DEFAULT_RANGE_COUNT = 12
 private const val MIN_POINTS_FOR_REGULARITY = 3
+private const val MIN_POINTS_FOR_RANGE_SWITCH = 6
 
 // 规律性评分（五级）映射到 1-5 的实心圆点数
 private val REGULARITY_DOTS = mapOf(
-    com.example.periodvibe.domain.model.CycleStatistics.RegularityScore.VERY_REGULAR to 5,
-    com.example.periodvibe.domain.model.CycleStatistics.RegularityScore.REGULAR to 4,
-    com.example.periodvibe.domain.model.CycleStatistics.RegularityScore.SOMEWHAT_REGULAR to 3,
-    com.example.periodvibe.domain.model.CycleStatistics.RegularityScore.IRREGULAR to 2,
-    com.example.periodvibe.domain.model.CycleStatistics.RegularityScore.VERY_IRREGULAR to 1
+    CycleStatistics.RegularityScore.VERY_REGULAR to 5,
+    CycleStatistics.RegularityScore.REGULAR to 4,
+    CycleStatistics.RegularityScore.SOMEWHAT_REGULAR to 3,
+    CycleStatistics.RegularityScore.IRREGULAR to 2,
+    CycleStatistics.RegularityScore.VERY_IRREGULAR to 1
 )
 
 /** 趋势图显示范围 */
@@ -100,7 +126,6 @@ enum class TrendRange(val count: Int?) {
     ALL(null)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatisticsScreen(
     onNavigateBack: () -> Unit,
@@ -109,29 +134,21 @@ fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.statisticsData.collectAsStateWithLifecycle()
+    // 滚动偏移同时驱动大标题收缩与导航材质渐显（预览 chromeTick）
+    val scrollState = rememberScrollState()
+    // 磨砂顶栏的 backdrop 录制层 + iOS 橡皮筋过滚（共享组件）
+    val backdrop = rememberFrostedBackdrop()
+    val rubberBand = rememberIosRubberBand(scrollState)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.stat_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            Icons.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.stat_back)
-                        )
-                    }
-                }
-            )
-        },
-        modifier = modifier
-    ) { paddingValues ->
+    Scaffold(modifier = modifier) { paddingValues ->
+        // 顶部 inset 不再在外层裁掉：材质层与模糊带上延覆盖状态栏区，
+        // 屏幕顶部与导航行成为同一条连续材质（消除两段底色之间的接缝）
+        val topInset = paddingValues.calculateTopPadding()
         Box(
             // edge-to-edge：底部 inset 交给滚动体 padding；横向挖孔在滚动体外消费
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(top = paddingValues.calculateTopPadding())
         ) {
             when (val state = uiState) {
                 is StatisticsUiState.Loading -> {
@@ -147,32 +164,66 @@ fun StatisticsScreen(
                         StatisticsContent(
                             state = state,
                             isDark = darkTheme,
-                            // edge-to-edge：底部 inset 进滚动体 contentPadding，内容可滑到屏幕底边
+                            backdrop = backdrop,
+                            rubberBand = rubberBand,
+                            scrollState = scrollState,
+                            topInset = topInset,
+                            // edge-to-edge：底部 inset 进滚动体 padding，内容可滑到屏幕底边
                             contentBottomInset = paddingValues.calculateBottomPadding(),
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        StatisticsEmptyState(modifier = Modifier.fillMaxSize())
+                        StatisticsEmptyState(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = topInset)
+                        )
                     }
                 }
             }
+
+            // 磨砂顶栏（共享组件）：模糊带 + 材质 + 返回圆钮 + 滚动渐显居中标题
+            FrostedTopBar(
+                backdrop = backdrop,
+                scrollState = scrollState,
+                topInset = topInset,
+                rubberBand = rubberBand,
+                leading = {
+                    NavBarRoundButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBackIos,
+                        iconSize = 20.dp,
+                        contentDescription = stringResource(R.string.stat_back),
+                        onClick = onNavigateBack
+                    )
+                },
+                title = {
+                    Text(
+                        text = stringResource(R.string.stat_title),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            letterSpacing = (-0.17).sp
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StatisticsContent(
     state: StatisticsUiState.Success,
     isDark: Boolean,
+    backdrop: GraphicsLayer,
+    rubberBand: IosRubberBandState,
+    scrollState: ScrollState = rememberScrollState(),
+    topInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
-    val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
-    val dateLabelFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern(if (isChinese) "yyyy年M月d日" else "MMM d, yyyy", locale)
-    }
-
     // 范围切换为纯 UI 状态：默认"最近12个"，点数不足时回落到"全部"
     var range by rememberSaveable {
         mutableStateOf(
@@ -195,39 +246,42 @@ internal fun StatisticsContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // 录制屏幕空间画面供磨砂顶栏重绘模糊（须在滚动修饰符之外）
+            .frostedBackdropSource(backdrop)
+            .iosRubberBandSource(rubberBand)
+            .verticalScroll(scrollState)
             .widthIn(max = 720.dp)
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
-            .padding(bottom = contentBottomInset),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            // 顶部让出状态栏 + 悬浮导航（46dp）+ 8dp 呼吸；底部 inset 进滚动体
+            .padding(top = topInset + 54.dp, bottom = contentBottomInset + 34.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. 2×2 指标卡（与历史页同款）
+        // iOS 大标题：随滚动收缩、淡出（预览 .large-title-wrap）
+        LargeTitle(scrollState = scrollState, rubberBand = rubberBand)
+
+        // 1. 规律性 hero 卡：主色轻染洗色 + 评分 + 5 分圆点
+        RegularityHeroCard(state = state)
+
+        // 2. 2×2 指标瓷砖（与历史页同款）
         StatsGrid(state = state, isDark = isDark)
 
-        // 2. 规律性评分卡
-        RegularityCard(state = state)
-
         // 3. 范围切换（点数不足 6 个时无切换意义，隐藏）：作用于趋势图与症状/情绪统计
-        if (state.trendPoints.size > (TrendRange.LAST_6.count ?: 0)) {
-            RangeSegmentedButtons(
+        if (state.trendPoints.size > MIN_POINTS_FOR_RANGE_SWITCH) {
+            RangeSegmentedControl(
                 range = range,
-                onRangeChange = { range = it }
+                onRangeChange = { range = it },
+                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
             )
         }
 
-        // 4. 趋势折线图 + 图例
+        // 4. 趋势折线图（擦洗交互）+ 读数 + 图例
         if (visiblePoints.isNotEmpty()) {
-            TrendCard(
-                points = visiblePoints,
-                averageCycleLength = state.statistics.averageCycleLength,
-                dateLabelFormatter = dateLabelFormatter,
-                isDark = isDark
-            )
+            TrendCard(points = visiblePoints, averageCycleLength = state.statistics.averageCycleLength)
         } else {
             // 只有 1 个周期：无趋势可显，引导文案
             Surface(
                 shape = StatCardShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -243,218 +297,520 @@ internal fun StatisticsContent(
         // 5. 症状统计 + 情绪分布（与趋势图共用同一区间：取第 N 新周期起始日为下限）
         SymptomStatsCard(records = visibleRecords)
         MoodStatsCard(records = visibleRecords, isDark = isDark)
-        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
+// iOS 大标题 + 副标题：视差上移 + 收缩 + 淡出，由滚动量逐帧驱动（§1/§7，预览 chromeTick）
 @Composable
-private fun StatsGrid(state: StatisticsUiState.Success, isDark: Boolean) {
-    val follicular = if (isDark) PhaseFollicularDark else PhaseFollicularLight
-    val ovulatory = if (isDark) CalendarOvulationDark else CalendarOvulationLight
-
+private fun LargeTitle(scrollState: ScrollState, rubberBand: IosRubberBandState) {
+    val density = LocalDensity.current
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 18.dp, bottom = 6.dp)
+            .graphicsLayer {
+                val y = scrollState.value.toFloat()
+                val px64 = with(density) { 64.dp.toPx() }
+                val px20 = with(density) { 20.dp.toPx() }
+                val px52 = with(density) { 52.dp.toPx() }
+                val t = (y / px64).coerceIn(0f, 1f)
+                translationY = y * 0.35f - y * t * 0.55f
+                scaleX = 1f - t * 0.22f
+                scaleY = 1f - t * 0.22f
+                alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
+            }
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            StatCard(
-                icon = Icons.Filled.History,
-                iconColor = MaterialTheme.colorScheme.primary,
-                label = stringResource(R.string.history_total_cycles),
-                value = "${state.totalCycles}",
-                valueColor = MaterialTheme.colorScheme.primary,
-                valueStyle = MaterialTheme.typography.headlineSmallEmphasized,
-                modifier = Modifier.weight(1f)
-            )
-            StatCard(
-                icon = Icons.Rounded.Timelapse,
-                iconColor = follicular,
-                label = stringResource(R.string.history_avg_cycle),
-                value = state.avgCycleLength?.toString() ?: "--",
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                valueStyle = MaterialTheme.typography.headlineSmallEmphasized,
-                unit = stringResource(R.string.history_unit_days),
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            StatCard(
-                icon = Icons.Filled.WaterDrop,
-                iconColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight,
-                label = stringResource(R.string.history_avg_period),
-                value = state.avgPeriodLength?.toString() ?: "--",
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                valueStyle = MaterialTheme.typography.headlineSmallEmphasized,
-                unit = stringResource(R.string.history_unit_days),
-                modifier = Modifier.weight(1f)
-            )
-            StatCard(
-                icon = Icons.Rounded.AllInclusive,
-                iconColor = ovulatory,
-                label = stringResource(R.string.history_cycle_range),
-                value = if (state.longestCycle != null && state.shortestCycle != null) {
-                    "${state.shortestCycle} - ${state.longestCycle}"
-                } else {
-                    "--"
-                },
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                valueStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                unit = stringResource(R.string.history_unit_days),
-                modifier = Modifier.weight(1f)
-            )
-        }
+        Text(
+            text = stringResource(R.string.stat_title),
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontSize = 34.sp,
+                lineHeight = 37.sp,
+                letterSpacing = (-0.75).sp
+            ),
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.stat_large_sub),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 14.sp,
+                letterSpacing = 0.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
     }
 }
 
+// 卡片小标签（预览 .card-label）：12sp SemiBold 三级色 + 0.04em 正字距（§15）
 @Composable
-private fun RegularityCard(state: StatisticsUiState.Success) {
+internal fun StatCardLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.5.sp
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        modifier = modifier
+    )
+}
+
+// ============================================================================
+// 规律性 hero 卡（预览 .hero）：白卡 + 主色洗色渐变（72% 处淡出），
+// 评分 30sp 负字距，5 分圆点错峰弹出（damping 0.55 弹簧）；
+// 数据不足态：评分文案降级为次级色、隐藏圆点
+// ============================================================================
+
+@Composable
+private fun RegularityHeroCard(state: StatisticsUiState.Success) {
+    val primary = MaterialTheme.colorScheme.primary
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val sufficient = state.validCycleCount >= MIN_POINTS_FOR_REGULARITY
+
     Surface(
         shape = StatCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to primary.copy(alpha = if (isDark) 0.10f else 0.07f),
+                            0.72f to Color.Transparent
+                        )
+                    )
+                )
+                .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 20.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.QueryStats,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Text(
-                    text = stringResource(R.string.stat_regularity_title),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (state.validCycleCount >= MIN_POINTS_FOR_REGULARITY) {
+            StatCardLabel(text = stringResource(R.string.stat_regularity_title))
+            if (sufficient) {
                 Text(
                     text = stringResource(state.statistics.regularityScore.displayNameRes()),
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 30.sp,
+                        lineHeight = 34.sp,
+                        letterSpacing = (-0.6).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 6.dp)
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val filled = REGULARITY_DOTS[state.statistics.regularityScore] ?: 3
-                    repeat(5) { i ->
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (i < filled) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                )
-                        )
-                    }
-                }
+                // 平均 ± 标准差 作为"通常范围"
+                val avg = state.avgCycleLength
+                    ?: state.statistics.averageCycleLength.roundToInt()
+                val std = state.statistics.cycleLengthStandardDeviation
+                Text(
+                    text = stringResource(
+                        R.string.stat_regularity_meta,
+                        avg,
+                        (avg - std).roundToInt().coerceAtLeast(1),
+                        (avg + std).roundToInt()
+                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        letterSpacing = 0.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+                RegularityDots(filled = REGULARITY_DOTS[state.statistics.regularityScore] ?: 3)
             } else {
+                // 数据不足态：主文案降级为次级色，弱化"评分"存在感
                 Text(
                     text = stringResource(R.string.stat_regularity_insufficient),
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 30.sp,
+                        lineHeight = 34.sp,
+                        letterSpacing = (-0.6).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
                 )
                 Text(
                     text = stringResource(R.string.stat_regularity_insufficient_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        letterSpacing = 0.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }
     }
 }
 
+// 5 分圆点：错峰弹出（120ms 起、每颗 +70ms，damping 0.55 弹簧带一次过冲）
 @Composable
-private fun RangeSegmentedButtons(
+private fun RegularityDots(filled: Int) {
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Row(
+        modifier = Modifier.padding(top = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(5) { index ->
+            val scale = remember { Animatable(0.3f) }
+            LaunchedEffect(filled) {
+                kotlinx.coroutines.delay(120L + index * 70L)
+                scale.snapTo(0.3f)
+                scale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.55f, stiffness = 224f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                    }
+                    .clip(CircleShape)
+                    .background(
+                        if (index < filled) MaterialTheme.colorScheme.primary else track
+                    )
+            )
+        }
+    }
+}
+
+// ============================================================================
+// 2×2 指标瓷砖（预览 .stats-grid/.stat-tile，与历史页同款）：白卡 20dp 圆角，
+// 标签行 = 8dp 彩点 + 12sp SemiBold 浅色；数值 27sp Bold 负字距，单位 13sp 浅色
+// ============================================================================
+
+@Composable
+private fun StatsGrid(state: StatisticsUiState.Success, isDark: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val shortColor = if (isDark) SysOrangeDark else SysOrangeLight
+    val longColor = if (isDark) SysIndigoDark else SysIndigoLight
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    val unitDays = stringResource(R.string.history_unit_days)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            StatTile(
+                label = stringResource(R.string.history_total_cycles),
+                chipColor = primary,
+                value = "${state.totalCycles}",
+                valueColor = primary,
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                label = stringResource(R.string.history_avg_cycle),
+                chipColor = shortColor,
+                value = state.avgCycleLength?.toString() ?: "--",
+                unit = unitDays,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            StatTile(
+                label = stringResource(R.string.history_avg_period),
+                chipColor = longColor,
+                value = state.avgPeriodLength?.toString() ?: "--",
+                unit = unitDays,
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                label = stringResource(R.string.history_cycle_range),
+                chipColor = faint,
+                value = if (state.longestCycle != null && state.shortestCycle != null) {
+                    "${state.shortestCycle} – ${state.longestCycle}"
+                } else {
+                    "--"
+                },
+                unit = unitDays,
+                valueSize = 22.sp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatTile(
+    label: String,
+    chipColor: Color,
+    value: String,
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    valueSize: androidx.compose.ui.unit.TextUnit = 27.sp
+) {
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    Surface(
+        shape = StatTileShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(chipColor)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.5.sp
+                    ),
+                    color = faint
+                )
+            }
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = valueSize,
+                        lineHeight = valueSize,
+                        letterSpacing = (-0.55).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = valueColor
+                )
+                if (unit != null) {
+                    Text(
+                        text = unit,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        fontWeight = FontWeight.Medium,
+                        color = faint,
+                        modifier = Modifier.padding(start = 3.dp, bottom = 1.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ============================================================================
+// iOS 分段控件（预览 .segmented）：track 底 + 实底弹簧滑块，
+// 可在飞行途中重定目标并继承速度（§3/§5）；数据不足（≤6 点）时整条隐藏
+// ============================================================================
+
+@Composable
+private fun RangeSegmentedControl(
     range: TrendRange,
-    onRangeChange: (TrendRange) -> Unit
+    onRangeChange: (TrendRange) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val options = listOf(
         TrendRange.LAST_6 to R.string.stat_range_last_6,
         TrendRange.LAST_12 to R.string.stat_range_last_12,
         TrendRange.ALL to R.string.stat_range_all
     )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (option, labelRes) ->
-            SegmentedButton(
-                selected = range == option,
-                onClick = { onRangeChange(option) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
+    val selectedIndex = options.indexOfFirst { it.first == range }.coerceAtLeast(0)
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val selectedColor = MaterialTheme.colorScheme.onSurface
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    // 弹簧滑块（以档位索引为单位）：切档时从当前位置/速度出发（可中断，§3）
+    val pillPosition = remember { Animatable(selectedIndex.toFloat()) }
+    LaunchedEffect(selectedIndex) {
+        pillPosition.animateTo(
+            targetValue = selectedIndex.toFloat(),
+            // response ≈ 0.32s → stiffness = (2π/0.32)²
+            animationSpec = spring(dampingRatio = 1f, stiffness = 385f),
+            initialVelocity = pillPosition.velocity
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .clip(SegmentedShape)
+            .background(if (isDark) SegTrackDark else SegTrackLight)
+            .padding(3.dp)
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val pillWidth = maxWidth / options.size
+            val density = LocalDensity.current
+            val pillWidthPx = with(density) { pillWidth.toPx() }
+
+            // 实底滑块：浅色纯白 / 深色 #48484A + 轻阴影（预览 .seg-pill）
+            Box(
+                modifier = Modifier
+                    .graphicsLayer {
+                        translationX = pillPosition.value * pillWidthPx
+                    }
+                    .width(pillWidth)
+                    .height(34.dp)
+                    .shadow(2.dp, SegmentedPillShape)
+                    .clip(SegmentedPillShape)
+                    .background(if (isDark) SegPillDark else SegPillLight)
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(labelRes))
+                options.forEachIndexed { index, (option, labelRes) ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val labelScale by animateFloatAsState(
+                        targetValue = if (pressed) 0.94f else 1f,
+                        animationSpec = tween(100),
+                        label = "segBtnScale$index"
+                    )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (index == selectedIndex) selectedColor else unselectedColor,
+                        animationSpec = tween(200),
+                        label = "segBtnColor$index"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(SegmentedPillShape)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                onClick = { onRangeChange(option) }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 13.5.sp,
+                                letterSpacing = 0.14.sp
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = labelColor,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = labelScale
+                                scaleY = labelScale
+                            }
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+// ============================================================================
+// 趋势卡（预览 .trend-readout/.chart/.legend）：读数日期黑 · 天数主色 20sp，
+// 擦洗提示 12sp，图例 = 三分类彩点 + 平均虚线
+// ============================================================================
+
 @Composable
 private fun TrendCard(
     points: List<CycleTrendPoint>,
-    averageCycleLength: Double,
-    dateLabelFormatter: DateTimeFormatter,
-    isDark: Boolean
+    averageCycleLength: Double
 ) {
     var selectedIndex by remember(points) { mutableStateOf(points.lastIndex) }
-    val selectedPoint = points.getOrNull(selectedIndex)
+    var scrubIndex by remember(points) { mutableStateOf<Int?>(null) }
+    val displayIndex = (scrubIndex ?: selectedIndex).coerceIn(0, points.lastIndex)
+    val displayPoint = points[displayIndex]
+
+    val locale = LocalConfiguration.current.locales[0]
+    val isChinese = locale.language == Locale.CHINESE.language
+    val dateFormatter = remember(locale) {
+        DateTimeFormatter.ofPattern(if (isChinese) "M月d日" else "MMM d", locale)
+    }
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     Surface(
         shape = StatCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)
         ) {
-            Text(
-                text = stringResource(R.string.stat_trend_title),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            StatCardLabel(text = stringResource(R.string.stat_trend_title))
 
-            // 选中点信息行：日期 · 天数
+            // 选中点读数：日期（正文色） · 天数（主色），20sp Bold 负字距
+            Row(modifier = Modifier.padding(top = 10.dp)) {
+                Text(
+                    text = displayPoint.startDate.format(dateFormatter),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 20.sp,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = " · ",
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.stat_selected_days, displayPoint.cycleLength),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 20.sp,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(
-                text = selectedPoint?.let {
-                    stringResource(
-                        R.string.stat_selected_point,
-                        it.startDate.format(dateLabelFormatter),
-                        it.cycleLength
-                    )
-                } ?: "",
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface
+                text = stringResource(R.string.stat_trend_hint),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                modifier = Modifier.padding(top = 2.dp)
             )
 
             CycleTrendChart(
                 points = points,
                 averageCycleLength = averageCycleLength,
                 chartContentDescription = stringResource(R.string.stat_chart_description),
-                initialSelectedIndex = selectedIndex,
-                onPointSelected = { selectedIndex = it }
+                selectedIndex = selectedIndex,
+                onSelectedIndexChange = { selectedIndex = it },
+                onScrubIndexChange = { scrubIndex = it },
+                modifier = Modifier.padding(top = 10.dp)
             )
 
             // 图例：正常 / 偏短 / 偏长 / 平均虚线
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                modifier = Modifier.padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val normal = if (isDark) CalendarPeriodDark else CalendarPeriodLight
-                val short = if (isDark) PhaseFollicularDark else PhaseFollicularLight
-                val long = if (isDark) CalendarLutealDark else CalendarLutealLight
+                val normal = MaterialTheme.colorScheme.primary
+                val short = if (isDark) SysOrangeDark else SysOrangeLight
+                val long = if (isDark) SysIndigoDark else SysIndigoLight
                 LegendDot(color = normal, label = stringResource(R.string.stat_legend_normal))
                 LegendDot(color = short, label = stringResource(R.string.stat_legend_short))
                 LegendDot(color = long, label = stringResource(R.string.stat_legend_long))
@@ -468,7 +824,7 @@ private fun TrendCard(
 private fun LegendDot(color: Color, label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(
             modifier = Modifier
@@ -478,7 +834,10 @@ private fun LegendDot(color: Color, label: String) {
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.5.sp,
+                letterSpacing = 0.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -488,18 +847,21 @@ private fun LegendDot(color: Color, label: String) {
 private fun LegendDash(label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(
             modifier = Modifier
                 .width(14.dp)
                 .height(2.dp)
                 .clip(PillShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.5.sp,
+                letterSpacing = 0.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -510,15 +872,16 @@ internal fun StatisticsEmptyState(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            // 顶部让出悬浮导航（46dp），返回钮之下开始内容
+            .padding(start = 20.dp, end = 20.dp, top = 62.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
         Surface(
             shape = StatCardShape,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 1.dp,
-            shadowElevation = 2.dp,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 400.dp)
@@ -528,9 +891,10 @@ internal fun StatisticsEmptyState(modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // tint-soft 圆底 + 主色图标（iOS 色彩语言：色彩承载在实底上）
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                     modifier = Modifier.size(96.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -545,13 +909,21 @@ internal fun StatisticsEmptyState(modifier: Modifier = Modifier) {
                 Spacer(modifier = Modifier.height(24.dp))
                 Text(
                     text = stringResource(R.string.stat_empty_title),
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 22.sp,
+                        letterSpacing = (-0.44).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.stat_empty_message),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        letterSpacing = 0.sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = 260.dp)

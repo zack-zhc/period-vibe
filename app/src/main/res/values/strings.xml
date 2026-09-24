@@ -5,7 +5,6 @@
     <string name="cal_prev_month">上个月</string>
     <string name="cal_next_month">下个月</string>
     <string name="cal_title">日历</string>
-    <string name="cal_today_fab">今天</string>
     <string name="cal_month_title">%1$d年%2$s</string>
     <string name="cal_today">今天</string>
     <string name="cal_recorded">已记录</string>
@@ -16,6 +15,7 @@
     <string name="cal_ovulation_short">排卵</string>
     <string name="cal_fertile_short">易孕</string>
     <string name="cal_cycle_day">周期第 %1$d 天</string>
+    <string name="cal_cycle_day_phase">周期第 %1$d 天 · %2$s</string>
     <string name="cal_current_phase">当前处于 %1$s</string>
     <string name="cal_record_today">记录今日</string>
     <string name="cal_edit_record">编辑记录</string>
@@ -128,6 +128,17 @@
     <string name="home_ovulation_date">预计排卵日 %1$s</string>
     <string name="home_fab_record">记录</string>
     <string name="home_fab_start">开始</string>
+    <string name="home_overview_title">今日概览</string>
+    <string name="home_next_period">下次经期</string>
+    <string name="home_next_period_value">%1$s · 还有 %2$d 天</string>
+    <string name="home_next_period_overdue">已推迟 %1$d 天</string>
+    <string name="home_next_period_today">预计今天来</string>
+    <string name="home_ovulation_day">预计排卵日</string>
+    <string name="home_current_phase">当前阶段</string>
+    <string name="home_current_phase_value">%1$s · 第 %2$d 天</string>
+    <string name="home_cta_record">记录今日状态</string>
+    <string name="home_back_to_today">回到今天</string>
+    <string name="home_pill_preview">预览 · %1$s（第 %2$d 天）</string>
     <string name="home_loading">加载中…</string>
     <string name="home_welcome">欢迎！</string>
     <string name="home_welcome_subtitle">开始记录你的健康旅程。</string>
@@ -197,10 +208,10 @@
     <string name="record_cancel">取消</string>
     <string name="record_save">保存记录</string>
     <string name="record_confirm">确定</string>
-    <string name="record_date_label">日期</string>
     <string name="record_flow_label">经期经量</string>
     <string name="record_symptoms_label">身体症状</string>
     <string name="record_mood_label">今日情绪</string>
+    <string name="record_new_cycle_sub">今天将作为本次经期的第一天</string>
     <string name="record_note_label">备注</string>
     <string name="record_note_hint">想记点什么…</string>
     <string name="record_note_more">%1$d…</string>
@@ -255,6 +266,7 @@
 
     <!-- 历史记录 -->
     <string name="history_title">历史记录</string>
+    <string name="history_large_sub">每一段节奏，都被温柔记下</string>
     <string name="history_back">返回</string>
     <string name="history_edit">编辑</string>
     <string name="history_cancel">取消</string>
@@ -286,25 +298,28 @@
     <string name="history_selected_count">已选择 %1$d 项</string>
 
     <!-- 统计 -->
-    <string name="stat_title">统计</string>
+    <string name="stat_title">分析</string>
+    <string name="stat_large_sub">你的身体节奏，一目了然</string>
     <string name="stat_back">返回</string>
     <string name="stat_regularity_title">周期规律性</string>
     <string name="stat_regularity_insufficient">数据不足</string>
     <string name="stat_regularity_insufficient_hint">记录满 3 个周期后展示规律性评估</string>
+    <string name="stat_regularity_meta">平均 %1$d 天 · 通常在 %2$d–%3$d 天之间</string>
     <string name="stat_regularity_very_regular">非常规律</string>
     <string name="stat_regularity_regular">规律</string>
     <string name="stat_regularity_somewhat_regular">基本规律</string>
     <string name="stat_regularity_irregular">不够规律</string>
     <string name="stat_regularity_very_irregular">很不规律</string>
     <string name="stat_trend_title">周期长度趋势</string>
+    <string name="stat_trend_hint">按住图表左右拖动擦洗，轻扫可快速切换</string>
     <string name="stat_range_last_6">最近6个</string>
     <string name="stat_range_last_12">最近12个</string>
     <string name="stat_range_all">全部</string>
-    <string name="stat_legend_normal">正常 (21-35天)</string>
-    <string name="stat_legend_short">偏短 (&lt;21天)</string>
-    <string name="stat_legend_long">偏长 (&gt;35天)</string>
+    <string name="stat_legend_normal">正常</string>
+    <string name="stat_legend_short">偏短</string>
+    <string name="stat_legend_long">偏长</string>
     <string name="stat_legend_average">平均</string>
-    <string name="stat_selected_point">%1$s · %2$d天</string>
+    <string name="stat_selected_days">%1$d 天</string>
     <string name="stat_empty_title">暂无统计数据</string>
     <string name="stat_empty_message">记录满两个周期后，这里会展示周期长度趋势</string>
     <string name="stat_chart_description">周期长度趋势图，横轴为周期开始日期，纵轴为周期天数</string>
@@ -325,6 +340,13 @@
     <string name="set_group_period">经期</string>
     <string name="set_group_fertility">排卵与易孕</string>
     <string name="set_title">设置</string>
+    <string name="set_large_sub">你的节奏，你来定义</string>
+    <string name="set_group_lock">锁定</string>
+    <string name="set_theme_group_header">外观 · 选择你的偏好</string>
+    <string name="set_theme_dynamic_desc">从系统壁纸提取主题色</string>
+    <string name="set_manual_group_header">手动值 · 使用手动设置的值</string>
+    <string name="set_luteal_phase_short">黄体期</string>
+    <string name="set_luteal_phase_desc">排卵到下次经期的间隔</string>
     <string name="set_back">返回</string>
     <string name="set_confirm">确定</string>
     <string name="set_cancel">取消</string>

@@ -5,7 +5,6 @@
     <string name="cal_prev_month">Previous month</string>
     <string name="cal_next_month">Next month</string>
     <string name="cal_title">Calendar</string>
-    <string name="cal_today_fab">Today</string>
     <string name="cal_month_title">%2$s %1$d</string>
     <string name="cal_today">Today</string>
     <string name="cal_recorded">Recorded</string>
@@ -16,6 +15,7 @@
     <string name="cal_ovulation_short">Ovulation</string>
     <string name="cal_fertile_short">Fertile</string>
     <string name="cal_cycle_day">Cycle day %1$d</string>
+    <string name="cal_cycle_day_phase">Cycle day %1$d · %2$s</string>
     <string name="cal_current_phase">Currently in %1$s</string>
     <string name="cal_record_today">Record today</string>
     <string name="cal_edit_record">Edit record</string>
@@ -128,6 +128,17 @@
     <string name="home_ovulation_date">Predicted ovulation %1$s</string>
     <string name="home_fab_record">Record</string>
     <string name="home_fab_start">Start</string>
+    <string name="home_overview_title">TODAY AT A GLANCE</string>
+    <string name="home_next_period">Next period</string>
+    <string name="home_next_period_value">%1$s · in %2$d days</string>
+    <string name="home_next_period_overdue">%1$d days late</string>
+    <string name="home_next_period_today">Expected today</string>
+    <string name="home_ovulation_day">Predicted ovulation</string>
+    <string name="home_current_phase">Current phase</string>
+    <string name="home_current_phase_value">%1$s · Day %2$d</string>
+    <string name="home_cta_record">Log today\'s status</string>
+    <string name="home_back_to_today">Back to today</string>
+    <string name="home_pill_preview">Preview · %1$s (Day %2$d)</string>
     <string name="home_loading">Loading…</string>
     <string name="home_welcome">Welcome!</string>
     <string name="home_welcome_subtitle">Start logging your health journey.</string>
@@ -197,10 +208,10 @@
     <string name="record_cancel">Cancel</string>
     <string name="record_save">Save record</string>
     <string name="record_confirm">Confirm</string>
-    <string name="record_date_label">Date</string>
     <string name="record_flow_label">Period flow</string>
     <string name="record_symptoms_label">Body symptoms</string>
     <string name="record_mood_label">Today\'s mood</string>
+    <string name="record_new_cycle_sub">Today will be the first day of this period</string>
     <string name="record_note_label">Note</string>
     <string name="record_note_hint">Anything to note…</string>
     <string name="record_note_more">%1$d more…</string>
@@ -255,6 +266,7 @@
 
     <!-- History -->
     <string name="history_title">History</string>
+    <string name="history_large_sub">Every rhythm, gently recorded</string>
     <string name="history_back">Back</string>
     <string name="history_edit">Edit</string>
     <string name="history_cancel">Cancel</string>
@@ -286,25 +298,28 @@
     <string name="history_selected_count">%1$d selected</string>
 
     <!-- Statistics -->
-    <string name="stat_title">Statistics</string>
+    <string name="stat_title">Analytics</string>
+    <string name="stat_large_sub">Your body\'s rhythm, at a glance</string>
     <string name="stat_back">Back</string>
     <string name="stat_regularity_title">Cycle regularity</string>
     <string name="stat_regularity_insufficient">Not enough data</string>
     <string name="stat_regularity_insufficient_hint">Regularity appears after 3 recorded cycles</string>
+    <string name="stat_regularity_meta">Avg %1$d days · usually %2$d–%3$d</string>
     <string name="stat_regularity_very_regular">Very regular</string>
     <string name="stat_regularity_regular">Regular</string>
     <string name="stat_regularity_somewhat_regular">Somewhat regular</string>
     <string name="stat_regularity_irregular">Irregular</string>
     <string name="stat_regularity_very_irregular">Very irregular</string>
     <string name="stat_trend_title">Cycle length trend</string>
+    <string name="stat_trend_hint">Drag across the chart to scrub · flick to jump</string>
     <string name="stat_range_last_6">Last 6</string>
     <string name="stat_range_last_12">Last 12</string>
     <string name="stat_range_all">All</string>
-    <string name="stat_legend_normal">Normal (21-35d)</string>
-    <string name="stat_legend_short">Short (&lt;21d)</string>
-    <string name="stat_legend_long">Long (&gt;35d)</string>
+    <string name="stat_legend_normal">Normal</string>
+    <string name="stat_legend_short">Short</string>
+    <string name="stat_legend_long">Long</string>
     <string name="stat_legend_average">Average</string>
-    <string name="stat_selected_point">%1$s · %2$d days</string>
+    <string name="stat_selected_days">%1$d days</string>
     <string name="stat_empty_title">No statistics yet</string>
     <string name="stat_empty_message">The cycle length trend appears here after two recorded cycles</string>
     <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows cycle start dates, vertical axis shows cycle length in days</string>
@@ -325,6 +340,13 @@
     <string name="set_group_period">Period</string>
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>
+    <string name="set_large_sub">Your rhythm, defined by you</string>
+    <string name="set_group_lock">Lock</string>
+    <string name="set_theme_group_header">Appearance · Choose your preference</string>
+    <string name="set_theme_dynamic_desc">Pull theme colors from your wallpaper</string>
+    <string name="set_manual_group_header">Manual values · Use values you set</string>
+    <string name="set_luteal_phase_short">Luteal phase</string>
+    <string name="set_luteal_phase_desc">Days from ovulation to the next period</string>
     <string name="set_back">Back</string>
     <string name="set_confirm">Confirm</string>
     <string name="set_cancel">Cancel</string>

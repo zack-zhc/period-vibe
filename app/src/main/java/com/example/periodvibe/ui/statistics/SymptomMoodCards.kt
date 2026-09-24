@@ -1,20 +1,25 @@
 package com.example.periodvibe.ui.statistics
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,27 +30,32 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.theme.PillShape
+import kotlinx.coroutines.delay
 
-// 统计页卡片统一圆角：与 StatisticsScreen 的 StatCardShape（48dp）一致
-private val StatCardShape = RoundedCornerShape(48.dp)
+// ============================================================================
+// 症状 / 情绪统计卡（预览 .sym-row/.mood-bar）：白卡 22dp 圆角，
+// 数据条宽度由弹簧驱动（damping 1.0 / response ≈0.42s），错峰 45ms 入场，
+// 范围切换时从当前宽度出发（可中断，§3）
+// ============================================================================
 
-// 情绪专属色（浅色 / 深色两套，风格与周期阶段色一致：浅色粉彩、深色中等饱和）
-private val MoodHappyLight = Color(0xFFF6C34C)      // 琥珀
-private val MoodHappyDark = Color(0xFFE0A62E)
-private val MoodCalmLight = Color(0xFF81C995)       // 绿
-private val MoodCalmDark = Color(0xFF5BB974)
-private val MoodIrritableLight = Color(0xFFF4A261)  // 橙
-private val MoodIrritableDark = Color(0xFFE8871E)
-private val MoodAnxiousLight = Color(0xFFB39DDB)    // 紫
-private val MoodAnxiousDark = Color(0xFF9575CD)
-private val MoodSadLight = Color(0xFF90CAF9)        // 蓝
-private val MoodSadDark = Color(0xFF64B5F6)
+// 情绪专属色：iOS 系统色（design-preview --mood-*，浅色/深色两档）
+private val MoodHappyLight = Color(0xFFFFCC00)      // systemYellow
+private val MoodHappyDark = Color(0xFFFFD60A)
+private val MoodCalmLight = Color(0xFF34C759)       // systemGreen
+private val MoodCalmDark = Color(0xFF30D158)
+private val MoodIrritableLight = Color(0xFFFF9500)  // systemOrange
+private val MoodIrritableDark = Color(0xFFFF9F0A)
+private val MoodAnxiousLight = Color(0xFFAF52DE)    // systemPurple
+private val MoodAnxiousDark = Color(0xFFBF5AF2)
+private val MoodSadLight = Color(0xFF007AFF)        // systemBlue
+private val MoodSadDark = Color(0xFF0A84FF)
 
 /** 情绪专属色，统计图与图例共用 */
 internal fun Mood.statsColor(isDark: Boolean): Color = when (this) {
@@ -55,6 +65,10 @@ internal fun Mood.statsColor(isDark: Boolean): Color = when (this) {
     Mood.ANXIOUS -> if (isDark) MoodAnxiousDark else MoodAnxiousLight
     Mood.SAD -> if (isDark) MoodSadDark else MoodSadLight
 }
+
+// 数据条弹簧：response ≈0.42s → stiffness = (2π/0.42)²；damping 1.0 无过冲
+private val BarSpring = spring<Float>(dampingRatio = 1f, stiffness = 224f)
+private const val BAR_STAGGER_MS = 45L
 
 /**
  * 症状频率统计卡：每个症状一行（名称 + 次数 + 按最频症状归一的水平比例条）。
@@ -69,30 +83,40 @@ internal fun SymptomStatsCard(
     val daysWithSymptoms = remember(records) { records.count { it.symptoms.isNotEmpty() } }
 
     Surface(
-        shape = StatCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)
         ) {
-            CardHeader(
-                titleRes = R.string.stat_symptom_title,
-                subtitle = if (records.isEmpty()) {
-                    null
-                } else {
-                    stringResource(R.string.stat_symptom_subtitle, records.size, daysWithSymptoms)
-                }
-            )
+            StatCardLabel(text = stringResource(R.string.stat_symptom_title))
+            if (records.isNotEmpty()) {
+                Text(
+                    text = stringResource(
+                        R.string.stat_symptom_subtitle,
+                        records.size,
+                        daysWithSymptoms
+                    ),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        letterSpacing = (-0.14).sp
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
 
             if (stats.isEmpty()) {
                 CardEmptyHint(text = stringResource(R.string.stat_symptom_empty))
             } else {
                 val maxCount = stats.first().count
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    stats.forEach { stat ->
-                        SymptomRow(stat = stat, maxCount = maxCount)
+                Column(modifier = Modifier.padding(top = 14.dp)) {
+                    stats.forEachIndexed { index, stat ->
+                        SymptomRow(stat = stat, maxCount = maxCount, index = index)
                     }
                 }
             }
@@ -101,31 +125,47 @@ internal fun SymptomStatsCard(
 }
 
 @Composable
-private fun SymptomRow(stat: SymptomStat, maxCount: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun SymptomRow(stat: SymptomStat, maxCount: Int, index: Int) {
+    val targetFraction = if (maxCount > 0) {
+        (stat.count.toFloat() / maxCount).coerceIn(0.04f, 1f)
+    } else {
+        0f
+    }
+    // 弹簧数据条：从当前宽度出发（范围切换可中断），错峰入场
+    val fraction = remember { Animatable(0f) }
+    LaunchedEffect(targetFraction, stat.symptom) {
+        delay(index * BAR_STAGGER_MS)
+        fraction.animateTo(targetValue = targetFraction, animationSpec = BarSpring)
+    }
+
+    Column(
+        modifier = Modifier.padding(top = if (index == 0) 0.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics(mergeDescendants = true) {},
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Bottom
         ) {
             Text(
                 text = stringResource(stat.symptom.displayNameRes()),
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.sp,
+                    letterSpacing = (-0.14).sp
+                ),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = stringResource(R.string.stat_occurrences_format, stat.count),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.5.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
             )
-        }
-        val barFraction = if (maxCount > 0) {
-            (stat.count.toFloat() / maxCount).coerceIn(0.04f, 1f)
-        } else {
-            0f
         }
         // 比例条为纯视觉元素：最小宽度 4% 避免 count>0 时不可见，信息由文本行承载
         Box(
@@ -137,7 +177,7 @@ private fun SymptomRow(stat: SymptomStat, maxCount: Int) {
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(barFraction)
+                    .fillMaxWidth(fraction.value)
                     .height(8.dp)
                     .clip(PillShape)
                     .background(MaterialTheme.colorScheme.primary)
@@ -147,7 +187,7 @@ private fun SymptomRow(stat: SymptomStat, maxCount: Int) {
 }
 
 /**
- * 情绪分布统计卡：一根多段堆叠水平条 + 图例行（emoji + 名称 + 次数与百分比）。
+ * 情绪分布统计卡：一根多段堆叠水平条 + 图例行（emoji + 名称 + 次数与百分比 + 色点）。
  * 百分比相对"有情绪记录的天数"，五档合计 100%。
  */
 @Composable
@@ -160,28 +200,37 @@ internal fun MoodStatsCard(
     val daysWithMood = remember(records) { records.count { it.mood != null } }
 
     Surface(
-        shape = StatCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)
         ) {
-            CardHeader(
-                titleRes = R.string.stat_mood_title,
-                subtitle = if (daysWithMood == 0) {
-                    null
-                } else {
-                    stringResource(R.string.stat_mood_subtitle, daysWithMood)
-                }
-            )
+            StatCardLabel(text = stringResource(R.string.stat_mood_title))
+            if (daysWithMood > 0) {
+                Text(
+                    text = stringResource(R.string.stat_mood_subtitle, daysWithMood),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        letterSpacing = (-0.14).sp
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
 
             if (stats.isEmpty()) {
                 CardEmptyHint(text = stringResource(R.string.stat_mood_empty))
             } else {
                 MoodStackedBar(stats = stats, isDark = isDark)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.padding(top = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
                     stats.forEach { stat ->
                         MoodLegendRow(stat = stat, isDark = isDark)
                     }
@@ -193,20 +242,34 @@ internal fun MoodStatsCard(
 
 @Composable
 private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean) {
-    // 堆叠条为纯视觉元素，各段占比由图例文本承载；条本身不参与无障碍朗读
-    Row(
+    // 堆叠条为纯视觉元素，各段占比由图例文本承载；条本身不参与无障碍朗读。
+    // 每段宽度（占总宽的百分比）由弹簧驱动（错峰入场），范围切换时从当前宽度出发；
+    // 动画途中各段之和 <100%，右侧露出 track 底色（与预览 .mood-seg width% 一致）。
+    // 段宽按总宽绝对定位：Row 的剩余宽约束会让 fillMaxWidth 分数逐段缩水
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .height(12.dp)
             .clip(PillShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        stats.forEach { stat ->
+        val totalWidth = maxWidth
+        var acc = 0f
+        stats.forEachIndexed { index, stat ->
+            val targetFraction = stat.ratio.coerceAtLeast(0.01f)
+            val fraction = remember { Animatable(0f) }
+            LaunchedEffect(targetFraction, stat.mood) {
+                delay(index * BAR_STAGGER_MS)
+                fraction.animateTo(targetValue = targetFraction, animationSpec = BarSpring)
+            }
             Box(
                 modifier = Modifier
-                    .weight(stat.ratio.coerceAtLeast(0.01f))
+                    .offset(x = totalWidth * acc)
+                    .width(totalWidth * fraction.value)
                     .height(12.dp)
                     .background(stat.mood.statsColor(isDark))
             )
+            acc += fraction.value
         }
     }
 }
@@ -217,16 +280,20 @@ private fun MoodLegendRow(stat: MoodStat, isDark: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = stat.mood.emoji(),
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp)
         )
         Text(
             text = stringResource(stat.mood.displayNameRes()),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 14.sp,
+                letterSpacing = (-0.14).sp
+            ),
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
@@ -236,8 +303,11 @@ private fun MoodLegendRow(stat: MoodStat, isDark: Boolean) {
                 stat.count,
                 (stat.ratio * 100).toInt()
             ),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 12.5.sp,
+                letterSpacing = 0.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
         )
         Box(
             modifier = Modifier
@@ -249,32 +319,18 @@ private fun MoodLegendRow(stat: MoodStat, isDark: Boolean) {
 }
 
 @Composable
-private fun CardHeader(titleRes: Int, subtitle: String?) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(titleRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-@Composable
 private fun CardEmptyHint(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall.copy(
+            fontSize = 13.5.sp,
+            lineHeight = 20.sp,
+            letterSpacing = 0.sp
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 20.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 14.dp)
     )
 }

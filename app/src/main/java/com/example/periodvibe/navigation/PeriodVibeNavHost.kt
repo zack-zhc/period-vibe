@@ -13,7 +13,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,7 +61,6 @@ import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
 import com.example.periodvibe.ui.applock.PinSetupViewModel
 import com.example.periodvibe.ui.calendar.CalendarScreen
-import com.example.periodvibe.ui.calendar.LegendDialog
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
 import com.example.periodvibe.ui.home.PeriodNavigationRail
@@ -171,7 +169,6 @@ fun PeriodVibeNavHost(
     var pinSetupMode by remember { mutableStateOf(PinSetupMode.SETUP) }
     // 锁定发生前的当前返回栈（含二级页面），解锁后恢复到原位置
     var preLockBackStack by remember { mutableStateOf<List<Screen>?>(null) }
-    var showLegendDialog by remember { mutableStateOf(false) }
     var showRecordSheetOnHome by remember { mutableStateOf(false) }
     val pinSetupViewModel: PinSetupViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
@@ -429,38 +426,6 @@ fun PeriodVibeNavHost(
         entry<Screen.Calendar> {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(com.example.periodvibe.R.string.cal_title),
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        // 顶栏不单独染色：静止与滚动均与页面背景同色
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                            titleContentColor = MaterialTheme.colorScheme.primary,
-                            actionIconContentColor = MaterialTheme.colorScheme.primary
-                        ),
-                        actions = {
-                            IconButton(onClick = { navigateToDetail(Screen.History) }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.History,
-                                    contentDescription = stringResource(com.example.periodvibe.R.string.history_title)
-                                )
-                            }
-                            IconButton(onClick = { showLegendDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = stringResource(com.example.periodvibe.R.string.cal_legend_title)
-                                )
-                            }
-                        }
-                    )
-                },
                 bottomBar = {
                     if (!showRail) {
                         PeriodBottomNavigation(
@@ -481,36 +446,13 @@ fun PeriodVibeNavHost(
                 )
             }
 
-            if (showLegendDialog) {
-                LegendDialog(
-                    onDismiss = { showLegendDialog = false }
-                )
-            }
         }
 
-        // 顶部级路由 - 设置
+        // 顶部级路由 - 设置（iOS 大标题在页面内滚动收起，不设 TopAppBar）
         entry<Screen.Settings> {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(com.example.periodvibe.R.string.set_title),
-                                // 标题使用品牌主色 + display 字重（Expressive 同族）
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Black
-                                ),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        // 顶栏不单独染色：静止与滚动均与页面背景同色
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surface
-                        )
-                    )
-                },
+                containerColor = MaterialTheme.colorScheme.surface,
                 bottomBar = {
                     if (!showRail) {
                         PeriodBottomNavigation(
@@ -557,36 +499,18 @@ fun PeriodVibeNavHost(
             )
         }
 
-        // 子页面 - 开发者选项（带滑动动画）
+        // 子页面 - 开发者选项（带滑动动画；磨砂顶栏在页面内）
         entry<Screen.DeveloperOptions>(metadata = SlideInFromRightMetadata) {
-            Scaffold(
+            DeveloperOptionsScreen(
+                // edge-to-edge：inset 交给页面内滚动体与磨砂顶栏，不在外层裁剪视口
                 modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    TopAppBar(
-                        title = { Text(stringResource(com.example.periodvibe.R.string.set_dev_options)) },
-                        navigationIcon = {
-                            IconButton(onClick = goBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(com.example.periodvibe.R.string.set_back)
-                                )
-                            }
-                        }
-                    )
-                }
-            ) { paddingValues ->
-                DeveloperOptionsScreen(
-                    // edge-to-edge：底部 inset 交给页面内滚动体，不在外层裁剪视口
-                    modifier = Modifier.fillMaxSize(),
-                    contentTopInset = paddingValues.calculateTopPadding(),
-                    contentBottomInset = paddingValues.calculateBottomPadding(),
-                    onResetOnboarding = {
-                        mainViewModel.resetOnboarding {
-                            resetTo(Screen.Onboarding)
-                        }
+                onNavigateBack = goBack,
+                onResetOnboarding = {
+                    mainViewModel.resetOnboarding {
+                        resetTo(Screen.Onboarding)
                     }
-                )
-            }
+                }
+            )
         }
 
         // 子页面 - 周期参数设置（带滑动动画）

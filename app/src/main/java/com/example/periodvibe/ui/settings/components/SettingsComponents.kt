@@ -73,7 +73,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.settings.SubCutA
 import com.example.periodvibe.ui.applock.PIN_LENGTH
 import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
@@ -84,6 +83,8 @@ import java.time.LocalTime
 // 对话框/Sheet 统一 28dp 大圆角（与设置卡同族）
 private val DlgShape = RoundedCornerShape(28.dp)
 private val SheetTopShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+// Sheet 内头部卡圆角（iOS 分组卡同族 22dp）
+private val SheetCardShape = RoundedCornerShape(22.dp)
 
 // ======================= Dialogs =======================
 
@@ -697,7 +698,7 @@ fun VerifyPinSheet(
             // 头部 tonal 卡（统一圆角 + 发丝边）：主题色 tonal 底（跟随浅/深主题），主题色盾牌 + 主色标题 + 说明
             val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             Surface(
-                shape = SubCutA,
+                shape = SheetCardShape,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.22f else 0.10f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()

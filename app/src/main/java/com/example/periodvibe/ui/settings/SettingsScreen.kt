@@ -1,34 +1,21 @@
 package com.example.periodvibe.ui.settings
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.DataUsage
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
@@ -36,74 +23,60 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
-import com.example.periodvibe.navigation.Screen
-import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.components.frostedBackdropSource
+import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.rememberFrostedBackdrop
+import com.example.periodvibe.ui.settings.components.AppleGroup
+import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
+import com.example.periodvibe.ui.settings.components.AppleNavRow
+import com.example.periodvibe.ui.settings.components.AppleRowDivider
+import com.example.periodvibe.ui.settings.components.AppleSettingsNav
+import com.example.periodvibe.ui.settings.components.sysBlue
+import com.example.periodvibe.ui.settings.components.sysGreen
+import com.example.periodvibe.ui.settings.components.sysIndigo
+import com.example.periodvibe.ui.settings.components.sysPurple
+import com.example.periodvibe.ui.settings.components.sysRed
+import com.example.periodvibe.ui.settings.components.sysTeal
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
-import com.example.periodvibe.ui.theme.PhaseFollicularDark
-import com.example.periodvibe.ui.theme.PhaseFollicularLight
-import com.example.periodvibe.ui.theme.PhaseLutealDark
-import com.example.periodvibe.ui.theme.PhaseLutealLight
-import com.example.periodvibe.ui.theme.PhaseOvulationDark
-import com.example.periodvibe.ui.theme.PhaseOvulationLight
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
-import kotlinx.coroutines.delay
 
-// 设置主页分组 tonal 卡：CYCLE / PERSONALIZE / DATA & PRIVACY 三组 + 隐私承诺卡，
-// 手机单列堆叠；大屏（≥600dp）2×2 tile 网格、限宽 760dp 居中。
-// 导航栈不随屏幕尺寸变化：设置子页一律整页跳转（与手机一致）。
+// ============================================================================
+// 设置主页（design-preview/settings-apple-preview.html）：iOS 分组列表——
+// 大标题滚动收进悬浮导航，四组白卡分组（周期/个性化/数据与隐私/通用），
+// 行 = 30dp 系统色图标瓷贴 + 标签 + chevron，组内发丝分隔，底部隐私承诺脚注。
+// ============================================================================
 
-// 分组卡统一 28dp 大圆角（统计卡同族）
-private val GroupCutA = RoundedCornerShape(28.dp)
-private val GroupCutB = RoundedCornerShape(28.dp)
-private val GroupCutC = RoundedCornerShape(28.dp)
-private val GroupCutD = RoundedCornerShape(28.dp)
+// 瓷贴行发丝线缩进：14dp 行内边距 + 30dp 瓷贴 + 12dp 间距 + 2dp 余量（预览 left:58px）
+private val TileDividerInset = 58.dp
 
-// 大屏 2×2 网格限宽
-private val WideGridMaxWidth = 760.dp
-
-// 设置项 key，与导航目的地一一对应（仅页内分组使用）
-private enum class SettingsItemKey {
-    CYCLE_PARAMETERS, REMINDERS, THEME, LANGUAGE, PRIVACY, DATA_MANAGEMENT, ABOUT
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     onNavigateToCycleParameters: () -> Unit,
@@ -113,41 +86,13 @@ fun SettingsScreen(
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
-    // edge-to-edge：Scaffold insets 交给滚动体 contentPadding，不在外层裁剪视口
+    // edge-to-edge：Scaffold insets 交给滚动体 padding，不在外层裁剪视口
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    SettingsContent(
-        uiState = uiState,
-        onNavigateToCycleParameters = onNavigateToCycleParameters,
-        onNavigateToReminders = onNavigateToReminders,
-        onNavigateToTheme = onNavigateToTheme,
-        onNavigateToLanguage = onNavigateToLanguage,
-        onNavigateToPrivacy = onNavigateToPrivacy,
-        onNavigateToDataManagement = onNavigateToDataManagement,
-        onNavigateToAbout = onNavigateToAbout,
-        contentPadding = contentPadding,
-        modifier = modifier
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SettingsContent(
-    uiState: SettingsUiState,
-    onNavigateToCycleParameters: () -> Unit,
-    onNavigateToReminders: () -> Unit,
-    onNavigateToTheme: () -> Unit,
-    onNavigateToLanguage: () -> Unit,
-    onNavigateToPrivacy: () -> Unit,
-    onNavigateToDataManagement: () -> Unit,
-    onNavigateToAbout: () -> Unit,
-    contentPadding: PaddingValues = PaddingValues(0.dp),
-    modifier: Modifier = Modifier
-) {
     when (uiState) {
         is SettingsUiState.Loading -> {
             Box(
@@ -158,419 +103,201 @@ private fun SettingsContent(
             }
         }
         is SettingsUiState.Success -> {
-            val navigate: (SettingsItemKey) -> Unit = { key ->
-                when (key) {
-                    SettingsItemKey.CYCLE_PARAMETERS -> onNavigateToCycleParameters()
-                    SettingsItemKey.REMINDERS -> onNavigateToReminders()
-                    SettingsItemKey.THEME -> onNavigateToTheme()
-                    SettingsItemKey.LANGUAGE -> onNavigateToLanguage()
-                    SettingsItemKey.PRIVACY -> onNavigateToPrivacy()
-                    SettingsItemKey.DATA_MANAGEMENT -> onNavigateToDataManagement()
-                    SettingsItemKey.ABOUT -> onNavigateToAbout()
-                }
-            }
-
-            BoxWithConstraints(
-                // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
+            SettingsContent(
+                onNavigateToCycleParameters = onNavigateToCycleParameters,
+                onNavigateToReminders = onNavigateToReminders,
+                onNavigateToTheme = onNavigateToTheme,
+                onNavigateToLanguage = onNavigateToLanguage,
+                onNavigateToPrivacy = onNavigateToPrivacy,
+                onNavigateToDataManagement = onNavigateToDataManagement,
+                onNavigateToAbout = onNavigateToAbout,
+                contentPadding = contentPadding,
                 modifier = modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            ) {
-                // 宽窗（含手机横屏）统一 2×2 tile 网格；竖屏窄窗单列。
-                // 垂直方向靠 align(Center) 自适应：内容矮于视口时整体居中（大屏观感），
-                // 高于视口（手机横屏矮窗）时滚动 Column 撑满视口、贴顶可完整滚到首行
-                val twoColumns = maxWidth >= 600.dp
-                if (twoColumns) {
-                    // 大屏：2×2 tile 网格，限宽居中；矮窗可滚动兜底。
-                    // 居中用 align(Center) 而非 contentAlignment：内容矮于视口时整体居中，
-                    // 高于视口时 Column 撑满视口从顶部开始滚，首行不会被裁到滚不到的区域
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .widthIn(max = WideGridMaxWidth)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                // edge-to-edge：顶/底 inset 挂进 verticalScroll 之后的 padding，静止避开顶栏、滚到底贴屏幕底边
-                                .padding(
-                                    start = AppSpacing.lg,
-                                    top = contentPadding.calculateTopPadding() + AppSpacing.lg,
-                                    end = AppSpacing.lg,
-                                    bottom = AppSpacing.lg + contentPadding.calculateBottomPadding()
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Max),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsGroupCard(
-                                    caption = stringResource(R.string.set_group_cycle),
-                                    containerColor = groupFollicular(),
-                                    shape = GroupCutA,
-                                    iconSize = 38.dp,
-                                    delayIndex = 0,
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    rows = groupRows(navigate).take(2)
-                                )
-                                SettingsGroupCard(
-                                    caption = stringResource(R.string.set_group_personalize),
-                                    containerColor = groupOvulation(),
-                                    shape = GroupCutB,
-                                    iconSize = 38.dp,
-                                    delayIndex = 1,
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    rows = groupRows(navigate).drop(2).take(2)
-                                )
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Max),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                SettingsGroupCard(
-                                    caption = stringResource(R.string.set_group_data),
-                                    containerColor = groupLuteal(),
-                                    shape = GroupCutC,
-                                    iconSize = 38.dp,
-                                    delayIndex = 2,
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    rows = groupRows(navigate).drop(4)
-                                )
-                                SettingsPrivacyCard(
-                                    textMaxWidth = 280.dp,
-                                    modifier = Modifier.weight(1f).fillMaxHeight()
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    // 手机：单列堆叠，限宽 560dp 居中（沿用现版）
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .widthIn(max = 560.dp)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                // edge-to-edge：顶/底 inset 挂进 verticalScroll 之后的 padding，静止避开顶栏、滚到底贴屏幕底边
-                                .padding(
-                                    start = AppSpacing.lg,
-                                    top = contentPadding.calculateTopPadding() + AppSpacing.lg,
-                                    end = AppSpacing.lg,
-                                    bottom = AppSpacing.lg + contentPadding.calculateBottomPadding()
-                                ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            SettingsGroupCard(
-                                caption = stringResource(R.string.set_group_cycle),
-                                containerColor = groupFollicular(),
-                                shape = GroupCutA,
-                                delayIndex = 0,
-                                modifier = Modifier.fillMaxWidth(),
-                                rows = groupRows(navigate).take(2)
-                            )
-                            SettingsGroupCard(
-                                caption = stringResource(R.string.set_group_personalize),
-                                containerColor = groupOvulation(),
-                                shape = GroupCutB,
-                                delayIndex = 1,
-                                modifier = Modifier.fillMaxWidth(),
-                                rows = groupRows(navigate).drop(2).take(2)
-                            )
-                            SettingsGroupCard(
-                                caption = stringResource(R.string.set_group_data),
-                                containerColor = groupLuteal(),
-                                shape = GroupCutC,
-                                delayIndex = 2,
-                                modifier = Modifier.fillMaxWidth(),
-                                rows = groupRows(navigate).drop(4)
-                            )
-                            SettingsPrivacyCard(modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// 分组相色 tonal 底（与统计卡/日历同族）
-@Composable
-internal fun groupFollicular(): Color {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return (if (isDark) PhaseFollicularDark else PhaseFollicularLight)
-        .copy(alpha = if (isDark) 0.20f else 0.30f)
-}
-
-@Composable
-internal fun groupOvulation(): Color {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return (if (isDark) PhaseOvulationDark else PhaseOvulationLight)
-        .copy(alpha = if (isDark) 0.20f else 0.26f)
-}
-
-@Composable
-internal fun groupLuteal(): Color {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return (if (isDark) PhaseLutealDark else PhaseLutealLight)
-        .copy(alpha = if (isDark) 0.18f else 0.30f)
-}
-
-private data class SettingsRowData(
-    val icon: ImageVector,
-    val labelRes: Int,
-    val onClick: () -> Unit
-)
-
-@Composable
-private fun groupRows(navigate: (SettingsItemKey) -> Unit): List<SettingsRowData> = listOf(
-    SettingsRowData(Icons.Default.DataUsage, R.string.set_cycle_parameters) { navigate(SettingsItemKey.CYCLE_PARAMETERS) },
-    SettingsRowData(Icons.Default.Notifications, R.string.set_reminders) { navigate(SettingsItemKey.REMINDERS) },
-    SettingsRowData(Icons.Default.Palette, R.string.set_theme) { navigate(SettingsItemKey.THEME) },
-    SettingsRowData(Icons.Default.Language, R.string.set_language) { navigate(SettingsItemKey.LANGUAGE) },
-    SettingsRowData(Icons.Default.Lock, R.string.set_privacy) { navigate(SettingsItemKey.PRIVACY) },
-    SettingsRowData(Icons.Default.Folder, R.string.set_data_management) { navigate(SettingsItemKey.DATA_MANAGEMENT) },
-    SettingsRowData(Icons.Default.Info, R.string.set_about) { navigate(SettingsItemKey.ABOUT) }
-)
-
-// 分组 tonal 卡：caption + 行列表（组内 hairline 与图标左缘对齐、两端等缩进）
-@Composable
-private fun SettingsGroupCard(
-    caption: String,
-    containerColor: Color,
-    shape: androidx.compose.ui.graphics.Shape,
-    delayIndex: Int,
-    rows: List<SettingsRowData>,
-    modifier: Modifier = Modifier,
-    iconSize: Dp = 36.dp
-) {
-    val entered = remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered.value = true }
-    val alpha by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0f,
-        animationSpec = tween(350, delayIndex * 70, CubicBezierEasing(0.4f, 0f, 0.2f, 1f)),
-        label = "groupAlpha$delayIndex"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0.95f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "groupScale$delayIndex"
-    )
-
-    Surface(
-        shape = shape,
-        color = containerColor,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-            this.alpha = alpha
-        }
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
-        ) {
-            Text(
-                text = caption.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp, bottom = 6.dp)
             )
-            rows.forEachIndexed { index, row ->
-                SettingsRow(
-                    icon = row.icon,
-                    label = stringResource(row.labelRes),
-                    iconSize = iconSize,
-                    onClick = row.onClick
-                )
-                if (index != rows.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                }
-            }
         }
     }
 }
 
-// 隐私承诺卡：盾牌 + 文案，与分组卡同族（统一圆角 + 发丝边框）
 @Composable
-private fun SettingsPrivacyCard(
-    modifier: Modifier = Modifier,
-    textMaxWidth: Dp = 260.dp
+private fun SettingsContent(
+    onNavigateToCycleParameters: () -> Unit,
+    onNavigateToReminders: () -> Unit,
+    onNavigateToTheme: () -> Unit,
+    onNavigateToLanguage: () -> Unit,
+    onNavigateToPrivacy: () -> Unit,
+    onNavigateToDataManagement: () -> Unit,
+    onNavigateToAbout: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    var heroEntered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(210)
-        heroEntered = true
-    }
-    val heroAlpha by animateFloatAsState(
-        targetValue = if (heroEntered) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = 350,
-            easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-        ),
-        label = "settingsPrivacyAlpha"
-    )
-    val heroScale by animateFloatAsState(
-        targetValue = if (heroEntered) 1f else 0.95f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "settingsPrivacyScale"
-    )
+    val title = stringResource(R.string.set_title)
+    val scrollState = rememberScrollState()
+    val topInset = contentPadding.calculateTopPadding()
+    // 磨砂顶栏录制层 + iOS 橡皮筋过滚（共享组件）
+    val backdrop = rememberFrostedBackdrop()
+    val rubberBand = rememberIosRubberBand(scrollState)
 
-    Surface(
-        shape = GroupCutD,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.22f else 0.10f),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = modifier.graphicsLayer {
-            scaleX = heroScale
-            scaleY = heroScale
-            alpha = heroAlpha
-        }
+    // 大标题滚动收起（预览 large-title-wrap：视差上移 + 缩小 + 淡出）
+    val density = LocalDensity.current
+    val px64 = with(density) { 64.dp.toPx() }
+    val px20 = with(density) { 20.dp.toPx() }
+    val px52 = with(density) { 52.dp.toPx() }
+    // 底部过滚时内容整体上移，大标题收缩需跟手（等效滚动量）
+    val y = scrollState.value.toFloat() + rubberBand.bottomOverPx
+    val t = (y / px64).coerceIn(0f, 1f)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         Column(
             modifier = Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = 640.dp)
+                // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
                 .fillMaxSize()
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    shape = GroupCutD
+                .frostedBackdropSource(backdrop)
+                .iosRubberBandSource(rubberBand)
+                .verticalScroll(scrollState)
+                // edge-to-edge：顶 inset 让位悬浮导航（46dp 导航带），底 inset 随内容滚动
+                .padding(
+                    start = 20.dp,
+                    top = topInset + 64.dp,
+                    end = 20.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 24.dp
                 )
-                .padding(AppSpacing.lg),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm, Alignment.CenterVertically)
         ) {
-            Icon(
-                imageVector = Icons.Default.Shield,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(34.dp)
-            )
-            Text(
-                text = stringResource(R.string.set_local_data_privacy),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = textMaxWidth)
+            // iOS 大标题 + 副标题（预览 .large-title 34px/700 负字距）
+            Column(
+                modifier = Modifier
+                    .padding(start = 4.dp, bottom = 18.dp)
+                    .graphicsLayer {
+                        translationY = y * 0.35f - y * t * 0.55f
+                        scaleX = 1f - t * 0.22f
+                        scaleY = 1f - t * 0.22f
+                        alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                    }
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 34.sp,
+                        lineHeight = 37.sp,
+                        letterSpacing = (-0.75).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.set_large_sub),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 14.sp,
+                        letterSpacing = 0.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            // 周期
+            AppleGroup(header = stringResource(R.string.set_group_cycle)) {
+                AppleNavRow(
+                    label = stringResource(R.string.set_cycle_parameters),
+                    icon = Icons.Default.BarChart,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    onClick = onNavigateToCycleParameters
+                )
+                AppleRowDivider(insetStart = TileDividerInset)
+                AppleNavRow(
+                    label = stringResource(R.string.set_reminders),
+                    icon = Icons.Default.Notifications,
+                    iconTint = sysRed(),
+                    onClick = onNavigateToReminders
+                )
+            }
+
+            // 个性化
+            AppleGroup(header = stringResource(R.string.set_group_personalize)) {
+                AppleNavRow(
+                    label = stringResource(R.string.set_theme),
+                    icon = Icons.Default.Palette,
+                    iconTint = sysPurple(),
+                    onClick = onNavigateToTheme
+                )
+                AppleRowDivider(insetStart = TileDividerInset)
+                AppleNavRow(
+                    label = stringResource(R.string.set_language),
+                    icon = Icons.Default.Language,
+                    iconTint = sysBlue(),
+                    onClick = onNavigateToLanguage
+                )
+            }
+
+            // 数据与隐私
+            AppleGroup(header = stringResource(R.string.set_group_data)) {
+                AppleNavRow(
+                    label = stringResource(R.string.set_privacy),
+                    icon = Icons.Default.Lock,
+                    iconTint = sysIndigo(),
+                    onClick = onNavigateToPrivacy
+                )
+                AppleRowDivider(insetStart = TileDividerInset)
+                AppleNavRow(
+                    label = stringResource(R.string.set_data_management),
+                    icon = Icons.Default.Folder,
+                    iconTint = sysTeal(),
+                    onClick = onNavigateToDataManagement
+                )
+            }
+
+            // 通用
+            AppleGroup(header = stringResource(R.string.set_group_general)) {
+                AppleNavRow(
+                    label = stringResource(R.string.set_about),
+                    icon = Icons.Default.Info,
+                    iconTint = sysGreen(),
+                    onClick = onNavigateToAbout
+                )
+            }
+
+            // 隐私承诺脚注（预览 .gfoot：盾牌 + 弱文本）
+            AppleGroupFootnote(
+                icon = Icons.Default.Shield,
+                iconTint = sysGreen(),
+                text = stringResource(R.string.set_local_data_privacy)
             )
         }
-    }
-}
 
-// 设置行：主题色裸图标（无圆底）+ 15px/600 标签 + chevron
-@Composable
-private fun SettingsRow(
-    icon: ImageVector,
-    label: String,
-    iconSize: Dp,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            imageVector = Icons.Default.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(18.dp)
+
+        // 悬浮导航层：磨砂材质与标题随滚动渐显（无返回钮，顶级页）
+        AppleSettingsNav(
+            backdrop = backdrop,
+            scrollY = scrollState.value,
+            topInset = topInset,
+            title = title,
+            rubberBand = rubberBand,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .widthIn(max = 640.dp)
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "设置页面")
+
+@Preview(showBackground = true, name = "设置主页")
 @Composable
 private fun SettingsScreenPreview() {
     PeriodVibeTheme {
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                androidx.compose.material3.TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(R.string.set_title),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                )
-            }
-        ) { paddingValues ->
-            SettingsContent(
-                uiState = SettingsUiState.Success(
-                    autoCalculateCycle = true,
-                    cycleLengthDefault = 28,
-                    periodLengthDefault = 5,
-                    cycleLengthRange = 21..35,
-                    periodLengthRange = 3..7,
-                    lutealPhaseDefault = 14,
-                    notificationEnabled = true,
-                    notificationDaysBefore = 2,
-                    notificationTime = java.time.LocalTime.of(9, 0),
-                    themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                    appLockEnabled = false,
-                    appLockDelayMinutes = 0,
-                    appLockBiometricEnabled = false,
-                    privacyModeEnabled = false,
-                    language = "system",
-
-                    periodNotificationEnabled = true,
-                    ovulationNotificationEnabled = true,
-                    ovulationNotificationDaysBefore = 1,
-                    padChangeNotificationEnabled = false,
-                    missedLogNotificationEnabled = false,
-                    periodEndNotificationEnabled = false,
-                    periodDueNotificationEnabled = false,
-                    fertileStartNotificationEnabled = false
-                ),
-                onNavigateToCycleParameters = { },
-                onNavigateToReminders = { },
-                onNavigateToTheme = { },
-                onNavigateToLanguage = { },
-                onNavigateToPrivacy = { },
-                onNavigateToDataManagement = { },
-                onNavigateToAbout = { },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-            )
-        }
+        SettingsContent(
+            onNavigateToCycleParameters = { },
+            onNavigateToReminders = { },
+            onNavigateToTheme = { },
+            onNavigateToLanguage = { },
+            onNavigateToPrivacy = { },
+            onNavigateToDataManagement = { },
+            onNavigateToAbout = { }
+        )
     }
 }

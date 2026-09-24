@@ -5,15 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -211,7 +205,7 @@ private fun CalendarScreenPreview_Default() {
                     .filterIsInstance<CalendarDay.Data>()
                     .find { it.date == selectedDate }
                 if (selectedDay != null) {
-                    SmartActionCard(
+                    CalendarDetailCard(
                         day = selectedDay,
                         activeCycle = generateTestCycle(),
                         onRecordClick = {},
@@ -258,7 +252,14 @@ private fun CalendarScreenPreview_EmptySelection() {
 
                 CalendarLegend()
 
-                EmptySelectionCard()
+                CalendarDetailCard(
+                    day = null,
+                    activeCycle = null,
+                    onRecordClick = {},
+                    onEndCycleClick = {},
+                    onNewCycleClick = {},
+                    onEditClick = {}
+                )
             }
         }
     }
@@ -273,7 +274,7 @@ private fun CalendarScreenPreview_WithFAB() {
         val testCalendarDays = generateTestCalendarDays(testYearMonth)
         val today = LocalDate.now()
         val currentPageYearMonth = testYearMonth
-        val isCurrentMonth = currentPageYearMonth == YearMonth.now()
+        val showToday = currentPageYearMonth != YearMonth.now()
 
         androidx.compose.material3.Scaffold(
             modifier = Modifier.fillMaxSize()
@@ -291,7 +292,9 @@ private fun CalendarScreenPreview_WithFAB() {
                     CalendarMonthHeader(
                         yearMonth = testYearMonth,
                         onPreviousMonth = {},
-                        onNextMonth = {}
+                        onNextMonth = {},
+                        showTodayButton = showToday,
+                        onTodayClick = {}
                     )
 
                     CalendarGrid(
@@ -307,7 +310,7 @@ private fun CalendarScreenPreview_WithFAB() {
                         .filterIsInstance<CalendarDay.Data>()
                         .find { it.date == today }
                     if (selectedDay != null) {
-                        SmartActionCard(
+                        CalendarDetailCard(
                             day = selectedDay,
                             activeCycle = generateTestCycle(),
                             onRecordClick = {},
@@ -316,30 +319,6 @@ private fun CalendarScreenPreview_WithFAB() {
                             onEditClick = {}
                         )
                     }
-                }
-
-                if (!isCurrentMonth) {
-                    ExtendedFloatingActionButton(
-                        onClick = { },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(20.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = MaterialTheme.shapes.large,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Today,
-                                contentDescription = null
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = "今天",
-                                style = MaterialTheme.typography.labelLargeEmphasized
-                            )
-                        }
-                    )
                 }
             }
         }
@@ -384,7 +363,7 @@ private fun CalendarScreenPreview_PeriodRecordWithFlowLevel() {
                     .filterIsInstance<CalendarDay.Data>()
                     .find { it.date == selectedDate }
                 if (selectedDay != null) {
-                    SmartActionCard(
+                    CalendarDetailCard(
                         day = selectedDay,
                         activeCycle = null,
                         onRecordClick = {},
@@ -436,7 +415,7 @@ private fun CalendarScreenPreview_PeriodRecordWithoutFlowLevel() {
                     .filterIsInstance<CalendarDay.Data>()
                     .find { it.date == selectedDate }
                 if (selectedDay != null) {
-                    SmartActionCard(
+                    CalendarDetailCard(
                         day = selectedDay,
                         activeCycle = null,
                         onRecordClick = {},
@@ -489,7 +468,7 @@ private fun CalendarScreenPreview_InCycleWithRecord() {
                     .filterIsInstance<CalendarDay.Data>()
                     .find { it.date == selectedDate }
                 if (selectedDay != null) {
-                    SmartActionCard(
+                    CalendarDetailCard(
                         day = selectedDay,
                         activeCycle = activeCycle,
                         onRecordClick = {},
@@ -542,7 +521,7 @@ private fun CalendarScreenPreview_InCycleWithoutRecord() {
                     .filterIsInstance<CalendarDay.Data>()
                     .find { it.date == selectedDate }
                 if (selectedDay != null) {
-                    SmartActionCard(
+                    CalendarDetailCard(
                         day = selectedDay,
                         activeCycle = activeCycle,
                         onRecordClick = {},
@@ -594,7 +573,7 @@ private fun CalendarScreenPreview_WithPeriodRecord() {
                     .filterIsInstance<CalendarDay.Data>()
                     .find { it.date == selectedDate }
                 if (selectedDay != null) {
-                    SmartActionCard(
+                    CalendarDetailCard(
                         day = selectedDay,
                         activeCycle = generateTestCycle(),
                         onRecordClick = {},

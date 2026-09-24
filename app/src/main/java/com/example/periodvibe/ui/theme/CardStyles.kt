@@ -18,15 +18,14 @@ val HomeCardShape: Shape = Shapes.large
 val AuraCardShape: Shape = Shapes.extraLarge
 
 /**
- * 首页 Hero 卡非对称大圆角（Material 3 Expressive 形状语言）：
- * 顶 44dp / 底 28dp，仅首页主状态卡使用，不影响其它 Aura 容器。
+ * 首页 Hero 卡圆角（iOS 风格：均匀 26dp），主状态卡与空态欢迎卡共用。
  */
-val HomeHeroShape: Shape = RoundedCornerShape(
-    topStart = 44.dp,
-    topEnd = 44.dp,
-    bottomStart = 28.dp,
-    bottomEnd = 28.dp
-)
+val HomeHeroShape: Shape = RoundedCornerShape(26.dp)
+
+/**
+ * 首页「今日概览」等 iOS 分组列表卡圆角（22dp）：小于 Hero 卡、大于列表项，形成卡片层级。
+ */
+val HomeListShape: Shape = RoundedCornerShape(22.dp)
 
 /**
  * 空状态功能预告卡圆角（28dp）：小于 Hero 卡、大于列表项，形成卡片层级。

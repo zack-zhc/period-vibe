@@ -1,0 +1,420 @@
+package com.example.periodvibe.ui.calendar
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.periodvibe.R
+import com.example.periodvibe.domain.model.Cycle
+import com.example.periodvibe.domain.usecase.CalendarDay
+import com.example.periodvibe.domain.usecase.CalendarDayType
+import com.example.periodvibe.ui.displayNameRes
+import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.theme.HomeListShape
+import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
+import java.time.LocalDate
+import java.time.Period
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// ============================================================================
+// 选中日详情卡（design-preview/calendar-apple-preview.html 的 .detail-card）：
+// 22dp 白卡 = 日期大标题 + 相位副标题（彩点），下接分组列表行（记录/编辑、结束周期、
+// 开始周期），行样式复用首页 iOS 分组行。未选中时为引导行（.empty-detail）。
+// 无数据（hasData=false）时为 hero-num 头 + 「选择下方操作开始记录」+ 开始周期行。
+// ============================================================================
+
+@Composable
+fun CalendarDetailCard(
+    day: CalendarDay.Data?,
+    activeCycle: Cycle?,
+    onRecordClick: () -> Unit,
+    onEndCycleClick: () -> Unit,
+    onNewCycleClick: () -> Unit,
+    onEditClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    hasData: Boolean = true
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = HomeListShape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        )
+    ) {
+        if (day == null) {
+            // 未选中：引导行（.empty-detail）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 26.dp, horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = stringResource(R.string.cal_empty_title),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 16.sp,
+                            letterSpacing = (-0.15).sp
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.cal_empty_hint),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+            return@Card
+        }
+
+        if (!hasData) {
+            // 无数据：hero-num 头 + 开始周期行（OUT_CYCLE_NO_RECORD 上下文）
+            NoDataContextHeader(day = day)
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outline
+            )
+            DetailActionRow(
+                icon = Icons.Outlined.Add,
+                iconTint = MaterialTheme.colorScheme.primary,
+                title = stringResource(R.string.cal_start_cycle),
+                titleColor = MaterialTheme.colorScheme.primary,
+                titleBold = true,
+                onClick = onNewCycleClick
+            )
+            return@Card
+        }
+
+        // 有数据：日期头 + 相位副标题 + 操作行
+        DetailHeader(day = day, activeCycle = activeCycle)
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outline
+        )
+        val hasPeriodRecord = day.record?.isPeriod == true
+        val hasActiveCycle = activeCycle?.isCurrentCycle == true && day.date >= activeCycle.startDate
+        val primary = MaterialTheme.colorScheme.primary
+        val destructive = destructiveColor()
+
+        if (activeCycle == null && !hasDataBranch(day, activeCycle)) {
+            // 周期外且无记录：开始周期
+            DetailActionRow(
+                icon = Icons.Outlined.Add,
+                iconTint = primary,
+                title = stringResource(R.string.cal_start_cycle),
+                titleColor = primary,
+                titleBold = true,
+                onClick = onNewCycleClick
+            )
+        } else {
+            // 记录 / 编辑行
+            DetailActionRow(
+                icon = Icons.Rounded.WaterDrop,
+                iconTint = primary,
+                title = stringResource(
+                    if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
+                ),
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                onClick = { if (hasPeriodRecord) onEditClick() else onRecordClick() }
+            )
+            // 结束周期行：仅当前处于活动周期内（与原 SmartActionCard 行为一致）
+            if (hasActiveCycle) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                DetailActionRow(
+                    icon = Icons.Outlined.Close,
+                    iconTint = destructive,
+                    title = stringResource(R.string.cal_end_cycle),
+                    titleColor = destructive,
+                    onClick = onEndCycleClick
+                )
+            }
+        }
+    }
+}
+
+// 有数据分支判定：选中日在活动周期内，或周期外但已有记录
+private fun hasDataBranch(day: CalendarDay.Data, activeCycle: Cycle?): Boolean {
+    val isInCycle = activeCycle != null && activeCycle.isCurrentCycle && day.date >= activeCycle.startDate
+    val hasRecord = day.record?.flowLevel != null
+    return isInCycle || hasRecord
+}
+
+@Composable
+private fun destructiveColor(): Color = MaterialTheme.colorScheme.error
+
+// 无数据头：52dp 圆形大号日期 + 日期副行 + 「选择下方操作开始记录」
+@Composable
+private fun NoDataContextHeader(day: CalendarDay.Data) {
+    val locale = LocalConfiguration.current.locales[0]
+    val isChinese = locale.language == Locale.CHINESE.language
+    val formatter = rememberFormatter(locale, isChinese)
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val primary = MaterialTheme.colorScheme.primary
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(track),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = day.dayOfMonth.toString(),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 22.sp,
+                    lineHeight = 24.sp,
+                    letterSpacing = 0.sp
+                ),
+                fontWeight = FontWeight.ExtraBold,
+                color = primary
+            )
+        }
+        Column {
+            Text(
+                text = day.date.format(formatter),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = stringResource(R.string.cal_cycle_start_hint),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp,
+                    letterSpacing = (-0.15).sp
+                ),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 3.dp)
+            )
+        }
+    }
+}
+
+// 有数据头：20sp 日期大标题 + 相位彩点副标题（周期内附「周期第 N 天」）
+@Composable
+private fun DetailHeader(day: CalendarDay.Data, activeCycle: Cycle?) {
+    val locale = LocalConfiguration.current.locales[0]
+    val isChinese = locale.language == Locale.CHINESE.language
+    val formatter = rememberFormatter(locale, isChinese)
+    val calendarColors = MaterialThemeCalendarColors
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+
+    // 相位隐喻：与网格事件点同源（预览 PHASE_OF）
+    val (phaseName, dotColor) = when {
+        day.dayType == CalendarDayType.PERIOD ->
+            stringResource(R.string.cal_period) to calendarColors.period
+        day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD ->
+            stringResource(R.string.cal_predicted_period) to calendarColors.period
+        day.dayType == CalendarDayType.OVULATION ->
+            stringResource(R.string.cal_legend_ovulation) to calendarColors.ovulation
+        day.dayType == CalendarDayType.FERTILE ->
+            stringResource(R.string.cal_legend_fertile) to calendarColors.ovulation
+        day.dayType == CalendarDayType.LUTEAL ->
+            stringResource(R.string.cal_legend_luteal) to calendarColors.luteal
+        else -> stringResource(day.phase.displayNameRes()) to faint
+    }
+    // 周期内附「周期第 N 天 · 相位」
+    val cycleDay = if (activeCycle != null && activeCycle.isCurrentCycle && day.date >= activeCycle.startDate) {
+        Period.between(activeCycle.startDate, day.date).days + 1
+    } else {
+        null
+    }
+    val subText = if (cycleDay != null) {
+        stringResource(R.string.cal_cycle_day_phase, cycleDay, phaseName)
+    } else {
+        phaseName
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp)
+    ) {
+        Text(
+            text = day.date.format(formatter),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 20.sp,
+                lineHeight = 25.sp,
+                letterSpacing = (-0.3).sp
+            ),
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Row(
+            modifier = Modifier.padding(top = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Text(
+                text = subText,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// 分组列表操作行：30dp 图标瓦片 + 15sp 标题 + 披露箭头，按压整行缩放 0.98
+@Composable
+private fun DetailActionRow(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    titleColor: Color,
+    onClick: () -> Unit,
+    titleBold: Boolean = false
+) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.98f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "detailRowScale"
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .background(
+                if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(iconTint.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 15.sp,
+                letterSpacing = 0.sp
+            ),
+            fontWeight = if (titleBold) FontWeight.SemiBold else FontWeight.Medium,
+            color = titleColor,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = Icons.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+            // 预览披露符为 8x14 自绘 path（glyph 撑满 viewBox）；Material 箭头 glyph 占
+            // viewport 的 6.8x12（/24），放大 viewport 到 28dp 使 glyph ≈ 8x14
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+@Composable
+private fun rememberFormatter(
+    locale: Locale,
+    isChinese: Boolean
+): DateTimeFormatter = remember(locale) {
+    DateTimeFormatter.ofPattern(
+        if (isChinese) "M月d日 · EEEE" else "MMM d · EEEE",
+        locale
+    )
+}

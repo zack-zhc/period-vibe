@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +48,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -57,6 +58,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.components.NavBarRoundButton
+import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.frostedBackdropSource
+import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,13 +91,19 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -97,6 +111,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
 import com.example.periodvibe.LocalizedAppContent
@@ -126,9 +141,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-// 历史页卡片圆角 token：周期卡 32dp 统一圆角；编辑模式行沿用 48dp 大圆角
-private val CycleCardShape = RoundedCornerShape(32.dp)
-private val HistoryCardShape = RoundedCornerShape(48.dp)
+// 历史页卡片圆角 token：周期卡 22dp（预览 .cyc-card）；编辑行卡 20dp（.erow-card）
+private val CycleCardShape = RoundedCornerShape(22.dp)
+private val HistoryCardShape = RoundedCornerShape(20.dp)
 
 // 统计四卡统一 28dp 大圆角（同族同形）
 private val StatCutA = RoundedCornerShape(28.dp)
@@ -205,6 +220,13 @@ fun HistoryScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessageText = errorMessageRes?.let { stringResource(it) }
+    // 列表滚动状态：驱动悬浮导航的材质层/标题渐显与大标题视差（预览 chromeTick）
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // 滚动像素偏移（由大标题 onGloballyPositioned 实测，静止为 0）
+    val scrollY = remember { mutableStateOf(0f) }
+    // 磨砂顶栏的 backdrop 录制层 + iOS 橡皮筋过滚（共享组件）
+    val backdrop = rememberFrostedBackdrop()
+    val rubberBand = rememberIosRubberBand(listState)
 
     // 删除/编辑失败时通过 Snackbar 反馈
     LaunchedEffect(errorMessageText) {
@@ -220,46 +242,9 @@ fun HistoryScreen(
         else -> false
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.history_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.history_back))
-                    }
-                },
-                actions = {
-                    if (hasData) {
-                        // 编辑模式下隐藏统计入口，避免批量操作时误触
-                        if (!isEditMode) {
-                            IconButton(onClick = onNavigateToStatistics) {
-                                Icon(
-                                    Icons.Rounded.BarChart,
-                                    contentDescription = stringResource(R.string.stat_title)
-                                )
-                            }
-                        }
-                        TextButton(
-                            onClick = { viewModel.toggleEditMode() },
-                            shape = PillShape,
-                            colors = ButtonDefaults.textButtonColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                // onSecondaryContainer 在浅粉容器上对比仅约 4.5:1，小字号发糊；改用 onSurface 保证可读性
-                                contentColor = MaterialTheme.colorScheme.onSurface
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            modifier = Modifier.padding(end = 16.dp)
-                        ) {
-                            Text(
-                                text = if (isEditMode) stringResource(R.string.history_cancel) else stringResource(R.string.history_edit),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                }
-            )
-        },
+        modifier = Modifier.fillMaxSize(),
         bottomBar = {
             EditModeBottomBar(
                 visible = isEditMode,
@@ -267,23 +252,30 @@ fun HistoryScreen(
                 onDeleteClick = { viewModel.showDeleteSelectedDialog() }
             )
         },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        modifier = modifier
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { paddingValues ->
         Box(
             // edge-to-edge：底部 inset 交给 LazyColumn contentPadding；横向挖孔在滚动体外消费
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(top = paddingValues.calculateTopPadding())
         ) {
             when (val state = historyData) {
                 is HistoryUiState.Loading -> {
-                    LoadingState(modifier = Modifier.fillMaxSize())
+                    LoadingState(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = paddingValues.calculateTopPadding())
+                    )
                 }
                 is HistoryUiState.Success -> {
                     if (state.hasData) {
                         HistoryContent(
+                            listState = listState,
+                            scrollYState = scrollY,
+                            backdrop = backdrop,
+                            rubberBand = rubberBand,
+                            topInset = paddingValues.calculateTopPadding(),
                             cycles = state.cycles,
                             selectedCycleId = selectedCycleId,
                             isEditMode = isEditMode,
@@ -323,10 +315,62 @@ fun HistoryScreen(
                         EmptyState(
                             onNavigateHomeToRecord = onNavigateHomeToRecord,
                             isDark = isDark,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = paddingValues.calculateTopPadding())
                         )
                     }
                 }
+            }
+
+            // 磨砂顶栏（共享组件）：模糊带 + 材质 + 返回/统计圆钮 + 编辑胶囊 + 渐显标题
+            if (hasData) {
+                FrostedTopBar(
+                    backdrop = backdrop,
+                    scrollState = listState,
+                    topInset = paddingValues.calculateTopPadding(),
+                    rubberBand = rubberBand,
+                    leading = {
+                        NavBarRoundButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBackIos,
+                            iconSize = 20.dp,
+                            contentDescription = stringResource(R.string.history_back),
+                            onClick = onNavigateBack
+                        )
+                    },
+                    trailing = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (!isEditMode) {
+                                NavBarRoundButton(
+                                    icon = Icons.Rounded.BarChart,
+                                    contentDescription = stringResource(R.string.stat_title),
+                                    onClick = onNavigateToStatistics
+                                )
+                            }
+                            // 编辑/取消：iOS 导航栏文字动作（主色无底胶囊）
+                            NavTextPill(
+                                text = stringResource(
+                                    if (isEditMode) R.string.history_cancel else R.string.history_edit
+                                ),
+                                onClick = { viewModel.toggleEditMode() }
+                            )
+                        }
+                    },
+                    title = {
+                        Text(
+                            text = stringResource(R.string.history_title),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 17.sp,
+                                letterSpacing = (-0.17).sp
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                )
             }
         }
     }
@@ -335,7 +379,7 @@ fun HistoryScreen(
     val scope = rememberCoroutineScope()
 
     if (showDeleteDialog != null) {
-        DeleteConfirmDialog(
+        IosAlertDialog(
             title = stringResource(R.string.history_delete_cycle_title),
             message = stringResource(R.string.history_delete_cycle_message),
             onConfirm = {
@@ -348,7 +392,7 @@ fun HistoryScreen(
     }
 
     if (showDeleteSelectedDialog) {
-        DeleteConfirmDialog(
+        IosAlertDialog(
             title = stringResource(R.string.history_delete_cycle_title),
             message = stringResource(R.string.history_delete_selected_message, selectedCycles.size),
             onConfirm = { viewModel.deleteSelectedCycles() },
@@ -357,7 +401,7 @@ fun HistoryScreen(
     }
 
     if (showDeleteRecordDialog != null) {
-        DeleteConfirmDialog(
+        IosAlertDialog(
             title = stringResource(R.string.history_delete_record_title),
             message = stringResource(R.string.history_delete_record_message),
             onConfirm = {
@@ -402,10 +446,56 @@ fun HistoryScreen(
             }
         }
     }
+    }
+}
+
+// 导航文字胶囊（编辑/取消）：主色文字，按压缩放 0.92 + tint 底（预览 .nav-pill）
+@Composable
+private fun NavTextPill(text: String, onClick: () -> Unit) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = tween(100),
+        label = "navPillScale"
+    )
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(PillShape)
+            .background(
+                if (pressed) {
+                    // 导航动作色 = iOS systemBlue（色彩体系中的 secondary）
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
+                } else {
+                    Color.Transparent
+                }
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 15.5.sp,
+                letterSpacing = (-0.15).sp
+            ),
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.secondary
+        )
+    }
 }
 
 @Composable
 internal fun HistoryContent(
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    scrollYState: androidx.compose.runtime.MutableState<Float>,
+    backdrop: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    rubberBand: IosRubberBandState,
+    topInset: Dp = 0.dp,
     cycles: List<CycleWithRecords>,
     selectedCycleId: Long?,
     isEditMode: Boolean,
@@ -425,16 +515,70 @@ internal fun HistoryContent(
     val cyclesByYear = remember(cycles) {
         cycles.groupBy { it.year }.toSortedMap(reverseOrder())
     }
+    // 大标题静止位置（首次布局记录），滚动偏移 = 静止位置 - 当前位置
+    var restY by remember { mutableStateOf<Float?>(null) }
 
     LazyColumn(
-        modifier = modifier,
+        state = listState,
+        // 录制屏幕空间画面供磨砂顶栏重绘模糊（须在滚动体修饰符之外）
+        modifier = modifier
+            .frostedBackdropSource(backdrop)
+            .iosRubberBandSource(rubberBand),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(
-            top = 16.dp,
+            top = topInset + 68.dp,
             bottom = 16.dp + contentBottomInset + if (isEditMode) 100.dp else 0.dp
         )
     ) {
-        // 统计卡：编辑模式隐藏，带弹性 spring 显隐动画
+        // iOS 大标题 + 副标题（浏览态；编辑态收起）
+        if (!isEditMode) {
+            item {
+                val y = scrollYState.value
+                val density = LocalDensity.current
+                val px64 = with(density) { 64.dp.toPx() }
+                val px20 = with(density) { 20.dp.toPx() }
+                val px52 = with(density) { 52.dp.toPx() }
+                val t = (y / px64).coerceIn(0f, 1f)
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .onGloballyPositioned { coords ->
+                            val y = coords.positionInRoot().y
+                            val rest = restY ?: y.also { restY = it }
+                            scrollYState.value = (rest - y).coerceAtLeast(0f)
+                        }
+                        .graphicsLayer {
+                            translationY = y * 0.35f - y * t * 0.55f
+                            scaleX = 1f - t * 0.22f
+                            scaleY = 1f - t * 0.22f
+                            alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
+                        },
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_title),
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 34.sp,
+                            lineHeight = 37.sp,
+                            letterSpacing = (-0.75).sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.history_large_sub),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 14.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+        }
+
+        // 统计 2×2 瓷砖：编辑模式隐藏，带 spring 显隐动画
         item {
             AnimatedVisibility(
                 visible = !isEditMode,
@@ -480,6 +624,11 @@ internal fun HistoryContent(
     }
 }
 
+// ============================================================================
+// 统计 2×2 瓷砖（预览 .stats-grid/.stat-tile）：白卡 20dp 圆角，
+// 标签行 = 8dp 彩点 + 12sp SemiBold 浅色；数值 27sp Bold 负字距 tabular，单位 13sp 浅色
+// ============================================================================
+
 @Composable
 private fun StatsCards(
     totalCycles: Int,
@@ -490,109 +639,157 @@ private fun StatsCards(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val follicular = if (isDark) PhaseFollicularDark else PhaseFollicularLight
-    val ovulatory = if (isDark) CalendarOvulationDark else CalendarOvulationLight
-    val menstrual = if (isDark) CalendarPeriodDark else CalendarPeriodLight
+    val primary = MaterialTheme.colorScheme.primary
+    val destructive = MaterialTheme.colorScheme.error
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     val unitDays = stringResource(R.string.history_unit_days)
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 第一行：实色 hero 卡（Total cycles）+ follicular tonal 卡
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(StatCardHeight),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            StatCard(
-                icon = Icons.Filled.History,
-                iconColor = MaterialTheme.colorScheme.onPrimary,
+            StatTile(
                 label = stringResource(R.string.history_total_cycles),
+                chipColor = primary,
                 value = "$totalCycles",
-                valueColor = MaterialTheme.colorScheme.onPrimary,
-                valueStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                showBorder = false,
-                showUnit = false,
-                shape = StatCutA,
-                labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                iconSize = 20.dp,
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                valueColor = primary,
+                modifier = Modifier.weight(1f)
             )
-            StatCard(
-                icon = Icons.Rounded.Timelapse,
-                iconColor = menstrual,
+            StatTile(
                 label = stringResource(R.string.history_avg_cycle),
+                chipColor = destructive,
                 value = avgCycleLength?.toString() ?: "--",
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                valueStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                 unit = unitDays,
-                containerColor = follicular.copy(alpha = if (isDark) 0.20f else 0.30f),
-                showBorder = false,
-                shape = StatCutB,
-                iconSize = 20.dp,
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier.weight(1f)
             )
         }
-
-        // 第二行：menstrual tonal 卡 + ovulation tonal 卡
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(StatCardHeight),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            StatCard(
-                icon = Icons.Filled.WaterDrop,
-                iconColor = menstrual,
+            StatTile(
                 label = stringResource(R.string.history_avg_period),
+                chipColor = primary,
                 value = avgPeriodLength?.toString() ?: "--",
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                valueStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                 unit = unitDays,
-                containerColor = menstrual.copy(alpha = if (isDark) 0.25f else 0.10f),
-                showBorder = false,
-                shape = StatCutC,
-                iconSize = 20.dp,
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier.weight(1f)
             )
-            StatCard(
-                icon = Icons.Rounded.AllInclusive,
-                iconColor = ovulatory,
+            StatTile(
                 label = stringResource(R.string.history_cycle_range),
+                chipColor = faint,
                 value = if (longestCycle != null && shortestCycle != null) {
-                    "$shortestCycle - $longestCycle"
+                    "$shortestCycle – $longestCycle"
                 } else {
                     "--"
                 },
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                valueStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                 unit = unitDays,
-                containerColor = ovulatory.copy(alpha = if (isDark) 0.20f else 0.26f),
-                showBorder = false,
-                shape = StatCutD,
-                iconSize = 20.dp,
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                valueSize = 22.sp,
+                modifier = Modifier.weight(1f)
             )
         }
     }
 }
 
 @Composable
-private fun HistoryChip(text: String, container: Color, content: Color) {
+private fun StatTile(
+    label: String,
+    chipColor: Color,
+    value: String,
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    valueSize: androidx.compose.ui.unit.TextUnit = 27.sp
+) {
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(chipColor)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.5.sp
+                    ),
+                    color = faint
+                )
+            }
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = valueSize,
+                        lineHeight = valueSize,
+                        letterSpacing = (-0.55).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = valueColor
+                )
+                if (unit != null) {
+                    Text(
+                        text = unit,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        fontWeight = FontWeight.Medium,
+                        color = faint,
+                        modifier = Modifier.padding(start = 3.dp, bottom = 1.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// iOS 芯片（预览 .chip）：11.5sp SemiBold，tint-soft 底 + 主色文字；neutral 变体 track 底 + 二级文字
+@Composable
+private fun HistoryChip(text: String, neutral: Boolean = false) {
     Surface(
         shape = PillShape,
-        color = container,
+        color = if (neutral) {
+            MaterialTheme.colorScheme.surfaceVariant
+        } else {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+        },
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = content,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.1.sp
+            ),
+            color = if (neutral) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
         )
     }
 }
@@ -610,8 +807,8 @@ private fun RhythmDotStrip(
     records: List<DailyRecord>,
     color: Color,
     modifier: Modifier = Modifier,
-    dotSize: Dp = 10.dp,
-    dotSpacing: Dp = 6.dp
+    dotSize: Dp = 9.dp,
+    dotSpacing: Dp = 5.dp
 ) {
     val periodRecords = records.filter { it.isPeriod }
     if (periodRecords.isEmpty()) return
@@ -700,25 +897,25 @@ internal fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // 未点亮的周期环：四段低透明弧 + 同心涟漪，环心即标题画框
+        // 未点亮的周期环：四段低透明弧 + 同心涟漪，环心即标题画框（预览 320px 画框）
         Box(
-            modifier = Modifier.size(372.dp),
+            modifier = Modifier.size(320.dp),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val rippleStroke = 1.5.dp.toPx()
                 drawCircle(
                     color = rippleInner,
-                    radius = 150.dp.toPx(),
+                    radius = 128.dp.toPx(),
                     style = Stroke(rippleStroke)
                 )
                 drawCircle(
                     color = rippleOuter,
-                    radius = size.minDimension / 2 - rippleStroke / 2,
+                    radius = 152.dp.toPx(),
                     style = Stroke(rippleStroke)
                 )
 
-                val ringDiameter = 214.dp.toPx()
+                val ringDiameter = 192.dp.toPx()
                 val ringTopLeft = Offset(
                     x = center.x - ringDiameter / 2,
                     y = center.y - ringDiameter / 2
@@ -738,16 +935,18 @@ internal fun EmptyState(
                             useCenter = false,
                             topLeft = ringTopLeft,
                             size = ringSize,
-                            style = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Round)
                         )
                     }
                 }
             }
             Text(
                 text = stringResource(R.string.history_empty_title),
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 25.sp,
+                    lineHeight = 30.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 2.sp
+                    letterSpacing = 1.5.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
@@ -758,49 +957,76 @@ internal fun EmptyState(
             )
         }
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
         Text(
             text = stringResource(R.string.history_empty_message),
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 14.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .widthIn(max = 260.dp)
+                .widthIn(max = 250.dp)
                 .alpha(messageRise)
                 .offset(y = 16.dp * (1f - messageRise))
         )
 
-        Spacer(modifier = Modifier.height(34.dp))
+        Spacer(modifier = Modifier.height(30.dp))
 
+        // CTA：260×54 主色胶囊 + 粉色光晕（预览 .empty-cta）
+        val ctaInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val ctaPressed by ctaInteraction.collectIsPressedAsState()
+        val ctaScale by animateFloatAsState(
+            targetValue = if (ctaPressed) 0.96f else 1f,
+            animationSpec = tween(100),
+            label = "emptyCtaScale"
+        )
         Button(
             onClick = onNavigateHomeToRecord,
+            interactionSource = ctaInteraction,
             shape = PillShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ),
-            contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
             elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 2.dp,
+                defaultElevation = 0.dp,
                 pressedElevation = 0.dp
             ),
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 320.dp)
-                .height(60.dp)
+                .width(260.dp)
+                .graphicsLayer {
+                    scaleX = ctaScale
+                    scaleY = ctaScale
+                }
+                .shadow(
+                    elevation = 6.dp,
+                    shape = PillShape,
+                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                    clip = false
+                )
+                .height(54.dp)
                 .alpha(ctaRise)
                 .offset(y = 16.dp * (1f - ctaRise))
         ) {
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.history_go_record),
-                style = MaterialTheme.typography.labelMediumEmphasized.copy(fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontSize = 15.5.sp,
+                    letterSpacing = (-0.15).sp
+                ),
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -865,12 +1091,6 @@ private fun CycleCard(
 
     val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
     val locale = LocalConfiguration.current.locales[0]
-    val iconContainerAlpha = when (cycleWithRecords.averageFlowLevel) {
-        FlowLevel.LIGHT -> 0.6f
-        FlowLevel.MEDIUM -> 0.8f
-        FlowLevel.HEAVY -> 1f
-        null -> 0.6f
-    }
     val flowDisplayText = when (cycleWithRecords.averageFlowLevel) {
         FlowLevel.LIGHT -> stringResource(R.string.history_flow_light)
         FlowLevel.MEDIUM -> stringResource(R.string.history_flow_medium)
@@ -886,25 +1106,43 @@ private fun CycleCard(
         label = "arrowRotation"
     )
 
+    // 按压缩放 0.98（预览 .cyc-card:active）
+    val cardInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val cardPressed by cardInteraction.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (cardPressed) 0.98f else 1f,
+        animationSpec = tween(120),
+        label = "cycCardScale"
+    )
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .then(
                 if (!isEditMode) {
                     Modifier.combinedClickable(
+                        interactionSource = cardInteraction,
+                        indication = null,
                         onClick = onClick,
                         onLongClick = onLongClick
                     )
                 } else {
-                    Modifier.clickable(onClick = onClick)
+                    Modifier.clickable(
+                        interactionSource = cardInteraction,
+                        indication = null,
+                        onClick = onClick
+                    )
                 }
             ),
+        // 预览 .cyc-card：白卡无描边无阴影
         shape = CycleCardShape,
-        color = if (isSelected) periodColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = if (isSelected) 2.dp else 0.dp,
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -931,18 +1169,18 @@ private fun CycleCard(
                     }
                 }
 
-                // 圆形图标容器：浅粉底（按经量深浅变化）+ 经期色水滴
+                // 预览 .cyc-icon：40dp tint-soft 圆 + 主色水滴
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryFixed.copy(alpha = iconContainerAlpha)),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Filled.WaterDrop,
                         contentDescription = null,
-                        tint = periodColor,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -961,16 +1199,10 @@ private fun CycleCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         HistoryChip(
-                            text = stringResource(R.string.history_period_days, cycleWithRecords.periodDaysCount),
-                            container = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.35f else 0.10f),
-                            content = if (isDark) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary
+                            text = stringResource(R.string.history_period_days, cycleWithRecords.periodDaysCount)
                         )
                         if (flowDisplayText.isNotEmpty()) {
-                            HistoryChip(
-                                text = flowDisplayText,
-                                container = (if (isDark) PhaseFollicularDark else PhaseFollicularLight).copy(alpha = if (isDark) 0.30f else 0.45f),
-                                content = if (isDark) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSecondaryContainer
-                            )
+                            HistoryChip(text = flowDisplayText, neutral = true)
                         }
                     }
                 }
@@ -989,10 +1221,12 @@ private fun CycleCard(
                 }
             }
 
-            // 节奏点带：卡片的数据指纹（点数 = 经期天数，透明度 = 当日经量）
+            // 节奏点带：卡片的数据指纹（点数 = 经期天数，透明度 = 当日经量；预览 9dp/5dp）
             RhythmDotStrip(
                 records = cycleWithRecords.records,
                 color = periodColor,
+                dotSize = 9.dp,
+                dotSpacing = 5.dp,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
             )
 
@@ -1045,21 +1279,34 @@ private fun EditModeCycleRow(
     }
     val monthYearText = cycleWithRecords.cycle.startDate.format(monthYearFormatter)
     val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
+    // 按压缩放 0.98（预览 .erow:active .erow-card）
+    val rowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val rowPressed by rowInteraction.collectIsPressedAsState()
+    val rowScale by animateFloatAsState(
+        targetValue = if (rowPressed) 0.98f else 1f,
+        animationSpec = tween(120),
+        label = "erowScale"
+    )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = rowInteraction,
+                indication = null,
+                onClick = onClick
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SelectionCheckbox(isSelected = isSelected)
 
+        // 预览 .erow-card：20dp 圆角、发丝描边；选中 = tint-soft 底 + 主色描边
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = HistoryCardShape,
             color = if (isSelected) {
-                periodColor.copy(alpha = if (isDark) 0.22f else 0.10f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLowest
             },
@@ -1068,26 +1315,38 @@ private fun EditModeCycleRow(
             border = BorderStroke(
                 width = 1.dp,
                 color = if (isSelected) {
-                    periodColor.copy(alpha = if (isDark) 0.70f else 0.55f)
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
                 }
             ),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer {
+                    scaleX = rowScale
+                    scaleY = rowScale
+                }
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = monthYearText,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.5.sp,
+                        letterSpacing = (-0.15).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = cycleWithRecords.dateRangeWithoutYear(locale) + " · " +
                         stringResource(R.string.history_period_length, cycleWithRecords.periodDaysCount),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.5.sp,
+                        letterSpacing = 0.sp
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1097,7 +1356,8 @@ private fun EditModeCycleRow(
                     records = cycleWithRecords.records,
                     color = periodColor,
                     dotSize = 8.dp,
-                    dotSpacing = 5.dp
+                    dotSpacing = 5.dp,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
         }
@@ -1106,27 +1366,30 @@ private fun EditModeCycleRow(
 
 @Composable
 private fun SelectionCheckbox(isSelected: Boolean) {
-    // 对勾 pop：overshoot spring 弹入
+    // 对勾 pop：damping 0.55 弹簧弹入（预览 .chk svg pop）
     val pop by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
+            dampingRatio = 0.55f,
             stiffness = Spring.StiffnessMedium
         ),
         label = "selectionPop"
     )
-    val fillColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        Color.Transparent
-    }
+    // 预览 .chk：26dp 圆、2dp outline 描边；选中 = 主色实底 + 主色描边 + 白勾
     Box(
         modifier = Modifier
-            .size(28.dp)
-            .background(fillColor, CircleShape)
+            .size(26.dp)
+            .background(
+                if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                CircleShape
+            )
             .border(
                 width = 2.dp,
-                color = if (isSelected) fillColor else MaterialTheme.colorScheme.outline,
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                },
                 shape = CircleShape
             ),
         contentAlignment = Alignment.Center
@@ -1137,51 +1400,174 @@ private fun SelectionCheckbox(isSelected: Boolean) {
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier
-                    .size(16.dp)
+                    .size(15.dp)
                     .scale(pop)
             )
         }
     }
 }
 
+// ============================================================================
+// iOS 风格警示框（预览 .alert）：暗 scrim 聚焦 + 居中 272dp 半透明卡（14dp 圆角），
+// 标题 17sp Bold / 正文 13sp 二级 / 发丝分割的横向按钮行（取消常规主色 | 删除 destructive 加粗）；
+// 弹簧 0.86→1 缩放进出（§7 空间一致：中心缩放）
+// ============================================================================
+
 @Composable
-private fun DeleteConfirmDialog(
-    title: String = stringResource(R.string.history_delete_cycle_title),
-    message: String = stringResource(R.string.history_delete_cycle_message),
+private fun IosAlertDialog(
+    title: String,
+    message: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.16f else 0.14f)
+    // 全屏覆盖层（非独立窗口）：叠在 Scaffold 之上，scrim 聚焦 + 居中警示卡
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(10f)
+    ) {
+        var visible by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { visible = true }
+        val progress by animateFloatAsState(
+            targetValue = if (visible) 1f else 0f,
+            animationSpec = spring(
+                dampingRatio = 0.85f,
+                stiffness = Spring.StiffnessMediumLow
+            ),
+            label = "alertProgress"
+        )
+        val scrimInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val blockInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    MaterialTheme.colorScheme.scrim.copy(
+                        alpha = (if (isDark) 0.55f else 0.32f) * progress
+                    )
                 )
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = onDismiss
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(272.dp)
+                    .graphicsLayer {
+                        scaleX = 0.86f + 0.14f * progress
+                        scaleY = 0.86f + 0.14f * progress
+                        alpha = progress
+                    }
+                    .clip(RoundedCornerShape(14.dp))
+                    // 设计稿为 blur(20px)+0.86 毛玻璃；Android 无背景模糊，提高不透明度补偿，避免透出底色发灰
+                    .background(
+                        if (isDark) {
+                            Color(0xFF1E1E20).copy(alpha = 0.95f)
+                        } else {
+                            Color.White.copy(alpha = 0.93f)
+                        }
+                    )
+                    // 卡片自身消费点击，避免穿透到 scrim
+                    .clickable(
+                        interactionSource = blockInteraction,
+                        indication = null,
+                        onClick = {}
+                    )
             ) {
-                Text(stringResource(R.string.history_delete))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.history_cancel))
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            letterSpacing = (-0.17).sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 5.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(hairline)
+                )
+                Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                    AlertButton(
+                        text = stringResource(R.string.history_cancel),
+                        destructive = false,
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(hairline)
+                    )
+                    AlertButton(
+                        text = stringResource(R.string.history_delete),
+                        destructive = true,
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun AlertButton(
+    text: String,
+    destructive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            // Row 默认顶端对齐，不撑满行高按钮文字会贴顶而非垂直居中
+            .fillMaxHeight()
+            .background(
+                if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 16.5.sp,
+                letterSpacing = (-0.16).sp
+            ),
+            fontWeight = if (destructive) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (destructive) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
+        )
+    }
 }
 
