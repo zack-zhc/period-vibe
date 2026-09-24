@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,10 +40,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
@@ -101,6 +105,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -227,6 +233,9 @@ fun HistoryScreen(
     // 磨砂顶栏的 backdrop 录制层 + iOS 橡皮筋过滚（共享组件）
     val backdrop = rememberFrostedBackdrop()
     val rubberBand = rememberIosRubberBand(listState)
+    // 空状态滚动体：无数据时磨砂顶栏与橡皮筋仍接入（返回钮常在、页面可拖拽过滚回弹）
+    val emptyScroll = rememberScrollState()
+    val emptyBand = rememberIosRubberBand(emptyScroll)
 
     // 删除/编辑失败时通过 Snackbar 反馈
     LaunchedEffect(errorMessageText) {
@@ -315,42 +324,57 @@ fun HistoryScreen(
                         EmptyState(
                             onNavigateHomeToRecord = onNavigateHomeToRecord,
                             isDark = isDark,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = paddingValues.calculateTopPadding())
+                            scrollState = emptyScroll,
+                            backdrop = backdrop,
+                            band = emptyBand,
+                            contentTopInset = paddingValues.calculateTopPadding(),
+                            contentBottomInset = paddingValues.calculateBottomPadding(),
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
             }
 
-            // 磨砂顶栏（共享组件）：模糊带 + 材质 + 返回/统计圆钮 + 编辑胶囊 + 渐显标题
-            if (hasData) {
-                FrostedTopBar(
-                    backdrop = backdrop,
-                    scrollState = listState,
-                    topInset = paddingValues.calculateTopPadding(),
-                    rubberBand = rubberBand,
-                    leading = {
-                        NavBarRoundButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowBackIos,
-                            iconSize = 20.dp,
-                            contentDescription = stringResource(R.string.history_back),
-                            onClick = onNavigateBack
-                        )
-                    },
-                    trailing = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            if (!isEditMode) {
-                                NavBarRoundButton(
-                                    icon = Icons.Rounded.BarChart,
-                                    contentDescription = stringResource(R.string.stat_title),
-                                    onClick = onNavigateToStatistics
-                                )
-                            }
-                            // 编辑/取消：iOS 导航栏文字动作（主色无底胶囊）
+            // 磨砂顶栏（共享组件）：模糊带 + 材质 + 返回/统计圆钮 + 编辑胶囊 + 渐显标题；
+            // 空状态换接空状态滚动体——返回钮常在，材质跟空状态滚动/过滚渐显
+            FrostedTopBar(
+                backdrop = backdrop,
+                // 两种滚动体类型不同（LazyColumn / Column），走 scrollPx 基础重载统一驱动
+                scrollPx = {
+                    if (hasData) {
+                        if (listState.firstVisibleItemIndex > 0) {
+                            Float.POSITIVE_INFINITY
+                        } else {
+                            listState.firstVisibleItemScrollOffset.toFloat()
+                        }
+                    } else {
+                        emptyScroll.value.toFloat()
+                    }
+                },
+                topInset = paddingValues.calculateTopPadding(),
+                rubberBand = if (hasData) rubberBand else emptyBand,
+                leading = {
+                    NavBarRoundButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBackIos,
+                        iconSize = 20.dp,
+                        contentDescription = stringResource(R.string.history_back),
+                        onClick = onNavigateBack
+                    )
+                },
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (!isEditMode) {
+                            NavBarRoundButton(
+                                icon = Icons.Rounded.BarChart,
+                                contentDescription = stringResource(R.string.stat_title),
+                                onClick = onNavigateToStatistics
+                            )
+                        }
+                        // 编辑/取消：iOS 导航栏文字动作（主色无底胶囊）；空状态无内容可编辑，隐藏
+                        if (hasData) {
                             NavTextPill(
                                 text = stringResource(
                                     if (isEditMode) R.string.history_cancel else R.string.history_edit
@@ -358,20 +382,20 @@ fun HistoryScreen(
                                 onClick = { viewModel.toggleEditMode() }
                             )
                         }
-                    },
-                    title = {
-                        Text(
-                            text = stringResource(R.string.history_title),
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 17.sp,
-                                letterSpacing = (-0.17).sp
-                            ),
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                     }
-                )
-            }
+                },
+                title = {
+                    Text(
+                        text = stringResource(R.string.history_title),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            letterSpacing = (-0.17).sp
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            )
         }
     }
 
@@ -844,6 +868,11 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 internal fun EmptyState(
     onNavigateHomeToRecord: () -> Unit,
     isDark: Boolean = false,
+    scrollState: ScrollState = rememberScrollState(),
+    backdrop: GraphicsLayer = rememberFrostedBackdrop(),
+    band: IosRubberBandState = rememberIosRubberBand(scrollState),
+    contentTopInset: Dp = 0.dp,
+    contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val entered = remember { mutableStateOf(false) }
@@ -890,10 +919,31 @@ internal fun EmptyState(
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.07f)
     }
 
+    // 内容不足一屏时保持原设计的垂直居中，高于一屏自然滚动：
+    // minHeight = 视口高 - 上下预留（磨砂顶栏高 + 原 24dp 边距 + 底部 inset）
+    val density = LocalDensity.current
+    var viewportHeight by remember { mutableStateOf(0.dp) }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp, vertical = 24.dp),
+            .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
+            // 与有数据页同一套磨砂三件套：录制 backdrop、接橡皮筋，
+            // 内容不足一屏时仍可拖拽过滚回弹
+            .frostedBackdropSource(backdrop)
+            .iosRubberBandSource(band)
+            .verticalScroll(scrollState)
+            // edge-to-edge：顶部预留磨砂顶栏高度（状态栏 + 46dp），环不钻到顶栏下；
+            // 底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
+            .padding(
+                start = 32.dp,
+                end = 32.dp,
+                top = contentTopInset + 46.dp + 24.dp,
+                bottom = 24.dp + contentBottomInset
+            )
+            .defaultMinSize(
+                minHeight = (viewportHeight - contentTopInset - 46.dp - 48.dp - contentBottomInset)
+                    .coerceAtLeast(0.dp)
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
