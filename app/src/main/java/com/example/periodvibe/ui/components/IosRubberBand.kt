@@ -16,8 +16,11 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.abs
+import kotlin.math.hypot
 
 // ============================================================================
 // iOS 橡皮筋过滚（design-preview 预览稿 rubberband()，§9 软边界）：
@@ -42,6 +45,47 @@ class IosRubberBandState internal constructor(
     internal var over by mutableFloatStateOf(0f)
         private set
     internal var viewportPx by mutableFloatStateOf(0f)
+    // 方向判定门槛（touch slop，组合期由 LocalViewConfiguration 注入）
+    internal var touchSlopPx by mutableFloatStateOf(0f)
+
+    // 每手势意图仲裁：slop 期内橡皮筋不消费，先让子手势（环擦洗等）判向；
+    // 超 slop 横向占优则整次手势橡皮筋不介入（子手势接管），纵向占优才接管过滚。
+    // 否则真机触屏首帧抖动（微小 dy>0）会在 Initial pass 被橡皮筋吃掉，
+    // 子手势看到 isConsumed 当场死亡——鼠标事件平滑故模拟器不复现。
+    internal var gestureActive = false
+        private set
+    internal var gestureEngaged = false
+        private set
+    internal var gestureVertical = false
+        private set
+    internal var gestureDx = 0f
+        private set
+    internal var gestureDy = 0f
+        private set
+
+    internal fun onGestureStart() {
+        gestureActive = true
+        gestureEngaged = false
+        gestureVertical = false
+        gestureDx = 0f
+        gestureDy = 0f
+    }
+
+    internal fun accumulateDrag(dx: Float, dy: Float) {
+        gestureDx += dx
+        gestureDy += dy
+    }
+
+    /** 超 slop 后定档：true = 纵向意图（橡皮筋接管过滚）；false = 横向意图（整次手势不介入） */
+    internal fun engageIntent(): Boolean {
+        gestureEngaged = true
+        gestureVertical = abs(gestureDy) > abs(gestureDx)
+        return gestureVertical
+    }
+
+    internal fun onGestureEnd() {
+        gestureActive = false
+    }
 
     internal fun addOver(delta: Float) {
         over += delta
@@ -93,6 +137,17 @@ private class RubberBandConnection(
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (source != NestedScrollSource.Drag) return Offset.Zero
         val dy = available.y
+        val dx = available.x
+        // 首帧即手势起点：slop 期内不消费，子手势（环擦洗等）需要完整的首段位移做方向判定
+        if (!band.gestureActive) band.onGestureStart()
+        if (!band.gestureEngaged) {
+            band.accumulateDrag(dx, dy)
+            if (hypot(band.gestureDx, band.gestureDy) <= band.touchSlopPx) {
+                return Offset.Zero
+            }
+            if (!band.engageIntent()) return Offset.Zero // 横向意图：整次手势不介入
+        }
+        if (!band.gestureVertical) return Offset.Zero
         return when {
             // 顶边界 + 向下拖：全部吃掉记为过滚
             dy > 0f && !band.canScrollBackward() && band.over >= 0f -> {
@@ -122,10 +177,17 @@ private class RubberBandConnection(
 
     // 拖拽结束必经此处（无论有无轻扫速度）：过滚中则弹簧回弹并吃掉速度
     override suspend fun onPreFling(available: Velocity): Velocity {
+        band.onGestureEnd()
         if (band.over != 0f) {
             band.rebound(available.y)
             return available
         }
+        return Velocity.Zero
+    }
+
+    // 滚动体自行 fling 收尾的路径同样结束手势仲裁
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        band.onGestureEnd()
         return Velocity.Zero
     }
 }
@@ -133,8 +195,13 @@ private class RubberBandConnection(
 /**
  * 橡皮筋过滚修饰符：量视口高、施加显示位移、接管边界拖拽。
  * 需置于滚动修饰符之外（链上更靠前）；与磨砂录制修饰符组合时放在其内侧。
+ * touch slop 在此注入，供方向仲裁门槛使用（与子手势同用 ViewConfiguration 值）。
  */
-fun Modifier.iosRubberBandSource(band: IosRubberBandState): Modifier = this
-    .onSizeChanged { band.viewportPx = it.height.toFloat() }
-    .graphicsLayer { translationY = band.offsetPx }
-    .nestedScroll(RubberBandConnection(band))
+@Composable
+fun Modifier.iosRubberBandSource(band: IosRubberBandState): Modifier {
+    band.touchSlopPx = LocalViewConfiguration.current.touchSlop
+    return this
+        .onSizeChanged { band.viewportPx = it.height.toFloat() }
+        .graphicsLayer { translationY = band.offsetPx }
+        .nestedScroll(RubberBandConnection(band))
+}
