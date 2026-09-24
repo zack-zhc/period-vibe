@@ -15,7 +15,6 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.usecase.CycleWithRecords
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import java.time.LocalDate
@@ -115,7 +114,6 @@ private fun HistoryScreenPreview_WithData() {
             }
         ) { paddingValues ->
             HistoryContent(
-                backdrop = rememberFrostedBackdrop(),
                 rubberBand = rememberIosRubberBand(androidx.compose.foundation.lazy.rememberLazyListState()),
                 listState = androidx.compose.foundation.lazy.rememberLazyListState(),
                 scrollYState = remember { mutableStateOf(0f) },
@@ -178,7 +176,6 @@ private fun HistoryScreenPreview_EditMode() {
             }
         ) { paddingValues ->
             HistoryContent(
-                backdrop = rememberFrostedBackdrop(),
                 rubberBand = rememberIosRubberBand(androidx.compose.foundation.lazy.rememberLazyListState()),
                 listState = androidx.compose.foundation.lazy.rememberLazyListState(),
                 scrollYState = remember { mutableStateOf(0f) },

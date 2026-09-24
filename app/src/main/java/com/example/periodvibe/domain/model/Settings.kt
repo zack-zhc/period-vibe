@@ -34,7 +34,7 @@ data class Settings(
     val fertileStartNotificationEnabled: Boolean = false
 ) {
     enum class ThemeMode {
-        LIGHT, DARK, SYSTEM, DYNAMIC
+        LIGHT, DARK, SYSTEM
     }
 
     fun updateNotificationSettings(

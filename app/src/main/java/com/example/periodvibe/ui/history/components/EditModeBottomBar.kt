@@ -9,7 +9,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -132,7 +132,7 @@ fun EditModeBottomBar(
 @Composable
 private fun DeletePill(enabled: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (pressed && enabled) 0.94f else 1f,
         animationSpec = androidx.compose.animation.core.tween(100),

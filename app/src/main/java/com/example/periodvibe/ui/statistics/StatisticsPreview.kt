@@ -13,7 +13,6 @@ import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import java.time.LocalDate
@@ -101,7 +100,6 @@ private fun StatisticsScreenPreview_WithData() {
     PeriodVibeTheme {
         PreviewScaffoldShell(isDark = false) {
             StatisticsContent(
-                backdrop = rememberFrostedBackdrop(),
                 rubberBand = rememberIosRubberBand(androidx.compose.foundation.rememberScrollState()),
                 state = previewState(RICH_LENGTHS, LocalDate.of(2026, 3, 12), 346),
                 isDark = false,
@@ -117,7 +115,6 @@ private fun StatisticsScreenPreview_Insufficient() {
     PeriodVibeTheme {
         PreviewScaffoldShell(isDark = false) {
             StatisticsContent(
-                backdrop = rememberFrostedBackdrop(),
                 rubberBand = rememberIosRubberBand(androidx.compose.foundation.rememberScrollState()),
                 state = previewState(LOW_LENGTHS, LocalDate.of(2026, 5, 10), 60),
                 isDark = false,
@@ -133,7 +130,6 @@ private fun StatisticsScreenPreview_Dark() {
     PeriodVibeTheme(darkTheme = true) {
         PreviewScaffoldShell(isDark = true) {
             StatisticsContent(
-                backdrop = rememberFrostedBackdrop(),
                 rubberBand = rememberIosRubberBand(androidx.compose.foundation.rememberScrollState()),
                 state = previewState(RICH_LENGTHS, LocalDate.of(2026, 3, 12), 346),
                 isDark = true,

@@ -343,7 +343,6 @@
     <string name="set_large_sub">你的节奏，你来定义</string>
     <string name="set_group_lock">锁定</string>
     <string name="set_theme_group_header">外观 · 选择你的偏好</string>
-    <string name="set_theme_dynamic_desc">从系统壁纸提取主题色</string>
     <string name="set_manual_group_header">手动值 · 使用手动设置的值</string>
     <string name="set_luteal_phase_short">黄体期</string>
     <string name="set_luteal_phase_desc">排卵到下次经期的间隔</string>
@@ -395,7 +394,6 @@
     <string name="set_theme_light">浅色</string>
     <string name="set_theme_dark">深色</string>
     <string name="set_theme_system">系统</string>
-    <string name="set_theme_dynamic">动态取色</string>
 
     <!-- 语言设置 -->
     <string name="set_language">语言</string>

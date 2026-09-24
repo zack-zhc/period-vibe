@@ -501,7 +501,7 @@ private fun ThemeContent(
         val state = uiState
         val themeMode = state.themeMode
 
-        // 外观分段：浅色 / 深色 / 系统（DYNAMIC 归入"系统"显示，由下方开关表达）
+        // 外观分段：浅色 / 深色 / 系统
         AppleGroup(header = stringResource(R.string.set_theme_group_header)) {
             AppleSegmentedBlock(
                 options = listOf(
@@ -524,26 +524,6 @@ private fun ThemeContent(
                     )
                 }
             )
-        }
-
-        // 动态取色（Android 12+）：开关 = ThemeMode.DYNAMIC；关闭回退"系统"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            AppleGroup {
-                AppleSwitchRow(
-                    label = stringResource(R.string.set_theme_dynamic),
-                    description = stringResource(R.string.set_theme_dynamic_desc),
-                    checked = themeMode == com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC,
-                    onCheckedChange = { enabled ->
-                        onUpdateThemeMode(
-                            if (enabled) {
-                                com.example.periodvibe.domain.model.Settings.ThemeMode.DYNAMIC
-                            } else {
-                                com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM
-                            }
-                        )
-                    }
-                )
-            }
         }
     }
 }

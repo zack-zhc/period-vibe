@@ -3,7 +3,7 @@ package com.example.periodvibe.ui.history.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -187,7 +187,7 @@ private fun RecordIconButton(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (pressed) 0.86f else 1f,
         animationSpec = androidx.compose.animation.core.tween(100),

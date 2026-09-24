@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.NavBarRoundButton
-import com.example.periodvibe.ui.components.frostedBackdropSource
 import com.example.periodvibe.ui.components.iosRubberBandSource
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.sp
@@ -53,11 +51,10 @@ fun DeveloperOptionsScreen(
     onResetOnboarding: () -> Unit,
     viewModel: DeveloperOptionsViewModel = hiltViewModel()
 ) {
-    // 磨砂顶栏三件套（与其余子页同源）
+    // 悬浮顶栏 + iOS 橡皮筋过滚（与其余子页同源）
     val devScroll = rememberScrollState()
-    val devBackdrop = rememberFrostedBackdrop()
     val devBand = rememberIosRubberBand(devScroll)
-    // 无 Scaffold：状态栏 inset 自行消费（材质与模糊自屏幕顶边起）
+    // 无 Scaffold：状态栏 inset 自行消费（材质自屏幕顶边起）
     val statusInset = contentTopInset +
         with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
     Box(
@@ -73,7 +70,6 @@ fun DeveloperOptionsScreen(
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 560.dp)
-            .frostedBackdropSource(devBackdrop)
             .iosRubberBandSource(devBand)
             .verticalScroll(devScroll)
             .padding(
@@ -184,9 +180,8 @@ fun DeveloperOptionsScreen(
         }
     }
 
-        // 磨砂顶栏：返回 + 滚动渐显居中标题
+        // 悬浮顶栏：返回 + 滚动渐显居中标题（不透明纯色材质）
         FrostedTopBar(
-            backdrop = devBackdrop,
             scrollState = devScroll,
             topInset = statusInset,
             rubberBand = devBand,

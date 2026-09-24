@@ -195,7 +195,6 @@ class MainActivity : FragmentActivity() {
                 Settings.ThemeMode.LIGHT -> false
                 Settings.ThemeMode.DARK -> true
                 Settings.ThemeMode.SYSTEM -> systemInDark
-                Settings.ThemeMode.DYNAMIC -> systemInDark
             }
 
             // 语言变更时通过 key 重启 Compose 树；用包装 Context 提供本地化 Resources，
@@ -217,10 +216,7 @@ class MainActivity : FragmentActivity() {
                     LocalConfiguration provides localizedConfig,
                     LocalAppLocale provides uiLocale
                 ) {
-                    PeriodVibeTheme(
-                        darkTheme = darkTheme,
-                        dynamicColor = themeMode == Settings.ThemeMode.DYNAMIC
-                    ) {
+                    PeriodVibeTheme(darkTheme = darkTheme) {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val showRail = maxWidth >= 600.dp
                             PeriodVibeNavHost(

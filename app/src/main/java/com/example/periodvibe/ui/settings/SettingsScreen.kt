@@ -37,9 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -50,10 +47,8 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.components.frostedBackdropSource
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
@@ -133,8 +128,7 @@ private fun SettingsContent(
     val title = stringResource(R.string.set_title)
     val scrollState = rememberScrollState()
     val topInset = contentPadding.calculateTopPadding()
-    // 磨砂顶栏录制层 + iOS 橡皮筋过滚（共享组件）
-    val backdrop = rememberFrostedBackdrop()
+    // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
 
     // 大标题滚动收起（预览 large-title-wrap：视差上移 + 缩小 + 淡出）
@@ -157,7 +151,6 @@ private fun SettingsContent(
                 .widthIn(max = 640.dp)
                 // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
                 .fillMaxSize()
-                .frostedBackdropSource(backdrop)
                 .iosRubberBandSource(rubberBand)
                 .verticalScroll(scrollState)
                 // edge-to-edge：顶 inset 让位悬浮导航（46dp 导航带），底 inset 随内容滚动
@@ -271,9 +264,8 @@ private fun SettingsContent(
         }
 
 
-        // 悬浮导航层：磨砂材质与标题随滚动渐显（无返回钮，顶级页）
+        // 悬浮导航层：不透明纯色材质与标题随滚动渐显（无返回钮，顶级页）
         AppleSettingsNav(
-            backdrop = backdrop,
             scrollY = scrollState.value,
             topInset = topInset,
             title = title,

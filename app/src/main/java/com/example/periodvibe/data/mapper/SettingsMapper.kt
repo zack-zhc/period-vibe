@@ -24,7 +24,9 @@ class SettingsMapper @Inject constructor() {
             notificationEnabled = entity.notificationEnabled,
             notificationDaysBefore = entity.notificationDaysBefore,
             notificationTime = LocalTime.parse(entity.notificationTime, timeFormatter),
-            themeMode = ThemeMode.valueOf(entity.themeMode),
+            // 旧版本可能存过已移除的枚举值（如 DYNAMIC 动态取色），未知值回退系统主题
+            themeMode = ThemeMode.entries.firstOrNull { it.name == entity.themeMode }
+                ?: ThemeMode.SYSTEM,
             appLockEnabled = entity.appLockEnabled,
             appLockDelayMinutes = entity.appLockDelayMinutes,
             appLockBiometricEnabled = entity.appLockBiometricEnabled,

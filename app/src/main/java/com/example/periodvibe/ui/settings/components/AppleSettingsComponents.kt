@@ -10,7 +10,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,13 +43,10 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.IosRubberBandState
-import com.example.periodvibe.ui.components.frostedBackdropSource
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -273,7 +270,7 @@ fun AppleNavRow(
     enabled: Boolean = true
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -485,7 +482,7 @@ fun AppleStepper(
 @Composable
 private fun AppleStepButton(glyph: String, enabled: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.86f else 1f,
         animationSpec = tween(100),
@@ -628,7 +625,7 @@ fun AppleSegmented(
                         label = "segText$index"
                     )
                     val interaction = remember { MutableInteractionSource() }
-                    val pressed by interaction.collectIsPressedAsState()
+                    val pressed = rememberPressState(interaction)
                     val scale by animateFloatAsState(
                         targetValue = if (pressed && enabled) 0.94f else 1f,
                         animationSpec = tween(100),
@@ -701,7 +698,7 @@ fun AppleCheckRow(
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -749,7 +746,7 @@ fun AppleStaticRow(
     onClick: (() -> Unit)? = null
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -829,13 +826,12 @@ fun AppleGroupFootnote(
 }
 
 // ----------------------------------------------------------------------------
-// 悬浮导航层（预览 .nav）：共享磨砂顶栏 FrostedTopBar 的设置页封装——
-// 模糊带 + 材质随滚动渐显 + 底缘渐隐 + 返回圆钮 + 渐显居中标题。
+// 悬浮导航层（预览 .nav）：共享顶栏 FrostedTopBar 的设置页封装——
+// 不透明纯色材质随滚动渐显 + 底缘渐隐 + 返回圆钮 + 渐显居中标题。
 // scrollY 为滚动体像素偏移；材质/标题渐显曲线由 FrostedTopBar 内置。
 // ----------------------------------------------------------------------------
 @Composable
 fun AppleSettingsNav(
-    backdrop: GraphicsLayer,
     scrollY: Int,
     topInset: Dp,
     title: String,
@@ -844,7 +840,6 @@ fun AppleSettingsNav(
     onBack: (() -> Unit)? = null
 ) {
     FrostedTopBar(
-        backdrop = backdrop,
         scrollPx = { scrollY.toFloat() },
         topInset = topInset,
         modifier = modifier,
@@ -875,7 +870,7 @@ fun AppleSettingsNav(
 @Composable
 private fun AppleNavBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.88f else 1f,
         animationSpec = tween(100),
@@ -950,8 +945,7 @@ fun ApplePageBody(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scrollState = rememberScrollState()
-    // 磨砂顶栏录制层 + iOS 橡皮筋过滚（共享组件）
-    val backdrop = rememberFrostedBackdrop()
+    // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
     Box(
         modifier = modifier
@@ -964,7 +958,6 @@ fun ApplePageBody(
                 .widthIn(max = 640.dp)
                 // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
                 .fillMaxSize()
-                .frostedBackdropSource(backdrop)
                 .iosRubberBandSource(rubberBand)
                 .verticalScroll(scrollState)
                 .padding(
@@ -1008,7 +1001,6 @@ fun ApplePageBody(
             content()
         }
         AppleSettingsNav(
-            backdrop = backdrop,
             scrollY = scrollState.value,
             topInset = topInset,
             title = title,

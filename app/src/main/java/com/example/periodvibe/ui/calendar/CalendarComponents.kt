@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,10 +79,10 @@ private val RING_GAP = 2.dp
 val CALENDAR_HEADER_HEIGHT = 52.dp
 val CALENDAR_HEADER_FADE_HEIGHT = 12.dp
 
-// 头部半透明材质：内容从其下滚过（预览 --nav-bg 78% 不透明度；无 backdrop-blur 依赖的近似）
+// 头部材质：完全不透明纯色（内容从其下滚过但不可透见；无磨砂模糊）
 @Composable
 fun calendarHeaderBackground(): Color =
-    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.80f)
+    MaterialTheme.colorScheme.surfaceContainer
 
 // 头部底缘渐隐（与 FrostedTopBar 同源的 7% 雾边，替代分割线；
 // 深色曾按预览稿用 45% 白，压在深色内容上亮成一条白带，收敛为全站同值）
@@ -204,7 +204,7 @@ private fun HeaderChevron(
     iconSize: androidx.compose.ui.unit.Dp = 36.dp
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.86f else 1f,
         animationSpec = tween(100),
@@ -244,7 +244,7 @@ private fun HeaderChevron(
 @Composable
 private fun TodayPill(onClick: () -> Unit, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.9f else 1f,
         animationSpec = tween(100),
@@ -441,7 +441,7 @@ private fun DayContent(
 
     // 按下即反馈（§1）：气泡 pointerdown 瞬间缩放 0.86
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val bubbleScale by animateFloatAsState(
         targetValue = if (pressed) 0.86f else 1f,
         animationSpec = tween(90),

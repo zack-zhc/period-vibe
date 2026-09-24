@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -208,7 +208,7 @@ fun RecordBottomSheetContent(
         // 保存：全宽主色胶囊（.sheet-btn，50dp、按压缩放 0.97）
         val saveHeight = 50.dp
         val saveInteraction = remember { MutableInteractionSource() }
-        val savePressed by saveInteraction.collectIsPressedAsState()
+        val savePressed = rememberPressState(saveInteraction)
         val saveScale by animateFloatAsState(
             targetValue = if (savePressed) 0.97f else 1f,
             animationSpec = tween(100),
@@ -306,7 +306,7 @@ private fun RecordChip(
         label = "chipContent"
     )
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
         animationSpec = tween(100),

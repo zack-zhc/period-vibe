@@ -9,7 +9,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,10 +75,8 @@ import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
-import com.example.periodvibe.ui.components.frostedBackdropSource
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PillShape
@@ -138,8 +135,7 @@ fun StatisticsScreen(
     val uiState by viewModel.statisticsData.collectAsStateWithLifecycle()
     // 滚动偏移同时驱动大标题收缩与导航材质渐显（预览 chromeTick）
     val scrollState = rememberScrollState()
-    // 磨砂顶栏的 backdrop 录制层 + iOS 橡皮筋过滚（共享组件）
-    val backdrop = rememberFrostedBackdrop()
+    // iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
 
     Scaffold(modifier = modifier) { paddingValues ->
@@ -166,7 +162,6 @@ fun StatisticsScreen(
                         StatisticsContent(
                             state = state,
                             isDark = darkTheme,
-                            backdrop = backdrop,
                             rubberBand = rubberBand,
                             scrollState = scrollState,
                             topInset = topInset,
@@ -177,7 +172,6 @@ fun StatisticsScreen(
                     } else {
                         StatisticsEmptyState(
                             scrollState = scrollState,
-                            backdrop = backdrop,
                             band = rubberBand,
                             contentTopInset = topInset,
                             contentBottomInset = paddingValues.calculateBottomPadding(),
@@ -187,9 +181,8 @@ fun StatisticsScreen(
                 }
             }
 
-            // 磨砂顶栏（共享组件）：模糊带 + 材质 + 返回圆钮 + 滚动渐显居中标题
+            // 顶栏（共享组件）：不透明纯色材质 + 返回圆钮 + 滚动渐显居中标题
             FrostedTopBar(
-                backdrop = backdrop,
                 scrollState = scrollState,
                 topInset = topInset,
                 rubberBand = rubberBand,
@@ -222,7 +215,6 @@ fun StatisticsScreen(
 internal fun StatisticsContent(
     state: StatisticsUiState.Success,
     isDark: Boolean,
-    backdrop: GraphicsLayer,
     rubberBand: IosRubberBandState,
     scrollState: ScrollState = rememberScrollState(),
     topInset: Dp = 0.dp,
@@ -251,8 +243,6 @@ internal fun StatisticsContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // 录制屏幕空间画面供磨砂顶栏重绘模糊（须在滚动修饰符之外）
-            .frostedBackdropSource(backdrop)
             .iosRubberBandSource(rubberBand)
             .verticalScroll(scrollState)
             .widthIn(max = 720.dp)
@@ -685,7 +675,7 @@ private fun RangeSegmentedControl(
             ) {
                 options.forEachIndexed { index, (option, labelRes) ->
                     val interaction = remember { MutableInteractionSource() }
-                    val pressed by interaction.collectIsPressedAsState()
+                    val pressed = rememberPressState(interaction)
                     val labelScale by animateFloatAsState(
                         targetValue = if (pressed) 0.94f else 1f,
                         animationSpec = tween(100),
@@ -875,7 +865,6 @@ private fun LegendDash(label: String) {
 @Composable
 internal fun StatisticsEmptyState(
     scrollState: ScrollState = rememberScrollState(),
-    backdrop: GraphicsLayer = rememberFrostedBackdrop(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
@@ -888,12 +877,10 @@ internal fun StatisticsEmptyState(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
-            // 与有数据页同一套磨砂三件套：录制 backdrop、接橡皮筋，
-            // 内容不足一屏时仍可拖拽过滚回弹
-            .frostedBackdropSource(backdrop)
+            // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)
             .verticalScroll(scrollState)
-            // edge-to-edge：顶部预留磨砂顶栏高度（状态栏 + 46dp），卡片不钻到顶栏下；
+            // edge-to-edge：顶部预留顶栏高度（状态栏 + 46dp），卡片不钻到顶栏下；
             // 底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
             .padding(
                 start = 20.dp,

@@ -20,7 +20,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,13 +69,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.ScrollState
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import com.example.periodvibe.ui.components.IosRubberBandState
 import androidx.compose.ui.unit.Density
 import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.frostedBackdropSource
 import com.example.periodvibe.ui.components.iosRubberBandSource
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
@@ -157,9 +154,8 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    // 磨砂顶栏三件套（与统计/历史/设置/日历同源）
+    // 悬浮顶栏 + iOS 橡皮筋过滚（与统计/历史/设置/日历同源）
     val homeScroll = rememberScrollState()
-    val homeBackdrop = rememberFrostedBackdrop()
     val homeBand = rememberIosRubberBand(homeScroll)
     val homeDensity = LocalDensity.current
     val errorMessageText = errorMessageRes?.let { stringResource(it) }
@@ -196,7 +192,6 @@ fun HomeScreen(
                     darkTheme = darkTheme,
                     onStartClick = { viewModel.showNewCycleSheet() },
                     scrollState = homeScroll,
-                    backdrop = homeBackdrop,
                     band = homeBand,
                     contentTopInset = contentTopInset,
                     contentBottomInset = contentBottomInset
@@ -205,7 +200,6 @@ fun HomeScreen(
             is HomeUiState.Success -> {
                 HomeContent(
                     scrollState = homeScroll,
-                    backdrop = homeBackdrop,
                     band = homeBand,
                     collapseDensity = homeDensity,
                     cycleDay = state.cycleDay,
@@ -235,9 +229,8 @@ fun HomeScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
 
-        // 磨砂顶栏：滚动时渐显，居中标题接替收缩的大标题
+        // 悬浮顶栏：滚动时渐显不透明纯色材质，居中标题接替收缩的大标题
         FrostedTopBar(
-            backdrop = homeBackdrop,
             scrollState = homeScroll,
             topInset = contentTopInset,
             rubberBand = homeBand,
@@ -331,7 +324,6 @@ private fun HomeContent(
     onPhaseClick: () -> Unit = {},
     onRecordClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
-    backdrop: GraphicsLayer = rememberFrostedBackdrop(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     collapseDensity: Density = LocalDensity.current,
     contentTopInset: Dp = 0.dp,
@@ -372,7 +364,6 @@ private fun HomeContent(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
-                .frostedBackdropSource(backdrop)
                 .iosRubberBandSource(band)
                 .verticalScroll(scrollState)
                 // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
@@ -907,7 +898,7 @@ private fun RecordCta(
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.97f else 1f,
         animationSpec = tween(100),
@@ -991,7 +982,6 @@ private fun NoDataState(
     darkTheme: Boolean,
     onStartClick: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
-    backdrop: GraphicsLayer = rememberFrostedBackdrop(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
@@ -1041,13 +1031,11 @@ private fun NoDataState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            // 与有数据页同一套磨砂三件套：空状态也录制 backdrop、接橡皮筋，
-            // 内容不足一屏时仍可拖拽过滚回弹
-            .frostedBackdropSource(backdrop)
+            // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)
             .verticalScroll(scrollState)
             // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边；
-            // 顶部预留磨砂顶栏高度（状态栏 + 46dp），大标题不钻到顶栏材质下方
+            // 顶部预留顶栏高度（状态栏 + 46dp），大标题不钻到顶栏材质下方
             .padding(
                 start = AppSpacing.lg + AppSpacing.xs,
                 top = contentTopInset + 46.dp + AppSpacing.lg,
@@ -1416,7 +1404,7 @@ private fun PhaseDetailSheet(
                 // 底部：全宽主色胶囊按钮（.sheet-btn，按压缩放 0.97）
                 val closeButtonHeight = 50.dp
                 val interaction = remember { MutableInteractionSource() }
-                val pressed by interaction.collectIsPressedAsState()
+                val pressed = rememberPressState(interaction)
                 val buttonScale by animateFloatAsState(
                     targetValue = if (pressed) 0.97f else 1f,
                     animationSpec = tween(100),

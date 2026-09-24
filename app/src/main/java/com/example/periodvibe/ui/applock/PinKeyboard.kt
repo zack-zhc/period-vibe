@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -106,7 +106,7 @@ fun PinKeyboard(
 private fun PinKey(size: Dp, number: Int, enabled: Boolean, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
+    val pressed = rememberPressState(interactionSource)
     val scale by animateFloatAsState(targetValue = if (pressed) 0.95f else 1f, label = "pinKeyScale")
 
     Box(
@@ -137,7 +137,7 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, onClick: () -> Unit)
 @Composable
 private fun BackspaceKey(size: Dp, enabled: Boolean, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
+    val pressed = rememberPressState(interactionSource)
     val scale by animateFloatAsState(targetValue = if (pressed) 0.95f else 1f, label = "backspaceScale")
 
     Box(

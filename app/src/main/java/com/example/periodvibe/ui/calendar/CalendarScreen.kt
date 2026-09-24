@@ -52,11 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -68,11 +63,8 @@ import com.example.periodvibe.R
 import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
-import com.example.periodvibe.ui.components.FrostedBackdropBand
 import com.example.periodvibe.ui.components.IosRubberBandState
-import com.example.periodvibe.ui.components.frostedBackdropSource
 import com.example.periodvibe.ui.components.iosRubberBandSource
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
@@ -407,14 +399,12 @@ private fun CalendarContent(
             // 紧凑双栏（展开折叠屏）收窄右栏到 300dp，把更多宽度留给日历
             val sidePanelWidth = if (compactTwoPane) 300.dp else 340.dp
             val twoPaneScroll = rememberScrollState()
-            val twoPaneBackdrop = rememberFrostedBackdrop()
             val twoPaneBand = rememberIosRubberBand(twoPaneScroll)
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     // 双栏：撑满视口（空白区也可拖拽）；高度不足时可滚动兜底；内容从悬浮头部下起滚
                     modifier = Modifier
                         .fillMaxSize()
-                        .frostedBackdropSource(twoPaneBackdrop)
                         .iosRubberBandSource(twoPaneBand)
                         .verticalScroll(twoPaneScroll)
                         .padding(top = topInset + CALENDAR_HEADER_HEIGHT + CALENDAR_HEADER_FADE_HEIGHT)
@@ -464,22 +454,19 @@ private fun CalendarContent(
                     onTodayClick = onTodayClick,
                     onHistoryClick = onNavigateToHistory,
                     topInset = topInset,
-                    backdrop = twoPaneBackdrop,
                     rubberBand = twoPaneBand,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
         } else {
             // 手机单栏：滚动视口铺满（含空白区，任意位置可拖拽/橡皮筋），
-            // 录制画面供悬浮头部磨砂；内容从头部下滚过
+            // 内容从头部下滚过（头部为不透明纯色，无需录制磨砂画面）
             val phoneScroll = rememberScrollState()
-            val phoneBackdrop = rememberFrostedBackdrop()
             val phoneBand = rememberIosRubberBand(phoneScroll)
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .frostedBackdropSource(phoneBackdrop)
                         .iosRubberBandSource(phoneBand)
                         .verticalScroll(phoneScroll)
                         .padding(
@@ -519,7 +506,6 @@ private fun CalendarContent(
                     onTodayClick = onTodayClick,
                     onHistoryClick = onNavigateToHistory,
                     topInset = topInset,
-                    backdrop = phoneBackdrop,
                     rubberBand = phoneBand,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
@@ -528,7 +514,7 @@ private fun CalendarContent(
     }
 }
 
-// 悬浮月份头部：半透明材质层 + 底缘渐隐（内容从其下滚过；预览 .cal-header）
+// 悬浮月份头部：不透明纯色材质层 + 底缘渐隐（内容从其下滚过但不可透见；预览 .cal-header）
 @Composable
 private fun FloatingMonthHeader(
     yearMonth: YearMonth,
@@ -539,24 +525,17 @@ private fun FloatingMonthHeader(
     onTodayClick: () -> Unit,
     onHistoryClick: () -> Unit,
     topInset: Dp = 0.dp,
-    backdrop: GraphicsLayer? = null,
     rubberBand: IosRubberBandState? = null,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        // 磨砂带自屏幕顶边起（含状态栏区），与 FrostedTopBar 同构：
-        // 录制层按屏幕坐标重绘才对齐；头部行内容下移 topInset 落在带内
+        // 材质带自屏幕顶边起（含状态栏区），与 FrostedTopBar 同构：
+        // 头部行内容下移 topInset 落在带内；纯色不透明，无磨砂模糊
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(topInset + CALENDAR_HEADER_HEIGHT)
         ) {
-            if (backdrop != null) {
-                FrostedBackdropBand(
-                    backdrop = backdrop,
-                    height = topInset + CALENDAR_HEADER_HEIGHT
-                )
-            }
             // 材质色覆盖整条带（状态栏区 + 月份行），两段同色融为一体
             Box(
                 modifier = Modifier

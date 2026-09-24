@@ -343,7 +343,6 @@
     <string name="set_large_sub">Your rhythm, defined by you</string>
     <string name="set_group_lock">Lock</string>
     <string name="set_theme_group_header">Appearance · Choose your preference</string>
-    <string name="set_theme_dynamic_desc">Pull theme colors from your wallpaper</string>
     <string name="set_manual_group_header">Manual values · Use values you set</string>
     <string name="set_luteal_phase_short">Luteal phase</string>
     <string name="set_luteal_phase_desc">Days from ovulation to the next period</string>
@@ -395,7 +394,6 @@
     <string name="set_theme_light">Light</string>
     <string name="set_theme_dark">Dark</string>
     <string name="set_theme_system">System</string>
-    <string name="set_theme_dynamic">Dynamic color</string>
 
     <!-- Language -->
     <string name="set_language">Language</string>

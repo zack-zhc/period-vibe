@@ -16,7 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,10 +65,8 @@ import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
-import com.example.periodvibe.ui.components.frostedBackdropSource
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.rememberFrostedBackdrop
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -105,7 +103,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
@@ -230,10 +227,9 @@ fun HistoryScreen(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // 滚动像素偏移（由大标题 onGloballyPositioned 实测，静止为 0）
     val scrollY = remember { mutableStateOf(0f) }
-    // 磨砂顶栏的 backdrop 录制层 + iOS 橡皮筋过滚（共享组件）
-    val backdrop = rememberFrostedBackdrop()
+    // 悬浮顶栏材质渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(listState)
-    // 空状态滚动体：无数据时磨砂顶栏与橡皮筋仍接入（返回钮常在、页面可拖拽过滚回弹）
+    // 空状态滚动体：无数据时顶栏与橡皮筋仍接入（返回钮常在、页面可拖拽过滚回弹）
     val emptyScroll = rememberScrollState()
     val emptyBand = rememberIosRubberBand(emptyScroll)
 
@@ -282,7 +278,6 @@ fun HistoryScreen(
                         HistoryContent(
                             listState = listState,
                             scrollYState = scrollY,
-                            backdrop = backdrop,
                             rubberBand = rubberBand,
                             topInset = paddingValues.calculateTopPadding(),
                             cycles = state.cycles,
@@ -325,7 +320,6 @@ fun HistoryScreen(
                             onNavigateHomeToRecord = onNavigateHomeToRecord,
                             isDark = isDark,
                             scrollState = emptyScroll,
-                            backdrop = backdrop,
                             band = emptyBand,
                             contentTopInset = paddingValues.calculateTopPadding(),
                             contentBottomInset = paddingValues.calculateBottomPadding(),
@@ -335,10 +329,9 @@ fun HistoryScreen(
                 }
             }
 
-            // 磨砂顶栏（共享组件）：模糊带 + 材质 + 返回/统计圆钮 + 编辑胶囊 + 渐显标题；
+            // 顶栏（共享组件）：不透明纯色材质 + 返回/统计圆钮 + 编辑胶囊 + 渐显标题；
             // 空状态换接空状态滚动体——返回钮常在，材质跟空状态滚动/过滚渐显
             FrostedTopBar(
-                backdrop = backdrop,
                 // 两种滚动体类型不同（LazyColumn / Column），走 scrollPx 基础重载统一驱动
                 scrollPx = {
                     if (hasData) {
@@ -477,7 +470,7 @@ fun HistoryScreen(
 @Composable
 private fun NavTextPill(text: String, onClick: () -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
         animationSpec = tween(100),
@@ -517,7 +510,6 @@ private fun NavTextPill(text: String, onClick: () -> Unit) {
 internal fun HistoryContent(
     listState: androidx.compose.foundation.lazy.LazyListState,
     scrollYState: androidx.compose.runtime.MutableState<Float>,
-    backdrop: androidx.compose.ui.graphics.layer.GraphicsLayer,
     rubberBand: IosRubberBandState,
     topInset: Dp = 0.dp,
     cycles: List<CycleWithRecords>,
@@ -544,9 +536,7 @@ internal fun HistoryContent(
 
     LazyColumn(
         state = listState,
-        // 录制屏幕空间画面供磨砂顶栏重绘模糊（须在滚动体修饰符之外）
         modifier = modifier
-            .frostedBackdropSource(backdrop)
             .iosRubberBandSource(rubberBand),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(
@@ -869,7 +859,6 @@ internal fun EmptyState(
     onNavigateHomeToRecord: () -> Unit,
     isDark: Boolean = false,
     scrollState: ScrollState = rememberScrollState(),
-    backdrop: GraphicsLayer = rememberFrostedBackdrop(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
@@ -920,19 +909,17 @@ internal fun EmptyState(
     }
 
     // 内容不足一屏时保持原设计的垂直居中，高于一屏自然滚动：
-    // minHeight = 视口高 - 上下预留（磨砂顶栏高 + 原 24dp 边距 + 底部 inset）
+    // minHeight = 视口高 - 上下预留（顶栏高 + 原 24dp 边距 + 底部 inset）
     val density = LocalDensity.current
     var viewportHeight by remember { mutableStateOf(0.dp) }
     Column(
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
-            // 与有数据页同一套磨砂三件套：录制 backdrop、接橡皮筋，
-            // 内容不足一屏时仍可拖拽过滚回弹
-            .frostedBackdropSource(backdrop)
+            // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)
             .verticalScroll(scrollState)
-            // edge-to-edge：顶部预留磨砂顶栏高度（状态栏 + 46dp），环不钻到顶栏下；
+            // edge-to-edge：顶部预留顶栏高度（状态栏 + 46dp），环不钻到顶栏下；
             // 底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
             .padding(
                 start = 32.dp,
@@ -1029,7 +1016,7 @@ internal fun EmptyState(
 
         // CTA：260×54 主色胶囊 + 粉色光晕（预览 .empty-cta）
         val ctaInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-        val ctaPressed by ctaInteraction.collectIsPressedAsState()
+        val ctaPressed = rememberPressState(ctaInteraction)
         val ctaScale by animateFloatAsState(
             targetValue = if (ctaPressed) 0.96f else 1f,
             animationSpec = tween(100),
@@ -1158,7 +1145,7 @@ private fun CycleCard(
 
     // 按压缩放 0.98（预览 .cyc-card:active）
     val cardInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val cardPressed by cardInteraction.collectIsPressedAsState()
+    val cardPressed = rememberPressState(cardInteraction)
     val cardScale by animateFloatAsState(
         targetValue = if (cardPressed) 0.98f else 1f,
         animationSpec = tween(120),
@@ -1331,7 +1318,7 @@ private fun EditModeCycleRow(
     val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
     // 按压缩放 0.98（预览 .erow:active .erow-card）
     val rowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val rowPressed by rowInteraction.collectIsPressedAsState()
+    val rowPressed = rememberPressState(rowInteraction)
     val rowScale by animateFloatAsState(
         targetValue = if (rowPressed) 0.98f else 1f,
         animationSpec = tween(120),
@@ -1594,7 +1581,7 @@ private fun AlertButton(
     modifier: Modifier = Modifier
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val pressed = rememberPressState(interaction)
     Box(
         modifier = modifier
             // Row 默认顶端对齐，不撑满行高按钮文字会贴顶而非垂直居中
