@@ -428,22 +428,26 @@
 
     <!-- 初始设置 -->
     <string name="setup_title">初始设置</string>
-    <string name="setup_subtitle">请填写以下信息，帮助我们更好地为您服务</string>
-    <string name="setup_last_period_label">上次经期开始日期（可选）</string>
-    <string name="setup_no_date_hint">暂不选择日期，您可以稍后在首页随时记录</string>
-    <string name="setup_cycle_length_label">平均周期长度（天）</string>
-    <string name="setup_cycle_length_hint">请输入21-35之间的数字</string>
-    <string name="setup_period_length_label">平均经期天数（天）</string>
-    <string name="setup_period_length_hint">请输入3-7之间的数字</string>
-    <string name="setup_optional_hint">可选，不输入将根据历史记录自动计算</string>
+    <string name="setup_subtitle">告诉我们你的节奏，预测立刻开始工作。所有信息都可以稍后修改。</string>
+    <string name="setup_last_period_label">上次经期开始（可选）</string>
+    <string name="setup_no_date_hint">不确定也没关系，可以先跳过，之后在首页随时补记。</string>
+    <string name="setup_cycle_length_label">平均周期长度</string>
+    <string name="setup_period_length_label">平均经期天数</string>
+    <string name="setup_optional_hint">可选 · 不调整将保持自动计算，根据你的历史记录学习</string>
     <string name="setup_skip">跳过</string>
     <string name="setup_done">完成</string>
-    <string name="setup_confirm">确定</string>
-    <string name="setup_cancel">取消</string>
-    <string name="setup_date_placeholder">点击选择日期（可选）</string>
-    <string name="setup_clear_date">清除日期</string>
-    <string name="setup_select_date">选择日期</string>
-    <string name="setup_range_error">请输入%1$s之间的数字</string>
+    <string name="setup_date_placeholder">点击选择日期</string>
+    <string name="setup_unit_days">天</string>
+    <string name="setup_ring_unit">天周期</string>
+    <string name="setup_hero_kicker">实时预测</string>
+    <string name="setup_hero_no_date">选择日期后显示</string>
+    <string name="setup_hero_note_idle">拖动下方滑杆，这里会跟随你的手指实时变化。</string>
+    <string name="setup_hero_note_days">距下次经期还有 %1$d 天 · 经期约 %2$d 天</string>
+    <string name="setup_hero_note_general">预测基于你刚填写的信息，会随记录越来越准。</string>
+    <string name="setup_sheet_title">上次经期开始</string>
+    <string name="setup_sheet_clear">清除</string>
+    <string name="setup_month_prev">上个月</string>
+    <string name="setup_month_next">下个月</string>
 
     <!-- 引导页 -->
     <string name="onb_welcome_title">欢迎使用 Bloom</string>
@@ -457,6 +461,7 @@
     <string name="onb_previous">上一步</string>
     <string name="onb_next">下一步</string>
     <string name="onb_start">开始使用</string>
+    <string name="onb_skip">跳过</string>
 
     <!-- 应用锁 -->
     <string name="applock_biometric_title">Bloom 生物识别登录</string>

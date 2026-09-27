@@ -428,22 +428,26 @@
 
     <!-- Initial setup -->
     <string name="setup_title">Initial setup</string>
-    <string name="setup_subtitle">Please fill in the following information to help us serve you better</string>
-    <string name="setup_last_period_label">Last period start date (optional)</string>
-    <string name="setup_no_date_hint">You can skip the date and log it later from the home screen</string>
-    <string name="setup_cycle_length_label">Average cycle length (days)</string>
-    <string name="setup_cycle_length_hint">Enter a number between 21-35</string>
-    <string name="setup_period_length_label">Average period length (days)</string>
-    <string name="setup_period_length_hint">Enter a number between 3-7</string>
-    <string name="setup_optional_hint">Optional — will be calculated from history if left empty</string>
+    <string name="setup_subtitle">Tell us your rhythm and predictions start working right away. Everything can be changed later.</string>
+    <string name="setup_last_period_label">Last period start (optional)</string>
+    <string name="setup_no_date_hint">Not sure? Skip for now — you can log it from home anytime.</string>
+    <string name="setup_cycle_length_label">Average cycle length</string>
+    <string name="setup_period_length_label">Average period length</string>
+    <string name="setup_optional_hint">Optional — leave untouched to keep auto-calculating from your history</string>
     <string name="setup_skip">Skip</string>
     <string name="setup_done">Done</string>
-    <string name="setup_confirm">Confirm</string>
-    <string name="setup_cancel">Cancel</string>
-    <string name="setup_date_placeholder">Tap to select a date (optional)</string>
-    <string name="setup_clear_date">Clear date</string>
-    <string name="setup_select_date">Select date</string>
-    <string name="setup_range_error">Enter an integer between %1$s</string>
+    <string name="setup_date_placeholder">Tap to pick a date</string>
+    <string name="setup_unit_days">days</string>
+    <string name="setup_ring_unit">day cycle</string>
+    <string name="setup_hero_kicker">LIVE PREDICTION</string>
+    <string name="setup_hero_no_date">Shown once you pick a date</string>
+    <string name="setup_hero_note_idle">Drag the sliders below — this follows your finger in real time.</string>
+    <string name="setup_hero_note_days">%1$d days until your next period · about %2$d days long</string>
+    <string name="setup_hero_note_general">Based on what you entered — it sharpens with every log.</string>
+    <string name="setup_sheet_title">Last period start</string>
+    <string name="setup_sheet_clear">Clear</string>
+    <string name="setup_month_prev">Previous month</string>
+    <string name="setup_month_next">Next month</string>
 
     <!-- Onboarding -->
     <string name="onb_welcome_title">Welcome to Bloom</string>
@@ -457,6 +461,7 @@
     <string name="onb_previous">Back</string>
     <string name="onb_next">Next</string>
     <string name="onb_start">Get started</string>
+    <string name="onb_skip">Skip</string>
 
     <!-- App lock -->
     <string name="applock_biometric_title">Bloom biometric login</string>

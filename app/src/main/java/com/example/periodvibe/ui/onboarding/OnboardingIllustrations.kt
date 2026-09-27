@@ -1,0 +1,307 @@
+package com.example.periodvibe.ui.onboarding
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.cos
+import kotlin.math.sin
+
+// ============================================================================
+// 引导页品牌插画（design-preview/onboarding-apple-preview.html 同源 SVG 移植）
+//
+// 设计坐标系 200×200。注意：不使用 DrawScope.translate/scale 嵌套变换
+// （实测该运行时下嵌套变换绘制错位），全部坐标在 Kotlin 侧换算为像素，
+// 路径类图形用 Path.transform(显式仿射矩阵) 一次性变换。
+// ============================================================================
+
+private const val DESIGN = 200f
+
+/** 四页插画索引 */
+object OnboardingArt {
+    const val BLOOM = 0
+    const val PREDICTION = 1
+    const val HEALTH = 2
+    const val REMINDER = 3
+}
+
+/** 设计坐标 → 像素的换算上下文 */
+private class ArtScale(val s: Float, val ox: Float, val oy: Float) {
+    fun x(d: Float) = ox + d * s
+    fun y(d: Float) = oy + d * s
+    fun px(d: Float) = d * s
+    fun point(d: Offset) = Offset(x(d.x), y(d.y))
+    fun rect(l: Float, t: Float, r: Float, b: Float) = Rect(x(l), y(t), x(r), y(b))
+
+    /** 缩放+平移矩阵。Compose Matrix 为列主存储（SkM44）：
+     *  values[0,4,12] = 第一行 (a,c,e)，values[1,5,13] = 第二行 (b,d,f) */
+    fun matrix(): Matrix = Matrix(
+        floatArrayOf(
+            s, 0f, 0f, 0f,
+            0f, s, 0f, 0f,
+            0f, 0f, 1f, 0f,
+            ox, oy, 0f, 1f
+        )
+    )
+
+    /** 缩放 + 绕设计坐标 pivot 旋转 θ 度 + 平移（列主存储） */
+    fun matrixRotate(degrees: Float, pivot: Offset): Matrix {
+        val t = Math.toRadians(degrees.toDouble())
+        val c = cos(t).toFloat()
+        val sn = sin(t).toFloat()
+        val rp = Offset(pivot.x * c - pivot.y * sn, pivot.x * sn + pivot.y * c)
+        val e = ox + s * (pivot.x - rp.x)
+        val f = oy + s * (pivot.y - rp.y)
+        return Matrix(
+            floatArrayOf(
+                s * c, s * sn, 0f, 0f,
+                -s * sn, s * c, 0f, 0f,
+                0f, 0f, 1f, 0f,
+                e, f, 0f, 1f
+            )
+        )
+    }
+}
+
+@Composable
+fun OnboardingIllustration(
+    index: Int,
+    timeSec: Float,
+    modifier: Modifier = Modifier
+) {
+    val dark = isSystemInDarkTheme()
+    val pink = if (dark) Color(0xFFFF375F) else Color(0xFFFF2D55)
+    val onSurface = MaterialTheme.colorScheme.onSurface
+
+    Canvas(modifier = modifier) {
+        val s = size.minDimension / DESIGN
+        val art = ArtScale(s, size.width / 2f - 100f * s, size.height / 2f - 100f * s)
+        when (index) {
+            OnboardingArt.BLOOM -> drawBloom(art, pink)
+            OnboardingArt.PREDICTION -> drawPrediction(art, dark, onSurface, timeSec)
+            OnboardingArt.HEALTH -> drawHealth(art, pink, timeSec)
+            OnboardingArt.REMINDER -> drawReminder(art, dark, timeSec)
+        }
+    }
+}
+
+/* ---------------- 页 1 · Bloom 花 ---------------- */
+private fun DrawScope.drawBloom(art: ArtScale, pink: Color) {
+    val petalBrush = Brush.linearGradient(
+        colors = listOf(Color(0xFFFFB3C5), pink),
+        start = art.point(Offset(100f, 10f)),
+        end = art.point(Offset(100f, 102f))
+    )
+    repeat(6) { i ->
+        val petalPath = Path().apply {
+            addOval(Rect(76f, 10f, 124f, 102f))
+            transform(art.matrixRotate(i * 60f, Offset(100f, 100f)))
+        }
+        drawPath(petalPath, petalBrush, alpha = 0.92f)
+    }
+    drawCircle(color = Color.White, radius = art.px(30f), center = art.point(Offset(100f, 100f)))
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFF3C9), Color(0xFFFFD166)),
+            center = art.point(Offset(100f, 96f)),
+            radius = art.px(22f)
+        ),
+        radius = art.px(22f),
+        center = art.point(Offset(100f, 100f))
+    )
+}
+
+/* ---------------- 页 2 · 预测环 ---------------- */
+private fun DrawScope.drawPrediction(art: ArtScale, dark: Boolean, onSurface: Color, timeSec: Float) {
+    val center = art.point(Offset(100f, 100f))
+    val dotColor = onSurface.copy(alpha = 0.18f)
+    // 点状轨道慢速旋转（24s/圈，对应预览稿 orbit 动画）
+    val orbitDeg = (timeSec % 24f) / 24f * 360f
+    repeat(40) { i ->
+        val a = Math.toRadians(i * 9.0 + orbitDeg)
+        drawCircle(
+            color = dotColor,
+            radius = art.px(1.1f),
+            center = center + Offset((cos(a) * art.px(84f)).toFloat(), (sin(a) * art.px(84f)).toFloat())
+        )
+    }
+    drawCircle(
+        color = onSurface.copy(alpha = 0.12f),
+        radius = art.px(64f),
+        center = center,
+        style = Stroke(width = art.px(11f))
+    )
+    val arcFrom = if (dark) Color(0xFF64D2FF) else Color(0xFF6EC1FF)
+    val arcTo = Color(0xFF0A84FF)
+    drawArc(
+        brush = Brush.linearGradient(
+            colors = listOf(arcFrom, arcTo),
+            start = art.point(Offset(36f, 36f)),
+            end = art.point(Offset(164f, 164f))
+        ),
+        startAngle = 135f,
+        sweepAngle = 260f,
+        useCenter = false,
+        topLeft = art.point(Offset(36f, 36f)),
+        size = Size(art.px(128f), art.px(128f)),
+        style = Stroke(width = art.px(11f), cap = StrokeCap.Round)
+    )
+    val knobAngle = Math.toRadians(35.0)
+    val knob = center + Offset(
+        (cos(knobAngle) * art.px(64f)).toFloat(),
+        (sin(knobAngle) * art.px(64f)).toFloat()
+    )
+    drawCircle(color = arcTo, radius = art.px(9f), center = knob)
+    drawCircle(color = Color.White, radius = art.px(4f), center = knob)
+    drawStar(
+        art = art,
+        center = Offset(100f, 100f),
+        r = 34f,
+        waist = 0.16f,
+        brush = Brush.linearGradient(
+            colors = listOf(arcTo, Color(0xFF5E5CE6)),
+            start = art.point(Offset(80f, 76f)),
+            end = art.point(Offset(120f, 124f))
+        )
+    )
+    drawStar(
+        art = art,
+        center = Offset(138f, 64f),
+        r = 14f,
+        waist = 0.2f,
+        brush = Brush.linearGradient(listOf(arcFrom, arcFrom))
+    )
+}
+
+private fun DrawScope.drawStar(art: ArtScale, center: Offset, r: Float, waist: Float, brush: Brush) {
+    val path = Path().apply {
+        moveTo(center.x, center.y - r)
+        quadraticBezierTo(
+            center.x + r * waist, center.y - r * waist,
+            center.x + r, center.y
+        )
+        quadraticBezierTo(
+            center.x + r * waist, center.y + r * waist,
+            center.x, center.y + r
+        )
+        quadraticBezierTo(
+            center.x - r * waist, center.y + r * waist,
+            center.x - r, center.y
+        )
+        quadraticBezierTo(
+            center.x - r * waist, center.y - r * waist,
+            center.x, center.y - r
+        )
+        close()
+    }
+    path.transform(art.matrix())
+    drawPath(path, brush)
+}
+
+/* ---------------- 页 3 · 心形 + 心电 ---------------- */
+private fun DrawScope.drawHealth(art: ArtScale, pink: Color, timeSec: Float) {
+    val heart = Path().apply {
+        moveTo(100f, 168f)
+        cubicTo(46f, 128f, 28f, 96f, 44f, 68f)
+        cubicTo(57f, 45f, 88f, 43f, 100f, 66f)
+        cubicTo(112f, 43f, 143f, 45f, 156f, 68f)
+        cubicTo(172f, 96f, 154f, 128f, 100f, 168f)
+        close()
+    }
+    heart.transform(art.matrix())
+    drawPath(
+        heart,
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFFFF6482), pink),
+            startY = art.y(40f),
+            endY = art.y(168f)
+        )
+    )
+    val ecg = Path().apply {
+        moveTo(52f, 104f)
+        lineTo(74f, 104f)
+        lineTo(84f, 84f)
+        lineTo(96f, 126f)
+        lineTo(106f, 96f)
+        lineTo(116f, 104f)
+        lineTo(148f, 104f)
+    }
+    ecg.transform(art.matrix())
+    // 心电描线循环（2.8s：前 55% 描完、其余保持，对应预览稿 ecg 关键帧）
+    val measure = PathMeasure().apply { setPath(ecg, false) }
+    val cycle = (timeSec % 2.8f) / 2.8f
+    val frac = minOf(1f, cycle / 0.55f)
+    if (frac > 0.01f) {
+        val segment = Path()
+        measure.getSegment(0f, measure.length * frac, segment, true)
+        drawPath(
+            segment,
+            color = Color.White,
+            style = Stroke(width = art.px(6.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+/* ---------------- 页 4 · 提醒铃 ---------------- */
+private fun DrawScope.drawReminder(art: ArtScale, dark: Boolean, timeSec: Float) {
+    val from = Color(0xFFD896F5)
+    val to = if (dark) Color(0xFFBF5AF2) else Color(0xFFAF52DE)
+    val bell = Path().apply {
+        moveTo(65f, 112.6f)
+        lineTo(65f, 91f)
+        cubicTo(65f, 66f, 78.6f, 46.4f, 100f, 40.6f)
+        cubicTo(121.4f, 46.4f, 135f, 66f, 135f, 91f)
+        lineTo(135f, 112.6f)
+        lineTo(146.2f, 125.8f)
+        quadraticBezierTo(149.4f, 133f, 142.9f, 133f)
+        lineTo(57.1f, 133f)
+        quadraticBezierTo(50.6f, 133f, 53.8f, 125.8f)
+        close()
+    }
+    bell.transform(art.matrix())
+    drawPath(
+        bell,
+        Brush.verticalGradient(listOf(from, to), startY = art.y(34f), endY = art.y(133f))
+    )
+    drawCircle(color = to, radius = art.px(9f), center = art.point(Offset(100f, 34f)))
+    drawArc(
+        color = to,
+        startAngle = 0f,
+        sweepAngle = 180f,
+        useCenter = false,
+        topLeft = art.point(Offset(84f, 140f)),
+        size = Size(art.px(32f), art.px(32f)),
+        style = Stroke(width = art.px(8f), cap = StrokeCap.Round)
+    )
+    // 两侧声波脉冲（2.6s 周期、双环错相 0.5s，对应预览稿 ripple 关键帧）
+    fun drawRipple(r: Float, w: Float, t: Float, mul: Float) {
+        val scale = 0.72f + 0.43f * t
+        val alpha = (if (t < 0.25f) t / 0.25f else 1f - (t - 0.25f) / 0.75f) * 0.8f * mul
+        if (alpha <= 0.01f) return
+        val rr = art.px(r * scale)
+        val c = art.point(Offset(100f, 96f))
+        val tl = Offset(c.x - rr, c.y - rr)
+        val sz = Size(rr * 2f, rr * 2f)
+        drawArc(color = to.copy(alpha = alpha), startAngle = 165f, sweepAngle = 30f,
+            useCenter = false, topLeft = tl, size = sz,
+            style = Stroke(width = art.px(w), cap = StrokeCap.Round))
+        drawArc(color = to.copy(alpha = alpha), startAngle = -15f, sweepAngle = 30f,
+            useCenter = false, topLeft = tl, size = sz,
+            style = Stroke(width = art.px(w), cap = StrokeCap.Round))
+    }
+    drawRipple(64f, 5f, (timeSec % 2.6f) / 2.6f, 1f)
+    drawRipple(82f, 4f, ((timeSec + 2.1f) % 2.6f) / 2.6f, 0.5f)
+}

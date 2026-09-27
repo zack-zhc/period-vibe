@@ -149,6 +149,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 跟随系统语言时先落初始快照：否则启动后首次任意 Configuration 变化
+        // （明暗切换/旋转，manifest 声明了 configChanges 不重建 Activity）会让
+        // onConfigurationChanged 看到 appUiLocale 从 null 翻成设备语言，误判为
+        // 语言变更而重启整棵 Compose 树（含 NavHost），把引导/初始设置打断回首页
+        if (LanguageManager.readStoredLanguage(this) == LanguageManager.LANG_SYSTEM) {
+            appUiLocale.value = LanguageManager.resolveLocale(LanguageManager.LANG_SYSTEM, this)
+        }
         enableEdgeToEdge()
 
         // edge-to-edge：应用有自绘底部导航栏，关闭系统导航栏半透明遮罩，
