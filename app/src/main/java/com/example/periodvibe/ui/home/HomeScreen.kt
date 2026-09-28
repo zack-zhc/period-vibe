@@ -26,11 +26,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -92,6 +97,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.foundation.layout.WindowInsets
@@ -100,16 +106,17 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.ui.components.IosFormSheet
+import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.HomeHeroShape
-import com.example.periodvibe.ui.theme.HomeListShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
 import com.example.periodvibe.ui.theme.PillShape
@@ -176,12 +183,14 @@ fun HomeScreen(
         }
     }
 
-    Box(
+    // 机位形态由内容区（Rail 之外）宽高决定：竖屏单列 / 横屏双列压缩 / 平板双列放大
+    BoxWithConstraints(
         // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
+        val metrics = remember(maxWidth, maxHeight) { HomeMetrics.forSize(maxWidth, maxHeight) }
         when (val state = homeData) {
             is HomeUiState.Loading -> {
                 LoadingState()
@@ -193,7 +202,9 @@ fun HomeScreen(
                     scrollState = homeScroll,
                     band = homeBand,
                     contentTopInset = contentTopInset,
-                    contentBottomInset = contentBottomInset
+                    contentBottomInset = contentBottomInset,
+                    metrics = metrics,
+                    viewportHeight = maxHeight
                 )
             }
             is HomeUiState.Success -> {
@@ -218,7 +229,9 @@ fun HomeScreen(
                         }
                     },
                     contentTopInset = contentTopInset,
-                    contentBottomInset = contentBottomInset
+                    contentBottomInset = contentBottomInset,
+                    metrics = metrics,
+                    viewportHeight = maxHeight
                 )
             }
         }
@@ -246,68 +259,118 @@ fun HomeScreen(
                 )
             }
         )
-    }
 
-    if (showRecordSheet || showNewCycleSheet) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        if (showRecordSheet || showNewCycleSheet) {
+            val hideSheetState: () -> Unit = {
                 if (showRecordSheet) viewModel.hideRecordSheet()
                 else viewModel.hideNewCycleSheet()
-            },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            dragHandle = { SheetDragHandle() }
-        ) {
-            LocalizedAppContent {
-                RecordBottomSheetContent(
-                    initialDate = selectedDate,
-                    hasCurrentCycle = hasCurrentCycle,
-                    existingRecord = existingRecord,
-                    onDismiss = {
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            if (showRecordSheet) viewModel.hideRecordSheet()
-                            else viewModel.hideNewCycleSheet()
-                        }
-                    },
-                    onSave = { date, flowLevel, symptoms, mood, note ->
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            if (showNewCycleSheet) {
-                                viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
-                            } else {
-                                viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
+            }
+            if (metrics.useCenteredFormSheet) {
+                // 平板/大屏：底部抽屉升级为 iPad 式居中 form sheet（480dp、四角圆角、
+                // 遮罩渐暗、materialize 进出、拖拽条可抓取中断）
+                val formState = rememberIosFormSheetState()
+                IosFormSheet(
+                    state = formState,
+                    onDismissRequest = hideSheetState,
+                    // 遮罩盖满全窗，卡片居中在内容区（Rail 之外）
+                    contentStartInset = PeriodRailWidth
+                ) {
+                    RecordBottomSheetContent(
+                        initialDate = selectedDate,
+                        hasCurrentCycle = hasCurrentCycle,
+                        existingRecord = existingRecord,
+                        onDismiss = {
+                            scope.launch { formState.hide() }.invokeOnCompletion {
+                                if (formState.isClosed) hideSheetState()
+                            }
+                        },
+                        onSave = { date, flowLevel, symptoms, mood, note ->
+                            scope.launch { formState.hide() }.invokeOnCompletion {
+                                if (formState.isClosed) {
+                                    if (showNewCycleSheet) {
+                                        viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
+                                    } else {
+                                        viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
+                                    }
+                                }
                             }
                         }
+                    )
+                }
+            } else {
+                ModalBottomSheet(
+                    onDismissRequest = hideSheetState,
+                    sheetState = sheetState,
+                    // 宽屏：限宽 600 并居中在内容区（补偿左侧 Rail 宽度的一半）
+                    sheetMaxWidth = metrics.bottomSheetMaxWidth,
+                    modifier = wideSheetCenterOffset(metrics),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    dragHandle = { SheetDragHandle() }
+                ) {
+                    LocalizedAppContent {
+                        RecordBottomSheetContent(
+                            initialDate = selectedDate,
+                            hasCurrentCycle = hasCurrentCycle,
+                            existingRecord = existingRecord,
+                            onDismiss = {
+                                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                    hideSheetState()
+                                }
+                            },
+                            onSave = { date, flowLevel, symptoms, mood, note ->
+                                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                    if (showNewCycleSheet) {
+                                        viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
+                                    } else {
+                                        viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
+                                    }
+                                }
+                            }
+                        )
                     }
-                )
+                }
             }
         }
-    }
 
-    if (showEndCycleMenu) {
-        EndCycleConfirmationDialog(
-            onDismiss = { viewModel.hideEndCycleMenu() },
-            onConfirm = { viewModel.endCycle() }
-        )
-    }
+        if (showEndCycleMenu) {
+            EndCycleConfirmationDialog(
+                onDismiss = { viewModel.hideEndCycleMenu() },
+                onConfirm = { viewModel.endCycle() }
+            )
+        }
 
-    if (showNewCycleConfirmation) {
-        NewCycleConfirmationDialog(
-            onDismiss = { viewModel.cancelNewCycle() },
-            onConfirm = { viewModel.confirmNewCycle() }
-        )
-    }
+        if (showNewCycleConfirmation) {
+            NewCycleConfirmationDialog(
+                onDismiss = { viewModel.cancelNewCycle() },
+                onConfirm = { viewModel.confirmNewCycle() }
+            )
+        }
 
-    val currentPhase = when (val state = homeData) {
-        is HomeUiState.Success -> state.phase
-        else -> null
+        val currentPhase = when (val state = homeData) {
+            is HomeUiState.Success -> state.phase
+            else -> null
+        }
+        if (showPhaseDetail && currentPhase != null) {
+            PhaseDetailSheet(
+                phase = currentPhase,
+                onDismiss = { showPhaseDetail = false },
+                metrics = metrics
+            )
+        }
     }
-    if (showPhaseDetail && currentPhase != null) {
-        PhaseDetailSheet(
-            phase = currentPhase,
-            onDismiss = { showPhaseDetail = false }
-        )
-    }
+}
+
+/**
+ * 宽屏底部抽屉的水平补偿：抽屉窗口盖满全窗（含 Rail），默认按全窗居中；
+ * 预览稿要求居中在内容区（Rail 之外），因此向内容区方向偏移 Rail 宽度的一半。
+ */
+@Composable
+private fun wideSheetCenterOffset(metrics: HomeMetrics): Modifier {
+    val layoutDirection = LocalLayoutDirection.current
+    if (!metrics.isWide) return Modifier
+    val dx = if (layoutDirection == LayoutDirection.Ltr) PeriodRailWidth / 2 else -PeriodRailWidth / 2
+    return Modifier.offset(x = dx)
 }
 
 @Composable
@@ -326,7 +389,9 @@ private fun HomeContent(
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     collapseDensity: Density = LocalDensity.current,
     contentTopInset: Dp = 0.dp,
-    contentBottomInset: Dp = 0.dp
+    contentBottomInset: Dp = 0.dp,
+    metrics: HomeMetrics = HomeMetrics.Default,
+    viewportHeight: Dp = Dp.Unspecified
 ) {
     // 相位环擦洗（仅当前周期存在时可擦洗；预测模式退回静态环）
     val scrubState = rememberCycleRingScrubState(
@@ -357,84 +422,217 @@ private fun HomeContent(
         label = "heroScale"
     )
 
+    val topPad = metrics.contentTopPadding(contentTopInset)
+    val bottomPad = metrics.contentBottomPadding(contentBottomInset)
+    // 宽屏双列的可用高度：内容区（扣除上下留白）的净高
+    val availHeight = if (viewportHeight == Dp.Unspecified) {
+        Dp.Unspecified
+    } else {
+        (viewportHeight - topPad - bottomPad).coerceAtLeast(0.dp)
+    }
+    // 宽屏：环形取机位固定尺寸（208/260/300），不再按列宽百分比；
+    // 矮高度机位再按可用高度压缩（扣除卡片纵向内距与"回到今天"按钮余量）
+    val wideRingSize = if (metrics.isWide) {
+        var cap = metrics.ringSizeCap
+        if (metrics.isCompactHeight && availHeight != Dp.Unspecified) {
+            cap = minOf(cap, availHeight - 72.dp)
+        }
+        cap.coerceAtLeast(140.dp)
+    } else {
+        null
+    }
+    val heroEnterModifier = Modifier.graphicsLayer {
+        scaleX = heroScale
+        scaleY = heroScale
+        alpha = heroAlpha
+    }
+    // 横屏矮高度：双列块撑到可用高度（Hero 垂直居中、CTA 钉右列底部 = 拇指热区，零滚动）；
+    // heightIn(min) + IntrinsicSize.Min：块高 = max(自然高, 可用高)，内容超高自然长高可滚。
+    // 平板 / 折叠宽屏：块取自然高度，在垂直富余时安全居中（超高回退顶对齐可滚动）
+    val stretchColumns = metrics.isCompactHeight && availHeight != Dp.Unspecified
+    val centerBlock = metrics.isWide && !metrics.isCompactHeight && availHeight != Dp.Unspecified
+    val rowHeightModifier = if (stretchColumns) {
+        Modifier
+            .heightIn(min = availHeight)
+            .height(IntrinsicSize.Min)
+    } else {
+        Modifier.height(IntrinsicSize.Min)
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
+                // 竖屏限宽 560（现状）；宽屏不限宽，限宽交给内层（对齐预览：
+                // .content padding 32 在 .cols max-width 920 之外）
+                .widthIn(max = if (metrics.isWide) Dp.Unspecified else metrics.contentMaxWidth)
                 .fillMaxWidth()
-                .widthIn(max = 560.dp)
                 .iosRubberBandSource(band)
                 .verticalScroll(scrollState)
                 // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
                 .padding(
-                    start = AppSpacing.lg + AppSpacing.xs,
-                    top = contentTopInset + 46.dp + AppSpacing.lg,
-                    end = AppSpacing.lg + AppSpacing.xs,
-                    bottom = AppSpacing.md + contentBottomInset
+                    start = metrics.screenStartPadding,
+                    top = topPad,
+                    end = metrics.screenEndPadding,
+                    bottom = bottomPad
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            GreetingSection(
-                phase = phase,
-                displayDay = displayDay,
-                previewing = previewing,
-                cycleLength = cycleLength,
-                periodLength = periodLength,
-                // iOS 大标题收缩：随滚动视差上移 + 缩小 + 淡出，收进磨砂顶栏
-                modifier = Modifier.graphicsLayer {
-                    val y = scrollState.value.toFloat()
-                    val px64 = with(collapseDensity) { 64.dp.toPx() }
-                    val px20 = with(collapseDensity) { 20.dp.toPx() }
-                    val px52 = with(collapseDensity) { 52.dp.toPx() }
-                    val t = (y / px64).coerceIn(0f, 1f)
-                    translationY = y * 0.35f - y * t * 0.55f
-                    scaleX = 1f - t * 0.22f
-                    scaleY = 1f - t * 0.22f
-                    alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(0f, 0.5f)
+            // iOS 大标题收缩：随滚动视差上移 + 缩小 + 淡出，收进磨砂顶栏
+            val greetingParallax = Modifier.graphicsLayer {
+                val y = scrollState.value.toFloat()
+                val px64 = with(collapseDensity) { 64.dp.toPx() }
+                val px20 = with(collapseDensity) { 20.dp.toPx() }
+                val px52 = with(collapseDensity) { 52.dp.toPx() }
+                val t = (y / px64).coerceIn(0f, 1f)
+                translationY = y * 0.35f - y * t * 0.55f
+                scaleX = 1f - t * 0.22f
+                scaleY = 1f - t * 0.22f
+                alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
+                transformOrigin = TransformOrigin(0f, 0.5f)
+            }
+
+            if (metrics.isWide) {
+                // ---------------- 宽屏双列（预览 .cols row）：
+                // 相位环 Hero 左（主角先出场）/ 问候·概览·CTA 右，CTA 钉底。
+                // 顺序不变（§16）：竖 ↔ 横切换用户不需要重新找东西。
+                // Row 取 intrinsic 高，两列 fillMaxHeight 等高拉伸（预览 align-items:stretch）：
+                // Hero 卡在左列内垂直居中，右列用 weight 撑把 CTA 钉到块底（margin-top:auto）；
+                // 横屏时 heightIn(min) 把块撑到可用高，CTA 真正贴近视口底部。
+                val twoColumn = @Composable {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(rowHeightModifier),
+                        horizontalArrangement = Arrangement.spacedBy(metrics.columnGap)
+                    ) {
+                        // 左列：环形 Hero 撑满列高、内容垂直居中；
+                        // 卡片定宽 = 环形 + 两侧内距，右列 weight 吃剩余宽度
+                        MainStatusCard(
+                            displayDay = displayDay,
+                            cycleDay = cycleDay,
+                            daysUntilPeriod = daysUntilPeriod,
+                            phase = phase,
+                            hasCurrentCycle = hasCurrentCycle,
+                            cycleLength = cycleLength,
+                            periodLength = periodLength,
+                            previewing = previewing,
+                            scrubState = scrubState,
+                            metrics = metrics,
+                            ringSize = wideRingSize,
+                            fillWidth = false,
+                            fillHeight = true,
+                            modifier = Modifier
+                                .width(wideRingSize!! + metrics.heroPadH * 2)
+                                .fillMaxHeight()
+                                .then(heroEnterModifier)
+                        )
+                        // 右列：问候 / 相位胶囊 / 今日概览 / CTA（weight 撑底）
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(metrics.infoGap)
+                        ) {
+                            GreetingSection(
+                                phase = phase,
+                                displayDay = displayDay,
+                                previewing = previewing,
+                                cycleLength = cycleLength,
+                                periodLength = periodLength,
+                                metrics = metrics,
+                                modifier = greetingParallax
+                            )
+                            TodayOverviewCard(
+                                phase = phase,
+                                cycleDay = cycleDay,
+                                cycleLength = cycleLength,
+                                periodLength = periodLength,
+                                daysUntilPeriod = daysUntilPeriod,
+                                overdueDays = overdueDays,
+                                ovulationDate = ovulationDate,
+                                onPhaseClick = onPhaseClick,
+                                metrics = metrics
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            RecordCta(
+                                hasCurrentCycle = hasCurrentCycle,
+                                onRecordClick = onRecordClick,
+                                metrics = metrics
+                            )
+                        }
+                    }
                 }
-            )
+                // 平板 / 折叠宽屏：限宽 920 居中，整块在垂直富余时安全居中（超高回退顶对齐可滚动）
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = metrics.contentMaxWidth)
+                        .fillMaxWidth()
+                        .then(
+                            if (centerBlock) {
+                                Modifier.defaultMinSize(minHeight = availHeight)
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) { twoColumn() }
+            } else {
+                // ---------------- 竖屏单列瀑布流（现状不变） ----------------
+                GreetingSection(
+                    phase = phase,
+                    displayDay = displayDay,
+                    previewing = previewing,
+                    cycleLength = cycleLength,
+                    periodLength = periodLength,
+                    metrics = metrics,
+                    modifier = greetingParallax
+                )
 
-            Spacer(modifier = Modifier.height(AppSpacing.lg + AppSpacing.xxs))
+                Spacer(modifier = Modifier.height(AppSpacing.lg + AppSpacing.xxs))
 
-            MainStatusCard(
-                displayDay = displayDay,
-                cycleDay = cycleDay,
-                daysUntilPeriod = daysUntilPeriod,
-                phase = phase,
-                hasCurrentCycle = hasCurrentCycle,
-                cycleLength = cycleLength,
-                periodLength = periodLength,
-                previewing = previewing,
-                scrubState = scrubState,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = heroScale
-                    scaleY = heroScale
-                    alpha = heroAlpha
-                }
-            )
+                MainStatusCard(
+                    displayDay = displayDay,
+                    cycleDay = cycleDay,
+                    daysUntilPeriod = daysUntilPeriod,
+                    phase = phase,
+                    hasCurrentCycle = hasCurrentCycle,
+                    cycleLength = cycleLength,
+                    periodLength = periodLength,
+                    previewing = previewing,
+                    scrubState = scrubState,
+                    metrics = metrics,
+                    modifier = heroEnterModifier
+                )
 
-            Spacer(modifier = Modifier.height(AppSpacing.lg))
+                Spacer(modifier = Modifier.height(AppSpacing.lg))
 
-            TodayOverviewCard(
-                phase = phase,
-                cycleDay = cycleDay,
-                cycleLength = cycleLength,
-                periodLength = periodLength,
-                daysUntilPeriod = daysUntilPeriod,
-                overdueDays = overdueDays,
-                ovulationDate = ovulationDate,
-                onPhaseClick = onPhaseClick
-            )
+                TodayOverviewCard(
+                    phase = phase,
+                    cycleDay = cycleDay,
+                    cycleLength = cycleLength,
+                    periodLength = periodLength,
+                    daysUntilPeriod = daysUntilPeriod,
+                    overdueDays = overdueDays,
+                    ovulationDate = ovulationDate,
+                    onPhaseClick = onPhaseClick,
+                    metrics = metrics
+                )
 
-            Spacer(modifier = Modifier.height(AppSpacing.lg))
+                Spacer(modifier = Modifier.height(AppSpacing.lg))
 
-            RecordCta(
-                hasCurrentCycle = hasCurrentCycle,
-                onRecordClick = onRecordClick
-            )
+                RecordCta(
+                    hasCurrentCycle = hasCurrentCycle,
+                    onRecordClick = onRecordClick,
+                    metrics = metrics
+                )
+            }
 
-            Spacer(modifier = Modifier.height(AppSpacing.xxl))
+            // 横屏撑满 / 居中构图：块已占满（或安全居中于）可用高度，
+            // 不留尾部大间距，避免刚好放尽时多出滚动量
+            if (!stretchColumns && !centerBlock) {
+                Spacer(modifier = Modifier.height(AppSpacing.xxl))
+            }
         }
     }
 }
@@ -450,7 +648,8 @@ private fun GreetingSection(
     previewing: Boolean,
     cycleLength: Int,
     periodLength: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default
 ) {
     val greeting = stringResource(getGreetingRes())
     val locale = LocalConfiguration.current.locales[0]
@@ -490,19 +689,19 @@ private fun GreetingSection(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start
     ) {
-        // iOS 大标题：34sp Bold 负字距
+        // iOS 大标题：Bold 负字距（宽屏降到 25sp 让位双列高度）
         Text(
             text = greeting,
             style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = 34.sp,
-                lineHeight = 38.sp,
-                letterSpacing = (-0.75).sp
+                fontSize = metrics.greetingFontSize,
+                lineHeight = metrics.greetingFontSize * 1.12f,
+                letterSpacing = metrics.greetingFontSize * -0.022f
             ),
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
             text = dateText,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = metrics.greetingDateFontSize),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = AppSpacing.xs)
         )
@@ -516,7 +715,7 @@ private fun GreetingSection(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm - 2.dp),
-                modifier = Modifier.padding(horizontal = AppSpacing.lg - 2.dp, vertical = 7.dp)
+                modifier = Modifier.padding(horizontal = metrics.pillPadH, vertical = metrics.pillPadV)
             ) {
                 Box(
                     modifier = Modifier
@@ -527,7 +726,7 @@ private fun GreetingSection(
                 Text(
                     text = pillText,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 13.sp,
+                        fontSize = metrics.pillFontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.13.sp
                     )
@@ -562,7 +761,13 @@ private fun MainStatusCard(
     periodLength: Int,
     previewing: Boolean,
     scrubState: CycleRingScrubState?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default,
+    // 宽屏：环形取机位固定尺寸；竖屏仍按列宽 92% 收缩
+    ringSize: Dp? = null,
+    fillWidth: Boolean = true,
+    // 宽屏左列：卡片撑满列高、内容垂直居中（预览 .col-hero > .hero flex:1 justify-center）
+    fillHeight: Boolean = false
 ) {
     val phaseData = phaseData(phase)
     // 预测模式且预测日期已过时，不再显示误导性的"第 X 天"
@@ -597,8 +802,8 @@ private fun MainStatusCard(
     }
 
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = HomeHeroShape,
+        modifier = if (fillWidth) modifier.fillMaxWidth() else modifier,
+        shape = metrics.heroShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
@@ -607,22 +812,25 @@ private fun MainStatusCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = AppSpacing.xl + AppSpacing.xxs, bottom = AppSpacing.lg + AppSpacing.xxs)
-                .padding(horizontal = AppSpacing.lg),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(top = metrics.heroPadTop, bottom = metrics.heroPadBottom)
+                .padding(horizontal = metrics.heroPadH),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (fillHeight) Arrangement.Center else Arrangement.Top
         ) {
-            // 阶段轮盘：分段相位环 + 可擦洗当日标记
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
+            // 阶段轮盘：分段相位环 + 可擦洗当日标记。
+            // 宽屏（ringSize 已定）不再套 BoxWithConstraints：它是 SubcomposeLayout，
+            // 不支持固有测量，会在双列 Row(height(IntrinsicSize.Min)) 的 intrinsic 查询中崩溃；
+            // 竖屏仍按列宽 92% 收缩（竖屏无固有测量路径，安全）
+            val wheel = @Composable { size: Dp ->
                 CyclePhaseWheel(
                     cycleDay = cycleDay,
                     cycleLength = cycleLength,
                     periodLength = periodLength,
                     currentPhase = phase,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    size = (maxWidth * 0.92f).coerceAtMost(260.dp),
+                    size = size,
+                    strokeWidth = metrics.ringStroke,
                     scrubState = scrubState,
                     contentDescription = if (hasCurrentCycle) {
                         stringResource(R.string.home_cd_cycle_progress, displayDay)
@@ -646,7 +854,8 @@ private fun MainStatusCard(
                             },
                             subHighlighted = previewing,
                             accent = ringAccent,
-                            scale = numberScale.value
+                            scale = numberScale.value,
+                            metrics = metrics
                         )
                     } else if (showPredictedCountdown) {
                         RingCenter(
@@ -660,7 +869,8 @@ private fun MainStatusCard(
                             sub = stringResource(R.string.home_ring_left_sub),
                             subHighlighted = false,
                             accent = ringAccent,
-                            scale = numberScale.value
+                            scale = numberScale.value,
+                            metrics = metrics
                         )
                     } else {
                         RingCenter(
@@ -669,9 +879,22 @@ private fun MainStatusCard(
                             sub = null,
                             subHighlighted = false,
                             accent = ringAccent,
-                            scale = numberScale.value
+                            scale = numberScale.value,
+                            metrics = metrics
                         )
                     }
+                }
+            }
+            if (ringSize != null) {
+                Box(contentAlignment = Alignment.Center) {
+                    wheel(ringSize)
+                }
+            } else {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    wheel((maxWidth * 0.92f).coerceAtMost(metrics.ringSizeCap))
                 }
             }
 
@@ -689,7 +912,7 @@ private fun MainStatusCard(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                     contentColor = MaterialTheme.colorScheme.primary,
                     onClick = { scrubState?.backToToday() },
-                    modifier = Modifier.padding(top = AppSpacing.md + AppSpacing.xxs)
+                    modifier = Modifier.padding(top = metrics.backToTodayTopPad)
                 ) {
                     Text(
                         text = stringResource(R.string.home_back_to_today),
@@ -714,17 +937,18 @@ private fun RingCenter(
     subHighlighted: Boolean,
     accent: Color,
     scale: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 小标签：11sp Bold 正字距（iOS eyebrow）
+        // 小标签：Bold 正字距（iOS eyebrow）
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 11.sp,
+                fontSize = metrics.ringLabelFontSize,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.5.sp
             ),
@@ -734,8 +958,8 @@ private fun RingCenter(
         Text(
             text = big,
             style = MaterialTheme.typography.displayMedium.copy(
-                fontSize = 56.sp,
-                lineHeight = 58.sp,
+                fontSize = metrics.bigNumberFontSize,
+                lineHeight = metrics.bigNumberFontSize * 1.036f,
                 letterSpacing = (-1.4).sp
             ),
             color = MaterialTheme.colorScheme.onSurface,
@@ -750,7 +974,7 @@ private fun RingCenter(
             Text(
                 text = sub,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 13.sp,
+                    fontSize = metrics.ringSubFontSize,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = if (subHighlighted) {
@@ -763,7 +987,7 @@ private fun RingCenter(
     }
 }
 
-// 构建「第 X 天」风格的大号文本：数字特粗放大（56sp 随外层样式、取相位强调色），
+// 构建「第 X 天」风格的大号文本：数字特粗放大（随外层 RingCenter 字号、取相位强调色），
 // 前后缀半粗缩小（20sp、正文色），形成 iOS 风格尺度对比
 private fun bigDayLine(prefix: String, number: String, suffix: String, numberColor: Color): AnnotatedString =
     buildAnnotatedString {
@@ -801,7 +1025,8 @@ private fun TodayOverviewCard(
     overdueDays: Int?,
     ovulationDate: LocalDate?,
     onPhaseClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale.language == java.util.Locale.CHINESE.language
@@ -840,7 +1065,7 @@ private fun TodayOverviewCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = HomeListShape,
+        shape = metrics.listShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
@@ -855,13 +1080,24 @@ private fun TodayOverviewCard(
                     letterSpacing = 0.6.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 6.dp)
+                modifier = Modifier.padding(
+                    start = metrics.listHeaderPadH,
+                    end = metrics.listHeaderPadH,
+                    top = metrics.listHeaderPadTop,
+                    bottom = metrics.listHeaderPadBottom
+                )
             )
             GroupedRow(
                 icon = Icons.Rounded.WaterDrop,
                 iconTint = phaseData(CyclePhase.MENSTRATION).accent,
                 title = stringResource(R.string.home_next_period),
-                value = nextPeriodValue
+                value = nextPeriodValue,
+                minHeight = metrics.rowMinHeight,
+                textSize = metrics.rowTextSize,
+                iconTileSize = metrics.rowIconTileSize,
+                horizontalPadding = metrics.rowHPadding,
+                verticalPadding = metrics.rowVPadding,
+                contentSpacing = metrics.rowSpacing
             )
             if (ovulationDate != null) {
                 GroupedRowDivider()
@@ -869,7 +1105,13 @@ private fun TodayOverviewCard(
                     icon = PhaseIcons.Ovulation,
                     iconTint = phaseData(CyclePhase.OVULATION).accent,
                     title = stringResource(R.string.home_ovulation_day),
-                    value = ovulationDate.format(dateFormatter)
+                    value = ovulationDate.format(dateFormatter),
+                    minHeight = metrics.rowMinHeight,
+                    textSize = metrics.rowTextSize,
+                    iconTileSize = metrics.rowIconTileSize,
+                    horizontalPadding = metrics.rowHPadding,
+                    verticalPadding = metrics.rowVPadding,
+                    contentSpacing = metrics.rowSpacing
                 )
             }
             GroupedRowDivider()
@@ -879,7 +1121,13 @@ private fun TodayOverviewCard(
                 title = stringResource(R.string.home_current_phase),
                 value = phaseValue,
                 showChevron = true,
-                onClick = onPhaseClick
+                onClick = onPhaseClick,
+                minHeight = metrics.rowMinHeight,
+                textSize = metrics.rowTextSize,
+                iconTileSize = metrics.rowIconTileSize,
+                horizontalPadding = metrics.rowHPadding,
+                verticalPadding = metrics.rowVPadding,
+                contentSpacing = metrics.rowSpacing
             )
         }
     }
@@ -894,7 +1142,8 @@ private fun TodayOverviewCard(
 private fun RecordCta(
     hasCurrentCycle: Boolean,
     onRecordClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
@@ -903,7 +1152,7 @@ private fun RecordCta(
         animationSpec = tween(100),
         label = "ctaScale"
     )
-    val buttonHeight = 54.dp
+    val buttonHeight = metrics.ctaHeight
     Button(
         onClick = onRecordClick,
         interactionSource = interaction,
@@ -931,7 +1180,7 @@ private fun RecordCta(
             text = stringResource(
                 if (hasCurrentCycle) R.string.home_cta_record else R.string.home_fab_start
             ),
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
@@ -984,7 +1233,9 @@ private fun NoDataState(
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default,
+    viewportHeight: Dp = Dp.Unspecified
 ) {
     // Hero 入场动效：淡入 + 轻微缩放（与 HomeContent 同款 tween 淡入 + spring 收尾）
     var entered by remember { mutableStateOf(false) }
@@ -1027,6 +1278,54 @@ private fun NoDataState(
         )
     }
 
+    // 宽屏：可用高度供平板垂直安全居中（内容超高自动回退顶对齐可滚动）；
+    // 横屏矮高度：双列块撑满可用高度（Hero 垂直居中）
+    val availHeight = if (viewportHeight == Dp.Unspecified) {
+        Dp.Unspecified
+    } else {
+        (viewportHeight -
+            metrics.contentTopPadding(contentTopInset) -
+            metrics.contentBottomPadding(contentBottomInset)).coerceAtLeast(0.dp)
+    }
+    // 横屏矮高度：双列块撑到可用高度（Hero 垂直居中，零滚动）；
+    // 平板 / 折叠宽屏：块取自然高度，垂直富余时安全居中
+    val stretchColumns = metrics.isCompactHeight && availHeight != Dp.Unspecified
+    val centerBlock = metrics.isWide && !metrics.isCompactHeight && availHeight != Dp.Unspecified
+    val rowHeightModifier = if (stretchColumns) {
+        Modifier
+            .heightIn(min = availHeight)
+            .height(IntrinsicSize.Min)
+    } else {
+        Modifier.height(IntrinsicSize.Min)
+    }
+
+    // 光环 Hero 卡（呼吸光环插画 + 标题 + 文案 + 开始 CTA）
+    // 宽屏左列取固定自然宽（描述限宽 + 两侧内距），对齐预览 col-hero flex:none
+    val heroPadH = if (metrics.isCompactHeight) AppSpacing.lg else AppSpacing.xl
+    val wideHeroWidth = metrics.emptyMsgMaxWidth + heroPadH * 2
+    val heroCard = @Composable { fillWidth: Boolean ->
+        Card(
+            modifier = (if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(wideHeroWidth))
+                .graphicsLayer {
+                    scaleX = heroScale
+                    scaleY = heroScale
+                    alpha = heroAlpha
+                },
+            shape = metrics.heroShape,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            EmptyHaloHero(
+                darkTheme = darkTheme,
+                onStartClick = onStartClick,
+                buttonScale = buttonScale,
+                metrics = metrics
+            )
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -1036,183 +1335,234 @@ private fun NoDataState(
             // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边；
             // 顶部预留顶栏高度（状态栏 + 46dp），大标题不钻到顶栏材质下方
             .padding(
-                start = AppSpacing.lg + AppSpacing.xs,
-                top = contentTopInset + 46.dp + AppSpacing.lg,
-                end = AppSpacing.lg + AppSpacing.xs,
-                bottom = AppSpacing.md + contentBottomInset
+                start = metrics.screenStartPadding,
+                top = metrics.contentTopPadding(contentTopInset),
+                end = metrics.screenEndPadding,
+                bottom = metrics.contentBottomPadding(contentBottomInset)
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 问候语区域：iOS 大标题
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    alpha = heroAlpha
-                },
-            horizontalAlignment = Alignment.Start
-        ) {
-            Text(
-                text = stringResource(R.string.home_welcome),
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 34.sp,
-                    lineHeight = 38.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.home_welcome_subtitle),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AppSpacing.xs)
-            )
-        }
-
-        // 主 Hero 卡片：呼吸光环插画 + 标题 + CTA
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = heroScale
-                    scaleY = heroScale
-                    alpha = heroAlpha
-                },
-            shape = HomeHeroShape,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            )
-        ) {
-            // 光晕色在组合侧捕获，drawBehind 的 DrawScope 非 @Composable；空状态用主题主色
-            val haloColor = MaterialTheme.colorScheme.primary
-            // 插画外呼吸光环：无限循环反向补间，平滑往复
-            val haloTransition = rememberInfiniteTransition(label = "illoHalo")
-            val haloPhase by haloTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "haloPhase"
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = AppSpacing.xl)
-                    .padding(top = AppSpacing.xl + AppSpacing.sm, bottom = AppSpacing.xl),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // 圆形图：保留本地图片；外层呼吸光环（径向渐变）
-                Box(
+        if (metrics.isWide) {
+            // ---------------- 宽屏双列：光环 Hero 左 / 欢迎 + 功能预告右 ----------------
+            val twoColumn = @Composable {
+                Row(
                     modifier = Modifier
-                        .size(176.dp)
-                        .drawBehind {
-                            val baseRadius = size.minDimension / 2f
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        haloColor.copy(alpha = 0.14f * (0.8f + 0.2f * haloPhase)),
-                                        haloColor.copy(alpha = 0f)
-                                    ),
-                                    center = center,
-                                    radius = baseRadius
-                                ),
-                                radius = baseRadius * (1f + 0.08f * haloPhase),
-                                center = center
-                            )
-                        },
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .then(rowHeightModifier),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.columnGap)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(148.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center
+                    // 左列：光环 Hero 撑满列高、垂直居中（与有数据页左列同构）
+                    Column(
+                        modifier = Modifier.fillMaxHeight(),
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Image(
-                            painter = painterResource(
-                                id = if (darkTheme) R.drawable.welcome_image_dark else R.drawable.welcome_image
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
+                        heroCard(false)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(metrics.infoGap)
+                    ) {
+                        EmptyGreetingBlock(metrics = metrics, alpha = heroAlpha)
+                        Box(
+                            modifier = Modifier.graphicsLayer { alpha = featureAlpha }
+                        ) {
+                            FeaturePreviewCard(metrics = metrics)
+                        }
                     }
                 }
-
-                // 标题：22sp Bold 负字距
-                Text(
-                    text = stringResource(R.string.home_empty_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontSize = 22.sp,
-                        lineHeight = 28.sp,
-                        letterSpacing = (-0.4).sp
+            }
+            Box(
+                modifier = Modifier
+                    .widthIn(max = metrics.contentMaxWidth)
+                    .fillMaxWidth()
+                    .then(
+                        if (centerBlock) {
+                            Modifier.defaultMinSize(minHeight = availHeight)
+                        } else {
+                            Modifier
+                        }
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(top = AppSpacing.lg)
-                )
-
-                // 描述：13sp 二级文字
-                Text(
-                    text = stringResource(R.string.home_empty_message),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(top = AppSpacing.sm)
-                        .widthIn(max = 250.dp)
-                )
-
-                // 开始按钮：主题色全宽胶囊 CTA，与有数据页同规格
-                val buttonHeight = 54.dp
-                Button(
-                    onClick = onStartClick,
-                    shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                    modifier = Modifier
-                        .padding(top = AppSpacing.lg + AppSpacing.xxs)
-                        .fillMaxWidth()
-                        .height(buttonHeight)
-                        .graphicsLayer {
-                            scaleX = buttonScale.value
-                            scaleY = buttonScale.value
-                        },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.home_fab_start),
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                contentAlignment = Alignment.Center
+            ) { twoColumn() }
+        } else {
+            // ---------------- 竖屏单列（现状不变） ----------------
+            EmptyGreetingBlock(metrics = metrics, alpha = heroAlpha)
+            Spacer(modifier = Modifier.height(AppSpacing.lg))
+            heroCard(true)
+            Spacer(modifier = Modifier.height(AppSpacing.lg))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = featureAlpha }
+            ) {
+                FeaturePreviewCard(metrics = metrics)
             }
         }
 
-        // 功能预告：eyebrow + 分组列表卡，错峰淡入
+        // 横屏撑满 / 居中构图：块已占满（或安全居中于）可用高度，不留尾部大间距
+        if (!stretchColumns && !centerBlock) {
+            Spacer(modifier = Modifier.height(AppSpacing.xxl))
+        }
+    }
+}
+
+// 空状态欢迎区：iOS 大标题「欢迎！」+ 副标题
+@Composable
+private fun EmptyGreetingBlock(metrics: HomeMetrics, alpha: Float) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { this.alpha = alpha },
+        horizontalAlignment = Alignment.Start
+    ) {
+        Text(
+            text = stringResource(R.string.home_welcome),
+            style = MaterialTheme.typography.displaySmall.copy(
+                fontSize = metrics.greetingFontSize,
+                lineHeight = metrics.greetingFontSize * 1.12f,
+                letterSpacing = metrics.greetingFontSize * -0.022f
+            ),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.home_welcome_subtitle),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = metrics.greetingDateFontSize),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = AppSpacing.xs)
+        )
+    }
+}
+
+// 空状态光环 Hero 卡内容：呼吸光环插画 + 标题 + 描述 + 开始 CTA
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EmptyHaloHero(
+    darkTheme: Boolean,
+    onStartClick: () -> Unit,
+    buttonScale: Animatable<Float, *>,
+    metrics: HomeMetrics
+) {
+    // 光晕色在组合侧捕获，drawBehind 的 DrawScope 非 @Composable；空状态用主题主色
+    val haloColor = MaterialTheme.colorScheme.primary
+    // 插画外呼吸光环：无限循环反向补间，平滑往复
+    val haloTransition = rememberInfiniteTransition(label = "illoHalo")
+    val haloPhase by haloTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "haloPhase"
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (metrics.isCompactHeight) AppSpacing.lg else AppSpacing.xl)
+            .padding(
+                top = if (metrics.isCompactHeight) AppSpacing.lg else AppSpacing.xl + AppSpacing.sm,
+                bottom = if (metrics.isCompactHeight) AppSpacing.lg else AppSpacing.xl
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // 圆形图：保留本地图片；外层呼吸光环（径向渐变）
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer { alpha = featureAlpha }
+                .size(metrics.haloSize)
+                .drawBehind {
+                    val baseRadius = size.minDimension / 2f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                haloColor.copy(alpha = 0.14f * (0.8f + 0.2f * haloPhase)),
+                                haloColor.copy(alpha = 0f)
+                            ),
+                            center = center,
+                            radius = baseRadius
+                        ),
+                        radius = baseRadius * (1f + 0.08f * haloPhase),
+                        center = center
+                    )
+                },
+            contentAlignment = Alignment.Center
         ) {
-            FeaturePreviewCard()
+            Box(
+                modifier = Modifier
+                    .size(metrics.haloImageSize)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(
+                        id = if (darkTheme) R.drawable.welcome_image_dark else R.drawable.welcome_image
+                    ),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(AppSpacing.xxl))
+        // 标题：Bold 负字距（横屏压缩）
+        Text(
+            text = stringResource(R.string.home_empty_title),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = metrics.emptyTitleFontSize,
+                lineHeight = metrics.emptyTitleFontSize * 1.27f,
+                letterSpacing = (-0.4).sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = metrics.emptyTitleTopPad)
+        )
+
+        // 描述：二级文字
+        Text(
+            text = stringResource(R.string.home_empty_message),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = metrics.emptyMsgFontSize,
+                lineHeight = metrics.emptyMsgFontSize * 1.54f
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .padding(top = AppSpacing.sm)
+                .widthIn(max = metrics.emptyMsgMaxWidth)
+        )
+
+        // 开始按钮：主题色全宽胶囊 CTA，与有数据页同规格
+        val buttonHeight = metrics.ctaHeight
+        Button(
+            onClick = onStartClick,
+            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+            modifier = Modifier
+                .padding(top = AppSpacing.lg + AppSpacing.xxs)
+                .fillMaxWidth()
+                .height(buttonHeight)
+                .graphicsLayer {
+                    scaleX = buttonScale.value
+                    scaleY = buttonScale.value
+                },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ),
+            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_fab_start),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
@@ -1255,7 +1605,8 @@ internal fun NewCycleConfirmationDialog(
 private fun PhaseDetailSheet(
     phase: CyclePhase,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -1263,127 +1614,147 @@ private fun PhaseDetailSheet(
     val phaseAccent = phaseData(phase).accent
     val tips = stringArrayResource(getTodayTipResArray(phase))
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { SheetDragHandle() }
-    ) {
-        LocalizedAppContent {
-            // 预览 phaseSheetHTML 的扁平结构：标题/描述/贴士小节/按钮直接铺在面板上，无嵌套卡片
-            Column(
-                modifier = modifier
+    // 面板内容（预览 phaseSheetHTML 的扁平结构）：标题/描述/贴士小节/按钮直接铺在面板上
+    val detailContent = @Composable { hideThenDismiss: () -> Unit ->
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
+                .padding(bottom = AppSpacing.xxl + AppSpacing.sm)
+        ) {
+            // 标题：20sp Bold 相位色居中（.sheet-title，负字距）
+            Text(
+                text = stringResource(phase.displayNameRes()),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 20.sp,
+                    lineHeight = 26.sp,
+                    letterSpacing = (-0.3).sp
+                ),
+                fontWeight = FontWeight.Bold,
+                color = phaseAccent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // 描述：14sp 二级文字居中，行高 1.6（.sheet-desc）
+            Text(
+                text = stringResource(phaseDescriptionRes(phase)),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
-                    .padding(bottom = AppSpacing.xxl + AppSpacing.sm)
-            ) {
-                // 标题：20sp Bold 相位色居中（.sheet-title，负字距）
-                Text(
-                    text = stringResource(phase.displayNameRes()),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
-                        lineHeight = 26.sp,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = phaseAccent,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    .padding(top = 10.dp)
+            )
 
-                // 描述：14sp 二级文字居中，行高 1.6（.sheet-desc）
-                Text(
-                    text = stringResource(phaseDescriptionRes(phase)),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 22.sp,
-                        letterSpacing = 0.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+            // 小节眉题：今日贴士（.sheet-sec，12sp SemiBold 正字距、浅色、左对齐）
+            Text(
+                text = stringResource(R.string.home_phase_dialog_tips),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                modifier = Modifier.padding(top = 18.dp)
+            )
+
+            // 贴士列表：7dp 相位色圆点 + 14sp 正文（.tip-row，圆点顶对齐首行）
+            tips.forEach { tip ->
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp)
-                )
-
-                // 小节眉题：今日贴士（.sheet-sec，12sp SemiBold 正字距、浅色、左对齐）
-                Text(
-                    text = stringResource(R.string.home_phase_dialog_tips),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                    modifier = Modifier.padding(top = 18.dp)
-                )
-
-                // 贴士列表：7dp 相位色圆点 + 14sp 正文（.tip-row，圆点顶对齐首行）
-                tips.forEach { tip ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 7.dp)
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(phaseAccent)
-                        )
-                        Text(
-                            text = tip,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 14.sp,
-                                lineHeight = 21.sp,
-                                letterSpacing = 0.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                // 底部：全宽主色胶囊按钮（.sheet-btn，按压缩放 0.97）
-                val closeButtonHeight = 50.dp
-                val interaction = remember { MutableInteractionSource() }
-                val pressed = rememberPressState(interaction)
-                val buttonScale by animateFloatAsState(
-                    targetValue = if (pressed) 0.97f else 1f,
-                    animationSpec = tween(100),
-                    label = "sheetBtnScale"
-                )
-                Button(
-                    onClick = {
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            onDismiss()
-                        }
-                    },
-                    interactionSource = interaction,
-                    shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                    modifier = Modifier
-                        .graphicsLayer {
-                            scaleX = buttonScale
-                            scaleY = buttonScale
-                        }
-                        .padding(top = 22.dp)
-                        .fillMaxWidth()
-                        .height(closeButtonHeight),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    contentPadding = ButtonDefaults.contentPaddingFor(closeButtonHeight)
+                        .padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Text(
-                        text = stringResource(R.string.home_phase_dialog_ok),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                        fontWeight = FontWeight.SemiBold
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 7.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(phaseAccent)
                     )
+                    Text(
+                        text = tip,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            letterSpacing = 0.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            // 底部：全宽主色胶囊按钮（.sheet-btn，按压缩放 0.97）
+            val closeButtonHeight = 50.dp
+            val interaction = remember { MutableInteractionSource() }
+            val pressed = rememberPressState(interaction)
+            val buttonScale by animateFloatAsState(
+                targetValue = if (pressed) 0.97f else 1f,
+                animationSpec = tween(100),
+                label = "sheetBtnScale"
+            )
+            Button(
+                onClick = hideThenDismiss,
+                interactionSource = interaction,
+                shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = buttonScale
+                        scaleY = buttonScale
+                    }
+                    .padding(top = 22.dp)
+                    .fillMaxWidth()
+                    .height(closeButtonHeight),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                contentPadding = ButtonDefaults.contentPaddingFor(closeButtonHeight)
+            ) {
+                Text(
+                    text = stringResource(R.string.home_phase_dialog_ok),
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+
+    if (metrics.useCenteredFormSheet) {
+        // 平板：居中 form sheet（与记录面板同壳，480dp 限宽 + materialize + 拖拽条中断）
+        val formState = rememberIosFormSheetState()
+        IosFormSheet(
+            state = formState,
+            onDismissRequest = onDismiss,
+            contentStartInset = PeriodRailWidth
+        ) {
+            detailContent {
+                scope.launch { formState.hide() }.invokeOnCompletion {
+                    if (formState.isClosed) onDismiss()
+                }
+            }
+        }
+    } else {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            sheetMaxWidth = metrics.bottomSheetMaxWidth,
+            modifier = wideSheetCenterOffset(metrics),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { SheetDragHandle() }
+        ) {
+            LocalizedAppContent {
+                detailContent {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
                 }
             }
         }
@@ -1497,6 +1868,84 @@ private fun HomeScreenPreview_NoData() {
         NoDataState(
             darkTheme = false,
             onStartClick = {}
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "spec:width=844dp,height=390dp,dpi=420",
+    name = "首页 - 横屏双列（矮高度）"
+)
+@Composable
+private fun HomeScreenPreview_Landscape() {
+    PeriodVibeTheme {
+        HomeContent(
+            cycleDay = 22,
+            daysUntilPeriod = 6,
+            phase = CyclePhase.LUTEAL,
+            cycleLength = 28,
+            periodLength = 5,
+            hasCurrentCycle = true,
+            ovulationDate = LocalDate.now().minusDays(8),
+            metrics = HomeMetrics.forSize(844.dp, 390.dp),
+            viewportHeight = 390.dp
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "spec:width=1180dp,height=820dp,dpi=280",
+    name = "首页 - 平板双列（920 限宽居中）"
+)
+@Composable
+private fun HomeScreenPreview_Tablet() {
+    PeriodVibeTheme {
+        HomeContent(
+            cycleDay = 22,
+            daysUntilPeriod = 6,
+            phase = CyclePhase.LUTEAL,
+            cycleLength = 28,
+            periodLength = 5,
+            hasCurrentCycle = true,
+            ovulationDate = LocalDate.now().minusDays(8),
+            metrics = HomeMetrics.forSize(1180.dp, 820.dp),
+            viewportHeight = 820.dp
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "spec:width=844dp,height=390dp,dpi=420",
+    name = "首页 - 空状态横屏双列"
+)
+@Composable
+private fun HomeScreenPreview_NoData_Landscape() {
+    PeriodVibeTheme {
+        NoDataState(
+            darkTheme = false,
+            onStartClick = {},
+            metrics = HomeMetrics.forSize(844.dp, 390.dp),
+            viewportHeight = 390.dp
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "spec:width=1180dp,height=820dp,dpi=280",
+    name = "首页 - 空状态平板双列"
+)
+@Composable
+private fun HomeScreenPreview_NoData_Tablet() {
+    PeriodVibeTheme {
+        NoDataState(
+            darkTheme = false,
+            onStartClick = {},
+            metrics = HomeMetrics.forSize(1180.dp, 820.dp),
+            viewportHeight = 820.dp
         )
     }
 }

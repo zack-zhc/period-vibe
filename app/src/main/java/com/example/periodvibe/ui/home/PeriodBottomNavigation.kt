@@ -25,6 +25,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.navigation.Screen
 
+/**
+ * 左侧 NavigationRail 容器宽度（M3 NarrowContainerWidth = 80dp）。
+ * 全屏模态（form sheet / 底部抽屉）需要把卡片居中在内容区（Rail 之外）时用作横向补偿。
+ */
+val PeriodRailWidth = 80.dp
+
 @Composable
 fun PeriodBottomNavigation(
     currentTopLevel: Screen,

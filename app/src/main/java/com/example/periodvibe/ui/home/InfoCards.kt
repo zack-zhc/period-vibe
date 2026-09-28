@@ -37,8 +37,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Shape
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.theme.AppSpacing
@@ -67,11 +70,12 @@ fun getTodayTipResArray(phase: CyclePhase): Int {
 @Composable
 fun GroupedListCard(
     modifier: Modifier = Modifier,
+    shape: Shape = HomeListShape,
     content: @Composable () -> Unit
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = HomeListShape,
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
@@ -91,7 +95,8 @@ fun GroupedRowDivider(modifier: Modifier = Modifier) {
     )
 }
 
-// 分组列表行：30dp 圆角瓦片图标 + 15sp 标题 + 15sp 二级值（+ 披露箭头 / 点击按压反馈）
+// 分组列表行：30dp 圆角瓦片图标 + 15sp 标题 + 15sp 二级值（+ 披露箭头 / 点击按压反馈）。
+// 横屏矮高度机位可传入压缩度量（行高 44 / 字 14sp / 瓦片 28），默认值即竖屏现状
 @Composable
 fun GroupedRow(
     icon: ImageVector,
@@ -100,7 +105,13 @@ fun GroupedRow(
     value: String? = null,
     showChevron: Boolean = false,
     onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 54.dp,
+    textSize: TextUnit = 15.sp,
+    iconTileSize: Dp = 30.dp,
+    horizontalPadding: Dp = 18.dp,
+    verticalPadding: Dp = 12.dp,
+    contentSpacing: Dp = AppSpacing.md
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
@@ -133,15 +144,15 @@ fun GroupedRow(
                     Modifier
                 }
             )
-            .heightIn(min = 54.dp)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+            .heightIn(min = minHeight)
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        horizontalArrangement = Arrangement.spacedBy(contentSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 图标瓦片：30dp 方块 9dp 圆角，相位色 12% tint 底 + 相位色图标
+        // 图标瓦片：方块 9dp 圆角，相位色 12% tint 底 + 相位色图标
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(iconTileSize)
                 .clip(RoundedCornerShape(9.dp))
                 .background(iconTint.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
@@ -156,7 +167,7 @@ fun GroupedRow(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 15.sp,
+                fontSize = textSize,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.sp
             ),
@@ -168,7 +179,7 @@ fun GroupedRow(
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 15.sp,
+                    fontSize = textSize,
                     letterSpacing = 0.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -204,7 +215,8 @@ private fun Modifier.clickableRow(
 // ============================================================================
 @Composable
 fun FeaturePreviewCard(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: HomeMetrics = HomeMetrics.Default
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val tipsAccent = phaseData(CyclePhase.OVULATION).accent
@@ -225,19 +237,31 @@ fun FeaturePreviewCard(
             modifier = Modifier.padding(start = 6.dp)
         )
 
-        GroupedListCard {
+        GroupedListCard(shape = metrics.listShape) {
             GroupedRow(
                 icon = Icons.Outlined.CalendarMonth,
                 iconTint = primary,
                 title = stringResource(R.string.home_feature_prediction),
-                value = stringResource(R.string.home_feature_prediction_desc)
+                value = stringResource(R.string.home_feature_prediction_desc),
+                minHeight = metrics.rowMinHeight,
+                textSize = metrics.rowTextSize,
+                iconTileSize = metrics.rowIconTileSize,
+                horizontalPadding = metrics.rowHPadding,
+                verticalPadding = metrics.rowVPadding,
+                contentSpacing = metrics.rowSpacing
             )
             GroupedRowDivider()
             GroupedRow(
                 icon = Icons.Outlined.AutoAwesome,
                 iconTint = tipsAccent,
                 title = stringResource(R.string.home_feature_tips),
-                value = stringResource(R.string.home_feature_tips_desc)
+                value = stringResource(R.string.home_feature_tips_desc),
+                minHeight = metrics.rowMinHeight,
+                textSize = metrics.rowTextSize,
+                iconTileSize = metrics.rowIconTileSize,
+                horizontalPadding = metrics.rowHPadding,
+                verticalPadding = metrics.rowVPadding,
+                contentSpacing = metrics.rowSpacing
             )
         }
     }
