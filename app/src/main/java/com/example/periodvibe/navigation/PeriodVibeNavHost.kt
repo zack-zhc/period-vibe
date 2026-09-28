@@ -495,6 +495,11 @@ fun PeriodVibeNavHost(
         entry<Screen.Statistics>(metadata = SlideInFromRightMetadata) {
             StatisticsScreen(
                 onNavigateBack = goBack,
+                // 空态 CTA"去记录"：与历史页空态同款，回首页并自动弹出记录 sheet
+                onNavigateHomeToRecord = {
+                    showRecordSheetOnHome = true
+                    resetTo(Screen.Home)
+                },
                 darkTheme = darkTheme
             )
         }

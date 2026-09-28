@@ -144,7 +144,10 @@ private fun StatisticsScreenPreview_Dark() {
 private fun StatisticsScreenPreview_Empty() {
     PeriodVibeTheme {
         PreviewScaffoldShell(isDark = false) {
-            StatisticsEmptyState(modifier = Modifier.fillMaxSize())
+            StatisticsEmptyState(
+                onNavigateHomeToRecord = {},
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

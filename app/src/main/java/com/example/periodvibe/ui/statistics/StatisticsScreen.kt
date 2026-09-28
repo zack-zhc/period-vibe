@@ -2,9 +2,11 @@ package com.example.periodvibe.ui.statistics
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -38,7 +41,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
-import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -53,12 +58,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -128,6 +136,7 @@ enum class TrendRange(val count: Int?) {
 @Composable
 fun StatisticsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateHomeToRecord: () -> Unit = {},
     darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
     modifier: Modifier = Modifier,
     viewModel: StatisticsViewModel = hiltViewModel()
@@ -171,6 +180,7 @@ fun StatisticsScreen(
                         )
                     } else {
                         StatisticsEmptyState(
+                            onNavigateHomeToRecord = onNavigateHomeToRecord,
                             scrollState = scrollState,
                             band = rubberBand,
                             contentTopInset = topInset,
@@ -864,12 +874,53 @@ private fun LegendDash(label: String) {
 
 @Composable
 internal fun StatisticsEmptyState(
+    onNavigateHomeToRecord: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
+    val entered = remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered.value = true }
+
+    // 入场编排（历史页空态族语的统计版翻译，预览 statistics-apple-preview）：
+    // 卡片 materialize → 图标圆底轻过冲落位 → 三柱从基线依次生长 → 标题/文案/CTA 依次上浮
+    val riseEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val growEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f) // back-out：生长带一点过冲
+    val cardRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(600, 60, riseEasing),
+        label = "statEmptyCardRise"
+    )
+    val iconPop by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0.6f,
+        animationSpec = tween(500, 200, growEasing),
+        label = "statEmptyIconPop"
+    )
+    val barProgress = (0 until 3).map { index ->
+        animateFloatAsState(
+            targetValue = if (entered.value) 1f else 0f,
+            animationSpec = tween(450, 340 + index * 110, growEasing),
+            label = "statEmptyBar$index"
+        )
+    }
+    val titleRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(600, 640, riseEasing),
+        label = "statEmptyTitleRise"
+    )
+    val messageRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(600, 790, riseEasing),
+        label = "statEmptyMessageRise"
+    )
+    val ctaRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(600, 940, riseEasing),
+        label = "statEmptyCtaRise"
+    )
+
     // 内容不足一屏时保持垂直居中，高于一屏自然滚动（与历史页空状态同款）
     val density = LocalDensity.current
     var viewportHeight by remember { mutableStateOf(0.dp) }
@@ -903,23 +954,26 @@ internal fun StatisticsEmptyState(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 400.dp)
+                .alpha(cardRise)
+                .offset(y = 18.dp * (1f - cardRise))
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 40.dp),
+                modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 40.dp, bottom = 36.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // tint-soft 圆底 + 主色图标（iOS 色彩语言：色彩承载在实底上）
+                // tint-soft 圆底 + 主色三柱图标（iOS 色彩语言：色彩承载在实底上）；圆底轻过冲落位
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                    modifier = Modifier.size(96.dp)
+                    modifier = Modifier
+                        .size(96.dp)
+                        .graphicsLayer { scaleX = iconPop; scaleY = iconPop }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.BarChart,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                        EmptyStatBars(
+                            progress = barProgress.map { it.value },
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(48.dp)
                         )
                     }
@@ -932,7 +986,10 @@ internal fun StatisticsEmptyState(
                         letterSpacing = (-0.44).sp
                     ),
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .alpha(titleRise)
+                        .offset(y = 16.dp * (1f - titleRise))
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -944,9 +1001,99 @@ internal fun StatisticsEmptyState(
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 260.dp)
+                    modifier = Modifier
+                        .widthIn(max = 260.dp)
+                        .alpha(messageRise)
+                        .offset(y = 16.dp * (1f - messageRise))
                 )
+                Spacer(modifier = Modifier.height(26.dp))
+                // CTA：260×54 主色胶囊 + 粉色光晕（与历史页空态 CTA 同款，预览 .empty-cta）
+                val ctaInteraction = remember { MutableInteractionSource() }
+                val ctaPressed = rememberPressState(ctaInteraction)
+                val ctaScale by animateFloatAsState(
+                    targetValue = if (ctaPressed) 0.96f else 1f,
+                    animationSpec = tween(100),
+                    label = "statEmptyCtaScale"
+                )
+                Button(
+                    onClick = onNavigateHomeToRecord,
+                    interactionSource = ctaInteraction,
+                    shape = PillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp
+                    ),
+                    modifier = Modifier
+                        .width(260.dp)
+                        .graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = PillShape,
+                            ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                            clip = false
+                        )
+                        .height(54.dp)
+                        .alpha(ctaRise)
+                        .offset(y = 16.dp * (1f - ctaRise))
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.history_go_record),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 15.5.sp,
+                            letterSpacing = (-0.15).sp
+                        ),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
+        }
+    }
+}
+
+/**
+ * 空态图标的三根柱条：从基线依次向上"生长"（历史页四弧 draw-in 的统计版翻译）。
+ * 几何与预览 .empty-icon 的 svg 同构（24×24 视口：基线 y=20.4，三柱 x/高 = 5.4/6.2、10.3/10.6、15.2/8.4）；
+ * 用圆头线绘制，柱底圆帽与基线圆帽底缘对齐，生长过冲时顶部自然越过原位。
+ */
+@Composable
+private fun EmptyStatBars(
+    progress: List<Float>,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val u = size.width / 24f
+        val stroke = 1.8f * u
+        drawLine(
+            color = color,
+            start = Offset(3.6f * u, 20.4f * u),
+            end = Offset(20.4f * u, 20.4f * u),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+        val bars = listOf(5.4f to 6.2f, 10.3f to 10.6f, 15.2f to 8.4f)
+        bars.forEachIndexed { index, (x, height) ->
+            val p = progress.getOrElse(index) { 1f }.coerceAtLeast(0f)
+            if (p <= 0.01f) return@forEachIndexed
+            val bottomY = 19.6f * u // 柱底圆帽底缘与基线圆帽底缘（21.3u）对齐
+            drawLine(
+                color = color,
+                start = Offset((x + 1.7f) * u, bottomY),
+                end = Offset((x + 1.7f) * u, bottomY - height * u * p),
+                strokeWidth = 3.4f * u,
+                cap = StrokeCap.Round
+            )
         }
     }
 }
