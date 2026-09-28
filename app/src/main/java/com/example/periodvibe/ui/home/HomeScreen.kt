@@ -20,6 +20,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.example.periodvibe.ui.components.IosConfirmAlert
 import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +42,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -51,7 +51,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ModalBottomSheet
@@ -1223,39 +1222,13 @@ private fun EndCycleConfirmationDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.home_end_cycle_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.home_end_cycle_message),
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(stringResource(R.string.home_confirm))
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss
-            ) {
-                Text(stringResource(R.string.home_cancel))
-            }
-        },
+    IosConfirmAlert(
+        title = stringResource(R.string.home_end_cycle_title),
+        message = stringResource(R.string.home_end_cycle_message),
+        confirmText = stringResource(R.string.home_confirm),
+        cancelText = stringResource(R.string.home_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
         modifier = modifier
     )
 }
@@ -1266,39 +1239,13 @@ internal fun NewCycleConfirmationDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.home_new_cycle_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Text(
-                text = stringResource(R.string.home_new_cycle_message),
-                style = MaterialTheme.typography.bodyLarge
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(stringResource(R.string.home_confirm))
-            }
-        },
-        dismissButton = {
-            OutlinedButton(
-                onClick = onDismiss
-            ) {
-                Text(stringResource(R.string.home_cancel))
-            }
-        },
+    IosConfirmAlert(
+        title = stringResource(R.string.home_new_cycle_title),
+        message = stringResource(R.string.home_new_cycle_message),
+        confirmText = stringResource(R.string.home_confirm),
+        cancelText = stringResource(R.string.home_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
         modifier = modifier
     )
 }

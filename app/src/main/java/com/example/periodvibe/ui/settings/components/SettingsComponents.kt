@@ -1,18 +1,24 @@
 package com.example.periodvibe.ui.settings.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,17 +28,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Cancel
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -43,9 +47,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,23 +63,45 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.applock.PIN_LENGTH
 import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
+import com.example.periodvibe.ui.components.IosAlert
+import com.example.periodvibe.ui.components.IosAlertAction
+import com.example.periodvibe.ui.components.IosAlertHairline
+import com.example.periodvibe.ui.components.IosAlertRole
+import com.example.periodvibe.ui.components.IosConfirmAlert
+import com.example.periodvibe.ui.components.IosInfoAlert
 import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.theme.SecondaryDark
+import com.example.periodvibe.ui.theme.SecondaryLight
+import com.example.periodvibe.ui.theme.SegPillDark
+import com.example.periodvibe.ui.theme.SegPillLight
+import com.example.periodvibe.ui.theme.SegTrackDark
+import com.example.periodvibe.ui.theme.SegTrackLight
+import com.example.periodvibe.ui.theme.SysIndigoDark
+import com.example.periodvibe.ui.theme.SysIndigoLight
+import com.example.periodvibe.ui.theme.SysOrangeDark
+import com.example.periodvibe.ui.theme.SysOrangeLight
+import com.example.periodvibe.ui.theme.SysTealDark
+import com.example.periodvibe.ui.theme.SysTealLight
 import com.example.periodvibe.utils.AppUtils
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 // 对话框/Sheet 统一 28dp 大圆角（与设置卡同族）
 private val DlgShape = RoundedCornerShape(28.dp)
@@ -150,6 +173,9 @@ fun CycleParametersDialog(
         },
         confirmButton = {
             TextButton(
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.secondary
+                ),
                 onClick = {
                     val cycle = cycleLengthText.toIntOrNull()
                     val period = periodLengthText.toIntOrNull()
@@ -164,7 +190,12 @@ fun CycleParametersDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.secondary
+                ),
+                onClick = onDismiss
+            ) {
                 Text(stringResource(R.string.set_cancel))
             }
         }
@@ -196,14 +227,24 @@ fun NotificationTimeDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onConfirm(LocalTime.of(timePickerState.hour, timePickerState.minute))
-            }) {
+            TextButton(
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.secondary
+                ),
+                onClick = {
+                    onConfirm(LocalTime.of(timePickerState.hour, timePickerState.minute))
+                }
+            ) {
                 Text(stringResource(R.string.set_confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.secondary
+                ),
+                onClick = onDismiss
+            ) {
                 Text(stringResource(R.string.set_cancel))
             }
         }
@@ -215,32 +256,17 @@ fun ClearDataConfirmationDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = DlgShape,
-        title = { Text(stringResource(R.string.dlg_clear_data_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
-        text = {
-            Text(stringResource(R.string.dlg_clear_data_message))
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm
-            ) {
-                Text(
-                    stringResource(R.string.dlg_confirm_clear),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.set_cancel))
-            }
-        }
+    IosConfirmAlert(
+        title = stringResource(R.string.dlg_clear_data_title),
+        message = stringResource(R.string.dlg_clear_data_message),
+        confirmText = stringResource(R.string.dlg_confirm_clear),
+        cancelText = stringResource(R.string.set_cancel),
+        destructive = true,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImportConfirmationDialog(
     cycleCount: Int,
@@ -254,107 +280,153 @@ fun ImportConfirmationDialog(
         mutableStateOf(com.example.periodvibe.ui.settings.ImportMode.OVERWRITE)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = DlgShape,
-        title = { Text(stringResource(R.string.dlg_import_confirm_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
-        text = {
-            Column {
-                // 待导入文件信息行
-                if (fileName != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Description,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = fileName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(AppSpacing.md))
-                }
-                Text(
-                    stringResource(R.string.dlg_import_summary, cycleCount, recordCount)
-                )
-                Spacer(modifier = Modifier.height(AppSpacing.lg))
-                Text(
-                    stringResource(R.string.dlg_import_mode_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(modifier = Modifier.height(AppSpacing.sm))
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier.fillMaxWidth()
+    IosConfirmAlert(
+        title = stringResource(R.string.dlg_import_confirm_title),
+        message = stringResource(R.string.dlg_import_summary, cycleCount, recordCount),
+        confirmText = stringResource(R.string.dlg_confirm_import),
+        cancelText = stringResource(R.string.set_cancel),
+        // 覆盖模式会删除现有数据，确认按钮用危险色提醒
+        destructive = selectedMode == com.example.periodvibe.ui.settings.ImportMode.OVERWRITE,
+        onConfirm = { onConfirm(selectedMode) },
+        onDismiss = onDismiss,
+        width = 300.dp,
+        content = {
+            // 待导入文件信息行
+            if (fileName != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
                 ) {
-                    val modes = listOf(
-                        com.example.periodvibe.ui.settings.ImportMode.OVERWRITE to stringResource(R.string.dlg_import_mode_overwrite),
-                        com.example.periodvibe.ui.settings.ImportMode.MERGE to stringResource(R.string.dlg_import_mode_merge)
+                    Icon(
+                        imageVector = Icons.Rounded.Description,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
-                    modes.forEachIndexed { index, (mode, label) ->
-                        SegmentedButton(
-                            selected = selectedMode == mode,
-                            onClick = { selectedMode = mode },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = modes.size
-                            )
-                        ) {
-                            Text(label)
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(AppSpacing.sm))
-                Text(
-                    when (selectedMode) {
-                        com.example.periodvibe.ui.settings.ImportMode.OVERWRITE ->
-                            stringResource(R.string.dlg_import_overwrite_hint)
-                        com.example.periodvibe.ui.settings.ImportMode.MERGE ->
-                            stringResource(R.string.dlg_import_merge_hint)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                // 预览阶段已发现的解析警告（如部分 CSV 行被跳过）
-                if (warnings.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(AppSpacing.md))
                     Text(
-                        text = stringResource(
-                            R.string.set_import_warnings,
-                            warnings.joinToString("\n")
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        text = fileName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(modifier = Modifier.height(AppSpacing.md))
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(selectedMode) }
-            ) {
-                // 覆盖模式会删除现有数据，确认按钮用危险色提醒
-                Text(
-                    stringResource(R.string.dlg_confirm_import),
-                    color = if (selectedMode == com.example.periodvibe.ui.settings.ImportMode.OVERWRITE) {
-                        MaterialTheme.colorScheme.error
+            Text(
+                stringResource(R.string.dlg_import_mode_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.height(AppSpacing.sm))
+            IosTwoChoiceSegmented(
+                selectedIndex = if (selectedMode == com.example.periodvibe.ui.settings.ImportMode.OVERWRITE) 0 else 1,
+                labels = listOf(
+                    stringResource(R.string.dlg_import_mode_overwrite),
+                    stringResource(R.string.dlg_import_mode_merge)
+                ),
+                onSelect = { index ->
+                    selectedMode = if (index == 0) {
+                        com.example.periodvibe.ui.settings.ImportMode.OVERWRITE
                     } else {
-                        Color.Unspecified
+                        com.example.periodvibe.ui.settings.ImportMode.MERGE
                     }
+                }
+            )
+            Spacer(modifier = Modifier.height(AppSpacing.sm))
+            Text(
+                when (selectedMode) {
+                    com.example.periodvibe.ui.settings.ImportMode.OVERWRITE ->
+                        stringResource(R.string.dlg_import_overwrite_hint)
+                    com.example.periodvibe.ui.settings.ImportMode.MERGE ->
+                        stringResource(R.string.dlg_import_merge_hint)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // 预览阶段已发现的解析警告（如部分 CSV 行被跳过）
+            if (warnings.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(AppSpacing.md))
+                Text(
+                    text = stringResource(
+                        R.string.set_import_warnings,
+                        warnings.joinToString("\n")
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.set_cancel))
             }
         }
     )
+}
+
+// iOS 分段控件（导入模式二选一）：灰 track + 实底滑块弹簧滑动（与统计页同源令牌）
+@Composable
+private fun IosTwoChoiceSegmented(
+    selectedIndex: Int,
+    labels: List<String>,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val pillFraction by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.8f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "segPillFraction"
+    )
+    // offset 的 lambda 是 Density 作用域拿不到自身尺寸，先记下 track 实测宽再算滑块位移
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .onSizeChanged { trackWidthPx = it.width }
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (isDark) SegTrackDark else SegTrackLight)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(0.5f)
+                // 滑块占半宽，最大位移为 track 宽的一半
+                .offset { IntOffset((pillFraction * trackWidthPx / 2f).roundToInt(), 0) }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(2.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (isDark) SegPillDark else SegPillLight)
+            )
+        }
+        Row(modifier = Modifier.fillMaxSize()) {
+            labels.forEachIndexed { index, label ->
+                val interaction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = { onSelect(index) }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                        fontWeight = if (index == selectedIndex) {
+                            FontWeight.SemiBold
+                        } else {
+                            FontWeight.Normal
+                        },
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -365,32 +437,11 @@ fun ResultDialog(
     failureTitle: String,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = DlgShape,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-            ) {
-                Icon(
-                    imageVector = if (success) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
-                    contentDescription = null,
-                    tint = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(24.dp)
-                )
-                Text(
-                    text = if (success) successTitle else failureTitle,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.set_confirm))
-            }
-        }
+    IosInfoAlert(
+        title = if (success) successTitle else failureTitle,
+        message = message,
+        dismissText = stringResource(R.string.set_confirm),
+        onDismiss = onDismiss
     )
 }
 
@@ -416,47 +467,28 @@ fun ExportResultDialog(
     onDismiss: () -> Unit,
     onShare: (() -> Unit)? = null
 ) {
-    AlertDialog(
+    IosAlert(
+        title = stringResource(
+            if (success) R.string.dlg_export_success_title
+            else R.string.dlg_export_failure_title
+        ),
+        message = message,
         onDismissRequest = onDismiss,
-        shape = DlgShape,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
-            ) {
-                Icon(
-                    imageVector = if (success) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
-                    contentDescription = null,
-                    tint = if (success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(24.dp)
+        actions = if (success && onShare != null) {
+            // 成功且有可分享文件时提供分享入口（右首选加粗），同时保留关闭
+            listOf(
+                IosAlertAction(
+                    text = stringResource(R.string.set_confirm),
+                    onClick = onDismiss,
+                    role = IosAlertRole.Cancel
+                ),
+                IosAlertAction(
+                    text = stringResource(R.string.dlg_export_share),
+                    onClick = onShare
                 )
-                Text(
-                    stringResource(
-                        if (success) R.string.dlg_export_success_title
-                        else R.string.dlg_export_failure_title
-                    )
-                )
-            }
-        },
-        text = { Text(message) },
-        confirmButton = {
-            // 成功且有可分享文件时提供分享入口，同时保留关闭
-            if (success && onShare != null) {
-                TextButton(onClick = onShare) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(AppSpacing.xs))
-                    Text(stringResource(R.string.dlg_export_share))
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.set_confirm))
-            }
+            )
+        } else {
+            listOf(IosAlertAction(text = stringResource(R.string.set_confirm), onClick = onDismiss))
         }
     )
 }
@@ -471,8 +503,9 @@ private fun ExportFormatOption(
 ) {
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(10.dp),
+        // 警示卡为白/深灰卡面，选项行用高一级表面色形成 inset 分组观感
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -485,7 +518,7 @@ private fun ExportFormatOption(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(24.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -522,33 +555,33 @@ fun ExportFormatDialog(
     onDismiss: () -> Unit,
     onFormatSelected: (com.example.periodvibe.data.exportimport.ExportFormat) -> Unit
 ) {
-    AlertDialog(
+    IosAlert(
+        title = stringResource(R.string.dlg_export_format_title),
         onDismissRequest = onDismiss,
-        shape = DlgShape,
-        title = { Text(stringResource(R.string.dlg_export_format_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-                ExportFormatOption(
-                    icon = Icons.Rounded.DataObject,
-                    title = stringResource(R.string.dlg_export_format_json),
-                    hint = stringResource(R.string.dlg_export_format_json_hint),
-                    recommended = true,
-                    onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.JSON) }
-                )
-                ExportFormatOption(
-                    icon = Icons.Rounded.TableChart,
-                    title = stringResource(R.string.dlg_export_format_csv),
-                    hint = stringResource(R.string.dlg_export_format_csv_hint),
-                    onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.CSV) }
-                )
-            }
+        width = 300.dp,
+        content = {
+            ExportFormatOption(
+                icon = Icons.Rounded.DataObject,
+                title = stringResource(R.string.dlg_export_format_json),
+                hint = stringResource(R.string.dlg_export_format_json_hint),
+                recommended = true,
+                onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.JSON) }
+            )
+            Spacer(modifier = Modifier.height(AppSpacing.sm))
+            ExportFormatOption(
+                icon = Icons.Rounded.TableChart,
+                title = stringResource(R.string.dlg_export_format_csv),
+                hint = stringResource(R.string.dlg_export_format_csv_hint),
+                onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.CSV) }
+            )
         },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.set_cancel))
-            }
-        }
+        actions = listOf(
+            IosAlertAction(
+                text = stringResource(R.string.set_cancel),
+                onClick = onDismiss,
+                role = IosAlertRole.Cancel
+            )
+        )
     )
 }
 
@@ -576,90 +609,115 @@ fun AboutDialog(
     val dataExportText = stringResource(R.string.set_feature_data_export)
     val closeText = stringResource(R.string.set_close)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = DlgShape,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    bitmap = appIcon,
-                    // 图标旁紧邻应用名文本，属装饰性元素，避免无障碍重复朗读
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(MaterialTheme.shapes.small)
-                )
-                Spacer(modifier = Modifier.width(AppSpacing.lg))
-                Column {
-                    Text(
-                        text = appNameText,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = versionText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+    IosInfoAlert(
+        title = appNameText,
+        message = versionText,
+        dismissText = closeText,
+        onDismiss = onDismiss,
+        width = 300.dp,
+        headerIcon = {
+            Image(
+                bitmap = appIcon,
+                // 图标旁紧邻应用名文本，属装饰性元素，避免无障碍重复朗读
+                contentDescription = null,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+            )
         },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+        content = {
+            Column {
+                // 产品简介居中（macOS"关于本机"式头部），与标题/版本同轴
                 Text(
                     text = descriptionText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 14.dp)
                 )
-                AboutFeatureItem(
-                    icon = Icons.Rounded.CalendarMonth,
-                    text = cyclePredictionText
-                )
-                AboutFeatureItem(
-                    icon = Icons.Rounded.Notifications,
-                    text = smartRemindersText
-                )
-                AboutFeatureItem(
-                    icon = Icons.Rounded.Lock,
-                    text = privacyText
-                )
-                AboutFeatureItem(
-                    icon = Icons.Rounded.FileDownload,
-                    text = dataExportText
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(closeText)
+                // 能力清单 = iOS inset 分组列表：系统色瓷贴图标 + 文本对齐发丝分隔
+                val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                ) {
+                    AboutFeatureItem(
+                        icon = Icons.Rounded.CalendarMonth,
+                        tileColor = if (isDark) SysIndigoDark else SysIndigoLight,
+                        text = cyclePredictionText
+                    )
+                    AboutFeatureSeparator()
+                    AboutFeatureItem(
+                        icon = Icons.Rounded.Notifications,
+                        tileColor = if (isDark) SysOrangeDark else SysOrangeLight,
+                        text = smartRemindersText
+                    )
+                    AboutFeatureSeparator()
+                    AboutFeatureItem(
+                        icon = Icons.Rounded.Lock,
+                        tileColor = if (isDark) SecondaryDark else SecondaryLight,
+                        text = privacyText
+                    )
+                    AboutFeatureSeparator()
+                    AboutFeatureItem(
+                        icon = Icons.Rounded.FileDownload,
+                        tileColor = if (isDark) SysTealDark else SysTealLight,
+                        text = dataExportText
+                    )
+                }
             }
         }
     )
 }
 
+// 分组行：26dp 系统色瓷贴（白图标）+ 14sp 标签，44dp 行高（iOS 列表同族）
 @Composable
 private fun AboutFeatureItem(
     icon: ImageVector,
-    text: String,
-    modifier: Modifier = Modifier
+    tileColor: Color,
+    text: String
 ) {
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(tileColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(15.dp)
+            )
+        }
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
     }
+}
+
+// 分组内发丝分隔：前缘对齐文本起点（12 内边距 + 26 瓷贴 + 10 间距）
+@Composable
+private fun AboutFeatureSeparator() {
+    IosAlertHairline(modifier = Modifier.padding(start = 48.dp))
 }
 
 // ======================= 验证 PIN 全屏 Sheet =======================

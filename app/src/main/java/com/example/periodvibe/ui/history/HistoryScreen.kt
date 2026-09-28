@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import com.example.periodvibe.ui.components.IosConfirmAlert
 import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -396,9 +397,12 @@ fun HistoryScreen(
     val scope = rememberCoroutineScope()
 
     if (showDeleteDialog != null) {
-        IosAlertDialog(
+        IosConfirmAlert(
             title = stringResource(R.string.history_delete_cycle_title),
             message = stringResource(R.string.history_delete_cycle_message),
+            confirmText = stringResource(R.string.history_delete),
+            cancelText = stringResource(R.string.history_cancel),
+            destructive = true,
             onConfirm = {
                 viewModel.deleteCycle(showDeleteDialog!!)
             },
@@ -409,18 +413,24 @@ fun HistoryScreen(
     }
 
     if (showDeleteSelectedDialog) {
-        IosAlertDialog(
+        IosConfirmAlert(
             title = stringResource(R.string.history_delete_cycle_title),
             message = stringResource(R.string.history_delete_selected_message, selectedCycles.size),
+            confirmText = stringResource(R.string.history_delete),
+            cancelText = stringResource(R.string.history_cancel),
+            destructive = true,
             onConfirm = { viewModel.deleteSelectedCycles() },
             onDismiss = { viewModel.hideDeleteSelectedDialog() }
         )
     }
 
     if (showDeleteRecordDialog != null) {
-        IosAlertDialog(
+        IosConfirmAlert(
             title = stringResource(R.string.history_delete_record_title),
             message = stringResource(R.string.history_delete_record_message),
+            confirmText = stringResource(R.string.history_delete),
+            cancelText = stringResource(R.string.history_cancel),
+            destructive = true,
             onConfirm = {
                 viewModel.deleteDailyRecord(showDeleteRecordDialog!!)
             },
@@ -1441,170 +1451,6 @@ private fun SelectionCheckbox(isSelected: Boolean) {
                     .scale(pop)
             )
         }
-    }
-}
-
-// ============================================================================
-// iOS 风格警示框（预览 .alert）：暗 scrim 聚焦 + 居中 272dp 半透明卡（14dp 圆角），
-// 标题 17sp Bold / 正文 13sp 二级 / 发丝分割的横向按钮行（取消常规主色 | 删除 destructive 加粗）；
-// 弹簧 0.86→1 缩放进出（§7 空间一致：中心缩放）
-// ============================================================================
-
-@Composable
-private fun IosAlertDialog(
-    title: String,
-    message: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.16f else 0.14f)
-    // 全屏覆盖层（非独立窗口）：叠在 Scaffold 之上，scrim 聚焦 + 居中警示卡
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .zIndex(10f)
-    ) {
-        var visible by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { visible = true }
-        val progress by animateFloatAsState(
-            targetValue = if (visible) 1f else 0f,
-            animationSpec = spring(
-                dampingRatio = 0.85f,
-                stiffness = Spring.StiffnessMediumLow
-            ),
-            label = "alertProgress"
-        )
-        val scrimInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-        val blockInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    MaterialTheme.colorScheme.scrim.copy(
-                        alpha = (if (isDark) 0.55f else 0.32f) * progress
-                    )
-                )
-                .clickable(
-                    interactionSource = scrimInteraction,
-                    indication = null,
-                    onClick = onDismiss
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(272.dp)
-                    .graphicsLayer {
-                        scaleX = 0.86f + 0.14f * progress
-                        scaleY = 0.86f + 0.14f * progress
-                        alpha = progress
-                    }
-                    .clip(RoundedCornerShape(14.dp))
-                    // 设计稿为 blur(20px)+0.86 毛玻璃；Android 无背景模糊，提高不透明度补偿，避免透出底色发灰
-                    .background(
-                        if (isDark) {
-                            Color(0xFF1E1E20).copy(alpha = 0.95f)
-                        } else {
-                            Color.White.copy(alpha = 0.93f)
-                        }
-                    )
-                    // 卡片自身消费点击，避免穿透到 scrim
-                    .clickable(
-                        interactionSource = blockInteraction,
-                        indication = null,
-                        onClick = {}
-                    )
-            ) {
-                Column(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 17.sp,
-                            letterSpacing = (-0.17).sp
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            letterSpacing = 0.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 5.dp)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(hairline)
-                )
-                Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
-                    AlertButton(
-                        text = stringResource(R.string.history_cancel),
-                        destructive = false,
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(hairline)
-                    )
-                    AlertButton(
-                        text = stringResource(R.string.history_delete),
-                        destructive = true,
-                        onClick = onConfirm,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AlertButton(
-    text: String,
-    destructive: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    Box(
-        modifier = modifier
-            // Row 默认顶端对齐，不撑满行高按钮文字会贴顶而非垂直居中
-            .fillMaxHeight()
-            .background(
-                if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.5.sp,
-                letterSpacing = (-0.16).sp
-            ),
-            fontWeight = if (destructive) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (destructive) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.primary
-            }
-        )
     }
 }
 
