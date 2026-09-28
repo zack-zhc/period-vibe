@@ -20,3 +20,4 @@ local.properties
 /.zcode
 /app/release
 .kotlin/
+/design-preview/
