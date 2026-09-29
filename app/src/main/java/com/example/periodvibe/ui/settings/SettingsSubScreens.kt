@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -72,6 +73,7 @@ import com.example.periodvibe.ui.settings.components.AppleSegmentedBlock
 import com.example.periodvibe.ui.settings.components.AppleStaticRow
 import com.example.periodvibe.ui.settings.components.AppleStepperRow
 import com.example.periodvibe.ui.settings.components.AppleSubPage
+import com.example.periodvibe.ui.settings.components.LocalSettingsMetrics
 import com.example.periodvibe.ui.settings.components.AppleSwitchRow
 import com.example.periodvibe.ui.settings.components.ClearDataConfirmationDialog
 import com.example.periodvibe.ui.settings.components.ExportFormatDialog
@@ -100,8 +102,9 @@ import java.time.LocalTime
 // 行控件 = 开关 / 步进器 / 分段 / 单选 / 导航行，依赖组用 dimmed 联动淡出。
 // ============================================================================
 
-// 瓷贴行发丝线缩进（预览 left:58px）
-private val TileDividerInset = 58.dp
+// 瓷贴行发丝线缩进（预览 left:58px / 横屏 54px）：随行度量档位变化
+@Composable
+private fun tileDividerInset(): Dp = LocalSettingsMetrics.current.tileDividerInset
 
 @Composable
 private fun LoadingBlock() {
@@ -444,7 +447,7 @@ private fun RemindersContent(
                 checked = state.missedLogNotificationEnabled,
                 onCheckedChange = onToggleMissedLogNotification
             )
-            AppleRowDivider(insetStart = TileDividerInset)
+            AppleRowDivider(insetStart = tileDividerInset())
             AppleNavRow(
                 label = stringResource(R.string.set_reminder_time),
                 icon = Icons.Default.Schedule,
@@ -717,7 +720,7 @@ private fun PrivacyContent(
                     dimmed = !state.appLockEnabled
                 )
             }
-            AppleRowDivider(insetStart = if (biometricAvailable) 14.dp else TileDividerInset)
+            AppleRowDivider(insetStart = if (biometricAvailable) 14.dp else tileDividerInset())
             AppleNavRow(
                 label = stringResource(R.string.set_change_pin),
                 icon = Icons.Default.VpnKey,
@@ -963,7 +966,7 @@ private fun DataManagementContent(
                     iconTint = sysBlue(),
                     onClick = onExportDataClick
                 )
-                AppleRowDivider(insetStart = TileDividerInset)
+                AppleRowDivider(insetStart = tileDividerInset())
                 AppleNavRow(
                     label = stringResource(R.string.set_import_data),
                     description = stringResource(R.string.set_import_description),
@@ -1084,7 +1087,7 @@ private fun AboutContent(
                     }
                 }
             )
-            AppleRowDivider(insetStart = TileDividerInset)
+            AppleRowDivider(insetStart = tileDividerInset())
             AppleNavRow(
                 label = stringResource(R.string.set_app_intro),
                 icon = Icons.Default.Info,

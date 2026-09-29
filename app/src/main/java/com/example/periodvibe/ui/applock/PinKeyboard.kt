@@ -50,48 +50,58 @@ private val KeySpacing = 16.dp
 fun PinKeyboard(
     onNumberClick: (Int) -> Unit,
     onBackspaceClick: () -> Unit,
-    enabled: Boolean = true
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    /** 按键尺寸上限：null = 随可用宽自适应（现状）；横屏/平板抽屉传入压缩档 */
+    keySizeCap: Dp? = null,
+    keySpacing: Dp = KeySpacing
 ) {
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .widthIn(max = MaxKeypadWidth)
             .fillMaxWidth()
     ) {
         // 按键尺寸 = (可用宽度 - 两个键间间隙) / 3，宽屏封顶。
         // 显式固定尺寸，不依赖 weight/aspectRatio，保证圆形与间隙在所有设备上一致
-        val keySize = ((maxWidth - KeySpacing * 2) / 3f).coerceAtMost(MaxKeySize)
+        var keySize = ((maxWidth - keySpacing * 2) / 3f).coerceAtMost(MaxKeySize)
+        if (keySizeCap != null) keySize = keySize.coerceAtMost(keySizeCap)
+        // 键尺寸被压缩档封顶时行宽 < 可用宽：包裹内容居中，不拉伸留白
+        val fillWidth = keySizeCap == null
+        val rowModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier
 
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(KeySpacing)
+            modifier = Modifier.then(
+                if (fillWidth) Modifier.fillMaxWidth() else Modifier.align(Alignment.Center)
+            ),
+            verticalArrangement = Arrangement.spacedBy(keySpacing)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(KeySpacing)
+                modifier = rowModifier,
+                horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
                 PinKey(size = keySize, number = 1, enabled = enabled, onClick = { onNumberClick(1) })
                 PinKey(size = keySize, number = 2, enabled = enabled, onClick = { onNumberClick(2) })
                 PinKey(size = keySize, number = 3, enabled = enabled, onClick = { onNumberClick(3) })
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(KeySpacing)
+                modifier = rowModifier,
+                horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
                 PinKey(size = keySize, number = 4, enabled = enabled, onClick = { onNumberClick(4) })
                 PinKey(size = keySize, number = 5, enabled = enabled, onClick = { onNumberClick(5) })
                 PinKey(size = keySize, number = 6, enabled = enabled, onClick = { onNumberClick(6) })
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(KeySpacing)
+                modifier = rowModifier,
+                horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
                 PinKey(size = keySize, number = 7, enabled = enabled, onClick = { onNumberClick(7) })
                 PinKey(size = keySize, number = 8, enabled = enabled, onClick = { onNumberClick(8) })
                 PinKey(size = keySize, number = 9, enabled = enabled, onClick = { onNumberClick(9) })
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(KeySpacing)
+                modifier = rowModifier,
+                horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
                 // 空白占位，让 0 居中于 8 下方
                 Spacer(modifier = Modifier.size(keySize))

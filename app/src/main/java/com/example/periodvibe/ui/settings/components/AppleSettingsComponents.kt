@@ -54,8 +54,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +77,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.PhaseOvulationDark
 import com.example.periodvibe.ui.theme.PhaseOvulationLight
 import com.example.periodvibe.ui.theme.SegTrackDark
@@ -96,13 +99,11 @@ import com.example.periodvibe.ui.theme.TrackLight
 // iOS 设置组件库（design-preview/settings-apple-preview.html 同源）：
 // 分组白卡 + 组头小字 + 图标瓷贴行 + 发丝分隔 + iOS 开关 / 步进器 / 分段控件，
 // 以及滚动驱动的悬浮导航层（材质渐显 + 标题渐显 + 返回圆钮）。
+// 行/组度量读 LocalSettingsMetrics（页面脚手架按机位提供，默认竖屏现状值）。
 // ============================================================================
 
-// 分组卡圆角（预览 .grows 14px）
-private val GroupShape = RoundedCornerShape(14.dp)
-
-// 图标瓷贴圆角（预览 .rtile 8px）
-private val TileShape = RoundedCornerShape(8.dp)
+/** 当前机位度量：SettingsContent / AppleSubPage 提供；组件缺省竖屏（现状不变） */
+val LocalSettingsMetrics = staticCompositionLocalOf { SettingsMetrics.Default }
 
 @Composable
 private fun isDark(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -153,27 +154,28 @@ fun AppleGroup(
     dimmed: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val metrics = LocalSettingsMetrics.current
     val cardAlpha by animateFloatAsState(
         targetValue = if (dimmed) 0.35f else 1f,
         animationSpec = tween(260),
         label = "appleGroupDim"
     )
-    Column(modifier = modifier.fillMaxWidth().padding(bottom = 26.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = metrics.groupBottomPad)) {
         if (header != null) {
             Text(
                 text = header.uppercase(),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 12.5.sp,
+                    fontSize = metrics.groupHeaderSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp
                 ),
                 color = textFaint(),
-                modifier = Modifier.padding(start = 16.dp, bottom = 7.dp)
+                modifier = Modifier.padding(start = 16.dp, bottom = metrics.groupHeaderBottomPad)
             )
         }
         Box {
             Surface(
-                shape = GroupShape,
+                shape = metrics.groupShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
@@ -237,10 +239,11 @@ private fun Modifier.rowPressHighlight(pressed: Boolean): Modifier {
 // ----------------------------------------------------------------------------
 @Composable
 fun AppleIconTile(icon: ImageVector, tint: Color, modifier: Modifier = Modifier) {
+    val metrics = LocalSettingsMetrics.current
     Box(
         modifier = modifier
-            .size(30.dp)
-            .clip(TileShape)
+            .size(metrics.tileSize)
+            .clip(metrics.tileShape)
             .background(tint),
         contentAlignment = Alignment.Center
     ) {
@@ -271,10 +274,11 @@ fun AppleNavRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
+    val metrics = LocalSettingsMetrics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = metrics.rowMinHeight)
             .rowPressHighlight(pressed && enabled)
             .clickable(
                 interactionSource = interaction,
@@ -283,9 +287,9 @@ fun AppleNavRow(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = metrics.rowHPad, vertical = metrics.rowVPad),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(metrics.rowGap)
     ) {
         if (icon != null) {
             AppleIconTile(icon = icon, tint = iconTint)
@@ -294,7 +298,7 @@ fun AppleNavRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
+                    fontSize = metrics.labelSize,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.24).sp
                 ),
@@ -304,7 +308,7 @@ fun AppleNavRow(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.5.sp,
+                        fontSize = metrics.descSize,
                         letterSpacing = 0.sp
                     ),
                     color = textFaint(),
@@ -316,7 +320,7 @@ fun AppleNavRow(
             Text(
                 text = value,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
+                    fontSize = metrics.labelSize,
                     fontFeatureSettings = "tnum"
                 ),
                 color = textFaint()
@@ -403,20 +407,21 @@ fun AppleSwitchRow(
         animationSpec = tween(260),
         label = "switchRowDim"
     )
+    val metrics = LocalSettingsMetrics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = metrics.rowMinHeight)
             .graphicsLayer { alpha = rowAlpha }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = metrics.rowHPad, vertical = metrics.rowVPad),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(metrics.rowGap)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
+                    fontSize = metrics.labelSize,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.24).sp
                 ),
@@ -426,7 +431,7 @@ fun AppleSwitchRow(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.5.sp,
+                        fontSize = metrics.descSize,
                         letterSpacing = 0.sp
                     ),
                     color = textFaint(),
@@ -534,20 +539,21 @@ fun AppleStepperRow(
         animationSpec = tween(260),
         label = "stepperRowDim"
     )
+    val metrics = LocalSettingsMetrics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = metrics.rowMinHeight)
             .graphicsLayer { alpha = rowAlpha }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = metrics.rowHPad, vertical = metrics.rowVPad),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(metrics.rowGap)
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
+                    fontSize = metrics.labelSize,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.24).sp
                 ),
@@ -557,7 +563,7 @@ fun AppleStepperRow(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.5.sp,
+                        fontSize = metrics.descSize,
                         letterSpacing = 0.sp
                     ),
                     color = textFaint(),
@@ -699,10 +705,11 @@ fun AppleCheckRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
+    val metrics = LocalSettingsMetrics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = metrics.rowMinHeight)
             .rowPressHighlight(pressed)
             .clickable(
                 interactionSource = interaction,
@@ -710,14 +717,14 @@ fun AppleCheckRow(
                 role = Role.RadioButton,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = metrics.rowHPad, vertical = metrics.rowVPad),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(metrics.rowGap)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.sp,
+                fontSize = metrics.labelSize,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = (-0.24).sp
             ),
@@ -747,10 +754,11 @@ fun AppleStaticRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
+    val metrics = LocalSettingsMetrics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = metrics.rowMinHeight)
             .then(
                 if (onClick != null) {
                     Modifier
@@ -764,14 +772,14 @@ fun AppleStaticRow(
                     Modifier
                 }
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = metrics.rowHPad, vertical = metrics.rowVPad),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(metrics.rowGap)
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.sp,
+                fontSize = metrics.labelSize,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = (-0.24).sp
             ),
@@ -781,7 +789,7 @@ fun AppleStaticRow(
         Text(
             text = value,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.sp,
+                fontSize = metrics.labelSize,
                 fontFeatureSettings = "tnum"
             ),
             color = textFaint()
@@ -799,6 +807,7 @@ fun AppleGroupFootnote(
     text: String,
     modifier: Modifier = Modifier
 ) {
+    val metrics = LocalSettingsMetrics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -817,7 +826,7 @@ fun AppleGroupFootnote(
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 12.5.sp,
+                fontSize = metrics.footnoteSize,
                 lineHeight = 19.sp
             ),
             color = textFaint()
@@ -947,58 +956,63 @@ fun ApplePageBody(
     val scrollState = rememberScrollState()
     // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .widthIn(max = 640.dp)
-                // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
-                .fillMaxSize()
-                .iosRubberBandSource(rubberBand)
-                .verticalScroll(scrollState)
-                .padding(
-                    start = 20.dp,
-                    // 静止时页题避开状态栏 + 46dp 导航带（预览 .content padding-top 100）
-                    top = topInset + 56.dp,
-                    end = 20.dp,
-                    bottom = bottomInset + 48.dp
-                )
-        ) {
-            // 页题（预览 .view-title 24px/700）：随滚动收缩淡出，收进磨砂顶栏
-            // （§7 空间一致，与历史页大标题同款视差公式）
-            val titleDensity = LocalDensity.current
+        // 子页不重排（§16）：沿用应用现状 640dp 限宽居中单列，横屏/平板只压缩或放大度量。
+        // 子页为 detail 路由（无 Rail），内容区即整窗宽高。
+        val metrics = remember(maxWidth, maxHeight) { SettingsMetrics.forSize(maxWidth, maxHeight) }
+        CompositionLocalProvider(LocalSettingsMetrics provides metrics) {
             Column(
                 modifier = Modifier
-                    .padding(start = 4.dp, bottom = 14.dp)
-                    .graphicsLayer {
-                        // 底部过滚时内容整体上移，页题收缩需跟手（等效滚动量）
-                        val y = scrollState.value.toFloat() + rubberBand.bottomOverPx
-                        val px64 = with(titleDensity) { 64.dp.toPx() }
-                        val px20 = with(titleDensity) { 20.dp.toPx() }
-                        val px52 = with(titleDensity) { 52.dp.toPx() }
-                        val t = (y / px64).coerceIn(0f, 1f)
-                        translationY = y * 0.35f - y * t * 0.55f
-                        scaleX = 1f - t * 0.22f
-                        scaleY = 1f - t * 0.22f
-                        alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    }
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = metrics.subMaxWidth)
+                    // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
+                    .fillMaxSize()
+                    .iosRubberBandSource(rubberBand)
+                    .verticalScroll(scrollState)
+                    .padding(
+                        start = 20.dp,
+                        // 静止时页题避开状态栏 + 46dp 导航带（预览 .content padding-top 100）
+                        top = metrics.subTopPadding(topInset),
+                        end = 20.dp,
+                        bottom = metrics.subBottomPadding(bottomInset)
+                    )
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.43).sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                // 页题（预览 .view-title 24px/700）：随滚动收缩淡出，收进磨砂顶栏
+                // （§7 空间一致，与历史页大标题同款视差公式）
+                val titleDensity = LocalDensity.current
+                Column(
+                    modifier = Modifier
+                        .padding(start = 4.dp, bottom = metrics.viewTitleBottomPad)
+                        .graphicsLayer {
+                            // 底部过滚时内容整体上移，页题收缩需跟手（等效滚动量）
+                            val y = scrollState.value.toFloat() + rubberBand.bottomOverPx
+                            val px64 = with(titleDensity) { 64.dp.toPx() }
+                            val px20 = with(titleDensity) { 20.dp.toPx() }
+                            val px52 = with(titleDensity) { 52.dp.toPx() }
+                            val t = (y / px64).coerceIn(0f, 1f)
+                            translationY = y * 0.35f - y * t * 0.55f
+                            scaleX = 1f - t * 0.22f
+                            scaleY = 1f - t * 0.22f
+                            alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = metrics.viewTitleSize,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.43).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                content()
             }
-            content()
         }
         AppleSettingsNav(
             scrollY = scrollState.value,

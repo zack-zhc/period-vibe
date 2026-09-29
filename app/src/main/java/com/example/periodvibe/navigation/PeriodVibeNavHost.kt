@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
@@ -62,6 +63,8 @@ import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
 import com.example.periodvibe.ui.applock.PinSetupViewModel
 import com.example.periodvibe.ui.components.LocalRailVisible
+import com.example.periodvibe.ui.components.IosFormSheet
+import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.calendar.CalendarScreen
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
@@ -76,6 +79,7 @@ import com.example.periodvibe.ui.settings.PrivacyScreen
 import com.example.periodvibe.ui.settings.RemindersScreen
 import com.example.periodvibe.ui.settings.LanguageScreen
 import com.example.periodvibe.ui.settings.SettingsScreen
+import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.settings.ThemeScreen
 import com.example.periodvibe.ui.setup.InitialSetupScreen
 import com.example.periodvibe.ui.statistics.StatisticsScreen
@@ -622,34 +626,72 @@ fun PeriodVibeNavHost(
     }
 
     if (showPinSetupSheet) {
-        val sheetState = rememberModalBottomSheetState(
-            skipPartiallyExpanded = true
-        )
-        ModalBottomSheet(
-            onDismissRequest = {
+        // PIN 设置抽屉三形态（settings-adaptive-preview 平板/横屏机位）：
+        // 竖屏 = 全宽底部抽屉（现状）；横屏 = 限宽 600 居中 + 内容左文右键盘；
+        // 平板 = iPad 式居中 form sheet。抽屉只从子页（detail 路由，无 Rail）弹出，
+        // 居中基准即整窗，无需 Rail 内缩补偿。
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val pinMetrics = remember(maxWidth, maxHeight) {
+                SettingsMetrics.forSize(maxWidth, maxHeight)
+            }
+            val dismissSheet: () -> Unit = {
                 pinSetupViewModel.resetPin()
                 showPinSetupSheet = false
-            },
-            sheetState = sheetState,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            LocalizedAppContent {
-                PinSetupScreen(
-                    onPinSet = {
-                        // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
-                        isUnlocked = true
-                        lastUnlockedAt = SystemClock.elapsedRealtime()
-                        scope.launch {
-                            sheetState.hide()
-                        }.invokeOnCompletion {
-                            if (!sheetState.isVisible) {
-                                showPinSetupSheet = false
-                            }
-                        }
-                    },
-                    viewModel = pinSetupViewModel,
-                    mode = pinSetupMode
+            }
+            val onPinSet: () -> Unit = {
+                // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
+                isUnlocked = true
+                lastUnlockedAt = SystemClock.elapsedRealtime()
+            }
+            if (pinMetrics.useCenteredFormSheet) {
+                val formState = rememberIosFormSheetState()
+                IosFormSheet(
+                    state = formState,
+                    onDismissRequest = dismissSheet
+                ) {
+                    LocalizedAppContent {
+                        PinSetupScreen(
+                            onPinSet = {
+                                onPinSet()
+                                scope.launch { formState.hide() }.invokeOnCompletion {
+                                    if (formState.isClosed) showPinSetupSheet = false
+                                }
+                            },
+                            viewModel = pinSetupViewModel,
+                            mode = pinSetupMode,
+                            metrics = pinMetrics
+                        )
+                    }
+                }
+            } else {
+                val sheetState = rememberModalBottomSheetState(
+                    skipPartiallyExpanded = true
                 )
+                ModalBottomSheet(
+                    onDismissRequest = dismissSheet,
+                    sheetState = sheetState,
+                    // 宽屏：限宽 600 居中（横屏矮高度内左文右键盘一行放尽）
+                    sheetMaxWidth = pinMetrics.bottomSheetMaxWidth,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    LocalizedAppContent {
+                        PinSetupScreen(
+                            onPinSet = {
+                                onPinSet()
+                                scope.launch {
+                                    sheetState.hide()
+                                }.invokeOnCompletion {
+                                    if (!sheetState.isVisible) {
+                                        showPinSetupSheet = false
+                                    }
+                                }
+                            },
+                            viewModel = pinSetupViewModel,
+                            mode = pinSetupMode,
+                            metrics = pinMetrics
+                        )
+                    }
+                }
             }
         }
     }
