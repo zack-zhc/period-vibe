@@ -76,6 +76,7 @@ import androidx.compose.foundation.ScrollState
 import com.example.periodvibe.ui.components.IosRubberBandState
 import androidx.compose.ui.unit.Density
 import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import androidx.compose.ui.graphics.TransformOrigin
@@ -100,11 +101,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -185,10 +181,10 @@ fun HomeScreen(
 
     // 机位形态由内容区（Rail 之外）宽高决定：竖屏单列 / 横屏双列压缩 / 平板双列放大
     BoxWithConstraints(
-        // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费；纵向 inset 交给滚动体
+        // edge-to-edge：横向挖孔 inset 下移到各内容分支消费（horizontalCutoutInsets），
+        // 顶栏材质层得以通栏贴齐 Rail/屏边；纵向 inset 交给滚动体
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         val metrics = remember(maxWidth, maxHeight) { HomeMetrics.forSize(maxWidth, maxHeight) }
         when (val state = homeData) {
@@ -467,6 +463,8 @@ private fun HomeContent(
                 // .content padding 32 在 .cols max-width 920 之外）
                 .widthIn(max = if (metrics.isWide) Dp.Unspecified else metrics.contentMaxWidth)
                 .fillMaxWidth()
+                // 横向挖孔在滚动体消费：顶栏材质通栏（有 Rail 时只让开深于 Rail 的部分）
+                .horizontalCutoutInsets()
                 .iosRubberBandSource(band)
                 .verticalScroll(scrollState)
                 // edge-to-edge：底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
@@ -1203,7 +1201,9 @@ private fun SheetDragHandle(modifier: Modifier = Modifier) {
 @Composable
 private fun LoadingState(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .horizontalCutoutInsets(),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -1329,6 +1329,8 @@ private fun NoDataState(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // 横向挖孔在滚动体消费：顶栏材质通栏（有 Rail 时只让开深于 Rail 的部分）
+            .horizontalCutoutInsets()
             // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)
             .verticalScroll(scrollState)

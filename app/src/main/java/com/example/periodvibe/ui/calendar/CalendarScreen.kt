@@ -13,13 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +65,7 @@ import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.components.IosFormSheet
 import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -467,11 +462,6 @@ private fun CalendarContent(
             val twoPaneScroll = rememberScrollState()
             val twoPaneBand = rememberIosRubberBand(twoPaneScroll)
             val bottomPad = 16.dp + contentBottomInset
-            // 挖孔在 Start 侧且深于 Rail 时（部分真机横屏挖孔在左），网格需额外让开；
-            // 挖孔浅于 Rail 时 inset 已被 Rail 覆盖，add 进来为 0，无副作用
-            val layoutDirection = LocalLayoutDirection.current
-            val cutoutStartSide =
-                if (layoutDirection == LayoutDirection.Ltr) WindowInsetsSides.Left else WindowInsetsSides.Right
             // 平板：双栏在头部材质带以下的可视区安全居中——内容超高时回退顶对齐可滚动
             val density = LocalDensity.current
             var paneContentHeightPx by remember { mutableIntStateOf(0) }
@@ -491,14 +481,10 @@ private fun CalendarContent(
                     // 双栏：撑满视口（空白区也可拖拽）；高度不足时可滚动兜底；内容从悬浮头部下起滚。
                     // 横向留白挂在滚动体（而非外层 Column）：悬浮头部得以通栏贴齐 Rail/屏边，
                     // 留白只作用于网格与右栏（预览 html.wide .cal-header 通栏 / .cols 自带 padding）。
-                    // 横向挖孔 inset 只消费 End 侧：Start 侧由 Rail 覆盖挖孔区，再内缩会在
-                    // Rail 与内容之间露出灰缝；头部行在屏顶，与垂直居中的挖孔不相交，无需内缩
+                    // 横向挖孔归属见 horizontalCutoutInsets：有 Rail 时 Start 侧只让开深于 Rail 的部分
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.End)
-                                .add(WindowInsets.displayCutout.only(cutoutStartSide))
-                        )
+                        .horizontalCutoutInsets()
                         .iosRubberBandSource(twoPaneBand)
                         .verticalScroll(twoPaneScroll)
                         .padding(
@@ -578,7 +564,7 @@ private fun CalendarContent(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .horizontalCutoutInsets()
                         .iosRubberBandSource(phoneBand)
                         .verticalScroll(phoneScroll)
                         .padding(

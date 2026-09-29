@@ -25,6 +25,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +61,7 @@ import com.example.periodvibe.ui.applock.AppLockScreen
 import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
 import com.example.periodvibe.ui.applock.PinSetupViewModel
+import com.example.periodvibe.ui.components.LocalRailVisible
 import com.example.periodvibe.ui.calendar.CalendarScreen
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
@@ -590,30 +592,33 @@ fun PeriodVibeNavHost(
             )
         }
 
-        NavDisplay(
-            backStack = navState.backStack,
-            entryProvider = entryProvider,
-            onBack = goBack,
-            // 显式提供装饰器（传了 entryDecorators 就必须包含默认的 SaveableStateHolder）：
-            // - rememberSaveableStateHolderNavEntryDecorator：保留各条目的组合状态（切 tab / 进程恢复）
-            // - rememberViewModelStoreNavEntryDecorator：为每个 NavEntry 提供独立的 ViewModelStore，
-            //   使 hiltViewModel() 按目的地作用域（push 时创建，pop 时清除），而非 Activity 全局单例
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator()
-            ),
-            // 默认没有动画，子页面通过 metadata 设置自己的动画
-            transitionSpec = {
-                ContentTransform(EnterTransition.None, ExitTransition.None)
-            },
-            popTransitionSpec = {
-                ContentTransform(EnterTransition.None, ExitTransition.None)
-            },
-            predictivePopTransitionSpec = {
-                ContentTransform(EnterTransition.None, ExitTransition.None)
-            },
-            modifier = if (showRailNow) Modifier.weight(1f) else Modifier.fillMaxSize()
-        )
+        // 横向挖孔 inset 归属依赖 Rail 是否在场（顶级页 Rail 覆盖挖孔区），向目的地提供
+        CompositionLocalProvider(LocalRailVisible provides showRailNow) {
+            NavDisplay(
+                backStack = navState.backStack,
+                entryProvider = entryProvider,
+                onBack = goBack,
+                // 显式提供装饰器（传了 entryDecorators 就必须包含默认的 SaveableStateHolder）：
+                // - rememberSaveableStateHolderNavEntryDecorator：保留各条目的组合状态（切 tab / 进程恢复）
+                // - rememberViewModelStoreNavEntryDecorator：为每个 NavEntry 提供独立的 ViewModelStore，
+                //   使 hiltViewModel() 按目的地作用域（push 时创建，pop 时清除），而非 Activity 全局单例
+                entryDecorators = listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator()
+                ),
+                // 默认没有动画，子页面通过 metadata 设置自己的动画
+                transitionSpec = {
+                    ContentTransform(EnterTransition.None, ExitTransition.None)
+                },
+                popTransitionSpec = {
+                    ContentTransform(EnterTransition.None, ExitTransition.None)
+                },
+                predictivePopTransitionSpec = {
+                    ContentTransform(EnterTransition.None, ExitTransition.None)
+                },
+                modifier = if (showRailNow) Modifier.weight(1f) else Modifier.fillMaxSize()
+            )
+        }
     }
 
     if (showPinSetupSheet) {

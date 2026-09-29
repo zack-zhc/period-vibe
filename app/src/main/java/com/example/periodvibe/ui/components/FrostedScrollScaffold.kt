@@ -4,13 +4,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -57,8 +52,9 @@ fun FrostedScrollScaffold(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（见文件头 inset 归属规则）
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（见文件头 inset 归属规则；
+                // 有 Rail 时 Start 侧只让开深于 Rail 的部分，避免与 Rail 双计露灰缝）
+                .horizontalCutoutInsets()
                 .iosRubberBandSource(rubberBand)
                 .verticalScroll(scrollState)
                 .then(columnModifier)
