@@ -314,7 +314,8 @@ private fun SettingsContent(
             }
         }
 
-        // 悬浮导航层：不透明纯色材质与标题随滚动渐显（无返回钮，顶级页）
+        // 悬浮导航层：不透明纯色材质与标题随滚动渐显（无返回钮，顶级页）；
+        // 宽屏材质通栏铺满内容区（预览 html.wide .nav），竖屏维持 640 限宽
         AppleSettingsNav(
             scrollY = scrollState.value,
             topInset = topInset,
@@ -322,7 +323,13 @@ private fun SettingsContent(
             rubberBand = rubberBand,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .widthIn(max = 640.dp)
+                .then(
+                    if (metrics.isWide) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier.widthIn(max = 640.dp)
+                    }
+                )
         )
     }
 }
