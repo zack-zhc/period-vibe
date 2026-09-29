@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,6 +69,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -118,7 +122,26 @@ fun OnboardingScreen(
         }
     }
 
-    val pages = viewModel.pages
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // 三机位度量：同一套内容只按可用空间重排（竖屏纵向 / 宽屏页内双列 / 平板限宽居中）
+        val metrics = remember(maxWidth, maxHeight) { OnboardingMetrics.forSize(maxWidth, maxHeight) }
+        OnboardingContent(
+            pages = viewModel.pages,
+            metrics = metrics,
+            onCompleteClick = { viewModel.onComplete() },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/* ---------------- 视觉构图：顶栏 / 分页视口 / 底栏（度量驱动三机位重排） ---------------- */
+@Composable
+internal fun OnboardingContent(
+    pages: List<OnboardingPage>,
+    metrics: OnboardingMetrics = OnboardingMetrics.Default,
+    onCompleteClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val pageCount = pages.size
     val scope = rememberCoroutineScope()
     val posAnim = remember { Animatable(0f) }
@@ -151,8 +174,8 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // 氛围光斑：色相随 pos 在相邻页之间插值（方向暗示 + 色彩连续性）
-        GlowBackground(pos = pos, pageCount = pageCount, dark = dark)
+        // 氛围光斑：色相随 pos 在相邻页之间插值（方向暗示 + 色彩连续性）；大屏等比放大
+        GlowBackground(pos = pos, pageCount = pageCount, dark = dark, scale = metrics.glowScale)
 
         Column(modifier = Modifier.fillMaxSize()) {
             val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -263,6 +286,7 @@ fun OnboardingScreen(
                                 page = page,
                                 index = index,
                                 pos = pos,
+                                metrics = metrics,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
@@ -270,30 +294,48 @@ fun OnboardingScreen(
                 }
             }
 
-            // 底部：连续指示药丸 + CTA
+            // 底部：连续指示药丸 + CTA；矮高度合并一行（指示器居左 / CTA 限宽居右，拇指热区）
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = hInsets.calculateStartPadding(layoutDirection) + 26.dp,
-                        end = hInsets.calculateEndPadding(layoutDirection) + 26.dp,
-                        bottom = insets.calculateBottomPadding() + 22.dp
+                        start = hInsets.calculateStartPadding(layoutDirection) + metrics.bottomHPadding,
+                        end = hInsets.calculateEndPadding(layoutDirection) + metrics.bottomHPadding,
+                        bottom = insets.calculateBottomPadding() + metrics.bottomBottomPadding
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                PagePillIndicator(
-                    pos = pos,
-                    pageCount = pageCount,
-                    activeColor = pink,
-                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.34f else 0.20f),
-                    modifier = Modifier.padding(bottom = 26.dp)
-                )
-                OnboardingCta(
-                    pos = pos,
-                    pageCount = pageCount,
-                    onNext = { settleTo(pos.roundToInt() + 1, velocity = 1.2f, bounce = true) },
-                    onComplete = { viewModel.onComplete() }
-                )
+                val indicator: @Composable () -> Unit = {
+                    PagePillIndicator(
+                        pos = pos,
+                        pageCount = pageCount,
+                        activeColor = pink,
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.34f else 0.20f),
+                        modifier = Modifier.padding(bottom = metrics.indicatorBottomPadding)
+                    )
+                }
+                val cta: @Composable () -> Unit = {
+                    OnboardingCta(
+                        pos = pos,
+                        pageCount = pageCount,
+                        metrics = metrics,
+                        onNext = { settleTo(pos.roundToInt() + 1, velocity = 1.2f, bounce = true) },
+                        onComplete = onCompleteClick
+                    )
+                }
+                if (metrics.bottomIsRow) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        indicator()
+                        Spacer(modifier = Modifier.weight(1f))
+                        cta()
+                    }
+                } else {
+                    indicator()
+                    cta()
+                }
             }
         }
     }
@@ -354,12 +396,13 @@ private fun Modifier.onboardingDrag(
     }
 }
 
-/* ---------------- 单页内容：插画视差 + 文案 ---------------- */
+/* ---------------- 单页内容：插画视差 + 文案（宽屏页内横排双列） ---------------- */
 @Composable
 private fun OnboardingPageContent(
     page: OnboardingPage,
     index: Int,
     pos: Float,
+    metrics: OnboardingMetrics = OnboardingMetrics.Default,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -379,15 +422,11 @@ private fun OnboardingPageContent(
     )
     val breathe = (0.5f + 0.5f * sin((artTime % 7f) / 7f * (2.0 * PI).toFloat())).toFloat()
 
-    Column(
-        modifier = modifier.padding(horizontal = 30.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(24.dp))
-        // 品牌插画：滞后视差 + 离场微缩/淡出；光圈随可见度呼吸
+    // 品牌插画：滞后视差 + 离场微缩/淡出；光圈随画框等比放大、随可见度呼吸
+    val artBlock: @Composable () -> Unit = {
         Box(
             modifier = Modifier
-                .size(240.dp)
+                .size(metrics.artSize)
                 .graphicsLayer {
                     translationX = with(density) { (-d * 46).dp.toPx() }
                     scaleX = 1f - ad * 0.10f
@@ -398,6 +437,7 @@ private fun OnboardingPageContent(
         ) {
             val halo = haloColors(dark)[index]
             val vis = (1f - abs(d) * 1.2f).coerceIn(0f, 1f)
+            val half = metrics.artSize / 2
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -411,44 +451,73 @@ private fun OnboardingPageContent(
                     .background(
                         brush = Brush.radialGradient(
                             colors = listOf(halo.copy(alpha = halo.alpha * vis), Color.Transparent),
-                            center = with(density) { Offset(120.dp.toPx(), 110.dp.toPx()) },
-                            radius = with(density) { 120.dp.toPx() }
+                            center = with(density) { Offset(half.toPx(), (half - 10.dp).toPx()) },
+                            radius = with(density) { half.toPx() }
                         )
                     )
             )
             OnboardingIllustration(index = index, timeSec = artTime, modifier = Modifier.fillMaxSize())
         }
+    }
 
-        Spacer(modifier = Modifier.weight(1f))
-
-        // 文案：大标题负字距、正文舒适行高；横向微视差 + 快速淡出
+    // 文案：大标题负字距、正文舒适行高；横向微视差 + 快速淡出；宽屏左对齐（阅读起点固定）
+    val copyBlock: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .graphicsLayer {
                     translationX = with(density) { (-d * 22).dp.toPx() }
                     alpha = (1f - ad * 1.7f).coerceIn(0f, 1f)
                 },
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = if (metrics.copyAlignStart) Alignment.Start else Alignment.CenterHorizontally
         ) {
             Text(
                 text = stringResource(page.titleRes),
-                fontSize = 31.sp,
-                lineHeight = 35.sp,
+                fontSize = metrics.titleFontSize,
+                lineHeight = metrics.titleLineHeight,
                 letterSpacing = (-0.022).em,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
+                textAlign = if (metrics.copyAlignStart) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = stringResource(page.descriptionRes),
-                fontSize = 16.sp,
-                lineHeight = 25.sp,
+                fontSize = metrics.descFontSize,
+                lineHeight = metrics.descLineHeight,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = if (metrics.copyAlignStart) TextAlign.Start else TextAlign.Center,
+                modifier = if (metrics.isWide) Modifier.widthIn(max = metrics.descMaxWidth) else Modifier
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    if (metrics.isWide) {
+        // 宽屏：页内横排双列（插画左 / 文案右）垂直居中；平板再限宽居中（HIG：留白即层级）。
+        // 叙事顺序不变：插画永远先于文案出场（§16 Familiarity）
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = metrics.contentMaxWidth)
+                    .padding(horizontal = metrics.pageHPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(metrics.pageGap)
+            ) {
+                artBlock()
+                copyBlock()
+            }
+        }
+    } else {
+        // 竖屏现状：纵向构图（插画上 / 文案下）
+        Column(
+            modifier = modifier.padding(horizontal = metrics.pageHPadding),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(metrics.artTopSpacer))
+            artBlock()
+            Spacer(modifier = Modifier.weight(1f))
+            copyBlock()
+            Spacer(modifier = Modifier.height(8.dp))
+        }
     }
 }
 
@@ -490,6 +559,7 @@ private fun PagePillIndicator(
 private fun OnboardingCta(
     pos: Float,
     pageCount: Int,
+    metrics: OnboardingMetrics = OnboardingMetrics.Default,
     onNext: () -> Unit,
     onComplete: () -> Unit
 ) {
@@ -505,15 +575,19 @@ private fun OnboardingCta(
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
+            .then(
+                // 矮高度：固定宽居右（拇指热区）；宽屏/平板限宽居中；竖屏全宽（现状）
+                if (metrics.ctaFixedWidth != Dp.Unspecified) Modifier.width(metrics.ctaFixedWidth)
+                else Modifier.fillMaxWidth().widthIn(max = metrics.ctaMaxWidth)
+            )
+            .height(metrics.ctaHeight)
             .shadow(
                 elevation = 12.dp,
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(metrics.ctaHeight / 2),
                 ambientColor = pink.copy(alpha = 0.35f),
                 spotColor = pink.copy(alpha = 0.35f)
             )
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(metrics.ctaHeight / 2))
             .background(pink)
             .graphicsLayer {
                 scaleX = scale
@@ -530,7 +604,7 @@ private fun OnboardingCta(
         Text(
             text = stringResource(R.string.onb_next),
             color = Color.White,
-            fontSize = 17.sp,
+            fontSize = metrics.ctaFontSize,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.01).em,
             modifier = Modifier.graphicsLayer {
@@ -542,7 +616,7 @@ private fun OnboardingCta(
         Text(
             text = stringResource(R.string.onb_start),
             color = Color.White,
-            fontSize = 17.sp,
+            fontSize = metrics.ctaFontSize,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.01).em,
             modifier = Modifier.graphicsLayer {
@@ -556,7 +630,7 @@ private fun OnboardingCta(
 
 /* ---------------- 氛围光斑 ---------------- */
 @Composable
-private fun GlowBackground(pos: Float, pageCount: Int, dark: Boolean) {
+private fun GlowBackground(pos: Float, pageCount: Int, dark: Boolean, scale: Float = 1f) {
     val density = LocalDensity.current
     val acc = if (dark) ACCENTS_DARK else ACCENTS_LIGHT
     val i0 = pos.toInt().coerceIn(0, pageCount - 1)
@@ -569,8 +643,8 @@ private fun GlowBackground(pos: Float, pageCount: Int, dark: Boolean) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .size(460.dp)
-                .offset(x = 130.dp, y = (-120).dp)
+                .size(460.dp * scale)
+                .offset(x = 130.dp * scale, y = (-120).dp * scale)
                 .graphicsLayer {
                     translationX = with(density) { (-pos * 18).dp.toPx() }
                     translationY = with(density) { (pos * 6).dp.toPx() }
@@ -579,7 +653,7 @@ private fun GlowBackground(pos: Float, pageCount: Int, dark: Boolean) {
                     brush = Brush.radialGradient(
                         colors = listOf(a, a.copy(alpha = 0f)),
                         center = Offset(0.5f, 0.5f),
-                        radius = with(density) { 230.dp.toPx() }
+                        radius = with(density) { (230.dp * scale).toPx() }
                     ),
                     shape = CircleShape
                 )
@@ -587,8 +661,8 @@ private fun GlowBackground(pos: Float, pageCount: Int, dark: Boolean) {
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .size(500.dp)
-                .offset(x = (-150).dp, y = 140.dp)
+                .size(500.dp * scale)
+                .offset(x = (-150).dp * scale, y = 140.dp * scale)
                 .graphicsLayer {
                     translationX = with(density) { (pos * 22).dp.toPx() }
                     translationY = with(density) { (-pos * 8).dp.toPx() }
@@ -597,7 +671,7 @@ private fun GlowBackground(pos: Float, pageCount: Int, dark: Boolean) {
                     brush = Brush.radialGradient(
                         colors = listOf(b, b.copy(alpha = 0f)),
                         center = Offset(0.5f, 0.5f),
-                        radius = with(density) { 250.dp.toPx() }
+                        radius = with(density) { (250.dp * scale).toPx() }
                     ),
                     shape = CircleShape
                 )
