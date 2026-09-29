@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.setup.SetupMetrics
 import kotlin.math.abs
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -62,11 +63,20 @@ fun DetentSlider(
     valueRange: IntRange,
     onValueChange: (Int) -> Unit,
     onDetent: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: SetupMetrics = SetupMetrics.Default
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
+
+    // 压缩档整体纵向收缩（预览 landscape .slider 36px 高）：
+    // 轨道中线、刻度、拇指偏移按高度比等比换算，手势判定区不变
+    val heightRatio = metrics.sliderHeight / 48.dp
+    val trackTop = 18.dp * heightRatio
+    val tickTop = 30.dp * heightRatio
+    val tickLabelTop = 36.dp * heightRatio
+    val thumbSize = if (metrics.isCompactHeight) 26.dp else 30.dp
 
     val span = (valueRange.last - valueRange.first).toFloat()
     val posAnim = remember { Animatable(value.toFloat()) }
@@ -97,7 +107,7 @@ fun DetentSlider(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(metrics.sliderHeight)
             .onSizeChanged { trackWidthPx = it.width.toFloat() }
             .pointerInput(valueRange) {
                 val w = { trackWidthPx }
@@ -174,7 +184,7 @@ fun DetentSlider(
         Box(
             Modifier
                 .align(Alignment.TopStart)
-                .padding(top = 15.dp)
+                .padding(top = trackTop)
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
@@ -184,7 +194,7 @@ fun DetentSlider(
         Box(
             Modifier
                 .align(Alignment.TopStart)
-                .padding(top = 15.dp)
+                .padding(top = trackTop)
                 .width(fillWidthDp)
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
@@ -197,7 +207,7 @@ fun DetentSlider(
             Box(
                 Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = 27.dp)
+                    .padding(top = tickTop)
                     .offset(x = xDp - 1.dp)
                     .width(2.dp)
                     .height(5.dp)
@@ -207,13 +217,13 @@ fun DetentSlider(
             if (v in labeled) {
                 Text(
                     text = v.toString(),
-                    fontSize = 10.sp,
+                    fontSize = if (metrics.isCompactHeight) 9.sp else 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = cs.onSurface.copy(alpha = 0.40f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(top = 34.dp)
+                        .padding(top = tickLabelTop)
                         .graphicsLayer { translationX = with(density) { xDp.toPx() } }
                         .offset(x = (-8).dp)
                         .width(16.dp)
@@ -224,8 +234,8 @@ fun DetentSlider(
         Box(
             Modifier
                 .align(Alignment.TopStart)
-                .offset(x = fillWidthDp - 15.dp, y = 3.dp)
-                .size(30.dp)
+                .offset(x = fillWidthDp - thumbSize / 2, y = trackTop + 3.dp - thumbSize / 2)
+                .size(thumbSize)
                 .graphicsLayer {
                     scaleX = scaleAnim.value
                     scaleY = scaleAnim.value

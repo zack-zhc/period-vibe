@@ -8,23 +8,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.components.rememberPressState
@@ -72,19 +74,25 @@ import com.example.periodvibe.ui.setup.components.PredictionHeroCard
 import com.example.periodvibe.ui.setup.components.SetupDateSheet
 import com.example.periodvibe.ui.setup.components.formatSetupDate
 import com.example.periodvibe.ui.setup.components.rememberPopScale
-import com.example.periodvibe.ui.theme.HomeHeroShape
-import com.example.periodvibe.ui.theme.HomeListShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // ============================================================================
-// 初始设置（design-preview/setup-apple-preview.html 同源重设计）
+// 初始设置（design-preview/setup-adaptive-preview.html 同源重设计）
 //
 // 表单改为「直接操纵」：detent 滑杆 1:1 跟手 + 刻度触觉脉冲 + 松手速度投射
 // 弹簧归位；顶部预测环在拖拽过程中每帧重组更新——反馈发生在交互中而非
 // 交互后（apple-design §1）。日期用可拖拽底部 sheet（1:1 + 橡皮筋 + 投射
 // 关闭判据）。滑杆未触碰前只展示建议默认值、不写 VM，保留「不设置则按历史
 // 记录自动计算」语义。入场交错弹簧浮现；滚动过界橡皮筋复用全站组件。
+//
+// 横屏与大屏自适应（预览三机位方案，SetupMetrics 度量驱动）：
+// - 竖屏 <600dp：单列瀑布流 + 浮动 CTA（滚动边缘渐隐）+ 底部日期 sheet，现状不变
+// - 宽屏 ≥600dp：双列分工——左列大标题 + 预测环常驻（反馈主角不随表单滚动），
+//   右列表单独立滚动 + CTA 钉底（拇指热区）；横屏矮高度两滑杆同行并排一屏放尽
+// - 平板 ≥840dp 且高 ≥600dp：880dp 限宽居中双列、右列表单垂直安全居中，
+//   日期 sheet 升级为 iPad 式居中 form sheet
+// 重排不改内容顺序（§16 Familiarity）：标题永远先于预测环，CTA 永远是最后一步。
 // ============================================================================
 
 private const val DEFAULT_CYCLE = 28
@@ -118,192 +126,476 @@ fun InitialSetupScreen(
     val scrollState = rememberScrollState()
     val band = rememberIosRubberBand(scrollState)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(cs.surface)
-    ) {
-        SetupGlow()
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // 机位度量（design-preview/setup-adaptive-preview.html 三机位方案）：
+        // 设置页是进入主导航前的全屏流程，宽屏无 Rail，内容区宽 = 窗口宽扣横向挖孔 inset
+        val insetsDensity = LocalDensity.current
+        val insetsLayoutDir = LocalLayoutDirection.current
+        val hInsetLeft = WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
+        val hInsetRight = WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+        val hStart = with(insetsDensity) { hInsetLeft.toDp() }
+        val hEnd = with(insetsDensity) { hInsetRight.toDp() }
+        val metrics = SetupMetrics.forSize(
+            width = maxWidth - hStart - hEnd,
+            height = maxHeight
+        )
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            val insets = WindowInsets.safeDrawing.asPaddingValues()
-            val hInsets = WindowInsets.safeDrawing
-                .only(WindowInsetsSides.Horizontal)
-                .asPaddingValues()
-            val layoutDirection = LocalLayoutDirection.current
-            val hStart = hInsets.calculateStartPadding(layoutDirection)
-            val hEnd = hInsets.calculateEndPadding(layoutDirection)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(cs.surface)
+        ) {
+            SetupGlow()
 
-            // 顶栏：跳过（右）
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = insets.calculateTopPadding())
-                    .padding(start = hStart + 14.dp, end = hEnd + 14.dp)
-                    .height(44.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
-            ) {
-                Text(
-                    text = stringResource(R.string.setup_skip),
-                    color = cs.secondary,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Medium,
+            Column(modifier = Modifier.fillMaxSize()) {
+                val insets = WindowInsets.safeDrawing.asPaddingValues()
+
+                // 顶栏：跳过（右）
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .clickable { viewModel.skip() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-
-            Box(modifier = Modifier.weight(1f)) {
-                // 滚动内容：大标题 → 预测环 → 日期组 → 滑杆组 → 弱提示
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .iosRubberBandSource(band)
-                        .verticalScroll(scrollState)
-                        .padding(start = hStart + 20.dp, end = hEnd + 20.dp)
-                        .padding(bottom = 170.dp)
+                        .fillMaxWidth()
+                        .padding(top = insets.calculateTopPadding())
+                        .padding(start = hStart + 14.dp, end = hEnd + 14.dp)
+                        .height(metrics.topBarHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End
                 ) {
-                    EnterReveal(index = 0) {
-                        Column(modifier = Modifier.padding(top = 8.dp, start = 4.dp)) {
-                            Text(
-                                text = stringResource(R.string.setup_title),
-                                fontSize = 31.sp,
-                                lineHeight = 35.sp,
-                                letterSpacing = (-0.022).em,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(R.string.setup_subtitle),
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp,
-                                color = cs.onSurfaceVariant
-                            )
-                        }
-                    }
+                    Text(
+                        text = stringResource(R.string.setup_skip),
+                        color = cs.secondary,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { viewModel.skip() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    EnterReveal(index = 1) {
-                        PredictionHeroCard(
+                Box(modifier = Modifier.weight(1f)) {
+                    if (metrics.isWide) {
+                        SetupWideContent(
+                            metrics = metrics,
+                            hStart = hStart,
+                            hEnd = hEnd,
+                            insetsBottom = insets.calculateBottomPadding(),
+                            scrollState = scrollState,
+                            band = band,
                             lastPeriodStart = setupData.lastPeriodStartDate,
-                            cycleDays = cycleDisplay,
-                            periodDays = periodDisplay,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(HomeHeroShape)
-                                .background(cs.surfaceContainerLow)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    EnterReveal(index = 2) {
-                        DateGroupCard(
                             selectedText = setupData.lastPeriodStartDate?.let {
                                 formatSetupDate(it, LocalConfiguration.current.locales[0])
                             },
-                            valueScale = datePopScale,
-                            onClick = { showSheet = true }
+                            datePopScale = datePopScale,
+                            onDateClick = { showSheet = true },
+                            cycleDisplay = cycleDisplay,
+                            periodDisplay = periodDisplay,
+                            cyclePopScale = cyclePopScale,
+                            periodPopScale = periodPopScale,
+                            onCycleChange = { v ->
+                                cycleDisplay = v
+                                viewModel.updateCycleLength(v)
+                                popCycle(2.4f)
+                            },
+                            onPeriodChange = { v ->
+                                periodDisplay = v
+                                viewModel.updatePeriodLength(v)
+                                popPeriod(2.4f)
+                            },
+                            onDetent = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                            onCompleteClick = viewModel::onComplete
                         )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    EnterReveal(index = 3) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(HomeListShape)
-                                .background(cs.surfaceContainerLow)
-                        ) {
-                            SliderCell(
-                                label = stringResource(R.string.setup_cycle_length_label),
-                                display = cycleDisplay,
-                                popScale = cyclePopScale,
-                                range = 21..35,
-                                onValueChange = { v ->
-                                    cycleDisplay = v
-                                    viewModel.updateCycleLength(v)
-                                    popCycle(2.4f)
-                                },
-                                onDetent = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                            )
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(cs.onSurface.copy(alpha = 0.12f))
-                            )
-                            SliderCell(
-                                label = stringResource(R.string.setup_period_length_label),
-                                display = periodDisplay,
-                                popScale = periodPopScale,
-                                range = 3..7,
-                                onValueChange = { v ->
-                                    periodDisplay = v
-                                    viewModel.updatePeriodLength(v)
-                                    popPeriod(2.4f)
-                                },
-                                onDetent = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    EnterReveal(index = 4) {
-                        Text(
-                            text = stringResource(R.string.setup_optional_hint),
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            color = cs.onSurface.copy(alpha = 0.40f),
-                            modifier = Modifier.padding(horizontal = 8.dp)
+                    } else {
+                        SetupPortraitContent(
+                            metrics = metrics,
+                            hStart = hStart,
+                            hEnd = hEnd,
+                            insetsBottom = insets.calculateBottomPadding(),
+                            scrollState = scrollState,
+                            band = band,
+                            lastPeriodStart = setupData.lastPeriodStartDate,
+                            selectedText = setupData.lastPeriodStartDate?.let {
+                                formatSetupDate(it, LocalConfiguration.current.locales[0])
+                            },
+                            datePopScale = datePopScale,
+                            onDateClick = { showSheet = true },
+                            cycleDisplay = cycleDisplay,
+                            periodDisplay = periodDisplay,
+                            cyclePopScale = cyclePopScale,
+                            periodPopScale = periodPopScale,
+                            onCycleChange = { v ->
+                                cycleDisplay = v
+                                viewModel.updateCycleLength(v)
+                                popCycle(2.4f)
+                            },
+                            onPeriodChange = { v ->
+                                periodDisplay = v
+                                viewModel.updatePeriodLength(v)
+                                popPeriod(2.4f)
+                            },
+                            onDetent = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                            onCompleteClick = viewModel::onComplete
                         )
                     }
                 }
+            }
 
-                // 底部：滚动边缘渐隐 + 浮动 CTA（内容从渐隐下穿过，不用硬分割线）
-                Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(170.dp)
-                            .background(
-                                Brush.verticalGradient(listOf(Color.Transparent, cs.surface))
-                            )
+            SetupDateSheet(
+                visible = showSheet,
+                selected = setupData.lastPeriodStartDate,
+                metrics = metrics,
+                onSelect = { date ->
+                    viewModel.updateLastPeriodStartDate(date)
+                    popDate(3.6f)
+                    scope.launch {
+                        delay(160)   // 选中短驻留，让选择被看见再收起
+                        showSheet = false
+                    }
+                },
+                onClear = { viewModel.clearLastPeriodStartDate() },
+                onDismiss = { showSheet = false }
+            )
+        }
+    }
+}
+
+/* ---------------- 竖屏：单列瀑布流 + 浮动 CTA（滚动边缘渐隐） ---------------- */
+@Composable
+private fun SetupPortraitContent(
+    metrics: SetupMetrics,
+    hStart: androidx.compose.ui.unit.Dp,
+    hEnd: androidx.compose.ui.unit.Dp,
+    insetsBottom: androidx.compose.ui.unit.Dp,
+    scrollState: androidx.compose.foundation.ScrollState,
+    band: IosRubberBandState,
+    lastPeriodStart: java.time.LocalDate?,
+    selectedText: String?,
+    datePopScale: Float,
+    onDateClick: () -> Unit,
+    cycleDisplay: Int,
+    periodDisplay: Int,
+    cyclePopScale: Float,
+    periodPopScale: Float,
+    onCycleChange: (Int) -> Unit,
+    onPeriodChange: (Int) -> Unit,
+    onDetent: () -> Unit,
+    onCompleteClick: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 滚动内容：大标题 → 预测环 → 日期组 → 滑杆组 → 弱提示
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .iosRubberBandSource(band)
+                .verticalScroll(scrollState)
+                .padding(start = hStart + 20.dp, end = hEnd + 20.dp)
+                .padding(bottom = 170.dp)
+        ) {
+            SetupLeftColumnBlocks(
+                metrics = metrics,
+                lastPeriodStart = lastPeriodStart,
+                cycleDisplay = cycleDisplay,
+                periodDisplay = periodDisplay
+            )
+            Spacer(modifier = Modifier.height(metrics.groupSpacing))
+            SetupRightColumnBlocks(
+                metrics = metrics,
+                selectedText = selectedText,
+                datePopScale = datePopScale,
+                onDateClick = onDateClick,
+                cycleDisplay = cycleDisplay,
+                periodDisplay = periodDisplay,
+                cyclePopScale = cyclePopScale,
+                periodPopScale = periodPopScale,
+                onCycleChange = onCycleChange,
+                onPeriodChange = onPeriodChange,
+                onDetent = onDetent
+            )
+        }
+
+        // 底部：滚动边缘渐隐 + 浮动 CTA（内容从渐隐下穿过，不用硬分割线）
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(170.dp)
+                    .background(
+                        Brush.verticalGradient(listOf(Color.Transparent, cs.surface))
                     )
+            )
+            Column(
+                modifier = Modifier.padding(
+                    start = hStart + 26.dp,
+                    end = hEnd + 26.dp,
+                    bottom = insetsBottom + 22.dp
+                )
+            ) {
+                SetupCta(metrics = metrics, onClick = onCompleteClick)
+            }
+        }
+    }
+}
+
+/* ---------------- 宽屏：双列分工（左列常驻 / 右列表单 + CTA 钉底） ---------------- */
+@Composable
+private fun SetupWideContent(
+    metrics: SetupMetrics,
+    hStart: androidx.compose.ui.unit.Dp,
+    hEnd: androidx.compose.ui.unit.Dp,
+    insetsBottom: androidx.compose.ui.unit.Dp,
+    scrollState: androidx.compose.foundation.ScrollState,
+    band: IosRubberBandState,
+    lastPeriodStart: java.time.LocalDate?,
+    selectedText: String?,
+    datePopScale: Float,
+    onDateClick: () -> Unit,
+    cycleDisplay: Int,
+    periodDisplay: Int,
+    cyclePopScale: Float,
+    periodPopScale: Float,
+    onCycleChange: (Int) -> Unit,
+    onPeriodChange: (Int) -> Unit,
+    onDetent: () -> Unit,
+    onCompleteClick: () -> Unit
+) {
+    // 平板限宽 880 居中：外层 Box 居中承载被 widthIn 封顶的 Row（§16 留白即层级）
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(start = hStart + metrics.screenHPadding, end = hEnd + metrics.screenHPadding)
+                .widthIn(max = metrics.contentMaxWidth),
+            horizontalArrangement = Arrangement.spacedBy(metrics.columnGap)
+        ) {
+            // 左列：大标题 + 实时预测环常驻，垂直居中（反馈主角不随表单滚动）
+            Column(
+                modifier = Modifier.width(metrics.sideColumnWidth),
+                verticalArrangement = Arrangement.Center
+            ) {
+                SetupLeftColumnBlocks(
+                    metrics = metrics,
+                    lastPeriodStart = lastPeriodStart,
+                    cycleDisplay = cycleDisplay,
+                    periodDisplay = periodDisplay
+                )
+            }
+
+            // 右列：表单 + CTA 同组，整体垂直安全居中（超高回退顶对齐可滚动）
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                var areaHeightPx by remember { mutableIntStateOf(0) }
+                var formHeightPx by remember { mutableIntStateOf(0) }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .onSizeChanged { areaHeightPx = it.height }
+                ) {
                     Column(
-                        modifier = Modifier.padding(
-                            start = hStart + 26.dp,
-                            end = hEnd + 26.dp,
-                            bottom = insets.calculateBottomPadding() + 22.dp
-                        )
+                        modifier = Modifier
+                            // 安全居中：表单矮于可视区时整体居中，超高回退顶对齐可滚动
+                            .align(
+                                if (areaHeightPx > 0 && formHeightPx in 1..areaHeightPx) {
+                                    Alignment.Center
+                                } else {
+                                    Alignment.TopCenter
+                                }
+                            )
+                            .iosRubberBandSource(band)
+                            .verticalScroll(scrollState)
+                            .onSizeChanged { formHeightPx = it.height }
+                            // edge-to-edge：底部 inset 挂进滚动体之后的 padding，
+                            // CTA 不会压在手势条上（竖屏由浮动层自消费）
+                            .padding(bottom = insetsBottom)
                     ) {
-                        SetupCta(onClick = viewModel::onComplete)
+                        SetupRightColumnBlocks(
+                            metrics = metrics,
+                            selectedText = selectedText,
+                            datePopScale = datePopScale,
+                            onDateClick = onDateClick,
+                            cycleDisplay = cycleDisplay,
+                            periodDisplay = periodDisplay,
+                            cyclePopScale = cyclePopScale,
+                            periodPopScale = periodPopScale,
+                            onCycleChange = onCycleChange,
+                            onPeriodChange = onPeriodChange,
+                            onDetent = onDetent
+                        )
+                        Spacer(modifier = Modifier.height(metrics.ctaTopGap))
+                        SetupCta(metrics = metrics, onClick = onCompleteClick)
                     }
                 }
             }
         }
+    }
+}
 
-        SetupDateSheet(
-            visible = showSheet,
-            selected = setupData.lastPeriodStartDate,
-            onSelect = { date ->
-                viewModel.updateLastPeriodStartDate(date)
-                popDate(3.6f)
-                scope.launch {
-                    delay(160)   // 选中短驻留，让选择被看见再收起
-                    showSheet = false
-                }
-            },
-            onClear = { viewModel.clearLastPeriodStartDate() },
-            onDismiss = { showSheet = false }
+/* ---------------- 表单块（两列形态共用，顺序不变 §16） ----------------
+   左列块：大标题 + 预测环（竖屏单列的前半段 / 宽屏左列常驻）
+   右列块：日期组 + 滑杆组 + 弱提示（竖屏单列的后半段 / 宽屏右列表单） */
+@Composable
+private fun SetupLeftColumnBlocks(
+    metrics: SetupMetrics,
+    lastPeriodStart: java.time.LocalDate?,
+    cycleDisplay: Int,
+    periodDisplay: Int
+) {
+    EnterReveal(index = 0) {
+        SetupTitleBlock(metrics = metrics)
+    }
+    Spacer(modifier = Modifier.height(metrics.titleHeroGap))
+    EnterReveal(index = 1) {
+        PredictionHeroCard(
+            lastPeriodStart = lastPeriodStart,
+            cycleDays = cycleDisplay,
+            periodDays = periodDisplay,
+            metrics = metrics,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(metrics.heroShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
         )
+    }
+}
+
+@Composable
+private fun SetupRightColumnBlocks(
+    metrics: SetupMetrics,
+    selectedText: String?,
+    datePopScale: Float,
+    onDateClick: () -> Unit,
+    cycleDisplay: Int,
+    periodDisplay: Int,
+    cyclePopScale: Float,
+    periodPopScale: Float,
+    onCycleChange: (Int) -> Unit,
+    onPeriodChange: (Int) -> Unit,
+    onDetent: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    EnterReveal(index = 2) {
+        DateGroupCard(
+            selectedText = selectedText,
+            valueScale = datePopScale,
+            metrics = metrics,
+            onClick = onDateClick
+        )
+    }
+
+    Spacer(modifier = Modifier.height(metrics.groupSpacing))
+
+    EnterReveal(index = 3) {
+        SliderGroupCard(
+            metrics = metrics,
+            cycleDisplay = cycleDisplay,
+            periodDisplay = periodDisplay,
+            cyclePopScale = cyclePopScale,
+            periodPopScale = periodPopScale,
+            onCycleChange = onCycleChange,
+            onPeriodChange = onPeriodChange,
+            onDetent = onDetent
+        )
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+
+    EnterReveal(index = 4) {
+        Text(
+            text = stringResource(R.string.setup_optional_hint),
+            fontSize = metrics.optionalHintFontSize,
+            lineHeight = metrics.optionalHintLineHeight,
+            color = cs.onSurface.copy(alpha = 0.40f),
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+    }
+}
+
+/* ---------------- 大标题块 ---------------- */
+@Composable
+private fun SetupTitleBlock(metrics: SetupMetrics) {
+    Column(modifier = Modifier.padding(top = 8.dp, start = 4.dp)) {
+        Text(
+            text = stringResource(R.string.setup_title),
+            fontSize = metrics.titleFontSize,
+            lineHeight = metrics.titleLineHeight,
+            letterSpacing = (-0.022).em,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.setup_subtitle),
+            fontSize = metrics.subFontSize,
+            lineHeight = metrics.subLineHeight,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(max = metrics.subMaxWidth)
+        )
+    }
+}
+
+/* ---------------- 滑杆组卡：横屏两滑杆同行并排，其余纵向堆叠 ---------------- */
+@Composable
+private fun SliderGroupCard(
+    metrics: SetupMetrics,
+    cycleDisplay: Int,
+    periodDisplay: Int,
+    cyclePopScale: Float,
+    periodPopScale: Float,
+    onCycleChange: (Int) -> Unit,
+    onPeriodChange: (Int) -> Unit,
+    onDetent: () -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    val cycleCell = @Composable { cellModifier: Modifier ->
+        SliderCell(
+            label = stringResource(R.string.setup_cycle_length_label),
+            display = cycleDisplay,
+            popScale = cyclePopScale,
+            range = 21..35,
+            metrics = metrics,
+            onValueChange = onCycleChange,
+            onDetent = onDetent,
+            modifier = cellModifier
+        )
+    }
+    val periodCell = @Composable { cellModifier: Modifier ->
+        SliderCell(
+            label = stringResource(R.string.setup_period_length_label),
+            display = periodDisplay,
+            popScale = periodPopScale,
+            range = 3..7,
+            metrics = metrics,
+            onValueChange = onPeriodChange,
+            onDetent = onDetent,
+            modifier = cellModifier
+        )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(metrics.groupShape)
+            .background(cs.surfaceContainerLow)
+    ) {
+        if (metrics.slidersSideBySide) {
+            // 矮高度：同一行并排（各占一半 + 竖分隔线），省一整组纵向高度
+            Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                cycleCell(Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(cs.onSurface.copy(alpha = 0.12f))
+                )
+                periodCell(Modifier.weight(1f))
+            }
+        } else {
+            cycleCell(Modifier.fillMaxWidth())
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(cs.onSurface.copy(alpha = 0.12f))
+            )
+            periodCell(Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -312,6 +604,7 @@ fun InitialSetupScreen(
 private fun DateGroupCard(
     selectedText: String?,
     valueScale: Float,
+    metrics: SetupMetrics,
     onClick: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -322,11 +615,10 @@ private fun DateGroupCard(
         animationSpec = spring(dampingRatio = 1f, stiffness = 700f),
         label = "dateRowPress"
     )
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(HomeListShape)
+            .clip(metrics.groupShape)
             .background(cs.surfaceContainerLow)
     ) {
         Row(
@@ -342,12 +634,15 @@ private fun DateGroupCard(
                     indication = null,
                     onClick = onClick
                 )
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(
+                    horizontal = metrics.dateRowHPadding,
+                    vertical = metrics.dateRowVPadding
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(metrics.dateIconSize)
                     .clip(RoundedCornerShape(9.dp))
                     .background(Brush.linearGradient(listOf(cs.inversePrimary, cs.primary))),
                 contentAlignment = Alignment.Center
@@ -356,21 +651,22 @@ private fun DateGroupCard(
                     imageVector = Icons.Rounded.CalendarMonth,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(metrics.dateIconInnerSize)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.setup_last_period_label),
-                    fontSize = 12.5.sp,
+                    fontSize = metrics.dateLabelFontSize,
                     fontWeight = FontWeight.Medium,
                     color = cs.onSurface.copy(alpha = 0.62f)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = selectedText ?: stringResource(R.string.setup_date_placeholder),
-                    fontSize = 17.sp,
+                    fontSize = metrics.dateValueFontSize,
+                    lineHeight = metrics.dateValueLineHeight,
                     fontWeight = if (selectedText != null) FontWeight.SemiBold else FontWeight.Medium,
                     letterSpacing = (-0.01).em,
                     color = if (selectedText != null) cs.onSurface else cs.onSurface.copy(alpha = 0.40f),
@@ -390,16 +686,21 @@ private fun DateGroupCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 64.dp)
+                .padding(start = metrics.dateDividerStart)
                 .height(1.dp)
                 .background(cs.onSurface.copy(alpha = 0.12f))
         )
         Text(
             text = stringResource(R.string.setup_no_date_hint),
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
+            fontSize = metrics.dateHintFontSize,
+            lineHeight = metrics.dateHintLineHeight,
             color = cs.onSurface.copy(alpha = 0.40f),
-            modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 14.dp)
+            modifier = Modifier.padding(
+                start = metrics.dateRowHPadding,
+                end = metrics.dateRowHPadding,
+                top = metrics.dateHintTopPadding,
+                bottom = metrics.dateHintBottomPadding
+            )
         )
     }
 }
@@ -411,26 +712,35 @@ private fun SliderCell(
     display: Int,
     popScale: Float,
     range: IntRange,
+    metrics: SetupMetrics,
     onValueChange: (Int) -> Unit,
-    onDetent: () -> Unit
+    onDetent: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
+    Column(
+        modifier = modifier
+            .padding(horizontal = metrics.sliderCellHPadding)
+            .padding(
+                top = metrics.sliderCellTopPadding,
+                bottom = metrics.sliderCellBottomPadding
+            )
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom
         ) {
             Text(
                 text = label,
-                fontSize = 12.5.sp,
+                fontSize = metrics.sliderLabelFontSize,
                 fontWeight = FontWeight.Medium,
                 color = cs.onSurface.copy(alpha = 0.62f),
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = display.toString(),
-                fontSize = 20.sp,
-                lineHeight = 24.sp,
+                fontSize = metrics.sliderValueFontSize,
+                lineHeight = metrics.sliderValueLineHeight,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.015).em,
                 color = cs.onSurface,
@@ -441,7 +751,7 @@ private fun SliderCell(
             )
             Text(
                 text = stringResource(R.string.setup_unit_days),
-                fontSize = 12.5.sp,
+                fontSize = metrics.sliderLabelFontSize,
                 fontWeight = FontWeight.Medium,
                 color = cs.onSurface.copy(alpha = 0.62f),
                 modifier = Modifier.padding(start = 2.dp, bottom = 1.dp)
@@ -451,14 +761,15 @@ private fun SliderCell(
             value = display,
             valueRange = range,
             onValueChange = onValueChange,
-            onDetent = onDetent
+            onDetent = onDetent,
+            metrics = metrics
         )
     }
 }
 
 /* ---------------- 浮动 CTA：按压即时缩放 + 品牌色投影 ---------------- */
 @Composable
-private fun SetupCta(onClick: () -> Unit) {
+private fun SetupCta(metrics: SetupMetrics, onClick: () -> Unit) {
     val pink = MaterialTheme.colorScheme.primary
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
@@ -470,7 +781,7 @@ private fun SetupCta(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(metrics.ctaHeight)
             .shadow(
                 elevation = 12.dp,
                 shape = RoundedCornerShape(28.dp),
@@ -493,7 +804,7 @@ private fun SetupCta(onClick: () -> Unit) {
         Text(
             text = stringResource(R.string.setup_done),
             color = Color.White,
-            fontSize = 17.sp,
+            fontSize = metrics.ctaFontSize,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.01).em
         )

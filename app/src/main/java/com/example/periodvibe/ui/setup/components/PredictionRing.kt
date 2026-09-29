@@ -1,13 +1,13 @@
 package com.example.periodvibe.ui.setup.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,8 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.setup.SetupMetrics
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.PI
@@ -42,7 +42,8 @@ private const val ARC_GAP_DP = 6f
 fun PredictionRing(
     cycleDays: Int,
     periodDays: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: SetupMetrics = SetupMetrics.Default
 ) {
     val cs = MaterialTheme.colorScheme
     val trackColor = cs.onSurface.copy(alpha = 0.14f)
@@ -53,14 +54,16 @@ fun PredictionRing(
     LaunchedEffect(shownDays) { popDays(3.2f) }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.size(104.dp)) {
-            val strokePx = 13.dp.toPx()
+        Canvas(modifier = Modifier.size(metrics.ringSize)) {
+            val strokePx = metrics.ringStroke.toPx()
             val radius = size.minDimension / 2f - strokePx / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
             drawCircle(color = trackColor, radius = radius, center = center, style = Stroke(strokePx))
             if (cycleDays > 0 && periodDays > 0) {
                 val circumference = 2f * PI.toFloat() * radius
-                val gapDeg = (ARC_GAP_DP.dp.toPx() / circumference) * 360f
+                // 留缝随环径等比缩放（预览 SVG 按 viewBox 等比缩放，dash 缝同比）
+                val gapPx = ARC_GAP_DP.dp.toPx() * (size.minDimension / 104.dp.toPx())
+                val gapDeg = (gapPx / circumference) * 360f
                 val sweep = (periodDays.toFloat() / cycleDays * 360f - gapDeg).coerceAtLeast(0f)
                 // 弧线边界内缩半个描边宽，使其中线半径与轨道圆一致（同心）；
                 // drawArc 默认以整块画布为边界，半径会大半边描边而脱轨
@@ -87,15 +90,15 @@ fun PredictionRing(
         ) {
             Text(
                 text = shownDays,
-                fontSize = 27.sp,
-                lineHeight = 30.sp,
+                fontSize = metrics.ringDaysFontSize,
+                lineHeight = metrics.ringDaysLineHeight,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.02).em,
                 color = cs.onSurface
             )
             Text(
                 text = stringResource(R.string.setup_ring_unit),
-                fontSize = 10.5.sp,
+                fontSize = metrics.ringLabelFontSize,
                 fontWeight = FontWeight.SemiBold,
                 color = cs.onSurface.copy(alpha = 0.40f)
             )
@@ -109,7 +112,8 @@ fun PredictionCopy(
     lastPeriodStart: LocalDate?,
     cycleDays: Int,
     periodDays: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: SetupMetrics = SetupMetrics.Default
 ) {
     val cs = MaterialTheme.colorScheme
     val (nextScale, popNext) = rememberPopScale()
@@ -121,7 +125,7 @@ fun PredictionCopy(
     Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.setup_hero_kicker),
-            fontSize = 12.sp,
+            fontSize = metrics.heroKickerFontSize,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.04.em,
             color = cs.primary
@@ -129,8 +133,8 @@ fun PredictionCopy(
         Spacer(modifier = Modifier.size(5.dp))
         Text(
             text = nextText ?: stringResource(R.string.setup_hero_no_date),
-            fontSize = 21.sp,
-            lineHeight = 24.sp,
+            fontSize = metrics.heroNextFontSize,
+            lineHeight = metrics.heroNextLineHeight,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.015).em,
             color = cs.onSurface.copy(alpha = if (nextText == null) 0.55f else 1f),
@@ -152,31 +156,40 @@ fun PredictionCopy(
         }
         Text(
             text = note,
-            fontSize = 12.5.sp,
-            lineHeight = 19.sp,
+            fontSize = metrics.heroNoteFontSize,
+            lineHeight = metrics.heroNoteLineHeight,
             color = cs.onSurface.copy(alpha = 0.62f)
         )
     }
 }
 
-/** 预测 Hero 卡：环 + 文案横排（iOS 分组卡面） */
+/** 预测 Hero 卡：环 + 文案横排（iOS 分组卡面，度量随三机位变化） */
 @Composable
 fun PredictionHeroCard(
     lastPeriodStart: LocalDate?,
     cycleDays: Int,
     periodDays: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: SetupMetrics = SetupMetrics.Default
 ) {
     Row(
-        modifier = modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier.padding(
+            horizontal = metrics.heroHPadding,
+            vertical = metrics.heroVPadding
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(metrics.heroGap)
     ) {
-        PredictionRing(cycleDays = cycleDays, periodDays = periodDays)
-        Spacer(modifier = Modifier.width(18.dp))
+        PredictionRing(
+            cycleDays = cycleDays,
+            periodDays = periodDays,
+            metrics = metrics
+        )
         PredictionCopy(
             lastPeriodStart = lastPeriodStart,
             cycleDays = cycleDays,
-            periodDays = periodDays
+            periodDays = periodDays,
+            metrics = metrics
         )
     }
 }
