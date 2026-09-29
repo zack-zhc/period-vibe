@@ -43,6 +43,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -142,7 +143,9 @@ private fun buildGeometry(
     points: List<CycleTrendPoint>,
     averageCycleLength: Float,
     canvasSize: IntSize,
-    density: Density
+    density: Density,
+    padTop: Dp = PAD_TOP,
+    padBottom: Dp = PAD_BOTTOM
 ): ChartGeometry? {
     if (points.isEmpty() || canvasSize.width <= 0 || canvasSize.height <= 0) return null
     with(density) {
@@ -150,8 +153,8 @@ private fun buildGeometry(
         val h = canvasSize.height.toFloat()
         val padL = PAD_LEFT.toPx()
         val padR = PAD_RIGHT.toPx()
-        val padT = PAD_TOP.toPx()
-        val padB = PAD_BOTTOM.toPx()
+        val padT = padTop.toPx()
+        val padB = padBottom.toPx()
         val plotW = w - padL - padR
         val plotH = h - padT - padB
         if (plotW <= 0f || plotH <= 0f) return null
@@ -210,7 +213,11 @@ fun CycleTrendChart(
     selectedIndex: Int,
     onSelectedIndexChange: (Int) -> Unit,
     onScrubIndexChange: (Int?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // 机位度量（StatisticsMetrics）：横屏压到 150 / 平板加高到 240，竖屏 210 现状
+    chartHeight: Dp = CHART_HEIGHT,
+    chartPadTop: Dp = PAD_TOP,
+    chartPadBottom: Dp = PAD_BOTTOM
 ) {
     if (points.isEmpty()) return
 
@@ -231,8 +238,15 @@ fun CycleTrendChart(
 
     val density = LocalDensity.current
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    val geometry = remember(points, averageCycleLength, canvasSize) {
-        buildGeometry(points, averageCycleLength.toFloat(), canvasSize, density)
+    val geometry = remember(points, averageCycleLength, canvasSize, chartPadTop, chartPadBottom) {
+        buildGeometry(
+            points = points,
+            averageCycleLength = averageCycleLength.toFloat(),
+            canvasSize = canvasSize,
+            density = density,
+            padTop = chartPadTop,
+            padBottom = chartPadBottom
+        )
     }
 
     // 入场折线揭示动画：数据变化时重新播放
@@ -256,7 +270,7 @@ fun CycleTrendChart(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(CHART_HEIGHT)
+            .height(chartHeight)
             .onSizeChanged { canvasSize = it }
             .semantics { contentDescription = chartContentDescription }
     ) {

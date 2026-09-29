@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,9 +108,7 @@ import kotlin.math.roundToInt
 // 2×2 指标瓷砖、弹簧滑块分段控件、可擦洗趋势图、弹簧数据条症状/情绪卡。
 // ============================================================================
 
-// 卡片统一圆角：预览 .card 22dp / .stat-tile 20dp / .segmented 14dp
-private val StatCardShape = RoundedCornerShape(22.dp)
-private val StatTileShape = RoundedCornerShape(20.dp)
+// 卡片圆角随 StatisticsMetrics 机位变化（预览 .card 22 / .stat-tile 20 / .segmented 14）
 private val SegmentedShape = RoundedCornerShape(14.dp)
 private val SegmentedPillShape = RoundedCornerShape(11.dp)
 
@@ -151,16 +151,40 @@ fun StatisticsScreen(
         // 顶部 inset 不再在外层裁掉：材质层与模糊带上延覆盖状态栏区，
         // 屏幕顶部与导航行成为同一条连续材质（消除两段底色之间的接缝）
         val topInset = paddingValues.calculateTopPadding()
-        Box(
-            // edge-to-edge：底部 inset 交给滚动体 padding；横向挖孔在滚动体外消费
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        BoxWithConstraints(
+            // edge-to-edge：底部 inset 交给滚动体 padding；横向挖孔不在这里消费——
+            // 顶栏材质层得以通栏贴齐屏边（与历史页/日历页同款 inset 归属规则），
+            // 改由各内容分支（双列 Box / 竖屏滚动列 / 空态 / 加载）自行消费
+            modifier = Modifier.fillMaxSize()
         ) {
+            // 机位度量（design-preview/statistics-adaptive-preview.html 三机位方案）：
+            // 统计页是子页面、宽屏无 Rail，内容区宽 = 窗口宽扣横向挖孔 inset；
+            // ≥600dp 双列分工（左列摘要常驻 / 右列明细独立滚动），平板 924 限宽居中
+            val insetsDensity = LocalDensity.current
+            val insetsLayoutDir = LocalLayoutDirection.current
+            val hInsetLeft = WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
+            val hInsetRight = WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+            val metrics = StatisticsMetrics.forSize(
+                width = maxWidth - with(insetsDensity) { (hInsetLeft + hInsetRight).toDp() },
+                height = maxHeight,
+                // 矮高度分档按扣除顶栏 inset 后的可用高判定：挖孔深浅不同的真实机型
+                // 会落到各自放得下的档位（设计稿 390dp 机位对应 chrome-free ≈360dp）
+                topInset = topInset
+            )
+            // 宽屏右列独立滚动体；左列摘要溢出时的兜底滚动体（竖屏不使用）。
+            // 顶栏材质跟随两列中较大的滚动量渐显：任一列滚动都把裁剪线藏进材质带
+            val rightScroll = rememberScrollState()
+            val sideScroll = rememberScrollState()
+            val rightBand = rememberIosRubberBand(rightScroll)
+            val drivingScroll = if (metrics.isWide) rightScroll else scrollState
+            val drivingBand = if (metrics.isWide) rightBand else rubberBand
             when (val state = uiState) {
                 is StatisticsUiState.Loading -> {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(top = paddingValues.calculateTopPadding()),
                         contentAlignment = Alignment.Center
                     ) {
                         BloomLoadingIndicator()
@@ -171,11 +195,13 @@ fun StatisticsScreen(
                         StatisticsContent(
                             state = state,
                             isDark = darkTheme,
-                            rubberBand = rubberBand,
-                            scrollState = scrollState,
+                            rubberBand = drivingBand,
+                            scrollState = drivingScroll,
+                            sideScrollState = sideScroll,
                             topInset = topInset,
                             // edge-to-edge：底部 inset 进滚动体 padding，内容可滑到屏幕底边
                             contentBottomInset = paddingValues.calculateBottomPadding(),
+                            metrics = metrics,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -185,17 +211,25 @@ fun StatisticsScreen(
                             band = rubberBand,
                             contentTopInset = topInset,
                             contentBottomInset = paddingValues.calculateBottomPadding(),
+                            metrics = metrics,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
             }
 
-            // 顶栏（共享组件）：不透明纯色材质 + 返回圆钮 + 滚动渐显居中标题
+            // 顶栏（共享组件）：不透明纯色材质 + 返回圆钮 + 滚动渐显居中标题。
+            // 宽屏材质跟随两列中较大的滚动量：左列兜底滚动时裁剪线同样藏进材质带
             FrostedTopBar(
-                scrollState = scrollState,
+                scrollPx = {
+                    if (metrics.isWide) {
+                        maxOf(rightScroll.value, sideScroll.value).toFloat()
+                    } else {
+                        scrollState.value.toFloat()
+                    }
+                },
                 topInset = topInset,
-                rubberBand = rubberBand,
+                rubberBand = drivingBand,
                 leading = {
                     NavBarRoundButton(
                         icon = Icons.AutoMirrored.Filled.ArrowBackIos,
@@ -227,8 +261,10 @@ internal fun StatisticsContent(
     isDark: Boolean,
     rubberBand: IosRubberBandState,
     scrollState: ScrollState = rememberScrollState(),
+    sideScrollState: ScrollState = rememberScrollState(),
     topInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default,
     modifier: Modifier = Modifier
 ) {
     // 范围切换为纯 UI 状态：默认"最近12个"，点数不足时回落到"全部"
@@ -250,70 +286,173 @@ internal fun StatisticsContent(
         }
     }
 
+    if (metrics.isWide) {
+        // 宽屏双列分工（预览 statistics-adaptive-preview.html 横屏/平板机位）：
+        // 左列大标题 + 规律性 hero + 指标 2×2 常驻固定，右列范围分段 + 趋势 + 症状 + 情绪
+        // 独立滚动——核心结论常驻可见，翻明细时摘要不跟着滚走。
+        // 真实机型横屏高度连续变化（不等同设计稿 390dp）：左列度量已按超矮档压缩，
+        // 仍放不下时左列自身可滚兜底。注意左列不接橡皮筋：共享橡皮筋会把整个裁剪窗
+        // （含顶栏留白区）一起平移，底部过滚将把摘要推进半透明顶栏区；右列因材质
+        // 渐显后不透明而天然遮住同款位移，左列没有这层遮盖，故只做普通滚动硬停
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（历史页同款）
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = metrics.screenHPadding),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = metrics.contentMaxWidth)
+                    .fillMaxSize()
+                    .padding(top = topInset + metrics.contentTopReserve),
+                horizontalArrangement = Arrangement.spacedBy(metrics.columnGap)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(metrics.sideColumnWidth)
+                        .fillMaxHeight()
+                        .verticalScroll(sideScrollState)
+                        .padding(bottom = contentBottomInset + 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(metrics.columnItemSpacing)
+                ) {
+                    LargeTitle(metrics = metrics)
+                    RegularityHeroCard(state = state, metrics = metrics)
+                    StatsGrid(state = state, isDark = isDark, metrics = metrics)
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .iosRubberBandSource(rubberBand)
+                        .verticalScroll(scrollState)
+                        .padding(bottom = contentBottomInset + metrics.contentBottomReserve),
+                    verticalArrangement = Arrangement.spacedBy(metrics.columnItemSpacing)
+                ) {
+                    // 范围切换（点数不足 6 个时无切换意义，隐藏）：作用于趋势图与症状/情绪统计
+                    if (state.trendPoints.size > MIN_POINTS_FOR_RANGE_SWITCH) {
+                        RangeSegmentedControl(
+                            range = range,
+                            onRangeChange = { range = it },
+                            metrics = metrics,
+                            modifier = Modifier.padding(
+                                top = metrics.segmentedTopMargin,
+                                bottom = metrics.segmentedBottomMargin
+                            )
+                        )
+                    }
+                    TrendSection(
+                        visiblePoints = visiblePoints,
+                        averageCycleLength = state.statistics.averageCycleLength,
+                        metrics = metrics
+                    )
+                    SymptomStatsCard(records = visibleRecords, metrics = metrics)
+                    MoodStatsCard(records = visibleRecords, isDark = isDark, metrics = metrics)
+                }
+            }
+        }
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // 横向挖孔在滚动体消费：顶栏材质通栏贴齐屏边（历史页同款）
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .iosRubberBandSource(rubberBand)
             .verticalScroll(scrollState)
             .widthIn(max = 720.dp)
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = metrics.screenHPadding)
             // 顶部让出状态栏 + 悬浮导航（46dp）+ 8dp 呼吸；底部 inset 进滚动体
-            .padding(top = topInset + 54.dp, bottom = contentBottomInset + 34.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(
+                top = topInset + metrics.contentTopReserve,
+                bottom = contentBottomInset + metrics.contentBottomReserve
+            ),
+        verticalArrangement = Arrangement.spacedBy(metrics.columnItemSpacing)
     ) {
         // iOS 大标题：随滚动收缩、淡出（预览 .large-title-wrap）
-        LargeTitle(scrollState = scrollState, rubberBand = rubberBand)
+        LargeTitle(scrollState = scrollState, metrics = metrics)
 
         // 1. 规律性 hero 卡：主色轻染洗色 + 评分 + 5 分圆点
-        RegularityHeroCard(state = state)
+        RegularityHeroCard(state = state, metrics = metrics)
 
         // 2. 2×2 指标瓷砖（与历史页同款）
-        StatsGrid(state = state, isDark = isDark)
+        StatsGrid(state = state, isDark = isDark, metrics = metrics)
 
         // 3. 范围切换（点数不足 6 个时无切换意义，隐藏）：作用于趋势图与症状/情绪统计
         if (state.trendPoints.size > MIN_POINTS_FOR_RANGE_SWITCH) {
             RangeSegmentedControl(
                 range = range,
                 onRangeChange = { range = it },
-                modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                metrics = metrics,
+                modifier = Modifier.padding(top = metrics.segmentedTopMargin, bottom = metrics.segmentedBottomMargin)
             )
         }
 
         // 4. 趋势折线图（擦洗交互）+ 读数 + 图例
-        if (visiblePoints.isNotEmpty()) {
-            TrendCard(points = visiblePoints, averageCycleLength = state.statistics.averageCycleLength)
-        } else {
-            // 只有 1 个周期：无趋势可显，引导文案
-            Surface(
-                shape = StatCardShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = stringResource(R.string.stat_empty_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp)
-                )
-            }
-        }
+        TrendSection(
+            visiblePoints = visiblePoints,
+            averageCycleLength = state.statistics.averageCycleLength,
+            metrics = metrics
+        )
 
         // 5. 症状统计 + 情绪分布（与趋势图共用同一区间：取第 N 新周期起始日为下限）
-        SymptomStatsCard(records = visibleRecords)
-        MoodStatsCard(records = visibleRecords, isDark = isDark)
+        SymptomStatsCard(records = visibleRecords, metrics = metrics)
+        MoodStatsCard(records = visibleRecords, isDark = isDark, metrics = metrics)
     }
 }
 
-// iOS 大标题 + 副标题：视差上移 + 收缩 + 淡出，由滚动量逐帧驱动（§1/§7，预览 chromeTick）
+// 趋势区：折线卡（擦洗交互）或单周期引导文案卡
 @Composable
-private fun LargeTitle(scrollState: ScrollState, rubberBand: IosRubberBandState) {
+private fun TrendSection(
+    visiblePoints: List<CycleTrendPoint>,
+    averageCycleLength: Double,
+    metrics: StatisticsMetrics
+) {
+    if (visiblePoints.isNotEmpty()) {
+        TrendCard(points = visiblePoints, averageCycleLength = averageCycleLength, metrics = metrics)
+    } else {
+        // 只有 1 个周期：无趋势可显，引导文案
+        Surface(
+            shape = metrics.cardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = stringResource(R.string.stat_empty_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(
+                    horizontal = metrics.cardHPadding + 4.dp,
+                    vertical = 32.dp
+                )
+            )
+        }
+    }
+}
+
+// iOS 大标题 + 副标题：视差上移 + 收缩 + 淡出，由滚动量逐帧驱动（§1/§7，预览 chromeTick）。
+// 宽屏左列静态常驻：调用方不传 scrollState 时不做视差（与 HistoryLargeTitle 同款拆分）
+@Composable
+private fun LargeTitle(
+    metrics: StatisticsMetrics = StatisticsMetrics.Default,
+    scrollState: ScrollState? = null,
+    modifier: Modifier = Modifier
+) {
     val density = LocalDensity.current
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 18.dp, bottom = 6.dp)
+            .padding(
+                start = 4.dp,
+                end = 4.dp,
+                top = metrics.largeTitleTopPadding,
+                bottom = metrics.largeTitleBottomPadding
+            )
             .graphicsLayer {
+                if (scrollState == null) return@graphicsLayer
                 val y = scrollState.value.toFloat()
                 val px64 = with(density) { 64.dp.toPx() }
                 val px20 = with(density) { 20.dp.toPx() }
@@ -323,27 +462,32 @@ private fun LargeTitle(scrollState: ScrollState, rubberBand: IosRubberBandState)
                 scaleX = 1f - t * 0.22f
                 scaleY = 1f - t * 0.22f
                 alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-            }
+            },
+        horizontalAlignment = Alignment.Start
     ) {
         Text(
             text = stringResource(R.string.stat_title),
             style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = 34.sp,
-                lineHeight = 37.sp,
+                fontSize = metrics.largeTitleFontSize,
+                lineHeight = metrics.largeTitleFontSize * 1.09f,
                 letterSpacing = (-0.75).sp
             ),
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Text(
-            text = stringResource(R.string.stat_large_sub),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 14.sp,
-                letterSpacing = 0.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp)
-        )
+        // 矮高度横屏（含超矮）隐藏装饰性副标题：左列摘要在真实机型横屏高度内完整常驻
+        // （§16 Simplicity：紧凑环境先让位给信息本体）；竖屏/平板保留
+        if (!metrics.isCompactHeight) {
+            Text(
+                text = stringResource(R.string.stat_large_sub),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = metrics.largeSubFontSize,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
@@ -369,15 +513,19 @@ internal fun StatCardLabel(text: String, modifier: Modifier = Modifier) {
 // ============================================================================
 
 @Composable
-private fun RegularityHeroCard(state: StatisticsUiState.Success) {
+private fun RegularityHeroCard(
+    state: StatisticsUiState.Success,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default,
+    modifier: Modifier = Modifier
+) {
     val primary = MaterialTheme.colorScheme.primary
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val sufficient = state.validCycleCount >= MIN_POINTS_FOR_REGULARITY
 
     Surface(
-        shape = StatCardShape,
+        shape = metrics.cardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
@@ -390,47 +538,57 @@ private fun RegularityHeroCard(state: StatisticsUiState.Success) {
                         )
                     )
                 )
-                .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 20.dp)
+                .padding(
+                    start = metrics.heroHPadding,
+                    end = metrics.heroHPadding,
+                    top = metrics.heroTopPadding,
+                    bottom = metrics.heroBottomPadding
+                )
         ) {
             StatCardLabel(text = stringResource(R.string.stat_regularity_title))
             if (sufficient) {
                 Text(
                     text = stringResource(state.statistics.regularityScore.displayNameRes()),
                     style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 30.sp,
-                        lineHeight = 34.sp,
+                        fontSize = metrics.heroScoreFontSize,
+                        lineHeight = metrics.heroScoreFontSize * 1.13f,
                         letterSpacing = (-0.6).sp
                     ),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 6.dp)
                 )
-                // 平均 ± 标准差 作为"通常范围"
+                // 平均 ± 标准差 作为"通常范围"（超矮横屏隐藏，为左列让出纵向空间）
                 val avg = state.avgCycleLength
                     ?: state.statistics.averageCycleLength.roundToInt()
                 val std = state.statistics.cycleLengthStandardDeviation
-                Text(
-                    text = stringResource(
-                        R.string.stat_regularity_meta,
-                        avg,
-                        (avg - std).roundToInt().coerceAtLeast(1),
-                        (avg + std).roundToInt()
-                    ),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 13.sp,
-                        letterSpacing = 0.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
+                if (metrics.showHeroMeta) {
+                    Text(
+                        text = stringResource(
+                            R.string.stat_regularity_meta,
+                            avg,
+                            (avg - std).roundToInt().coerceAtLeast(1),
+                            (avg + std).roundToInt()
+                        ),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = metrics.heroMetaFontSize,
+                            letterSpacing = 0.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+                RegularityDots(
+                    filled = REGULARITY_DOTS[state.statistics.regularityScore] ?: 3,
+                    metrics = metrics
                 )
-                RegularityDots(filled = REGULARITY_DOTS[state.statistics.regularityScore] ?: 3)
             } else {
                 // 数据不足态：主文案降级为次级色，弱化"评分"存在感
                 Text(
                     text = stringResource(R.string.stat_regularity_insufficient),
                     style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 30.sp,
-                        lineHeight = 34.sp,
+                        fontSize = metrics.heroScoreFontSize,
+                        lineHeight = metrics.heroScoreFontSize * 1.13f,
                         letterSpacing = (-0.6).sp
                     ),
                     fontWeight = FontWeight.Bold,
@@ -440,7 +598,7 @@ private fun RegularityHeroCard(state: StatisticsUiState.Success) {
                 Text(
                     text = stringResource(R.string.stat_regularity_insufficient_hint),
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 13.sp,
+                        fontSize = metrics.heroMetaFontSize,
                         letterSpacing = 0.sp
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -453,11 +611,14 @@ private fun RegularityHeroCard(state: StatisticsUiState.Success) {
 
 // 5 分圆点：错峰弹出（120ms 起、每颗 +70ms，damping 0.55 弹簧带一次过冲）
 @Composable
-private fun RegularityDots(filled: Int) {
+private fun RegularityDots(
+    filled: Int,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
+) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     Row(
-        modifier = Modifier.padding(top = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.padding(top = metrics.dotsTopPadding),
+        horizontalArrangement = Arrangement.spacedBy(metrics.dotGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(5) { index ->
@@ -472,7 +633,7 @@ private fun RegularityDots(filled: Int) {
             }
             Box(
                 modifier = Modifier
-                    .size(10.dp)
+                    .size(metrics.dotSize)
                     .graphicsLayer {
                         scaleX = scale.value
                         scaleY = scale.value
@@ -492,7 +653,11 @@ private fun RegularityDots(filled: Int) {
 // ============================================================================
 
 @Composable
-private fun StatsGrid(state: StatisticsUiState.Success, isDark: Boolean) {
+private fun StatsGrid(
+    state: StatisticsUiState.Success,
+    isDark: Boolean,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
+) {
     val primary = MaterialTheme.colorScheme.primary
     val shortColor = if (isDark) SysOrangeDark else SysOrangeLight
     val longColor = if (isDark) SysIndigoDark else SysIndigoLight
@@ -501,37 +666,46 @@ private fun StatsGrid(state: StatisticsUiState.Success, isDark: Boolean) {
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(metrics.statGridGap)
     ) {
+        // 行内等高（IntrinsicSize.Max + fillMaxHeight）+ 跨行最小高（statTileMinHeight）：
+        // 有无单位、数值字号不同的四块瓷砖视觉高度统一（问题3修复）
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(metrics.statGridGap)
         ) {
             StatTile(
                 label = stringResource(R.string.history_total_cycles),
                 chipColor = primary,
                 value = "${state.totalCycles}",
                 valueColor = primary,
-                modifier = Modifier.weight(1f)
+                metrics = metrics,
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
             StatTile(
                 label = stringResource(R.string.history_avg_cycle),
                 chipColor = shortColor,
                 value = state.avgCycleLength?.toString() ?: "--",
                 unit = unitDays,
-                modifier = Modifier.weight(1f)
+                metrics = metrics,
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(metrics.statGridGap)
         ) {
             StatTile(
                 label = stringResource(R.string.history_avg_period),
                 chipColor = longColor,
                 value = state.avgPeriodLength?.toString() ?: "--",
                 unit = unitDays,
-                modifier = Modifier.weight(1f)
+                metrics = metrics,
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
             StatTile(
                 label = stringResource(R.string.history_cycle_range),
@@ -542,8 +716,9 @@ private fun StatsGrid(state: StatisticsUiState.Success, isDark: Boolean) {
                     "--"
                 },
                 unit = unitDays,
-                valueSize = 22.sp,
-                modifier = Modifier.weight(1f)
+                valueSize = metrics.statRangeFontSize,
+                metrics = metrics,
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
     }
@@ -557,18 +732,24 @@ private fun StatTile(
     modifier: Modifier = Modifier,
     unit: String? = null,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    valueSize: androidx.compose.ui.unit.TextUnit = 27.sp
+    valueSize: androidx.compose.ui.unit.TextUnit = 27.sp,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
 ) {
     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     Surface(
-        shape = StatTileShape,
+        shape = metrics.statTileShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
-        modifier = modifier
+        modifier = modifier.defaultMinSize(minHeight = metrics.statTileMinHeight)
     ) {
         Column(
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)
+            modifier = Modifier.padding(
+                start = metrics.statTileHPadding,
+                end = metrics.statTileHPadding,
+                top = metrics.statTileTopPadding,
+                bottom = metrics.statTileBottomPadding
+            )
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -581,7 +762,7 @@ private fun StatTile(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
+                        fontSize = metrics.statLabelFontSize,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.5.sp
                     ),
@@ -589,7 +770,7 @@ private fun StatTile(
                 )
             }
             Row(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = metrics.statValueTopPadding),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
@@ -606,7 +787,7 @@ private fun StatTile(
                     Text(
                         text = unit,
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 13.sp,
+                            fontSize = metrics.statUnitFontSize,
                             letterSpacing = 0.sp
                         ),
                         fontWeight = FontWeight.Medium,
@@ -628,6 +809,7 @@ private fun StatTile(
 private fun RangeSegmentedControl(
     range: TrendRange,
     onRangeChange: (TrendRange) -> Unit,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default,
     modifier: Modifier = Modifier
 ) {
     val options = listOf(
@@ -654,7 +836,7 @@ private fun RangeSegmentedControl(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = metrics.segmentedHPadding)
             .clip(SegmentedShape)
             .background(if (isDark) SegTrackDark else SegTrackLight)
             .padding(3.dp)
@@ -671,7 +853,7 @@ private fun RangeSegmentedControl(
                         translationX = pillPosition.value * pillWidthPx
                     }
                     .width(pillWidth)
-                    .height(34.dp)
+                    .height(metrics.segmentedHeight)
                     .shadow(2.dp, SegmentedPillShape)
                     .clip(SegmentedPillShape)
                     .background(if (isDark) SegPillDark else SegPillLight)
@@ -680,7 +862,7 @@ private fun RangeSegmentedControl(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(34.dp),
+                    .height(metrics.segmentedHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 options.forEachIndexed { index, (option, labelRes) ->
@@ -711,7 +893,7 @@ private fun RangeSegmentedControl(
                         Text(
                             text = stringResource(labelRes),
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = 13.5.sp,
+                                fontSize = metrics.segmentedFontSize,
                                 letterSpacing = 0.14.sp
                             ),
                             fontWeight = FontWeight.SemiBold,
@@ -736,7 +918,8 @@ private fun RangeSegmentedControl(
 @Composable
 private fun TrendCard(
     points: List<CycleTrendPoint>,
-    averageCycleLength: Double
+    averageCycleLength: Double,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
 ) {
     var selectedIndex by remember(points) { mutableStateOf(points.lastIndex) }
     var scrubIndex by remember(points) { mutableStateOf<Int?>(null) }
@@ -751,12 +934,17 @@ private fun TrendCard(
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     Surface(
-        shape = StatCardShape,
+        shape = metrics.cardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)
+            modifier = Modifier.padding(
+                start = metrics.cardHPadding,
+                end = metrics.cardHPadding,
+                top = metrics.cardTopPadding,
+                bottom = metrics.cardBottomPadding
+            )
         ) {
             StatCardLabel(text = stringResource(R.string.stat_trend_title))
 
@@ -765,7 +953,7 @@ private fun TrendCard(
                 Text(
                     text = displayPoint.startDate.format(dateFormatter),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 20.sp,
+                        fontSize = metrics.trendReadoutFontSize,
                         letterSpacing = (-0.3).sp
                     ),
                     fontWeight = FontWeight.Bold,
@@ -773,14 +961,16 @@ private fun TrendCard(
                 )
                 Text(
                     text = " · ",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = metrics.trendReadoutFontSize
+                    ),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = stringResource(R.string.stat_selected_days, displayPoint.cycleLength),
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 20.sp,
+                        fontSize = metrics.trendReadoutFontSize,
                         letterSpacing = (-0.3).sp
                     ),
                     fontWeight = FontWeight.Bold,
@@ -790,7 +980,7 @@ private fun TrendCard(
             Text(
                 text = stringResource(R.string.stat_trend_hint),
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 12.sp,
+                    fontSize = metrics.trendHintFontSize,
                     letterSpacing = 0.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
@@ -804,29 +994,48 @@ private fun TrendCard(
                 selectedIndex = selectedIndex,
                 onSelectedIndexChange = { selectedIndex = it },
                 onScrubIndexChange = { scrubIndex = it },
+                chartHeight = metrics.chartHeight,
+                chartPadTop = metrics.chartPadTop,
+                chartPadBottom = metrics.chartPadBottom,
                 modifier = Modifier.padding(top = 10.dp)
             )
 
             // 图例：正常 / 偏短 / 偏长 / 平均虚线
             FlowRow(
-                modifier = Modifier.padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(top = metrics.legendTopPadding),
+                horizontalArrangement = Arrangement.spacedBy(metrics.legendGap),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val normal = MaterialTheme.colorScheme.primary
                 val short = if (isDark) SysOrangeDark else SysOrangeLight
                 val long = if (isDark) SysIndigoDark else SysIndigoLight
-                LegendDot(color = normal, label = stringResource(R.string.stat_legend_normal))
-                LegendDot(color = short, label = stringResource(R.string.stat_legend_short))
-                LegendDot(color = long, label = stringResource(R.string.stat_legend_long))
-                LegendDash(label = stringResource(R.string.stat_legend_average))
+                LegendDot(
+                    color = normal,
+                    label = stringResource(R.string.stat_legend_normal),
+                    metrics = metrics
+                )
+                LegendDot(
+                    color = short,
+                    label = stringResource(R.string.stat_legend_short),
+                    metrics = metrics
+                )
+                LegendDot(
+                    color = long,
+                    label = stringResource(R.string.stat_legend_long),
+                    metrics = metrics
+                )
+                LegendDash(label = stringResource(R.string.stat_legend_average), metrics = metrics)
             }
         }
     }
 }
 
 @Composable
-private fun LegendDot(color: Color, label: String) {
+private fun LegendDot(
+    color: Color,
+    label: String,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -840,7 +1049,7 @@ private fun LegendDot(color: Color, label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.5.sp,
+                fontSize = metrics.legendFontSize,
                 letterSpacing = 0.sp
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -849,7 +1058,10 @@ private fun LegendDot(color: Color, label: String) {
 }
 
 @Composable
-private fun LegendDash(label: String) {
+private fun LegendDash(
+    label: String,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -864,7 +1076,7 @@ private fun LegendDash(label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.5.sp,
+                fontSize = metrics.legendFontSize,
                 letterSpacing = 0.sp
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -879,6 +1091,7 @@ internal fun StatisticsEmptyState(
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default,
     modifier: Modifier = Modifier
 ) {
     val entered = remember { mutableStateOf(false) }
@@ -927,6 +1140,8 @@ internal fun StatisticsEmptyState(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（历史页同款）
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
             // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)
@@ -934,8 +1149,8 @@ internal fun StatisticsEmptyState(
             // edge-to-edge：顶部预留顶栏高度（状态栏 + 46dp），卡片不钻到顶栏下；
             // 底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
             .padding(
-                start = 20.dp,
-                end = 20.dp,
+                start = metrics.screenHPadding,
+                end = metrics.screenHPadding,
                 top = contentTopInset + 46.dp + 16.dp,
                 bottom = 24.dp + contentBottomInset
             )
@@ -947,114 +1162,147 @@ internal fun StatisticsEmptyState(
         verticalArrangement = Arrangement.Center
     ) {
         Surface(
-            shape = StatCardShape,
+            shape = metrics.cardShape,
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 400.dp)
+                // 宽屏横排卡抱住内容宽再整体居中（预览 width:auto）；拉满限宽会让
+                // 图标+文案靠左堆、右半卡留死空间。竖屏维持通栏限宽 400 居中
+                .then(if (metrics.isWide) Modifier else Modifier.fillMaxWidth())
+                .widthIn(max = metrics.emptyCardMaxWidth)
                 .alpha(cardRise)
                 .offset(y = 18.dp * (1f - cardRise))
         ) {
-            Column(
-                modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 40.dp, bottom = 36.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
+            // 宽屏横排（图标左 / 文案+CTA 右，预览 statistics-adaptive 空态横排卡）；
+            // 竖屏维持纵向居中卡——入场编排两形态共用
+            val icon: @Composable () -> Unit = {
                 // tint-soft 圆底 + 主色三柱图标（iOS 色彩语言：色彩承载在实底上）；圆底轻过冲落位
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                     modifier = Modifier
-                        .size(96.dp)
+                        .size(metrics.emptyIconSize)
                         .graphicsLayer { scaleX = iconPop; scaleY = iconPop }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         EmptyStatBars(
                             progress = barProgress.map { it.value },
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(metrics.emptyIconInnerSize)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
-                Text(
-                    text = stringResource(R.string.stat_empty_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontSize = 22.sp,
-                        letterSpacing = (-0.44).sp
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .alpha(titleRise)
-                        .offset(y = 16.dp * (1f - titleRise))
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.stat_empty_message),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 14.sp,
-                        lineHeight = 21.sp,
-                        letterSpacing = 0.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .widthIn(max = 260.dp)
-                        .alpha(messageRise)
-                        .offset(y = 16.dp * (1f - messageRise))
-                )
-                Spacer(modifier = Modifier.height(26.dp))
-                // CTA：260×54 主色胶囊 + 粉色光晕（与历史页空态 CTA 同款，预览 .empty-cta）
-                val ctaInteraction = remember { MutableInteractionSource() }
-                val ctaPressed = rememberPressState(ctaInteraction)
-                val ctaScale by animateFloatAsState(
-                    targetValue = if (ctaPressed) 0.96f else 1f,
-                    animationSpec = tween(100),
-                    label = "statEmptyCtaScale"
-                )
-                Button(
-                    onClick = onNavigateHomeToRecord,
-                    interactionSource = ctaInteraction,
-                    shape = PillShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp
-                    ),
-                    modifier = Modifier
-                        .width(260.dp)
-                        .graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }
-                        .shadow(
-                            elevation = 6.dp,
-                            shape = PillShape,
-                            ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                            spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                            clip = false
-                        )
-                        .height(54.dp)
-                        .alpha(ctaRise)
-                        .offset(y = 16.dp * (1f - ctaRise))
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+            }
+            val info: @Composable (Alignment.Horizontal) -> Unit = { align ->
+                Column(horizontalAlignment = align) {
                     Text(
-                        text = stringResource(R.string.history_go_record),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 15.5.sp,
-                            letterSpacing = (-0.15).sp
+                        text = stringResource(R.string.stat_empty_title),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = metrics.emptyTitleFontSize,
+                            letterSpacing = (-0.44).sp
                         ),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .padding(top = metrics.emptyTitleTopPadding)
+                            .alpha(titleRise)
+                            .offset(y = 16.dp * (1f - titleRise))
                     )
+                    Spacer(modifier = Modifier.height(metrics.emptyMsgTopPadding))
+                    Text(
+                        text = stringResource(R.string.stat_empty_message),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = metrics.emptyMsgFontSize,
+                            lineHeight = metrics.emptyMsgFontSize * 1.5f,
+                            letterSpacing = 0.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = if (metrics.isWide) TextAlign.Start else TextAlign.Center,
+                        modifier = Modifier
+                            .widthIn(max = metrics.emptyMsgMaxWidth)
+                            .alpha(messageRise)
+                            .offset(y = 16.dp * (1f - messageRise))
+                    )
+                    Spacer(modifier = Modifier.height(metrics.emptyCtaTopPadding))
+                    // CTA：主色胶囊 + 粉色光晕（与历史页空态 CTA 同款，预览 .empty-cta）
+                    val ctaInteraction = remember { MutableInteractionSource() }
+                    val ctaPressed = rememberPressState(ctaInteraction)
+                    val ctaScale by animateFloatAsState(
+                        targetValue = if (ctaPressed) 0.96f else 1f,
+                        animationSpec = tween(100),
+                        label = "statEmptyCtaScale"
+                    )
+                    Button(
+                        onClick = onNavigateHomeToRecord,
+                        interactionSource = ctaInteraction,
+                        shape = PillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(
+                            defaultElevation = 0.dp,
+                            pressedElevation = 0.dp
+                        ),
+                        modifier = Modifier
+                            .width(metrics.emptyCtaWidth)
+                            .graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }
+                            .shadow(
+                                elevation = 6.dp,
+                                shape = PillShape,
+                                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                                clip = false
+                            )
+                            .height(metrics.emptyCtaHeight)
+                            .alpha(ctaRise)
+                            .offset(y = 16.dp * (1f - ctaRise))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.history_go_record),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = metrics.emptyCtaFontSize,
+                                letterSpacing = (-0.15).sp
+                            ),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            if (metrics.isWide) {
+                Row(
+                    modifier = Modifier.padding(
+                        start = metrics.emptyCardHPadding,
+                        end = metrics.emptyCardHPadding,
+                        top = metrics.emptyCardTopPadding,
+                        bottom = metrics.emptyCardBottomPadding
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.emptyColumnGap),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    icon()
+                    info(Alignment.Start)
+                }
+            } else {
+                Column(
+                    modifier = Modifier.padding(
+                        start = metrics.emptyCardHPadding,
+                        end = metrics.emptyCardHPadding,
+                        top = metrics.emptyCardTopPadding,
+                        bottom = metrics.emptyCardBottomPadding
+                    ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    icon()
+                    info(Alignment.CenterHorizontally)
                 }
             }
         }

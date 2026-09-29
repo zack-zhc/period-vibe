@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.DailyRecord
@@ -146,6 +147,64 @@ private fun StatisticsScreenPreview_Empty() {
         PreviewScaffoldShell(isDark = false) {
             StatisticsEmptyState(
                 onNavigateHomeToRecord = {},
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "spec:width=844dp,height=390dp,dpi=420",
+    name = "分析页 - 横屏双列（矮高度）"
+)
+@Composable
+private fun StatisticsScreenPreview_Landscape() {
+    PeriodVibeTheme {
+        PreviewScaffoldShell(isDark = false) {
+            StatisticsContent(
+                rubberBand = rememberIosRubberBand(androidx.compose.foundation.rememberScrollState()),
+                state = previewState(RICH_LENGTHS, LocalDate.of(2026, 3, 12), 346),
+                isDark = false,
+                metrics = StatisticsMetrics.forSize(844.dp, 390.dp),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "spec:width=1180dp,height=820dp,dpi=280",
+    name = "分析页 - 平板限宽双列"
+)
+@Composable
+private fun StatisticsScreenPreview_Tablet() {
+    PeriodVibeTheme {
+        PreviewScaffoldShell(isDark = false) {
+            StatisticsContent(
+                rubberBand = rememberIosRubberBand(androidx.compose.foundation.rememberScrollState()),
+                state = previewState(RICH_LENGTHS, LocalDate.of(2026, 3, 12), 346),
+                isDark = false,
+                metrics = StatisticsMetrics.forSize(1180.dp, 820.dp),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = "spec:width=844dp,height=390dp,dpi=420",
+    name = "分析页 - 空态横屏横排"
+)
+@Composable
+private fun StatisticsScreenPreview_Empty_Landscape() {
+    PeriodVibeTheme {
+        PreviewScaffoldShell(isDark = false) {
+            StatisticsEmptyState(
+                onNavigateHomeToRecord = {},
+                metrics = StatisticsMetrics.forSize(844.dp, 390.dp),
                 modifier = Modifier.fillMaxSize()
             )
         }

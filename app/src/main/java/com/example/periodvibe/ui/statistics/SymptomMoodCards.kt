@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
@@ -77,20 +78,26 @@ private const val BAR_STAGGER_MS = 45L
 @Composable
 internal fun SymptomStatsCard(
     records: List<DailyRecord>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
 ) {
     val stats = remember(records) { records.toSymptomStats() }
     val daysWithSymptoms = remember(records) { records.count { it.symptoms.isNotEmpty() } }
 
     Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+        shape = metrics.cardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)
+            modifier = Modifier.padding(
+                start = metrics.cardHPadding,
+                end = metrics.cardHPadding,
+                top = metrics.cardTopPadding,
+                bottom = metrics.cardBottomPadding
+            )
         ) {
             StatCardLabel(text = stringResource(R.string.stat_symptom_title))
             if (records.isNotEmpty()) {
@@ -101,7 +108,7 @@ internal fun SymptomStatsCard(
                         daysWithSymptoms
                     ),
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 14.sp,
+                        fontSize = metrics.cardSubFontSize,
                         letterSpacing = (-0.14).sp
                     ),
                     fontWeight = FontWeight.SemiBold,
@@ -111,12 +118,20 @@ internal fun SymptomStatsCard(
             }
 
             if (stats.isEmpty()) {
-                CardEmptyHint(text = stringResource(R.string.stat_symptom_empty))
+                CardEmptyHint(
+                    text = stringResource(R.string.stat_symptom_empty),
+                    fontSize = metrics.emptyHintFontSize
+                )
             } else {
                 val maxCount = stats.first().count
-                Column(modifier = Modifier.padding(top = 14.dp)) {
+                Column(modifier = Modifier.padding(top = metrics.symRowTopPadding)) {
                     stats.forEachIndexed { index, stat ->
-                        SymptomRow(stat = stat, maxCount = maxCount, index = index)
+                        SymptomRow(
+                            stat = stat,
+                            maxCount = maxCount,
+                            index = index,
+                            metrics = metrics
+                        )
                     }
                 }
             }
@@ -125,7 +140,12 @@ internal fun SymptomStatsCard(
 }
 
 @Composable
-private fun SymptomRow(stat: SymptomStat, maxCount: Int, index: Int) {
+private fun SymptomRow(
+    stat: SymptomStat,
+    maxCount: Int,
+    index: Int,
+    metrics: StatisticsMetrics
+) {
     val targetFraction = if (maxCount > 0) {
         (stat.count.toFloat() / maxCount).coerceIn(0.04f, 1f)
     } else {
@@ -139,8 +159,8 @@ private fun SymptomRow(stat: SymptomStat, maxCount: Int, index: Int) {
     }
 
     Column(
-        modifier = Modifier.padding(top = if (index == 0) 0.dp else 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = Modifier.padding(top = if (index == 0) 0.dp else metrics.symRowTopPadding),
+        verticalArrangement = Arrangement.spacedBy(metrics.symBarTopPadding)
     ) {
         Row(
             modifier = Modifier
@@ -152,7 +172,7 @@ private fun SymptomRow(stat: SymptomStat, maxCount: Int, index: Int) {
             Text(
                 text = stringResource(stat.symptom.displayNameRes()),
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 14.sp,
+                    fontSize = metrics.symLineFontSize,
                     letterSpacing = (-0.14).sp
                 ),
                 fontWeight = FontWeight.SemiBold,
@@ -171,14 +191,14 @@ private fun SymptomRow(stat: SymptomStat, maxCount: Int, index: Int) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(metrics.symBarHeight)
                 .clip(PillShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction.value)
-                    .height(8.dp)
+                    .height(metrics.symBarHeight)
                     .clip(PillShape)
                     .background(MaterialTheme.colorScheme.primary)
             )
@@ -194,27 +214,33 @@ private fun SymptomRow(stat: SymptomStat, maxCount: Int, index: Int) {
 internal fun MoodStatsCard(
     records: List<DailyRecord>,
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: StatisticsMetrics = StatisticsMetrics.Default
 ) {
     val stats = remember(records) { records.toMoodStats() }
     val daysWithMood = remember(records) { records.count { it.mood != null } }
 
     Surface(
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+        shape = metrics.cardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)
+            modifier = Modifier.padding(
+                start = metrics.cardHPadding,
+                end = metrics.cardHPadding,
+                top = metrics.cardTopPadding,
+                bottom = metrics.cardBottomPadding
+            )
         ) {
             StatCardLabel(text = stringResource(R.string.stat_mood_title))
             if (daysWithMood > 0) {
                 Text(
                     text = stringResource(R.string.stat_mood_subtitle, daysWithMood),
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 14.sp,
+                        fontSize = metrics.cardSubFontSize,
                         letterSpacing = (-0.14).sp
                     ),
                     fontWeight = FontWeight.SemiBold,
@@ -224,15 +250,18 @@ internal fun MoodStatsCard(
             }
 
             if (stats.isEmpty()) {
-                CardEmptyHint(text = stringResource(R.string.stat_mood_empty))
+                CardEmptyHint(
+                    text = stringResource(R.string.stat_mood_empty),
+                    fontSize = metrics.emptyHintFontSize
+                )
             } else {
-                MoodStackedBar(stats = stats, isDark = isDark)
+                MoodStackedBar(stats = stats, isDark = isDark, barHeight = metrics.moodBarHeight)
                 Column(
-                    modifier = Modifier.padding(top = 11.dp),
-                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                    modifier = Modifier.padding(top = metrics.moodRowTopPadding),
+                    verticalArrangement = Arrangement.spacedBy(metrics.moodRowGap)
                 ) {
                     stats.forEach { stat ->
-                        MoodLegendRow(stat = stat, isDark = isDark)
+                        MoodLegendRow(stat = stat, isDark = isDark, metrics = metrics)
                     }
                 }
             }
@@ -241,7 +270,7 @@ internal fun MoodStatsCard(
 }
 
 @Composable
-private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean) {
+private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean, barHeight: Dp) {
     // 堆叠条为纯视觉元素，各段占比由图例文本承载；条本身不参与无障碍朗读。
     // 每段宽度（占总宽的百分比）由弹簧驱动（错峰入场），范围切换时从当前宽度出发；
     // 动画途中各段之和 <100%，右侧露出 track 底色（与预览 .mood-seg width% 一致）。
@@ -249,7 +278,7 @@ private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(12.dp)
+            .height(barHeight)
             .clip(PillShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
@@ -266,7 +295,7 @@ private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean) {
                 modifier = Modifier
                     .offset(x = totalWidth * acc)
                     .width(totalWidth * fraction.value)
-                    .height(12.dp)
+                    .height(barHeight)
                     .background(stat.mood.statsColor(isDark))
             )
             acc += fraction.value
@@ -275,22 +304,22 @@ private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean) {
 }
 
 @Composable
-private fun MoodLegendRow(stat: MoodStat, isDark: Boolean) {
+private fun MoodLegendRow(stat: MoodStat, isDark: Boolean, metrics: StatisticsMetrics) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(metrics.moodRowGap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = stat.mood.emoji(),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 16.sp)
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = metrics.moodEmojiFontSize)
         )
         Text(
             text = stringResource(stat.mood.displayNameRes()),
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 14.sp,
+                fontSize = metrics.moodRowFontSize,
                 letterSpacing = (-0.14).sp
             ),
             fontWeight = FontWeight.SemiBold,
@@ -319,11 +348,11 @@ private fun MoodLegendRow(stat: MoodStat, isDark: Boolean) {
 }
 
 @Composable
-private fun CardEmptyHint(text: String) {
+private fun CardEmptyHint(text: String, fontSize: androidx.compose.ui.unit.TextUnit = 13.5.sp) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall.copy(
-            fontSize = 13.5.sp,
+            fontSize = fontSize,
             lineHeight = 20.sp,
             letterSpacing = 0.sp
         ),

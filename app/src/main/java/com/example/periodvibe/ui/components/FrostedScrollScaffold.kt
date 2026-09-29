@@ -4,8 +4,13 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -27,6 +32,11 @@ import androidx.compose.ui.unit.dp
 //
 // 需要自己持有 scrollState（如大标题视差）时改用 rememberScrollState() 传入
 // scrollState 参数，或直接用原语（iosRubberBandSource / FrostedTopBar）自由组合。
+//
+// inset 归属规则（顶栏通栏的成因）：横向挖孔 inset 只能由内容/滚动体消费，
+// 装顶栏的外层容器不能消费，否则顶栏与材质被挖孔一起推内缩、露出不等宽边带。
+// 脚手架已把该规则内置到内容 Column；自定义多列页面（历史/统计/日历）用原语
+// 自由组合时，需在每个内容分支自行 windowInsetsPadding(Horizontal)。
 // ============================================================================
 
 @Composable
@@ -47,6 +57,8 @@ fun FrostedScrollScaffold(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（见文件头 inset 归属规则）
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .iosRubberBandSource(rubberBand)
                 .verticalScroll(scrollState)
                 .then(columnModifier)
