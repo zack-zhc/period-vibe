@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.history.HistoryMetrics
 import com.example.periodvibe.ui.theme.PillShape
 
 // 悬浮批量操作条（预览 .bottombar）：60dp 高 30dp 全圆角胶囊，
@@ -68,6 +70,7 @@ fun EditModeBottomBar(
     visible: Boolean,
     selectedCount: Int,
     onDeleteClick: () -> Unit,
+    metrics: HistoryMetrics = HistoryMetrics.Default,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -84,14 +87,18 @@ fun EditModeBottomBar(
         ) {
             Row(
                 modifier = Modifier
+                    // 宽屏限宽 560 居中在内容区（预览横屏 .bottombar）；竖屏通栏
+                    .widthIn(max = metrics.barMaxWidth)
                     .fillMaxWidth()
+                    // 只消费底部 inset：横屏挖孔在侧边垂直居中，限宽居中的操作条碰不到它；
+                    // 横向 inset 在此消费会让条身不对称内缩（挖孔仅单侧）
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(
-                            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                            WindowInsetsSides.Bottom
                         )
                     )
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = metrics.barBottomMargin)
                     .shadow(
                         elevation = 8.dp,
                         shape = FloatingBarShape,
@@ -104,7 +111,7 @@ fun EditModeBottomBar(
                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f),
                         FloatingBarShape
                     )
-                    .height(60.dp)
+                    .height(metrics.barHeight)
                     .padding(start = 22.dp, end = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically

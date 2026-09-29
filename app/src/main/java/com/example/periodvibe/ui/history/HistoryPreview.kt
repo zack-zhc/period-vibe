@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
@@ -197,6 +198,139 @@ private fun HistoryScreenPreview_EditMode() {
                     .padding(paddingValues)
             )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(
+    showBackground = true,
+    device = "spec:width=844dp,height=390dp,dpi=420",
+    name = "历史记录页面 - 横屏双列（矮高度）"
+)
+@Composable
+private fun HistoryScreenPreview_Landscape() {
+    PeriodVibeTheme {
+        val testCycles = generateTestCycles()
+        HistoryContent(
+            rubberBand = rememberIosRubberBand(androidx.compose.foundation.lazy.rememberLazyListState()),
+            listState = androidx.compose.foundation.lazy.rememberLazyListState(),
+            scrollYState = remember { mutableStateOf(0f) },
+            cycles = testCycles,
+            selectedCycleId = testCycles.first().cycle.id,
+            isEditMode = false,
+            selectedCycles = emptySet(),
+            onCycleClick = { },
+            onCycleLongClick = { },
+            onRecordEditClick = { },
+            onRecordDeleteClick = { },
+            avgCycleLength = 30,
+            longestCycle = 35,
+            shortestCycle = 28,
+            avgPeriodLength = 5,
+            isDark = false,
+            metrics = HistoryMetrics.forSize(844.dp, 390.dp),
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(
+    showBackground = true,
+    device = "spec:width=1180dp,height=820dp,dpi=280",
+    name = "历史记录页面 - 平板双列（924 限宽居中）"
+)
+@Composable
+private fun HistoryScreenPreview_Tablet() {
+    PeriodVibeTheme {
+        val testCycles = generateTestCycles()
+        HistoryContent(
+            rubberBand = rememberIosRubberBand(androidx.compose.foundation.lazy.rememberLazyListState()),
+            listState = androidx.compose.foundation.lazy.rememberLazyListState(),
+            scrollYState = remember { mutableStateOf(0f) },
+            cycles = testCycles,
+            selectedCycleId = testCycles.first().cycle.id,
+            isEditMode = false,
+            selectedCycles = emptySet(),
+            onCycleClick = { },
+            onCycleLongClick = { },
+            onRecordEditClick = { },
+            onRecordDeleteClick = { },
+            avgCycleLength = 30,
+            longestCycle = 35,
+            shortestCycle = 28,
+            avgPeriodLength = 5,
+            isDark = false,
+            metrics = HistoryMetrics.forSize(1180.dp, 820.dp),
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(
+    showBackground = true,
+    device = "spec:width=844dp,height=390dp,dpi=420",
+    name = "历史记录页面 - 空状态横屏双列"
+)
+@Composable
+private fun HistoryScreenPreview_Empty_Landscape() {
+    PeriodVibeTheme {
+        EmptyState(
+            onNavigateHomeToRecord = { },
+            metrics = HistoryMetrics.forSize(844.dp, 390.dp),
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(
+    showBackground = true,
+    device = "spec:width=1180dp,height=820dp,dpi=280",
+    name = "历史记录页面 - 空状态平板双列"
+)
+@Composable
+private fun HistoryScreenPreview_Empty_Tablet() {
+    PeriodVibeTheme {
+        EmptyState(
+            onNavigateHomeToRecord = { },
+            metrics = HistoryMetrics.forSize(1180.dp, 820.dp),
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(
+    showBackground = true,
+    device = "spec:width=844dp,height=390dp,dpi=420",
+    name = "历史记录页面 - 编辑模式横屏（左列收起行限宽）"
+)
+@Composable
+private fun HistoryScreenPreview_EditMode_Landscape() {
+    PeriodVibeTheme {
+        val testCycles = generateTestCycles()
+        HistoryContent(
+            rubberBand = rememberIosRubberBand(androidx.compose.foundation.lazy.rememberLazyListState()),
+            listState = androidx.compose.foundation.lazy.rememberLazyListState(),
+            scrollYState = remember { mutableStateOf(0f) },
+            cycles = testCycles,
+            selectedCycleId = null,
+            isEditMode = true,
+            selectedCycles = setOf(testCycles.first().cycle.id),
+            onCycleClick = { },
+            onCycleLongClick = { },
+            onRecordEditClick = { },
+            onRecordDeleteClick = { },
+            avgCycleLength = 30,
+            longestCycle = 35,
+            shortestCycle = 28,
+            avgPeriodLength = 5,
+            isDark = false,
+            metrics = HistoryMetrics.forSize(844.dp, 390.dp),
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
