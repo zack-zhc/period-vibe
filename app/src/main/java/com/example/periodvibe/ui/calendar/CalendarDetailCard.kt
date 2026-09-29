@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -47,8 +48,6 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.ui.displayNameRes
-import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.HomeListShape
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import java.time.LocalDate
 import java.time.Period
@@ -71,11 +70,12 @@ fun CalendarDetailCard(
     onNewCycleClick: () -> Unit,
     onEditClick: () -> Unit,
     modifier: Modifier = Modifier,
-    hasData: Boolean = true
+    hasData: Boolean = true,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = HomeListShape,
+        shape = metrics.cardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = MaterialTheme.colorScheme.onSurface
@@ -86,7 +86,7 @@ fun CalendarDetailCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 26.dp, horizontal = 20.dp),
+                    .padding(vertical = metrics.emptyPadV, horizontal = metrics.emptyPadH),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -108,7 +108,7 @@ fun CalendarDetailCard(
                     Text(
                         text = stringResource(R.string.cal_empty_title),
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 16.sp,
+                            fontSize = metrics.emptyTitleFontSize,
                             letterSpacing = (-0.15).sp
                         ),
                         fontWeight = FontWeight.SemiBold,
@@ -117,7 +117,7 @@ fun CalendarDetailCard(
                     Text(
                         text = stringResource(R.string.cal_empty_hint),
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 13.sp,
+                            fontSize = metrics.emptyHintFontSize,
                             letterSpacing = 0.sp
                         ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -130,7 +130,7 @@ fun CalendarDetailCard(
 
         if (!hasData) {
             // 无数据：hero-num 头 + 开始周期行（OUT_CYCLE_NO_RECORD 上下文）
-            NoDataContextHeader(day = day)
+            NoDataContextHeader(day = day, metrics = metrics)
             HorizontalDivider(
                 thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outline
@@ -141,13 +141,14 @@ fun CalendarDetailCard(
                 title = stringResource(R.string.cal_start_cycle),
                 titleColor = MaterialTheme.colorScheme.primary,
                 titleBold = true,
-                onClick = onNewCycleClick
+                onClick = onNewCycleClick,
+                metrics = metrics
             )
             return@Card
         }
 
         // 有数据：日期头 + 相位副标题 + 操作行
-        DetailHeader(day = day, activeCycle = activeCycle)
+        DetailHeader(day = day, activeCycle = activeCycle, metrics = metrics)
         HorizontalDivider(
             thickness = 0.5.dp,
             color = MaterialTheme.colorScheme.outline
@@ -165,7 +166,8 @@ fun CalendarDetailCard(
                 title = stringResource(R.string.cal_start_cycle),
                 titleColor = primary,
                 titleBold = true,
-                onClick = onNewCycleClick
+                onClick = onNewCycleClick,
+                metrics = metrics
             )
         } else {
             // 记录 / 编辑行
@@ -176,7 +178,8 @@ fun CalendarDetailCard(
                     if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
                 ),
                 titleColor = MaterialTheme.colorScheme.onSurface,
-                onClick = { if (hasPeriodRecord) onEditClick() else onRecordClick() }
+                onClick = { if (hasPeriodRecord) onEditClick() else onRecordClick() },
+                metrics = metrics
             )
             // 结束周期行：仅当前处于活动周期内（与原 SmartActionCard 行为一致）
             if (hasActiveCycle) {
@@ -189,7 +192,8 @@ fun CalendarDetailCard(
                     iconTint = destructive,
                     title = stringResource(R.string.cal_end_cycle),
                     titleColor = destructive,
-                    onClick = onEndCycleClick
+                    onClick = onEndCycleClick,
+                    metrics = metrics
                 )
             }
         }
@@ -206,9 +210,12 @@ private fun hasDataBranch(day: CalendarDay.Data, activeCycle: Cycle?): Boolean {
 @Composable
 private fun destructiveColor(): Color = MaterialTheme.colorScheme.error
 
-// 无数据头：52dp 圆形大号日期 + 日期副行 + 「选择下方操作开始记录」
+// 无数据头：圆形大号日期 + 日期副行 + 「选择下方操作开始记录」
 @Composable
-private fun NoDataContextHeader(day: CalendarDay.Data) {
+private fun NoDataContextHeader(
+    day: CalendarDay.Data,
+    metrics: CalendarMetrics = CalendarMetrics.Default
+) {
     val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale.language == Locale.CHINESE.language
     val formatter = rememberFormatter(locale, isChinese)
@@ -224,7 +231,7 @@ private fun NoDataContextHeader(day: CalendarDay.Data) {
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(metrics.heroNumSize)
                 .clip(CircleShape)
                 .background(track),
             contentAlignment = Alignment.Center
@@ -232,7 +239,7 @@ private fun NoDataContextHeader(day: CalendarDay.Data) {
             Text(
                 text = day.dayOfMonth.toString(),
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 22.sp,
+                    fontSize = metrics.heroNumFontSize,
                     lineHeight = 24.sp,
                     letterSpacing = 0.sp
                 ),
@@ -244,7 +251,7 @@ private fun NoDataContextHeader(day: CalendarDay.Data) {
             Text(
                 text = day.date.format(formatter),
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 13.sp,
+                    fontSize = metrics.detailSubFontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.sp
                 ),
@@ -253,7 +260,7 @@ private fun NoDataContextHeader(day: CalendarDay.Data) {
             Text(
                 text = stringResource(R.string.cal_cycle_start_hint),
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 16.sp,
+                    fontSize = metrics.emptyTitleFontSize,
                     letterSpacing = (-0.15).sp
                 ),
                 fontWeight = FontWeight.Bold,
@@ -264,9 +271,13 @@ private fun NoDataContextHeader(day: CalendarDay.Data) {
     }
 }
 
-// 有数据头：20sp 日期大标题 + 相位彩点副标题（周期内附「周期第 N 天」）
+// 有数据头：日期大标题 + 相位彩点副标题（周期内附「周期第 N 天」）
 @Composable
-private fun DetailHeader(day: CalendarDay.Data, activeCycle: Cycle?) {
+private fun DetailHeader(
+    day: CalendarDay.Data,
+    activeCycle: Cycle?,
+    metrics: CalendarMetrics = CalendarMetrics.Default
+) {
     val locale = LocalConfiguration.current.locales[0]
     val isChinese = locale.language == Locale.CHINESE.language
     val formatter = rememberFormatter(locale, isChinese)
@@ -302,12 +313,17 @@ private fun DetailHeader(day: CalendarDay.Data, activeCycle: Cycle?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp)
+            .padding(
+                start = metrics.headHPadding,
+                end = metrics.headHPadding,
+                top = metrics.headTopPadding,
+                bottom = metrics.headBottomPadding
+            )
     ) {
         Text(
             text = day.date.format(formatter),
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 20.sp,
+                fontSize = metrics.detailDateFontSize,
                 lineHeight = 25.sp,
                 letterSpacing = (-0.3).sp
             ),
@@ -328,7 +344,7 @@ private fun DetailHeader(day: CalendarDay.Data, activeCycle: Cycle?) {
             Text(
                 text = subText,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 13.sp,
+                    fontSize = metrics.detailSubFontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.sp
                 ),
@@ -338,7 +354,7 @@ private fun DetailHeader(day: CalendarDay.Data, activeCycle: Cycle?) {
     }
 }
 
-// 分组列表操作行：30dp 图标瓦片 + 15sp 标题 + 披露箭头，按压整行缩放 0.98
+// 分组列表操作行：图标瓦片 + 标题 + 披露箭头，按压整行缩放 0.98
 @Composable
 private fun DetailActionRow(
     icon: ImageVector,
@@ -346,7 +362,8 @@ private fun DetailActionRow(
     title: String,
     titleColor: Color,
     onClick: () -> Unit,
-    titleBold: Boolean = false
+    titleBold: Boolean = false,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
@@ -361,6 +378,7 @@ private fun DetailActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = metrics.rowMinHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -369,13 +387,13 @@ private fun DetailActionRow(
                 if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
             )
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+            .padding(horizontal = metrics.rowHPadding, vertical = metrics.rowVPadding),
+        horizontalArrangement = Arrangement.spacedBy(metrics.rowSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(metrics.rowIconTileSize)
                 .clip(RoundedCornerShape(9.dp))
                 .background(iconTint.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
@@ -390,7 +408,7 @@ private fun DetailActionRow(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 15.sp,
+                fontSize = metrics.rowTextSize,
                 letterSpacing = 0.sp
             ),
             fontWeight = if (titleBold) FontWeight.SemiBold else FontWeight.Medium,

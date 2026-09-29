@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,9 +54,12 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -63,10 +67,13 @@ import com.example.periodvibe.R
 import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
+import com.example.periodvibe.ui.components.IosFormSheet
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
+import com.example.periodvibe.ui.home.PeriodRailWidth
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -109,6 +116,9 @@ fun CalendarScreen(
         }
     }
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+
     // 回到前台时刷新缓存的月份数据，避免其他页面（如历史页）修改后被旧缓存覆盖
     LifecycleResumeEffect(Unit) {
         viewModel.refreshAllCachedMonths()
@@ -143,6 +153,24 @@ fun CalendarScreen(
         }
     }
 
+    // 获取选中日期的记录
+    val selectedDateRecord by remember(selectedDate, currentPageYearMonth, calendarPages) {
+        derivedStateOf {
+            selectedDate?.let { date ->
+                val yearMonth = YearMonth.from(date)
+                val uiState = calendarPages[yearMonth]
+                if (uiState is CalendarUiState.Success) {
+                    uiState.days
+                        .filterIsInstance<CalendarDay.Data>()
+                        .find { it.date == date }
+                        ?.record
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
     // 当 Pager 页面停稳后通知 ViewModel，避免动画/快速滑动时逐页重复触发
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage to pagerState.isScrollInProgress }
@@ -167,34 +195,33 @@ fun CalendarScreen(
     val isCurrentMonth = currentPageYearMonth == todayYearMonth
 
     Box(
-        // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费（FAB 随之避开）；纵向 inset 交给滚动体
+        // edge-to-edge：纵向 inset 交给滚动体；横向挖孔 inset 见下方 Column（按机位条件消费）
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     ) {
         // 与 MainActivity 判定 rail 的方式一致：按内容区宽度切布局，不依赖 WindowSizeClass
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // 机位度量（design-preview/calendar-adaptive-preview.html 三机位方案）：
+            // 内容区 ≥700dp 进双栏（twoPane），700~840dp 紧凑双栏；矮高度（手机横屏）
+            // 压缩纵向度量一屏放尽；平板限宽居中 + 垂直安全居中 + 居中 form sheet
+            val metrics = CalendarMetrics.forSize(maxWidth, maxHeight)
             // rail 可见且内容区足够宽 → 双栏一屏布局；否则维持手机单栏。
             // 阈值 700dp 覆盖展开的折叠屏：Pixel 9 Pro Fold 展开后屏宽约 791dp，扣除 rail 约 80dp 后内容区约 711dp
-            val twoPane = maxWidth >= 700.dp
+            val twoPane = metrics.isWide
             // 700~840dp 为紧凑双栏（展开折叠屏）：收窄页边距/栏间距与右栏宽度，避免日历格子被压得过小
             val compactTwoPane = twoPane && maxWidth < 840.dp
 
             Column(
                 // edge-to-edge：底部 inset 挂进滚动体之后的 padding，视口延伸到屏幕底边；
                 // 悬浮头部紧贴状态栏 inset，滚动内容从头部材质层下起滚
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        start = if (twoPane) if (compactTwoPane) 16.dp else 24.dp else 0.dp,
-                        end = if (twoPane) if (compactTwoPane) 16.dp else 24.dp else 0.dp
-                    ),
+                modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Top,
                 horizontalAlignment = if (twoPane) Alignment.CenterHorizontally else Alignment.Start
             ) {
                 CalendarContent(
                     twoPane = twoPane,
                     compactTwoPane = compactTwoPane,
+                    metrics = metrics,
                     topInset = contentPadding.calculateTopPadding(),
                     pagerState = pagerState,
                     startMonth = startMonth,
@@ -242,6 +269,84 @@ fun CalendarScreen(
                     contentBottomInset = contentPadding.calculateBottomPadding()
                 )
             }
+
+            // 记录抽屉：平板升级为 iPad 式居中 form sheet；宽屏限宽 600 居中在内容区；
+            // 竖屏维持 M3 底部抽屉（与首页 RecordBottomSheet 同策略）
+            if (showRecordSheet) {
+                val hideRecordSheet = { showRecordSheet = false }
+                if (metrics.useCenteredFormSheet) {
+                    val formState = rememberIosFormSheetState()
+                    IosFormSheet(
+                        state = formState,
+                        onDismissRequest = hideRecordSheet,
+                        // 遮罩盖满全窗，卡片居中在内容区（Rail 之外）
+                        contentStartInset = PeriodRailWidth
+                    ) {
+                        RecordBottomSheetContent(
+                            initialDate = recordDate,
+                            hasCurrentCycle = hasCurrentCycle,
+                            existingRecord = selectedDateRecord,
+                            onDismiss = {
+                                scope.launch { formState.hide() }.invokeOnCompletion {
+                                    if (formState.isClosed) hideRecordSheet()
+                                }
+                            },
+                            onSave = { date, flowLevel, symptoms, mood, note ->
+                                scope.launch { formState.hide() }.invokeOnCompletion {
+                                    if (formState.isClosed) {
+                                        viewModel.saveRecord(
+                                            date = date,
+                                            mode = recordMode,
+                                            flowLevel = flowLevel,
+                                            existingRecord = selectedDateRecord,
+                                            symptoms = symptoms,
+                                            mood = mood,
+                                            note = note
+                                        )
+                                        hideRecordSheet()
+                                    }
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    ModalBottomSheet(
+                        onDismissRequest = hideRecordSheet,
+                        sheetState = sheetState,
+                        // 宽屏：限宽 600 并居中在内容区（补偿左侧 Rail 宽度的一半）
+                        sheetMaxWidth = metrics.bottomSheetMaxWidth,
+                        modifier = wideSheetCenterOffset(metrics),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                    ) {
+                        LocalizedAppContent {
+                            RecordBottomSheetContent(
+                                initialDate = recordDate,
+                                hasCurrentCycle = hasCurrentCycle,
+                                existingRecord = selectedDateRecord,
+                                onDismiss = {
+                                    scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                        hideRecordSheet()
+                                    }
+                                },
+                                onSave = { date, flowLevel, symptoms, mood, note ->
+                                    scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                        viewModel.saveRecord(
+                                            date = date,
+                                            mode = recordMode,
+                                            flowLevel = flowLevel,
+                                            existingRecord = selectedDateRecord,
+                                            symptoms = symptoms,
+                                            mood = mood,
+                                            note = note
+                                        )
+                                        hideRecordSheet()
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // 操作失败的 Snackbar
@@ -270,68 +375,25 @@ fun CalendarScreen(
             onConfirm = { viewModel.confirmNewCycle() }
         )
     }
+}
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-
-    // 获取选中日期的记录
-    val selectedDateRecord by remember(selectedDate, currentPageYearMonth, calendarPages) {
-        derivedStateOf {
-            selectedDate?.let { date ->
-                val yearMonth = YearMonth.from(date)
-                val uiState = calendarPages[yearMonth]
-                if (uiState is CalendarUiState.Success) {
-                    uiState.days
-                        .filterIsInstance<CalendarDay.Data>()
-                        .find { it.date == date }
-                        ?.record
-                } else {
-                    null
-                }
-            }
-        }
-    }
-
-    if (showRecordSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showRecordSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ) {
-            LocalizedAppContent {
-                RecordBottomSheetContent(
-                    initialDate = recordDate,
-                    hasCurrentCycle = hasCurrentCycle,
-                    existingRecord = selectedDateRecord,
-                    onDismiss = {
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            showRecordSheet = false
-                        }
-                    },
-                    onSave = { date, flowLevel, symptoms, mood, note ->
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            viewModel.saveRecord(
-                                date = date,
-                                mode = recordMode,
-                                flowLevel = flowLevel,
-                                existingRecord = selectedDateRecord,
-                                symptoms = symptoms,
-                                mood = mood,
-                                note = note
-                            )
-                            showRecordSheet = false
-                        }
-                    }
-                )
-            }
-        }
-    }
+/**
+ * 宽屏底部抽屉的水平补偿：抽屉窗口盖满全窗（含 Rail），默认按全窗居中；
+ * 预览稿要求居中在内容区（Rail 之外），因此向内容区方向偏移 Rail 宽度的一半。
+ */
+@Composable
+private fun wideSheetCenterOffset(metrics: CalendarMetrics): Modifier {
+    val layoutDirection = LocalLayoutDirection.current
+    if (!metrics.isWide) return Modifier
+    val dx = if (layoutDirection == LayoutDirection.Ltr) PeriodRailWidth / 2 else -PeriodRailWidth / 2
+    return Modifier.offset(x = dx)
 }
 
 @Composable
 private fun CalendarContent(
     twoPane: Boolean,
     compactTwoPane: Boolean,
+    metrics: CalendarMetrics = CalendarMetrics.Default,
     topInset: Dp = 0.dp,
     pagerState: androidx.compose.foundation.pager.PagerState,
     startMonth: YearMonth,
@@ -395,26 +457,58 @@ private fun CalendarContent(
             // 元素自带入场动画，加载期留白即可，不显示 spinner
             Box(Modifier.fillMaxWidth())
         } else if (twoPane) {
-            // 大屏双栏：左栏月份+日历网格（随剩余宽度伸缩、封顶 560dp），右栏图例+详情卡固定宽度。
-            // 紧凑双栏（展开折叠屏）收窄右栏到 300dp，把更多宽度留给日历
-            val sidePanelWidth = if (compactTwoPane) 300.dp else 340.dp
+            // 大屏双栏：左栏月份+日历网格（随剩余宽度伸缩、封顶 560dp；横屏限宽 332 一屏放尽），
+            // 右栏图例+详情卡固定宽度（横屏 280 / 紧凑双栏 300 / 平板 340）
+            val sidePanelWidth = metrics.sidePanelWidth(compactTwoPane)
+            val columnGap = metrics.columnGap(compactTwoPane)
             val twoPaneScroll = rememberScrollState()
             val twoPaneBand = rememberIosRubberBand(twoPaneScroll)
-            Box(modifier = Modifier.fillMaxWidth()) {
+            val bottomPad = 16.dp + contentBottomInset
+            // 平板：双栏在头部材质带以下的可视区安全居中——内容超高时回退顶对齐可滚动
+            val density = LocalDensity.current
+            var paneContentHeightPx by remember { mutableIntStateOf(0) }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val centerTopPad = if (metrics.verticalSafeCenter) {
+                    val availablePx = with(density) {
+                        (maxHeight - topInset - metrics.headerHeight -
+                            metrics.headerFadeHeight - bottomPad).toPx()
+                    }
+                    with(density) {
+                        ((availablePx - paneContentHeightPx) / 2f).coerceAtLeast(0f).toDp()
+                    }
+                } else {
+                    0.dp
+                }
                 Column(
-                    // 双栏：撑满视口（空白区也可拖拽）；高度不足时可滚动兜底；内容从悬浮头部下起滚
+                    // 双栏：撑满视口（空白区也可拖拽）；高度不足时可滚动兜底；内容从悬浮头部下起滚。
+                    // 横向留白挂在滚动体（而非外层 Column）：悬浮头部得以通栏贴齐 Rail/屏边，
+                    // 留白只作用于网格与右栏（预览 html.wide .cal-header 通栏 / .cols 自带 padding）。
+                    // 横向挖孔 inset 只消费 End 侧：Start 侧由 Rail 覆盖挖孔区，再内缩会在
+                    // Rail 与内容之间露出灰缝；头部行在屏顶，与垂直居中的挖孔不相交，无需内缩
                     modifier = Modifier
                         .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
                         .iosRubberBandSource(twoPaneBand)
                         .verticalScroll(twoPaneScroll)
-                        .padding(top = topInset + CALENDAR_HEADER_HEIGHT + CALENDAR_HEADER_FADE_HEIGHT)
+                        .padding(
+                            top = topInset + metrics.headerHeight + metrics.headerFadeHeight,
+                            start = metrics.screenHPadding,
+                            end = metrics.screenHPadding
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 560.dp + 24.dp + sidePanelWidth)
-                        .padding(bottom = 16.dp + contentBottomInset),
-                    horizontalArrangement = Arrangement.spacedBy(if (compactTwoPane) 16.dp else 24.dp),
+                        .widthIn(max = metrics.calendarColumnMaxWidth + columnGap + sidePanelWidth)
+                        .padding(top = centerTopPad, bottom = bottomPad)
+                        .onGloballyPositioned {
+                            // 测得高度含本次 top/bottom padding：扣除后才是内容净高，
+                            // 否则 topPad 自引用会让居中固定点收敛到余白的 1/3
+                            paneContentHeightPx = it.size.height -
+                                with(density) { (bottomPad + centerTopPad).toPx() }.toInt()
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(columnGap),
                     verticalAlignment = Alignment.Top
                 ) {
                     CalendarPagerArea(
@@ -424,15 +518,16 @@ private fun CalendarContent(
                         calendarPages = calendarPages,
                         selectedDate = selectedDate,
                         onDateClick = onDateClick,
+                        metrics = metrics,
                         modifier = Modifier
                             .weight(1f)
-                            .widthIn(max = 560.dp)
+                            .widthIn(max = metrics.calendarColumnMaxWidth)
                     )
                     Column(
                         modifier = Modifier.width(sidePanelWidth),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(metrics.sideColumnGap)
                     ) {
-                        CalendarLegend()
+                        CalendarLegend(metrics = metrics)
                         CalendarDetailCard(
                             day = selectedDayInMonth,
                             hasData = hasData,
@@ -440,7 +535,8 @@ private fun CalendarContent(
                             onRecordClick = { selectedDayInMonth?.let { onRecordClick(it.date) } },
                             onEndCycleClick = onEndCycleClick,
                             onNewCycleClick = { selectedDayInMonth?.let { onNewCycleClick(it.date) } },
-                            onEditClick = { selectedDayInMonth?.let { onEditClick(it.date) } }
+                            onEditClick = { selectedDayInMonth?.let { onEditClick(it.date) } },
+                            metrics = metrics
                         )
                     }
                 }
@@ -454,23 +550,28 @@ private fun CalendarContent(
                     onTodayClick = onTodayClick,
                     onHistoryClick = onNavigateToHistory,
                     topInset = topInset,
+                    headerHeight = metrics.headerHeight,
+                    fadeHeight = metrics.headerFadeHeight,
+                    metrics = metrics,
                     rubberBand = twoPaneBand,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
         } else {
             // 手机单栏：滚动视口铺满（含空白区，任意位置可拖拽/橡皮筋），
-            // 内容从头部下滚过（头部为不透明纯色，无需录制磨砂画面）
+            // 内容从头部下滚过（头部为不透明纯色，无需录制磨砂画面）。
+            // 无 Rail 时横向挖孔为永久遮挡，在滚动体上消费（头部行在屏顶不与挖孔相交）
             val phoneScroll = rememberScrollState()
             val phoneBand = rememberIosRubberBand(phoneScroll)
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                         .iosRubberBandSource(phoneBand)
                         .verticalScroll(phoneScroll)
                         .padding(
-                            top = topInset + CALENDAR_HEADER_HEIGHT + CALENDAR_HEADER_FADE_HEIGHT,
+                            top = topInset + metrics.headerHeight + metrics.headerFadeHeight,
                             bottom = 16.dp + contentBottomInset
                         ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -481,10 +582,12 @@ private fun CalendarContent(
                         currentPageYearMonth = currentPageYearMonth,
                         calendarPages = calendarPages,
                         selectedDate = selectedDate,
-                        onDateClick = onDateClick
+                        onDateClick = onDateClick,
+                        metrics = metrics
                     )
                     CalendarLegend(
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 0.dp)
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 0.dp),
+                        metrics = metrics
                     )
                     CalendarDetailCard(
                         day = selectedDayInMonth,
@@ -494,7 +597,8 @@ private fun CalendarContent(
                         onEndCycleClick = onEndCycleClick,
                         onNewCycleClick = { selectedDayInMonth?.let { onNewCycleClick(it.date) } },
                         onEditClick = { selectedDayInMonth?.let { onEditClick(it.date) } },
-                        modifier = Modifier.padding(horizontal = 20.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        metrics = metrics
                     )
                 }
                 FloatingMonthHeader(
@@ -506,6 +610,9 @@ private fun CalendarContent(
                     onTodayClick = onTodayClick,
                     onHistoryClick = onNavigateToHistory,
                     topInset = topInset,
+                    headerHeight = metrics.headerHeight,
+                    fadeHeight = metrics.headerFadeHeight,
+                    metrics = metrics,
                     rubberBand = phoneBand,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
@@ -525,6 +632,9 @@ private fun FloatingMonthHeader(
     onTodayClick: () -> Unit,
     onHistoryClick: () -> Unit,
     topInset: Dp = 0.dp,
+    headerHeight: Dp = CALENDAR_HEADER_HEIGHT,
+    fadeHeight: Dp = CALENDAR_HEADER_FADE_HEIGHT,
+    metrics: CalendarMetrics = CalendarMetrics.Default,
     rubberBand: IosRubberBandState? = null,
     modifier: Modifier = Modifier
 ) {
@@ -534,7 +644,7 @@ private fun FloatingMonthHeader(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(topInset + CALENDAR_HEADER_HEIGHT)
+                .height(topInset + headerHeight)
         ) {
             // 材质色覆盖整条带（状态栏区 + 月份行），两段同色融为一体
             Box(
@@ -550,16 +660,17 @@ private fun FloatingMonthHeader(
                 showTodayButton = showTodayButton,
                 onTodayClick = onTodayClick,
                 onHistoryClick = onHistoryClick,
+                metrics = metrics,
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset(y = topInset)
-                    .height(CALENDAR_HEADER_HEIGHT)
+                    .height(headerHeight)
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(CALENDAR_HEADER_FADE_HEIGHT)
+                .height(fadeHeight)
                 .background(
                     Brush.verticalGradient(
                         listOf(calendarHeaderFadeColor(), Color.Transparent)
@@ -578,6 +689,7 @@ private fun CalendarPagerArea(
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: java.time.LocalDate?,
     onDateClick: (java.time.LocalDate) -> Unit,
+    metrics: CalendarMetrics = CalendarMetrics.Default,
     modifier: Modifier = Modifier
 ) {
     HorizontalPager(
@@ -596,7 +708,8 @@ private fun CalendarPagerArea(
                     yearMonth = yearMonth,
                     days = uiState.days,
                     selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
-                    onDateClick = onDateClick
+                    onDateClick = onDateClick,
+                    metrics = metrics
                 )
             }
             else -> {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,10 +69,7 @@ import java.util.Locale
 // 今天/选中为间隔环（背景色 gap + 主色环）；已记录日期带白底对勾徽标；按下即缩放反馈。
 // ============================================================================
 
-// 日期气泡与标记尺寸（对齐预览 .bubble 38px / .dot 6px / .badge 13px）
-private val BUBBLE_SIZE = 38.dp
-private val DOT_SIZE = 6.dp
-private val BADGE_SIZE = 13.dp
+// 日期气泡与标记尺寸已随 CalendarMetrics 三机位度量（预览 .bubble/.dot/.badge）
 // 间隔环：背景色 gap 2dp + 主色环（今天 1.5dp / 选中 2dp / 今天且选中 2.5dp）
 private val RING_GAP = 2.dp
 
@@ -103,7 +101,8 @@ fun CalendarMonthHeader(
     showTodayButton: Boolean = false,
     onTodayClick: () -> Unit = {},
     // 历史入口：顶栏移除后收纳到月头部右端（透明圆钮，与箭头同款按压反馈）
-    onHistoryClick: (() -> Unit)? = null
+    onHistoryClick: (() -> Unit)? = null,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     Row(
         modifier = modifier
@@ -137,7 +136,7 @@ fun CalendarMonthHeader(
                     LocalConfiguration.current.locales[0]
                 ),
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 24.sp,
+                    fontSize = metrics.monthTitleFontSize,
                     lineHeight = 28.sp,
                     letterSpacing = (-0.45).sp
                 ),
@@ -148,7 +147,7 @@ fun CalendarMonthHeader(
             Text(
                 text = yearMonth.year.toString(),
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 15.sp,
+                    fontSize = metrics.monthYearFontSize,
                     letterSpacing = 0.sp
                 ),
                 fontWeight = FontWeight.SemiBold,
@@ -284,25 +283,30 @@ fun CalendarGrid(
     days: List<CalendarDay>,
     selectedDate: java.time.LocalDate?,
     onDateClick: (java.time.LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     // 无外卡：月历直接铺在分组背景上（预览 .month-grid）
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = metrics.gridHPadding)
     ) {
-        WeekdayHeader()
+        WeekdayHeader(metrics = metrics)
         CalendarDaysGrid(
             days = days,
             selectedDate = selectedDate,
-            onDateClick = onDateClick
+            onDateClick = onDateClick,
+            metrics = metrics
         )
     }
 }
 
 @Composable
-private fun WeekdayHeader(modifier: Modifier = Modifier) {
+private fun WeekdayHeader(
+    modifier: Modifier = Modifier,
+    metrics: CalendarMetrics = CalendarMetrics.Default
+) {
     val isChinese = LocalConfiguration.current.locales[0].language == Locale.CHINESE.language
     val weekdays = if (isChinese) {
         stringArrayResource(R.array.cal_weekdays_cn).toList()
@@ -311,7 +315,7 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
     }
     // 周日：中文数组首位（日），英文数组末位（S）
     val sundayIndex = if (isChinese) 0 else weekdays.lastIndex
-    // iOS 星期行：11sp Bold 正字距灰字，周日红
+    // iOS 星期行：小号 Bold 正字距灰字，周日红
     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
     val sundayColor = MaterialThemeCalendarColors.sundayHighlight
 
@@ -324,7 +328,7 @@ private fun WeekdayHeader(modifier: Modifier = Modifier) {
             Text(
                 text = weekday,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 11.sp,
+                    fontSize = metrics.weekdayFontSize,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.9.sp
                 ),
@@ -341,7 +345,8 @@ private fun CalendarDaysGrid(
     days: List<CalendarDay>,
     selectedDate: java.time.LocalDate?,
     onDateClick: (java.time.LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         val rows by remember(days) {
@@ -355,7 +360,8 @@ private fun CalendarDaysGrid(
                         day = day,
                         isSelected = day is CalendarDay.Data && selectedDate == day.date,
                         onClick = { if (day is CalendarDay.Data) onDateClick(day.date) },
-                        modifier = Modifier.weight(1f / 7)
+                        modifier = Modifier.weight(1f / 7),
+                        metrics = metrics
                     )
                 }
             }
@@ -370,29 +376,36 @@ private fun CalendarDayCell(
     day: CalendarDay,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     when (day) {
         is CalendarDay.Empty -> {
-            Spacer(modifier = modifier.aspectRatio(1f))
+            Spacer(modifier = modifier.then(cellSizing(metrics)))
         }
         is CalendarDay.Data -> {
             DayContent(
                 day = day,
                 isSelected = isSelected,
                 onClick = onClick,
-                modifier = modifier
+                modifier = modifier,
+                metrics = metrics
             )
         }
     }
 }
+
+// 格子纵向尺寸：横屏固定行高（放弃 1:1，6 行月份一屏放尽）；其余维持正方形
+private fun cellSizing(metrics: CalendarMetrics): Modifier =
+    metrics.cellHeight?.let { Modifier.height(it) } ?: Modifier.aspectRatio(1f)
 
 @Composable
 private fun DayContent(
     day: CalendarDay.Data,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val calendarColors = MaterialThemeCalendarColors
@@ -456,7 +469,7 @@ private fun DayContent(
 
     Box(
         modifier = modifier
-            .aspectRatio(1f)
+            .then(cellSizing(metrics))
             .semantics {
                 role = Role.Button
                 selected = isSelected
@@ -471,10 +484,11 @@ private fun DayContent(
         ) {
             // 间隔环：显式尺寸容器 + 气泡居中其内，环与气泡同心；相位点作为列的下一项排在环外下方。
             // 环独立成先绘制的子节点：Modifier.border 画在内容之上，挂在容器上会压住后画的已记录徽标
-            val ringOuter = BUBBLE_SIZE + (RING_GAP + ringWidth) * 2
+            val bubbleSize = metrics.bubbleSize
+            val ringOuter = bubbleSize + (RING_GAP + ringWidth) * 2
             Box(
                 modifier = Modifier
-                    .size(if (ringWidth > 0.dp) ringOuter else BUBBLE_SIZE),
+                    .size(if (ringWidth > 0.dp) ringOuter else bubbleSize),
                 contentAlignment = Alignment.Center
             ) {
                 if (ringWidth > 0.dp) {
@@ -489,7 +503,7 @@ private fun DayContent(
                     )
                 }
                 // 锚定层 = 气泡尺寸：徽标自该层右上角溢出，不影响环/气泡同心
-                Box(modifier = Modifier.size(BUBBLE_SIZE)) {
+                Box(modifier = Modifier.size(bubbleSize)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -504,7 +518,7 @@ private fun DayContent(
                         Text(
                             text = day.dayOfMonth.toString(),
                             style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 16.sp,
+                                fontSize = metrics.bubbleFontSize,
                                 lineHeight = 18.sp,
                                 letterSpacing = 0.sp
                             ),
@@ -522,7 +536,7 @@ private fun DayContent(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .offset(x = 2.5.dp, y = (-3).dp)
-                                .size(BADGE_SIZE)
+                                .size(metrics.badgeSize)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.surfaceContainerLowest),
                             contentAlignment = Alignment.Center
@@ -531,7 +545,7 @@ private fun DayContent(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = stringResource(R.string.cal_recorded),
                                 tint = calendarColors.period,
-                                modifier = Modifier.size(8.dp)
+                                modifier = Modifier.size(metrics.badgeIconSize)
                             )
                         }
                     }
@@ -540,7 +554,7 @@ private fun DayContent(
             if (dotColor != null) {
                 Box(
                     modifier = Modifier
-                        .size(DOT_SIZE)
+                        .size(metrics.dotSize)
                         .clip(CircleShape)
                         .background(dotColor)
                 )
@@ -551,11 +565,12 @@ private fun DayContent(
 
 // ==================== 图例 ====================
 
-// 图例行：9dp 圆点 + 11.5sp 二级文字（预览 .legend）
+// 图例行：圆点 + 二级文字（预览 .legend）
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarLegend(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     val calendarColors = MaterialThemeCalendarColors
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -568,39 +583,47 @@ fun CalendarLegend(
     ) {
         LegendDot(
             color = calendarColors.period,
-            label = stringResource(R.string.cal_period)
+            label = stringResource(R.string.cal_period),
+            metrics = metrics
         )
         LegendDot(
             color = primary.copy(alpha = if (isDark) 0.30f else 0.32f),
-            label = stringResource(R.string.cal_predicted_period)
+            label = stringResource(R.string.cal_predicted_period),
+            metrics = metrics
         )
         LegendDot(
             color = calendarColors.ovulation,
-            label = stringResource(R.string.cal_legend_ovulation_fertile)
+            label = stringResource(R.string.cal_legend_ovulation_fertile),
+            metrics = metrics
         )
         LegendDot(
             color = calendarColors.luteal,
-            label = stringResource(R.string.cal_legend_luteal)
+            label = stringResource(R.string.cal_legend_luteal),
+            metrics = metrics
         )
     }
 }
 
 @Composable
-private fun LegendDot(color: Color, label: String) {
+private fun LegendDot(
+    color: Color,
+    label: String,
+    metrics: CalendarMetrics = CalendarMetrics.Default
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(9.dp)
+                .size(metrics.legendDotSize)
                 .clip(CircleShape)
                 .background(color)
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 11.5.sp,
+                fontSize = metrics.legendFontSize,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.sp
             ),
