@@ -260,29 +260,35 @@ private fun DrawScope.drawReminder(art: ArtScale, dark: Boolean, timeSec: Float)
     val from = Color(0xFFD896F5)
     val to = if (dark) Color(0xFFBF5AF2) else Color(0xFFAF52DE)
     val bell = Path().apply {
-        moveTo(65f, 112.6f)
-        lineTo(65f, 91f)
-        cubicTo(65f, 66f, 78.6f, 46.4f, 100f, 40.6f)
-        cubicTo(121.4f, 46.4f, 135f, 66f, 135f, 91f)
-        lineTo(135f, 112.6f)
-        lineTo(146.2f, 125.8f)
-        quadraticBezierTo(149.4f, 133f, 142.9f, 133f)
-        lineTo(57.1f, 133f)
-        quadraticBezierTo(50.6f, 133f, 53.8f, 125.8f)
+        // 与预览稿 SVG 同坐标：铃身跨 x 56~144，顶钮为 r9 半圆凸包（一体路径，非独立圆）
+        moveTo(100f, 26f)
+        arcTo(Rect(91f, 26f, 109f, 44f), 270f, 90f, false)   // 顶钮右半：顶(100,26)→右(109,35)
+        lineTo(109f, 40.6f)
+        cubicTo(130.4f, 46.4f, 144f, 66f, 144f, 91f)
+        lineTo(144f, 112.6f)
+        lineTo(155.2f, 125.8f)
+        cubicTo(157.6f, 128.6f, 155.6f, 133f, 151.9f, 133f)
+        lineTo(48.1f, 133f)
+        cubicTo(44.4f, 133f, 42.4f, 128.6f, 44.8f, 125.8f)
+        lineTo(56f, 112.6f)
+        lineTo(56f, 91f)
+        cubicTo(56f, 66f, 69.6f, 46.4f, 91f, 40.6f)
+        lineTo(91f, 35f)
+        arcTo(Rect(91f, 26f, 109f, 44f), 180f, 90f, false)   // 顶钮左半：左(91,35)→顶(100,26)
         close()
     }
     bell.transform(art.matrix())
     drawPath(
         bell,
-        Brush.verticalGradient(listOf(from, to), startY = art.y(34f), endY = art.y(133f))
+        Brush.verticalGradient(listOf(from, to), startY = art.y(34f), endY = art.y(146f))
     )
-    drawCircle(color = to, radius = art.px(9f), center = art.point(Offset(100f, 34f)))
     drawArc(
         color = to,
         startAngle = 0f,
         sweepAngle = 180f,
         useCenter = false,
-        topLeft = art.point(Offset(84f, 140f)),
+        // 铃舌下半圆：圆心 (100,140)、r16 → 包围盒顶边 y=124
+        topLeft = art.point(Offset(84f, 124f)),
         size = Size(art.px(32f), art.px(32f)),
         style = Stroke(width = art.px(8f), cap = StrokeCap.Round)
     )
