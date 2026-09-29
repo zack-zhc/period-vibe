@@ -25,17 +25,26 @@ import com.example.periodvibe.ui.theme.HomeListShape
 
 enum class CalendarFormFactor { Portrait, Wide, WideCompact, Tablet }
 
-/** 按内容区（Rail 之外）宽高判定机位形态；700dp 双栏阈值与 CalendarScreen 一致 */
+/**
+ * 按内容区（Rail 之外）宽高判定机位形态。
+ * 紧凑双栏档下限 600dp = Rail 出现门槛（MainActivity 窗口 ≥600dp 切 Rail）：
+ * 高密度真机横屏内容区可能仅 ~650dp（< 双栏阈值 700），但仍是"矮高度横屏"，
+ * 必须用压缩度量，否则退化为竖屏单栏巨型格子（真机缺陷单）。
+ */
 fun calendarFormFactorFor(width: Dp, height: Dp): CalendarFormFactor = when {
     width >= 840.dp && height >= 600.dp -> CalendarFormFactor.Tablet
-    width >= 700.dp && height < 520.dp -> CalendarFormFactor.WideCompact
+    width >= 600.dp && height < 520.dp -> CalendarFormFactor.WideCompact
     width >= 700.dp -> CalendarFormFactor.Wide
     else -> CalendarFormFactor.Portrait
 }
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
 @Immutable
-class CalendarMetrics(val factor: CalendarFormFactor) {
+class CalendarMetrics(
+    val factor: CalendarFormFactor,
+    /** 双栏布局开关：度量档位为宽屏形态且内容区 ≥600dp；窄于该值用同档度量单栏显示 */
+    val twoPane: Boolean = factor != CalendarFormFactor.Portrait
+) {
 
     /** 双栏（日历左 / 图例+详情右）；false = 单列瀑布流 */
     val isWide: Boolean = factor != CalendarFormFactor.Portrait
@@ -73,10 +82,10 @@ class CalendarMetrics(val factor: CalendarFormFactor) {
     /** 右侧栏内图例与详情卡的间距：横屏 12 / 其余 16 */
     val sideColumnGap: Dp = if (isCompactHeight) 12.dp else 16.dp
 
-    /** 日历列宽上限：横屏限宽 332（6 行月份一屏放尽）/ 双栏 560（现状）/ 竖屏不限 */
+    /** 日历列宽上限：横屏限宽 332（6 行月份一屏放尽）/ 双栏 560（现状）/ 单栏不限 */
     val calendarColumnMaxWidth: Dp = when {
-        isCompactHeight -> 332.dp
-        isWide -> 560.dp
+        twoPane && isCompactHeight -> 332.dp
+        twoPane -> 560.dp
         else -> Dp.Unspecified
     }
 
@@ -100,8 +109,8 @@ class CalendarMetrics(val factor: CalendarFormFactor) {
 
     // ---- 月历网格 ----
 
-    /** 网格横向内边距：竖屏 12（现状）/ 双栏 0（列已给足留白） */
-    val gridHPadding: Dp = if (isWide) 0.dp else 12.dp
+    /** 网格横向内边距：双栏 0（列已给足留白）/ 单栏 12（现状） */
+    val gridHPadding: Dp = if (twoPane) 0.dp else 12.dp
 
     /** 星期行字号：横屏 10 / 平板 12 / 其余 11（现状） */
     val weekdayFontSize: TextUnit = when {
@@ -196,7 +205,12 @@ class CalendarMetrics(val factor: CalendarFormFactor) {
         /** 默认竖屏度量（参数默认值用） */
         val Default: CalendarMetrics = CalendarMetrics(CalendarFormFactor.Portrait)
 
-        fun forSize(width: Dp, height: Dp): CalendarMetrics =
-            CalendarMetrics(calendarFormFactorFor(width, height))
+        fun forSize(width: Dp, height: Dp): CalendarMetrics {
+            val factor = calendarFormFactorFor(width, height)
+            return CalendarMetrics(
+                factor = factor,
+                twoPane = factor != CalendarFormFactor.Portrait && width >= 600.dp
+            )
+        }
     }
 }

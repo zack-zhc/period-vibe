@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -203,11 +205,12 @@ fun CalendarScreen(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // 机位度量（design-preview/calendar-adaptive-preview.html 三机位方案）：
             // 内容区 ≥700dp 进双栏（twoPane），700~840dp 紧凑双栏；矮高度（手机横屏）
-            // 压缩纵向度量一屏放尽；平板限宽居中 + 垂直安全居中 + 居中 form sheet
+            // 压缩纵向度量一屏放尽；平板限宽居中 + 垂直安全居中 + 居中 form sheet。
+            // 高密度真机横屏内容区可能仅 ~650dp：仍是横屏形态（压缩度量 + 双栏下限 600dp），
+            // 不再退化为竖屏单栏巨型格子
             val metrics = CalendarMetrics.forSize(maxWidth, maxHeight)
-            // rail 可见且内容区足够宽 → 双栏一屏布局；否则维持手机单栏。
-            // 阈值 700dp 覆盖展开的折叠屏：Pixel 9 Pro Fold 展开后屏宽约 791dp，扣除 rail 约 80dp 后内容区约 711dp
-            val twoPane = metrics.isWide
+            // rail 可见且内容区足够宽 → 双栏一屏布局；否则维持手机单栏
+            val twoPane = metrics.twoPane
             // 700~840dp 为紧凑双栏（展开折叠屏）：收窄页边距/栏间距与右栏宽度，避免日历格子被压得过小
             val compactTwoPane = twoPane && maxWidth < 840.dp
 
@@ -464,6 +467,11 @@ private fun CalendarContent(
             val twoPaneScroll = rememberScrollState()
             val twoPaneBand = rememberIosRubberBand(twoPaneScroll)
             val bottomPad = 16.dp + contentBottomInset
+            // 挖孔在 Start 侧且深于 Rail 时（部分真机横屏挖孔在左），网格需额外让开；
+            // 挖孔浅于 Rail 时 inset 已被 Rail 覆盖，add 进来为 0，无副作用
+            val layoutDirection = LocalLayoutDirection.current
+            val cutoutStartSide =
+                if (layoutDirection == LayoutDirection.Ltr) WindowInsetsSides.Left else WindowInsetsSides.Right
             // 平板：双栏在头部材质带以下的可视区安全居中——内容超高时回退顶对齐可滚动
             val density = LocalDensity.current
             var paneContentHeightPx by remember { mutableIntStateOf(0) }
@@ -487,7 +495,10 @@ private fun CalendarContent(
                     // Rail 与内容之间露出灰缝；头部行在屏顶，与垂直居中的挖孔不相交，无需内缩
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.End)
+                                .add(WindowInsets.displayCutout.only(cutoutStartSide))
+                        )
                         .iosRubberBandSource(twoPaneBand)
                         .verticalScroll(twoPaneScroll)
                         .padding(
