@@ -1,6 +1,8 @@
 package com.example.periodvibe.ui.applock
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,24 +127,40 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, press
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
-    val scale by animateFloatAsState(targetValue = if (pressed) 0.95f else 1f, label = "pinKeyScale")
     // 裸键：静止透明底、按压灰底（预览 .key / .key:active）；瓷贴键：常驻灰圆底
     val restColor = if (bare) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
+    // 按压动画对齐预览 .key：缩放 0.93 / 100ms；灰底 150ms 淡入淡出
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.93f else 1f,
+        animationSpec = tween(100),
+        label = "pinKeyScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (pressed && enabled) pressTint else restColor,
+        animationSpec = tween(150),
+        label = "pinKeyBg"
+    )
+    // clickable 以 onClick lambda 为 pointerInput key：输入数字引发重组时新 lambda 会重启
+    // 手势、丢失当次 Release，按压态永久卡住——用稳定 lambda + updatedState 保住释放事件
+    val currentOnClick by rememberUpdatedState(onClick)
+    val stableOnClick = remember(haptic) {
+        {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            currentOnClick()
+        }
+    }
 
     Box(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (pressed && enabled) pressTint else restColor)
+            .background(bgColor)
             .scale(scale)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                }
+                onClick = stableOnClick
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -161,19 +180,30 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, press
 private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, pressTint: Color, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
-    val scale by animateFloatAsState(targetValue = if (pressed) 0.95f else 1f, label = "backspaceScale")
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.93f else 1f,
+        animationSpec = tween(100),
+        label = "backspaceScale"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (pressed && enabled) pressTint else Color.Transparent,
+        animationSpec = tween(150),
+        label = "backspaceBg"
+    )
+    val currentOnClick by rememberUpdatedState(onClick)
+    val stableOnClick = remember { { currentOnClick() } }
 
     Box(
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (pressed && enabled) pressTint else Color.Transparent)
+            .background(bgColor)
             .scale(scale)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = stableOnClick
             ),
         contentAlignment = Alignment.Center
     ) {
