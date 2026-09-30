@@ -11,6 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.components.AppleSegmented
+import com.example.periodvibe.ui.components.AppleSegmentedBlock
+import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,7 +67,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -76,22 +78,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
-import com.example.periodvibe.ui.theme.PhaseOvulationDark
-import com.example.periodvibe.ui.theme.PhaseOvulationLight
-import com.example.periodvibe.ui.theme.SegTrackDark
-import com.example.periodvibe.ui.theme.SegTrackLight
-import com.example.periodvibe.ui.theme.SysGreenDark
-import com.example.periodvibe.ui.theme.SysGreenLight
-import com.example.periodvibe.ui.theme.SysIndigoDark
-import com.example.periodvibe.ui.theme.SysIndigoLight
-import com.example.periodvibe.ui.theme.SysOrangeDark
-import com.example.periodvibe.ui.theme.SysOrangeLight
-import com.example.periodvibe.ui.theme.SysTealDark
-import com.example.periodvibe.ui.theme.SysTealLight
-import com.example.periodvibe.ui.theme.TextFaintDark
-import com.example.periodvibe.ui.theme.TextFaintLight
-import com.example.periodvibe.ui.theme.TrackDark
-import com.example.periodvibe.ui.theme.TrackLight
+import com.example.periodvibe.ui.theme.extendedColors
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // ============================================================================
 // iOS 设置组件库（design-preview/settings-apple-preview.html 同源）：
@@ -103,44 +92,41 @@ import com.example.periodvibe.ui.theme.TrackLight
 /** 当前机位度量：SettingsContent / AppleSubPage 提供；组件缺省竖屏（现状不变） */
 val LocalSettingsMetrics = staticCompositionLocalOf { SettingsMetrics.Default }
 
+// ----------------------------------------------------------------------------
+// iOS 系统色助手（值统一注册在 theme/ExtendedColors.kt，由 PeriodVibeTheme 提供；
+// systemBlue = colorScheme.secondary、systemPurple = colorScheme.tertiary、
+// systemRed = colorScheme.error 不另设扩展令牌，直接读语义槽）
+// ----------------------------------------------------------------------------
 @Composable
-private fun isDark(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-
-// iOS 系统色（浅/深成对，与预览令牌一致）
-@Composable
-fun sysGreen(): Color = if (isDark()) SysGreenDark else SysGreenLight
-
-@Composable
-fun sysIndigo(): Color = if (isDark()) SysIndigoDark else SysIndigoLight
+fun sysGreen(): Color = extendedColors.sysGreen
 
 @Composable
-fun sysTeal(): Color = if (isDark()) SysTealDark else SysTealLight
+fun sysIndigo(): Color = extendedColors.sysIndigo
 
 @Composable
-fun sysOrange(): Color = if (isDark()) SysOrangeDark else SysOrangeLight
+fun sysTeal(): Color = extendedColors.sysTeal
+
+@Composable
+fun sysOrange(): Color = extendedColors.sysOrange
 
 @Composable
 fun sysBlue(): Color = MaterialTheme.colorScheme.secondary
 
 @Composable
-fun sysPurple(): Color = if (isDark()) PhaseOvulationDark else PhaseOvulationLight
+fun sysPurple(): Color = MaterialTheme.colorScheme.tertiary
 
 @Composable
 fun sysRed(): Color = MaterialTheme.colorScheme.error
 
-// iOS labelTertiary（45%）与控件轨道色
+// iOS labelTertiary（45%）、控件轨道与分段控件色（扩展令牌）
 @Composable
-fun textFaint(): Color = if (isDark()) TextFaintDark else TextFaintLight
+fun textFaint(): Color = extendedColors.textFaint
 
 @Composable
-private fun segTrackColor(): Color = if (isDark()) SegTrackDark else SegTrackLight
+private fun segTrackColor(): Color = extendedColors.segTrack
 
 @Composable
-private fun switchTrackColor(): Color = if (isDark()) TrackDark else TrackLight
-
-// 分段滑块实色（预览 --card-solid：浅白 / 深 #48484A）
-@Composable
-private fun segPillColor(): Color = if (isDark()) Color(0xFF48484A) else Color.White
+private fun switchTrackColor(): Color = extendedColors.track
 
 // ----------------------------------------------------------------------------
 // 分组卡：组头小字 + 白卡容器（组间距 26dp，同预览 .sgrp）
@@ -485,12 +471,7 @@ fun AppleStepper(
 @Composable
 private fun AppleStepButton(glyph: String, enabled: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.86f else 1f,
-        animationSpec = tween(100),
-        label = "stepBtnScale"
-    )
+    val scale = rememberPressScale(interaction, 0.86f, enabled, tween(100))
     Box(
         modifier = Modifier
             .size(29.dp)
@@ -579,117 +560,8 @@ fun AppleStepperRow(
     }
 }
 
-// ----------------------------------------------------------------------------
-// 分段控件：seg 轨道 12dp 圆角 + 弹簧滑块（≈ response 0.32），连点从中途接住反向
-// ----------------------------------------------------------------------------
-@Composable
-fun AppleSegmented(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(segTrackColor())
-            .padding(2.dp)
-    ) {
-        val segWidth = maxWidth / options.size
-        val pillOffset by animateDpAsState(
-            targetValue = segWidth * selectedIndex,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = 380f
-            ),
-            label = "segPill"
-        )
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .offset(x = pillOffset)
-                    .width(segWidth)
-                    .height(36.dp)
-                    .shadow(elevation = 1.dp, shape = RoundedCornerShape(10.dp))
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(segPillColor())
-            )
-            Row(modifier = Modifier.fillMaxWidth()) {
-                options.forEachIndexed { index, option ->
-                    val selected = index == selectedIndex
-                    val textColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(200),
-                        label = "segText$index"
-                    )
-                    val interaction = remember { MutableInteractionSource() }
-                    val pressed = rememberPressState(interaction)
-                    val scale by animateFloatAsState(
-                        targetValue = if (pressed && enabled) 0.94f else 1f,
-                        animationSpec = tween(100),
-                        label = "segBtnScale$index"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(36.dp)
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                enabled = enabled,
-                                role = Role.Tab,
-                                onClick = { onSelect(index) }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = option,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = textColor
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// 分段控件块：卡内 padding（预览 .segblock 10/14/14）
-@Composable
-fun AppleSegmentedBlock(
-    options: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 14.dp, top = 10.dp, end = 14.dp, bottom = 14.dp)
-    ) {
-        AppleSegmented(
-            options = options,
-            selectedIndex = selectedIndex,
-            onSelect = onSelect,
-            enabled = enabled
-        )
-    }
-}
+// 分段控件（AppleSegmented / AppleSegmentedBlock / IosTwoChoiceSegmented）
+// 统一收敛到 ui/components/IosSegmented.kt，签名不变、视觉由参数表达
 
 // ----------------------------------------------------------------------------
 // 单选行：标签 + 选中蓝勾（预览 .srow[data-check]）
@@ -852,7 +724,7 @@ fun AppleSettingsNav(
         modifier = modifier,
         rubberBand = rubberBand,
         // 设置页底缘渐隐沿用深色黑雾 / 浅色黑纱（预览 .nav-material::after）
-        fadeColor = if (isDark()) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.07f),
+        fadeColor = if (isDarkTheme()) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.07f),
         leading = {
             if (onBack != null) {
                 AppleNavBackButton(onBack = onBack)
@@ -878,11 +750,7 @@ fun AppleSettingsNav(
 private fun AppleNavBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = tween(100),
-        label = "navBackScale"
-    )
+    val scale = rememberPressScale(interaction, 0.88f, true, tween(100))
     val bgAlpha by animateFloatAsState(
         targetValue = if (pressed) 0.10f else 0f,
         animationSpec = tween(if (pressed) 0 else 150),
@@ -981,23 +849,11 @@ fun ApplePageBody(
             ) {
                 // 页题（预览 .view-title 24px/700）：随滚动收缩淡出，收进磨砂顶栏
                 // （§7 空间一致，与历史页大标题同款视差公式）
-                val titleDensity = LocalDensity.current
                 Column(
                     modifier = Modifier
                         .padding(start = 4.dp, bottom = metrics.viewTitleBottomPad)
-                        .graphicsLayer {
-                            // 底部过滚时内容整体上移，页题收缩需跟手（等效滚动量）
-                            val y = scrollState.value.toFloat() + rubberBand.bottomOverPx
-                            val px64 = with(titleDensity) { 64.dp.toPx() }
-                            val px20 = with(titleDensity) { 20.dp.toPx() }
-                            val px52 = with(titleDensity) { 52.dp.toPx() }
-                            val t = (y / px64).coerceIn(0f, 1f)
-                            translationY = y * 0.35f - y * t * 0.55f
-                            scaleX = 1f - t * 0.22f
-                            scaleY = 1f - t * 0.22f
-                            alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                        }
+                        // 底部过滚跟手与收缩公式统一在共享修饰符内
+                        .iosLargeTitleCollapse(scrollState, rubberBand)
                 ) {
                     Text(
                         text = title,

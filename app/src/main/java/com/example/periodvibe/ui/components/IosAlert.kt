@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.theme.isDarkTheme
 
 // ============================================================================
 // iOS 风格警示框（全站确认/信息弹窗统一入口，预览 .alert 同源）：
@@ -99,7 +100,7 @@ fun IosAlert(
     content: (@Composable ColumnScope.() -> Unit)? = null,
     actions: List<IosAlertAction> = emptyList()
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
     val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.16f else 0.14f)
 
     var visible by remember { mutableStateOf(false) }
@@ -339,7 +340,7 @@ fun IosInfoAlert(
 /** 警示框发丝分割线（按钮行上沿 / 纵向按钮之间 / 内容区分行） */
 @Composable
 fun IosAlertHairline(modifier: Modifier = Modifier) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
     Box(
         modifier = modifier
             .fillMaxWidth()

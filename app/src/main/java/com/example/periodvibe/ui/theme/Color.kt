@@ -192,3 +192,19 @@ val CalendarTodayLight = Color(0xFFFF9F0A)
 val CalendarTodayDark = Color(0xFFFF9F0A)
 val CalendarSundayLight = Color(0xFFFF3B30)
 val CalendarSundayDark = Color(0xFFFF453A)
+
+// ---------------------------------------------------------------------------
+// 情绪专属色（design-preview --mood-*，浅色/深色两档）：iOS 系统色
+// 开心 systemYellow / 平静 systemGreen / 烦躁 systemOrange /
+// 焦虑 systemPurple / 难过 systemBlue
+// ---------------------------------------------------------------------------
+val MoodHappyLight = Color(0xFFFFCC00)
+val MoodHappyDark = Color(0xFFFFD60A)
+val MoodCalmLight = Color(0xFF34C759)
+val MoodCalmDark = Color(0xFF30D158)
+val MoodIrritableLight = Color(0xFFFF9500)
+val MoodIrritableDark = Color(0xFFFF9F0A)
+val MoodAnxiousLight = Color(0xFFAF52DE)
+val MoodAnxiousDark = Color(0xFFBF5AF2)
+val MoodSadLight = Color(0xFF007AFF)
+val MoodSadDark = Color(0xFF0A84FF)

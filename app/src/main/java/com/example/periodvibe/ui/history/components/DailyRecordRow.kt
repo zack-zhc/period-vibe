@@ -39,7 +39,10 @@ import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.Locale
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // ============================================================================
 // 每日记录行（预览 .rec-row）：8dp 经量点（透明度=经量；非经期为 ghost 占位）+
@@ -52,18 +55,12 @@ fun DailyRecordRow(
     record: DailyRecord,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+    darkTheme: Boolean = isDarkTheme(),
     verticalPadding: Dp = 7.dp,
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
-    val formatter = remember(locale) {
-        DateTimeFormatter.ofPattern(
-            if (isChinese) "M月d日" else "MMM d",
-            locale
-        )
-    }
+    val formatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
     val periodColor = if (darkTheme) CalendarPeriodDark else CalendarPeriodLight
     // 症状 chip 展示数量随窗口宽度自适应：窄屏（compact）1 个，宽屏 2 个，其余折叠为 "+N"，
     // 避免窄屏上 chips 挤占编辑/删除按钮空间
@@ -190,11 +187,7 @@ private fun RecordIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
-        animationSpec = androidx.compose.animation.core.tween(100),
-        label = "recIconBtnScale"
-    )
+    val scale = rememberPressScale(interaction, 0.86f, true, androidx.compose.animation.core.tween(100))
     Box(
         modifier = Modifier
             .graphicsLayer {

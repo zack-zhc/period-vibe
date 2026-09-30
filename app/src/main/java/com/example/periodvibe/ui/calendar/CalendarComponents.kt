@@ -60,7 +60,10 @@ import com.example.periodvibe.ui.theme.PillShape
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Locale
+import java.util.Locale
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // ============================================================================
 // iOS 日历语汇（design-preview/calendar-apple-preview.html）：
@@ -204,11 +207,7 @@ private fun HeaderChevron(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
-        animationSpec = tween(100),
-        label = "chevScale"
-    )
+    val scale = rememberPressScale(interaction, 0.86f, true, tween(100))
     Box(
         modifier = Modifier
             .graphicsLayer {
@@ -243,13 +242,8 @@ private fun HeaderChevron(
 @Composable
 private fun TodayPill(onClick: () -> Unit, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.9f else 1f,
-        animationSpec = tween(100),
-        label = "todayScale"
-    )
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val scale = rememberPressScale(interaction, 0.9f, enabled, tween(100))
+    val isDark = isDarkTheme()
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -307,6 +301,7 @@ private fun WeekdayHeader(
     modifier: Modifier = Modifier,
     metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
+    // 星期文案数组分语言资源（AppDateFormats 管格式化 pattern，数组资源在此）
     val isChinese = LocalConfiguration.current.locales[0].language == Locale.CHINESE.language
     val weekdays = if (isChinese) {
         stringArrayResource(R.array.cal_weekdays_cn).toList()
@@ -407,7 +402,7 @@ private fun DayContent(
     modifier: Modifier = Modifier,
     metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
     val calendarColors = MaterialThemeCalendarColors
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -455,11 +450,7 @@ private fun DayContent(
     // 按下即反馈（§1）：气泡 pointerdown 瞬间缩放 0.86
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val bubbleScale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
-        animationSpec = tween(90),
-        label = "bubbleScale"
-    )
+    val bubbleScale = rememberPressScale(interaction, 0.86f, true, tween(90))
 
     // 无障碍描述（今天/经期状态）
     val stateDescriptionText = listOfNotNull(
@@ -573,7 +564,7 @@ fun CalendarLegend(
     metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     val calendarColors = MaterialThemeCalendarColors
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
     val primary = MaterialTheme.colorScheme.primary
 
     FlowRow(

@@ -77,6 +77,8 @@ import com.example.periodvibe.ui.setup.components.formatSetupDate
 import com.example.periodvibe.ui.setup.components.rememberPopScale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // ============================================================================
 // 初始设置（design-preview/setup-adaptive-preview.html 同源重设计）
@@ -611,11 +613,7 @@ private fun DateGroupCard(
     val cs = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
-    val rowScale by animateFloatAsState(
-        targetValue = if (pressed) 0.985f else 1f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 700f),
-        label = "dateRowPress"
-    )
+    val rowScale = rememberPressScale(interactionSource, 0.985f, true, spring(dampingRatio = 1f, stiffness = 700f))
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -774,11 +772,7 @@ private fun SetupCta(metrics: SetupMetrics, onClick: () -> Unit) {
     val pink = MaterialTheme.colorScheme.primary
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.968f else 1f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 700f),
-        label = "ctaPress"
-    )
+    val scale = rememberPressScale(interactionSource, 0.968f, true, spring(dampingRatio = 1f, stiffness = 700f))
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -838,7 +832,7 @@ private fun EnterReveal(index: Int, content: @Composable () -> Unit) {
 @Composable
 private fun SetupGlow() {
     val cs = MaterialTheme.colorScheme
-    val dark = cs.surface.luminance() < 0.5f
+    val dark = isDarkTheme()
     val a = cs.primary.copy(alpha = if (dark) 0.26f else 0.16f)
     val b = cs.inversePrimary.copy(alpha = if (dark) 0.14f else 0.24f)
     val density = LocalDensity.current

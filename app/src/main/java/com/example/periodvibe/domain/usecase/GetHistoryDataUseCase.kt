@@ -11,7 +11,8 @@ import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import javax.inject.Inject
+import javax.inject.Inject
+import com.example.periodvibe.utils.AppDateFormats
 
 class GetHistoryDataUseCase @Inject constructor(
     private val cycleRepository: CycleRepository
@@ -106,23 +107,15 @@ data class CycleWithRecords(
     val calculatedCycleLength: Int? = null
 ) {
     // 日期格式化由 UI 层传入 locale（LocalConfiguration.current.locales[0]），
-    // 避免依赖 Locale.getDefault()（应用语言切换后进程默认 locale 可能与界面语言不一致）
-    private fun isChinese(locale: Locale): Boolean =
-        locale.language == Locale.CHINESE.language
+    // 避免依赖 Locale.getDefault()（应用语言切换后进程默认 locale 可能与界面语言不一致）。
+    // 中文判定统一走 AppDateFormats.isChinese（连同格式 pattern 的唯一权威）。
+    private fun isChinese(locale: Locale): Boolean = AppDateFormats.isChinese(locale)
 
     fun startDateFormatted(locale: Locale): String =
-        cycle.startDate.format(
-            DateTimeFormatter.ofPattern(
-                if (isChinese(locale)) "yyyy年MM月dd日" else "MMM d, yyyy",
-                locale
-            )
-        )
+        cycle.startDate.format(AppDateFormats.fullDateFormatter(locale))
 
     fun dateRangeFormatted(locale: Locale): String {
-        val monthDayFormatter = DateTimeFormatter.ofPattern(
-            if (isChinese(locale)) "M月d日" else "MMM d",
-            locale
-        )
+        val monthDayFormatter = AppDateFormats.monthDayFormatter(locale)
         val yearFormatter = DateTimeFormatter.ofPattern(
             if (isChinese(locale)) "yyyy年" else "yyyy",
             locale
@@ -169,10 +162,7 @@ data class CycleWithRecords(
         get() = cycle.startDate.year
 
     fun dateRangeWithoutYear(locale: Locale): String {
-        val monthDayFormatter = DateTimeFormatter.ofPattern(
-            if (isChinese(locale)) "M月d日" else "MMM d",
-            locale
-        )
+        val monthDayFormatter = AppDateFormats.monthDayFormatter(locale)
         val yearFormatter = DateTimeFormatter.ofPattern(
             if (isChinese(locale)) "yyyy年" else "yyyy",
             locale

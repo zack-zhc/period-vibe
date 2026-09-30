@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.example.periodvibe.domain.model.CyclePhase
 
 /**
  * 日历专用语义色。
@@ -23,6 +24,8 @@ data class CalendarColors(
     val ovulation: Color,
     /** 易孕期色（与排卵期同紫） */
     val fertile: Color,
+    /** 卵泡期色（青色；轮盘/图例/首页相位色一致的四处来源） */
+    val follicular: Color,
     /** 黄体期色（静谧蓝） */
     val luteal: Color,
     /** 周日高亮色：柔和砖红，区别于 error（错误语义）与 period（经期语义） */
@@ -40,6 +43,7 @@ val LightCalendarColors = CalendarColors(
     predictedPeriod = CalendarPredictedPeriodLight,
     ovulation = CalendarOvulationLight,
     fertile = CalendarFertileLight,
+    follicular = PhaseFollicularLight,
     luteal = CalendarLutealLight,
     sundayHighlight = CalendarSundayLight,
 )
@@ -50,6 +54,7 @@ val DarkCalendarColors = CalendarColors(
     predictedPeriod = CalendarPredictedPeriodDark,
     ovulation = CalendarOvulationDark,
     fertile = CalendarFertileDark,
+    follicular = PhaseFollicularDark,
     luteal = CalendarLutealDark,
     sundayHighlight = CalendarSundayDark,
 )
@@ -72,3 +77,14 @@ val MaterialThemeCalendarColors: CalendarColors
     @Composable
     @ReadOnlyComposable
     get() = LocalCalendarColors.current
+
+/**
+ * 相位 → 日历配色映射（全应用统一的阶段色语义）：
+ * 首页相位轮盘、日历图例、历史页等共享，替代散落的 `if (isDark) XDark else XLight`。
+ */
+fun CyclePhase.phaseColor(c: CalendarColors): Color = when (this) {
+    CyclePhase.MENSTRATION -> c.period
+    CyclePhase.FOLLICULAR -> c.follicular
+    CyclePhase.OVULATION, CyclePhase.FERTILE -> c.ovulation
+    CyclePhase.LUTEAL, CyclePhase.SAFE -> c.luteal
+}

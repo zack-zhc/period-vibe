@@ -46,20 +46,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -68,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
@@ -85,11 +80,13 @@ import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
 import com.example.periodvibe.ui.applock.pinDotShake
 import com.example.periodvibe.ui.applock.rememberPinDotShake
+import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.components.IosTwoChoiceSegmented
+import com.example.periodvibe.ui.components.PinCancelPill
+import com.example.periodvibe.ui.components.PinGateLayout
 import com.example.periodvibe.ui.components.IosAlert
-import com.example.periodvibe.ui.components.IosFormSheet
 import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
-import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.IosAlertAction
 import com.example.periodvibe.ui.components.IosAlertHairline
 import com.example.periodvibe.ui.components.IosAlertRole
@@ -97,23 +94,12 @@ import com.example.periodvibe.ui.components.IosConfirmAlert
 import com.example.periodvibe.ui.components.IosInfoAlert
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.SecondaryDark
-import com.example.periodvibe.ui.theme.SecondaryLight
-import com.example.periodvibe.ui.theme.SegPillDark
-import com.example.periodvibe.ui.theme.SegPillLight
-import com.example.periodvibe.ui.theme.SegTrackDark
-import com.example.periodvibe.ui.theme.SegTrackLight
-import com.example.periodvibe.ui.theme.SysIndigoDark
-import com.example.periodvibe.ui.theme.SysIndigoLight
-import com.example.periodvibe.ui.theme.SysOrangeDark
-import com.example.periodvibe.ui.theme.SysOrangeLight
-import com.example.periodvibe.ui.theme.SysTealDark
-import com.example.periodvibe.ui.theme.SysTealLight
 import kotlinx.coroutines.launch
 import com.example.periodvibe.utils.AppUtils
-import kotlinx.coroutines.launch
 import java.time.LocalTime
 import kotlin.math.roundToInt
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.theme.extendedColors
 
 // 对话框/Sheet 统一 28dp 大圆角（与设置卡同族）
 private val DlgShape = RoundedCornerShape(28.dp)
@@ -366,78 +352,6 @@ fun ImportConfirmationDialog(
     )
 }
 
-// iOS 分段控件（导入模式二选一）：灰 track + 实底滑块弹簧滑动（与统计页同源令牌）
-@Composable
-private fun IosTwoChoiceSegmented(
-    selectedIndex: Int,
-    labels: List<String>,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val pillFraction by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(
-            dampingRatio = 0.8f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "segPillFraction"
-    )
-    // offset 的 lambda 是 Density 作用域拿不到自身尺寸，先记下 track 实测宽再算滑块位移
-    var trackWidthPx by remember { mutableIntStateOf(0) }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(32.dp)
-            .onSizeChanged { trackWidthPx = it.width }
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (isDark) SegTrackDark else SegTrackLight)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(0.5f)
-                // 滑块占半宽，最大位移为 track 宽的一半
-                .offset { IntOffset((pillFraction * trackWidthPx / 2f).roundToInt(), 0) }
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(2.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(if (isDark) SegPillDark else SegPillLight)
-            )
-        }
-        Row(modifier = Modifier.fillMaxSize()) {
-            labels.forEachIndexed { index, label ->
-                val interaction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = { onSelect(index) }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                        fontWeight = if (index == selectedIndex) {
-                            FontWeight.SemiBold
-                        } else {
-                            FontWeight.Normal
-                        },
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun ResultDialog(
     success: Boolean,
@@ -650,7 +564,7 @@ fun AboutDialog(
                         .padding(bottom = 14.dp)
                 )
                 // 能力清单 = iOS inset 分组列表：系统色瓷贴图标 + 文本对齐发丝分隔
-                val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                val isDark = isDarkTheme()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -659,25 +573,25 @@ fun AboutDialog(
                 ) {
                     AboutFeatureItem(
                         icon = Icons.Rounded.CalendarMonth,
-                        tileColor = if (isDark) SysIndigoDark else SysIndigoLight,
+                        tileColor = extendedColors.sysIndigo,
                         text = cyclePredictionText
                     )
                     AboutFeatureSeparator()
                     AboutFeatureItem(
                         icon = Icons.Rounded.Notifications,
-                        tileColor = if (isDark) SysOrangeDark else SysOrangeLight,
+                        tileColor = extendedColors.sysOrange,
                         text = smartRemindersText
                     )
                     AboutFeatureSeparator()
                     AboutFeatureItem(
                         icon = Icons.Rounded.Lock,
-                        tileColor = if (isDark) SecondaryDark else SecondaryLight,
+                        tileColor = MaterialTheme.colorScheme.secondary,
                         text = privacyText
                     )
                     AboutFeatureSeparator()
                     AboutFeatureItem(
                         icon = Icons.Rounded.FileDownload,
-                        tileColor = if (isDark) SysTealDark else SysTealLight,
+                        tileColor = extendedColors.sysTeal,
                         text = dataExportText
                     )
                 }
@@ -745,53 +659,17 @@ fun VerifyPinSheet(
     onDismiss: () -> Unit,
     metrics: SettingsMetrics = SettingsMetrics.Default
 ) {
-    val scope = rememberCoroutineScope()
-    if (metrics.useCenteredFormSheet) {
-        val formState = rememberIosFormSheetState()
-        // Rail 常驻后宽屏居中基准 = 内容区（Rail 之外），遮罩仍盖满全窗
-        IosFormSheet(
-            state = formState,
-            onDismissRequest = onDismiss,
-            contentStartInset = railContentStartInset()
-        ) {
-            VerifyPinContent(
-                metrics = metrics,
-                verify = verify,
-                onVerified = {
-                    scope.launch { formState.hide() }.invokeOnCompletion {
-                        if (formState.isClosed) onVerified()
-                    }
-                },
-                onCancel = {
-                    scope.launch { formState.hide() }.invokeOnCompletion {
-                        if (formState.isClosed) onDismiss()
-                    }
-                }
-            )
-        }
-    } else {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            // 宽屏限宽 600 居中在内容区（同 PIN 设置抽屉，Rail 常驻后按 Rail 补偿）；
-            // 不给 ModalBottomSheet 挂 fillMaxSize——modifier 作用于面板 Surface
-            // 会把抽屉撑成整屏高
-            sheetMaxWidth = metrics.bottomSheetMaxWidth,
-            modifier = if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ) {
-            VerifyPinContent(
-                metrics = metrics,
-                verify = verify,
-                onVerified = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { onVerified() }
-                },
-                onCancel = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-                }
-            )
-        }
+    AdaptiveSheet(
+        onDismissRequest = onDismiss,
+        metrics = metrics,
+        contentStartInset = railContentStartInset()
+    ) { sheetScope ->
+        VerifyPinContent(
+            metrics = metrics,
+            verify = verify,
+            onVerified = { sheetScope.dismissAfterAnimation { onVerified() } },
+            onCancel = { sheetScope.dismissAfterAnimation { onDismiss() } }
+        )
     }
 }
 
@@ -807,7 +685,6 @@ private fun VerifyPinContent(
     // iOS 式 tips：错码就地顶替副题行转红（非独立错误行），重输第一位恢复
     var error by remember { mutableStateOf<String?>(null) }
     // 取消胶囊底 = seg-track 令牌（预览 .pin-cancel 同值），非 surfaceVariant 洗白
-    val cancelBg = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SegTrackDark else SegTrackLight
     val wrongTip = stringResource(R.string.pin_error_verify)
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
@@ -882,48 +759,14 @@ private fun VerifyPinContent(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 8.dp)
     ) {
-        if (metrics.pinHorizontalLayout) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(28.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) { pinHead(true) }
-                keyboard()
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                pinHead(false)
-                Spacer(modifier = Modifier.height(16.dp))
-                keyboard()
-            }
-        }
+        // 横排/竖排容器 + 取消胶囊统一为共享组件
+        PinGateLayout(
+            horizontal = metrics.pinHorizontalLayout,
+            head = pinHead,
+            keyboard = keyboard
+        )
         Spacer(modifier = Modifier.height(18.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(cancelBg)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onCancel
-                )
-                .padding(vertical = 11.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(R.string.set_cancel),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
+        PinCancelPill(text = stringResource(R.string.set_cancel), onCancel = onCancel)
     }
 }
 

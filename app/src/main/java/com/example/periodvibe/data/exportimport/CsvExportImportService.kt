@@ -240,24 +240,8 @@ class CsvExportImportService @Inject constructor(
     /**
      * 从文件读取 CSV - 简化版本，直接返回全部内容
      */
-    suspend fun readFileContent(context: Context, uri: Uri): String? {
-        return withContext(Dispatchers.IO) {
-            try {
-                val content = StringBuilder()
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
-                        reader.lineSequence().forEach { line ->
-                            content.appendLine(line)
-                        }
-                    }
-                }
-                content.toString()
-            } catch (e: Exception) {
-                e.printStackTrace()
-                null
-            }
-        }
-    }
+    suspend fun readFileContent(context: Context, uri: Uri): String? =
+        SafFileIo.readLines(context, uri)
 
     /**
      * 从文件读取 CSV - 解析为周期和记录两部分

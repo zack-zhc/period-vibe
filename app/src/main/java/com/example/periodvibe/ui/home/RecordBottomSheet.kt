@@ -56,7 +56,9 @@ import com.example.periodvibe.ui.recordDisplayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatter
+import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.rememberPressScale
 
 /**
  * 记录弹窗内容（Apple 预览 recordSheetHTML/startSheetHTML 同款扁平结构）：
@@ -86,14 +88,8 @@ fun RecordBottomSheetContent(
     var mood by remember { mutableStateOf(existingRecord?.mood) }
 
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == java.util.Locale.CHINESE.language
     // 副标题日期：预览 sheet-sub 同款「9月22日 · 星期二」
-    val subtitleFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern(
-            if (isChinese) "M月d日 · EEEE" else "MMM d · EEEE",
-            locale
-        )
-    }
+    val subtitleFormatter = remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
     // 记录弹窗统一强调色：主题主色（选中芯片/保存按钮）
     val accent = MaterialTheme.colorScheme.primary
     val onAccent = MaterialTheme.colorScheme.onPrimary
@@ -209,11 +205,7 @@ fun RecordBottomSheetContent(
         val saveHeight = 50.dp
         val saveInteraction = remember { MutableInteractionSource() }
         val savePressed = rememberPressState(saveInteraction)
-        val saveScale by animateFloatAsState(
-            targetValue = if (savePressed) 0.97f else 1f,
-            animationSpec = tween(100),
-            label = "saveScale"
-        )
+        val saveScale = rememberPressScale(saveInteraction, 0.97f, true, tween(100))
         Button(
             onClick = {
                 // 备注输入已移除：编辑时保留原备注，新记录为 null
@@ -306,12 +298,7 @@ private fun RecordChip(
         label = "chipContent"
     )
     val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = tween(100),
-        label = "chipScale"
-    )
+    val scale = rememberPressScale(interaction, 0.92f, true, tween(100))
     Surface(
         onClick = onClick,
         interactionSource = interaction,

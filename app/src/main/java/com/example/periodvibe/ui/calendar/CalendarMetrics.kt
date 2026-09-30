@@ -7,56 +7,35 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.AppFormFactorMetrics
+import com.example.periodvibe.ui.components.appFormFactorFor
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.HomeListShape
 
 // ============================================================================
 // 日历页自适应度量（design-preview/calendar-adaptive-preview.html 三机位方案）：
 // 同一套内容、同一个手势引擎，只按可用空间重排（§16 顺序不变）。
-// - Portrait    内容区 <700dp：单列瀑布流（现状不变）+ 半透明底栏
-// - Wide        ≥700dp（折叠内屏等）：双栏（日历左 / 图例+详情右），宽屏基础度量
-// - WideCompact ≥700dp + 矮高度（手机横屏 ≈764×390）：双栏一屏放尽，纵向度量全压缩
-// - Tablet      ≥840dp 且高 ≥600dp（平板/大屏）：双栏放大、924dp 限宽居中、
-//               垂直安全居中，记录抽屉升级为 iPad 式居中 form sheet
-// 断点与 CalendarScreen 现状对齐：内容区宽 ≥700dp 进双栏（twoPane），
-// 700~840dp 为紧凑双栏；≥600dp 的 Rail 切换由 MainActivity 负责，这里按 Rail 之外的
-// 内容区宽高进一步分档（与 HomeMetrics 同构）。
+// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
+// 日历双栏（twoPane）的 Wide 档下限为 700dp（宽于其余页面的 600dp）：网格需要更宽
+// 内容区才能双栏放尽；紧凑双栏档下限 600dp = Rail 出现门槛——高密度真机横屏内容区
+// 可能仅 ~650dp（< 双栏阈值 700），但仍是"矮高度横屏"，落 WideCompact 档用压缩
+// 度量，否则退化为竖屏单栏巨型格子（真机缺陷单）。
 // 注意：本文件度量只服务页面内容排布；盖满全窗的模态记录抽屉形态分档另按整窗宽高
 // 取档（CalendarScreen sheetMetrics / rememberWindowDpSize），内容区分档在折叠屏
 // 展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
 // ============================================================================
 
-enum class CalendarFormFactor { Portrait, Wide, WideCompact, Tablet }
-
-/**
- * 按内容区（Rail 之外）宽高判定机位形态。
- * 紧凑双栏档下限 600dp = Rail 出现门槛（MainActivity 窗口 ≥600dp 切 Rail）：
- * 高密度真机横屏内容区可能仅 ~650dp（< 双栏阈值 700），但仍是"矮高度横屏"，
- * 必须用压缩度量，否则退化为竖屏单栏巨型格子（真机缺陷单）。
- */
-fun calendarFormFactorFor(width: Dp, height: Dp): CalendarFormFactor = when {
-    width >= 840.dp && height >= 600.dp -> CalendarFormFactor.Tablet
-    width >= 600.dp && height < 520.dp -> CalendarFormFactor.WideCompact
-    width >= 700.dp -> CalendarFormFactor.Wide
-    else -> CalendarFormFactor.Portrait
-}
+/** 日历页 Wide 档下限：双栏网格需要的最小内容区宽（其余页面 600dp） */
+private val WideMinContentWidth = 700.dp
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
 @Immutable
 class CalendarMetrics(
-    val factor: CalendarFormFactor,
+    override val factor: AppFormFactor,
     /** 双栏布局开关：度量档位为宽屏形态且内容区 ≥600dp；窄于该值用同档度量单栏显示 */
-    val twoPane: Boolean = factor != CalendarFormFactor.Portrait
-) {
-
-    /** 双栏（日历左 / 图例+详情右）；false = 单列瀑布流 */
-    val isWide: Boolean = factor != CalendarFormFactor.Portrait
-
-    /** 大屏形态：限宽居中构图 + 垂直安全居中 + 居中 form sheet */
-    val isTabletForm: Boolean = factor == CalendarFormFactor.Tablet
-
-    /** 矮高度（手机横屏）：纵向度量全压缩，网格为可用高度让路 */
-    val isCompactHeight: Boolean = factor == CalendarFormFactor.WideCompact
+    val twoPane: Boolean = factor != AppFormFactor.Portrait
+) : AppFormFactorMetrics {
 
     // ---- 页面框架 ----
 
@@ -196,23 +175,17 @@ class CalendarMetrics(
     val heroNumSize: Dp = if (isCompactHeight) 44.dp else 52.dp
     val heroNumFontSize: TextUnit = if (isCompactHeight) 19.sp else 22.sp
 
-    // ---- 记录抽屉 / form sheet ----
-
-    /** 大屏：底部抽屉升级为 iPad 式居中 form sheet（模态任务配遮罩渐暗，§12） */
-    val useCenteredFormSheet: Boolean = isTabletForm
-
-    /** 宽屏底部抽屉限宽 600 居中（内容区拇指可及）；竖屏维持 M3 默认（640） */
-    val bottomSheetMaxWidth: Dp = if (isWide) 600.dp else 640.dp
+    // ---- 记录抽屉 / form sheet：useCenteredFormSheet / bottomSheetMaxWidth 见 AppFormFactorMetrics ----
 
     companion object {
         /** 默认竖屏度量（参数默认值用） */
-        val Default: CalendarMetrics = CalendarMetrics(CalendarFormFactor.Portrait)
+        val Default: CalendarMetrics = CalendarMetrics(AppFormFactor.Portrait)
 
         fun forSize(width: Dp, height: Dp): CalendarMetrics {
-            val factor = calendarFormFactorFor(width, height)
+            val factor = appFormFactorFor(width, height, wideMinWidth = WideMinContentWidth)
             return CalendarMetrics(
                 factor = factor,
-                twoPane = factor != CalendarFormFactor.Portrait && width >= 600.dp
+                twoPane = factor != AppFormFactor.Portrait && width >= 600.dp
             )
         }
     }

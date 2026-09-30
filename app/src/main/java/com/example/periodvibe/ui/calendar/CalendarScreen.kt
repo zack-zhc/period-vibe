@@ -27,10 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,22 +51,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
-import com.example.periodvibe.ui.components.IosFormSheet
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
-import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.windowDpSizeWithRail
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.PeriodRailWidth
@@ -96,7 +92,6 @@ fun CalendarScreen(
     val activeCycle by viewModel.activeCycle.collectAsStateWithLifecycle()
     val showEndCycleDialog by viewModel.showEndCycleDialog.collectAsStateWithLifecycle()
     val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
-    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     var showRecordSheet by rememberSaveable { mutableStateOf(false) }
     var recordDate by rememberSaveable { mutableStateOf(java.time.LocalDate.now()) }
     var recordMode by rememberSaveable { mutableStateOf(RecordMode.AUTO) }
@@ -104,18 +99,13 @@ fun CalendarScreen(
     val hasCurrentCycle = activeCycle?.isCurrentCycle == true
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val errorMessageText = errorMessageRes?.let { stringResource(it) }
+    // 错误 Snackbar 展示（共享副作用组件）
+    ErrorSnackbarEffect(
+        errorMessageRes = viewModel.errorMessage,
+        snackbarHostState = snackbarHostState,
+        onConsumed = { viewModel.consumeError() }
+    )
 
-    // 保存/结束周期失败时通过 Snackbar 反馈
-    LaunchedEffect(errorMessageText) {
-        errorMessageText?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.consumeError()
-        }
-    }
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
 
     // 回到前台时刷新缓存的月份数据，避免其他页面（如历史页）修改后被旧缓存覆盖
     LifecycleResumeEffect(Unit) {
@@ -273,79 +263,36 @@ fun CalendarScreen(
                 )
             }
 
-            // 记录抽屉：平板升级为 iPad 式居中 form sheet；宽屏限宽 600 居中在内容区；
-            // 竖屏维持 M3 底部抽屉（与首页 RecordBottomSheet 同策略）
+            // 记录抽屉（AdaptiveSheet 三形态统一外壳）：平板 = iPad 式居中 form sheet
+            // （居中在 Rail 之外的内容区）；宽屏 = 限宽 600 居中；竖屏 = M3 底部抽屉
             if (showRecordSheet) {
                 val hideRecordSheet = { showRecordSheet = false }
-                if (sheetMetrics.useCenteredFormSheet) {
-                    val formState = rememberIosFormSheetState()
-                    IosFormSheet(
-                        state = formState,
-                        onDismissRequest = hideRecordSheet,
-                        // 遮罩盖满全窗，卡片居中在内容区（Rail 之外）
-                        contentStartInset = PeriodRailWidth
-                    ) {
-                        RecordBottomSheetContent(
-                            initialDate = recordDate,
-                            hasCurrentCycle = hasCurrentCycle,
-                            existingRecord = selectedDateRecord,
-                            onDismiss = {
-                                scope.launch { formState.hide() }.invokeOnCompletion {
-                                    if (formState.isClosed) hideRecordSheet()
-                                }
-                            },
-                            onSave = { date, flowLevel, symptoms, mood, note ->
-                                scope.launch { formState.hide() }.invokeOnCompletion {
-                                    if (formState.isClosed) {
-                                        viewModel.saveRecord(
-                                            date = date,
-                                            mode = recordMode,
-                                            flowLevel = flowLevel,
-                                            existingRecord = selectedDateRecord,
-                                            symptoms = symptoms,
-                                            mood = mood,
-                                            note = note
-                                        )
-                                        hideRecordSheet()
-                                    }
-                                }
+                AdaptiveSheet(
+                    onDismissRequest = hideRecordSheet,
+                    metrics = sheetMetrics,
+                    // 顶级页宽屏 Rail 在场：卡片居中在 Rail 之外的内容区（遮罩仍盖全窗）
+                    contentStartInset = PeriodRailWidth
+                ) { sheetScope ->
+                    RecordBottomSheetContent(
+                        initialDate = recordDate,
+                        hasCurrentCycle = hasCurrentCycle,
+                        existingRecord = selectedDateRecord,
+                        onDismiss = { sheetScope.dismissAfterAnimation { hideRecordSheet() } },
+                        onSave = { date, flowLevel, symptoms, mood, note ->
+                            sheetScope.dismissAfterAnimation {
+                                viewModel.saveRecord(
+                                    date = date,
+                                    mode = recordMode,
+                                    flowLevel = flowLevel,
+                                    existingRecord = selectedDateRecord,
+                                    symptoms = symptoms,
+                                    mood = mood,
+                                    note = note
+                                )
+                                hideRecordSheet()
                             }
-                        )
-                    }
-                } else {
-                    ModalBottomSheet(
-                        onDismissRequest = hideRecordSheet,
-                        sheetState = sheetState,
-                        // 宽屏：限宽 600 并居中在内容区（补偿左侧 Rail 宽度的一半）
-                        sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
-                        modifier = wideSheetCenterOffset(sheetMetrics),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ) {
-                        RecordBottomSheetContent(
-                            initialDate = recordDate,
-                            hasCurrentCycle = hasCurrentCycle,
-                            existingRecord = selectedDateRecord,
-                            onDismiss = {
-                                scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                    hideRecordSheet()
-                                }
-                            },
-                            onSave = { date, flowLevel, symptoms, mood, note ->
-                                scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                    viewModel.saveRecord(
-                                        date = date,
-                                        mode = recordMode,
-                                        flowLevel = flowLevel,
-                                        existingRecord = selectedDateRecord,
-                                        symptoms = symptoms,
-                                        mood = mood,
-                                        note = note
-                                    )
-                                    hideRecordSheet()
-                                }
-                            }
-                        )
-                    }
+                        }
+                    )
                 }
             }
         }
@@ -378,17 +325,6 @@ fun CalendarScreen(
     }
 }
 
-/**
- * 宽屏底部抽屉的水平补偿：抽屉窗口盖满全窗（含 Rail），默认按全窗居中；
- * 预览稿要求居中在内容区（Rail 之外），因此向内容区方向偏移 Rail 宽度的一半。
- */
-@Composable
-private fun wideSheetCenterOffset(metrics: CalendarMetrics): Modifier {
-    val layoutDirection = LocalLayoutDirection.current
-    if (!metrics.isWide) return Modifier
-    val dx = if (layoutDirection == LayoutDirection.Ltr) PeriodRailWidth / 2 else -PeriodRailWidth / 2
-    return Modifier.offset(x = dx)
-}
 
 @Composable
 private fun CalendarContent(

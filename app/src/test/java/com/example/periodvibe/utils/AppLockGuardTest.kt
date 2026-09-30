@@ -1,4 +1,4 @@
-package com.example.periodvibe.util
+package com.example.periodvibe.utils
 
 import org.junit.After
 import org.junit.Assert.assertFalse

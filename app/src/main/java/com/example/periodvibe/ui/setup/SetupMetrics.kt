@@ -8,42 +8,21 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.AppFormFactorMetrics
+import com.example.periodvibe.ui.components.appFormFactorFor
+
 // ============================================================================
 // 初始设置页自适应度量（design-preview/setup-adaptive-preview.html 三机位方案）：
 // 同一套表单、同一套手感引擎，只按可用空间重排（§16 顺序不变）。
-// - Portrait    内容区 <600dp：单列瀑布流 + 浮动 CTA + 底部日期 sheet，现状不变
-// - Wide        ≥600dp（折叠内屏等）：双列分工（左列大标题+预测环常驻 /
-//               右列表单独立滚动 + CTA 钉底），日期 sheet 限宽 600 居中
-// - WideCompact ≥600dp + 矮高度（手机横屏 ≈844×390）：双列 + 纵向度量全压缩，
-//               两滑杆同一行并排，一屏放尽零滚动
-// - Tablet      ≥840dp 且高 ≥600dp（平板/大屏）：双列放大、880dp 限宽居中，
-//               右列表单垂直安全居中；日期 sheet 升级为 iPad 式居中 form sheet
+// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
 // 初始设置是进入主导航前的全屏流程，宽屏下没有 Rail / 底栏，
-// 断点直接按窗口（内容区）宽高判定，与 HistoryMetrics 同档阈值。
+// 断点直接按窗口（内容区）宽高判定。
 // ============================================================================
-
-enum class SetupFormFactor { Portrait, Wide, WideCompact, Tablet }
-
-/** 按内容区宽高判定机位形态（设置页无 Rail，内容区 = 窗口扣除横向 inset） */
-fun setupFormFactorFor(width: Dp, height: Dp): SetupFormFactor = when {
-    width >= 840.dp && height >= 600.dp -> SetupFormFactor.Tablet
-    width >= 600.dp && height < 520.dp -> SetupFormFactor.WideCompact
-    width >= 600.dp -> SetupFormFactor.Wide
-    else -> SetupFormFactor.Portrait
-}
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
 @Immutable
-class SetupMetrics(val factor: SetupFormFactor) {
-
-    /** 双列分工（左列大标题+预测环常驻 / 右列表单+CTA 钉底）；false = 单列瀑布流 */
-    val isWide: Boolean = factor != SetupFormFactor.Portrait
-
-    /** 大屏形态：限宽居中构图 + 居中 form sheet */
-    val isTabletForm: Boolean = factor == SetupFormFactor.Tablet
-
-    /** 矮高度（手机横屏）：纵向度量全压缩，为可用高度让路 */
-    val isCompactHeight: Boolean = factor == SetupFormFactor.WideCompact
+class SetupMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
 
     // ---- 页面框架 ----
 
@@ -237,10 +216,7 @@ class SetupMetrics(val factor: SetupFormFactor) {
     /** 宽屏 CTA 与表单区间距（预览 .cta-zone padding-top 14） */
     val ctaTopGap: Dp = if (isCompactHeight) 12.dp else 14.dp
 
-    // ---- 日期 sheet ----
-
-    /** 大屏：底部抽屉升级为 iPad 式居中 form sheet（模态任务配遮罩渐暗，§12） */
-    val useCenteredFormSheet: Boolean = isTabletForm
+    // ---- 日期 sheet：useCenteredFormSheet 见 AppFormFactorMetrics ----
 
     /** 宽屏底部抽屉限宽 600 居中；竖屏通栏（现状） */
     val sheetMaxWidth: Dp = if (isWide) 600.dp else Dp.Unspecified
@@ -258,9 +234,9 @@ class SetupMetrics(val factor: SetupFormFactor) {
 
     companion object {
         /** 默认竖屏度量（参数默认值用） */
-        val Default: SetupMetrics = SetupMetrics(SetupFormFactor.Portrait)
+        val Default: SetupMetrics = SetupMetrics(AppFormFactor.Portrait)
 
         fun forSize(width: Dp, height: Dp): SetupMetrics =
-            SetupMetrics(setupFormFactorFor(width, height))
+            SetupMetrics(appFormFactorFor(width, height))
     }
 }

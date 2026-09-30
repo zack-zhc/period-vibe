@@ -67,6 +67,7 @@ import com.example.periodvibe.ui.settings.components.sysRed
 import com.example.periodvibe.ui.settings.components.sysTeal
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 
 // ============================================================================
 // 设置主页（design-preview/settings-adaptive-preview.html）：iOS 分组列表——
@@ -131,14 +132,8 @@ private fun SettingsContent(
     val rubberBand = rememberIosRubberBand(scrollState)
 
     // 大标题滚动收起（预览 large-title-wrap：视差上移 + 缩小 + 淡出）；
-    // 宽屏根页大标题移入左列常驻，不参与滚动收缩（同 StatisticsScreen 处理）
-    val density = LocalDensity.current
-    val px64 = with(density) { 64.dp.toPx() }
-    val px20 = with(density) { 20.dp.toPx() }
-    val px52 = with(density) { 52.dp.toPx() }
-    // 底部过滚时内容整体上移，大标题收缩需跟手（等效滚动量）
-    val y = scrollState.value.toFloat() + rubberBand.bottomOverPx
-    val t = (y / px64).coerceIn(0f, 1f)
+    // 宽屏根页大标题移入左列常驻，不参与滚动收缩（同 StatisticsScreen 处理）。
+    // 公式在共享 iosLargeTitleCollapse 内（含底部过滚跟手），此处不再自持 px 换算
 
     BoxWithConstraints(
         modifier = modifier
@@ -206,15 +201,13 @@ private fun SettingsContent(
             Column(
                 modifier = Modifier
                     .padding(start = 4.dp, bottom = 18.dp)
-                    .graphicsLayer {
+                    .then(
+                        // 宽屏左列大标题常驻（largeTitleShrinksOnScroll=false）时直接裸放；
+                        // 收缩公式共享：iosLargeTitleCollapse
                         if (metrics.largeTitleShrinksOnScroll) {
-                            translationY = y * 0.35f - y * t * 0.55f
-                            scaleX = 1f - t * 0.22f
-                            scaleY = 1f - t * 0.22f
-                            alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-                        }
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                    }
+                            Modifier.iosLargeTitleCollapse(scrollState)
+                        } else Modifier
+                    )
             ) {
                 Text(
                     text = title,

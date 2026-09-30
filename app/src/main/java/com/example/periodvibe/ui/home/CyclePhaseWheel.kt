@@ -41,14 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.domain.model.CyclePhase
-import com.example.periodvibe.ui.theme.CalendarLutealDark
-import com.example.periodvibe.ui.theme.CalendarLutealLight
-import com.example.periodvibe.ui.theme.CalendarOvulationDark
-import com.example.periodvibe.ui.theme.CalendarOvulationLight
-import com.example.periodvibe.ui.theme.CalendarPeriodDark
-import com.example.periodvibe.ui.theme.CalendarPeriodLight
-import com.example.periodvibe.ui.theme.PhaseFollicularDark
-import com.example.periodvibe.ui.theme.PhaseFollicularLight
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -58,6 +50,10 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.example.periodvibe.ui.theme.CalendarColors
+import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.theme.phaseColor
 
 // Apple 风格分段相位环 + 可擦洗当日标记（对应 design-preview/home-apple-preview.html）。
 // 4 段相位弧按天数比例分配、每段两端圆角、段间留隙；当前相位以底弧 + 已完成实弧表达；
@@ -146,13 +142,8 @@ internal fun phaseForDay(day: Int, cycleLength: Int, periodLength: Int): CyclePh
     buildPhaseSegments(cycleLength, periodLength)
         .firstOrNull { day in it.startDay..it.endDay }?.phase ?: CyclePhase.LUTEAL
 
-// 轮盘分段配色：复用统一的四个阶段色，明暗主题下都能分辨
-private fun accentColor(phase: CyclePhase, isDark: Boolean): Color = when (phase) {
-    CyclePhase.MENSTRATION -> if (isDark) CalendarPeriodDark else CalendarPeriodLight
-    CyclePhase.FOLLICULAR -> if (isDark) PhaseFollicularDark else PhaseFollicularLight
-    CyclePhase.OVULATION, CyclePhase.FERTILE -> if (isDark) CalendarOvulationDark else CalendarOvulationLight
-    CyclePhase.LUTEAL, CyclePhase.SAFE -> if (isDark) CalendarLutealDark else CalendarLutealLight
-}
+// 轮盘分段配色：复用统一的阶段色语义（CalendarColors.phaseColor），明暗主题下都能分辨
+private fun accentColor(phase: CyclePhase, c: CalendarColors): Color = phase.phaseColor(c)
 
 // 非当前段背景弧透明度：Apple 预览取统一低透明（浅 0.30 / 深 0.40）
 private fun dimmedAlpha(isDark: Boolean): Float = if (isDark) 0.40f else 0.30f
@@ -370,7 +361,8 @@ fun CyclePhaseWheel(
     content: @Composable () -> Unit
 ) {
     // 依据实际生效主题（含手动明暗/动态色覆盖）选择日历配色
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
+    val calendarColors = MaterialThemeCalendarColors
     val interactive = scrubState != null
     // 擦洗时展示日随环角连续变化；静态时即当日
     val displayDay = if (interactive) scrubState!!.previewDay else cycleDay
@@ -381,7 +373,7 @@ fun CyclePhaseWheel(
         emphasisPhaseFor(cycleDay, cycleLength, periodLength, currentPhase)
     }
     val currentAccent by animateColorAsState(
-        targetValue = accentColor(emphasized, isDark),
+        targetValue = accentColor(emphasized, calendarColors),
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -465,7 +457,7 @@ fun CyclePhaseWheel(
                 if (sweep <= 0f) continue
 
                 val isEmphasized = arc.phase == emphasized
-                val segmentAccent = accentColor(arc.phase, isDark)
+                val segmentAccent = accentColor(arc.phase, calendarColors)
 
                 if (isEmphasized) {
                     // 底弧：整段浅色，作为进度背景

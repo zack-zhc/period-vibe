@@ -38,6 +38,7 @@ import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.theme.PillShape
+import com.example.periodvibe.ui.theme.extendedColors
 import kotlinx.coroutines.delay
 
 // ============================================================================
@@ -46,25 +47,14 @@ import kotlinx.coroutines.delay
 // 范围切换时从当前宽度出发（可中断，§3）
 // ============================================================================
 
-// 情绪专属色：iOS 系统色（design-preview --mood-*，浅色/深色两档）
-private val MoodHappyLight = Color(0xFFFFCC00)      // systemYellow
-private val MoodHappyDark = Color(0xFFFFD60A)
-private val MoodCalmLight = Color(0xFF34C759)       // systemGreen
-private val MoodCalmDark = Color(0xFF30D158)
-private val MoodIrritableLight = Color(0xFFFF9500)  // systemOrange
-private val MoodIrritableDark = Color(0xFFFF9F0A)
-private val MoodAnxiousLight = Color(0xFFAF52DE)    // systemPurple
-private val MoodAnxiousDark = Color(0xFFBF5AF2)
-private val MoodSadLight = Color(0xFF007AFF)        // systemBlue
-private val MoodSadDark = Color(0xFF0A84FF)
-
-/** 情绪专属色，统计图与图例共用 */
-internal fun Mood.statsColor(isDark: Boolean): Color = when (this) {
-    Mood.HAPPY -> if (isDark) MoodHappyDark else MoodHappyLight
-    Mood.CALM -> if (isDark) MoodCalmDark else MoodCalmLight
-    Mood.IRRITABLE -> if (isDark) MoodIrritableDark else MoodIrritableLight
-    Mood.ANXIOUS -> if (isDark) MoodAnxiousDark else MoodAnxiousLight
-    Mood.SAD -> if (isDark) MoodSadDark else MoodSadLight
+/** 情绪专属色（LocalExtendedColors 注册，浅色/深色由主题提供），统计图与图例共用 */
+@Composable
+internal fun Mood.statsColor(): Color = when (this) {
+    Mood.HAPPY -> extendedColors.moodHappy
+    Mood.CALM -> extendedColors.moodCalm
+    Mood.IRRITABLE -> extendedColors.moodIrritable
+    Mood.ANXIOUS -> extendedColors.moodAnxious
+    Mood.SAD -> extendedColors.moodSad
 }
 
 // 数据条弹簧：response ≈0.42s → stiffness = (2π/0.42)²；damping 1.0 无过冲
@@ -213,7 +203,6 @@ private fun SymptomRow(
 @Composable
 internal fun MoodStatsCard(
     records: List<DailyRecord>,
-    isDark: Boolean,
     modifier: Modifier = Modifier,
     metrics: StatisticsMetrics = StatisticsMetrics.Default
 ) {
@@ -255,13 +244,13 @@ internal fun MoodStatsCard(
                     fontSize = metrics.emptyHintFontSize
                 )
             } else {
-                MoodStackedBar(stats = stats, isDark = isDark, barHeight = metrics.moodBarHeight)
+                MoodStackedBar(stats = stats, barHeight = metrics.moodBarHeight)
                 Column(
                     modifier = Modifier.padding(top = metrics.moodRowTopPadding),
                     verticalArrangement = Arrangement.spacedBy(metrics.moodRowGap)
                 ) {
                     stats.forEach { stat ->
-                        MoodLegendRow(stat = stat, isDark = isDark, metrics = metrics)
+                        MoodLegendRow(stat = stat, metrics = metrics)
                     }
                 }
             }
@@ -270,7 +259,7 @@ internal fun MoodStatsCard(
 }
 
 @Composable
-private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean, barHeight: Dp) {
+private fun MoodStackedBar(stats: List<MoodStat>, barHeight: Dp) {
     // 堆叠条为纯视觉元素，各段占比由图例文本承载；条本身不参与无障碍朗读。
     // 每段宽度（占总宽的百分比）由弹簧驱动（错峰入场），范围切换时从当前宽度出发；
     // 动画途中各段之和 <100%，右侧露出 track 底色（与预览 .mood-seg width% 一致）。
@@ -296,7 +285,7 @@ private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean, barHeight: Dp
                     .offset(x = totalWidth * acc)
                     .width(totalWidth * fraction.value)
                     .height(barHeight)
-                    .background(stat.mood.statsColor(isDark))
+                    .background(stat.mood.statsColor())
             )
             acc += fraction.value
         }
@@ -304,7 +293,7 @@ private fun MoodStackedBar(stats: List<MoodStat>, isDark: Boolean, barHeight: Dp
 }
 
 @Composable
-private fun MoodLegendRow(stat: MoodStat, isDark: Boolean, metrics: StatisticsMetrics) {
+private fun MoodLegendRow(stat: MoodStat, metrics: StatisticsMetrics) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -342,7 +331,7 @@ private fun MoodLegendRow(stat: MoodStat, isDark: Boolean, metrics: StatisticsMe
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(stat.mood.statsColor(isDark))
+                .background(stat.mood.statsColor())
         )
     }
 }

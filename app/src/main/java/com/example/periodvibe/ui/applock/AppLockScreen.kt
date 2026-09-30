@@ -52,9 +52,10 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.components.IosConfirmAlert
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.settings.SettingsMetrics
-import com.example.periodvibe.util.AppLockGuard
+import com.example.periodvibe.utils.AppLockGuard
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.theme.isDarkTheme
 
 /**
  * 沿 ContextWrapper 链向上查找 FragmentActivity。
@@ -181,7 +182,7 @@ fun AppLockScreen(
                 val metrics = remember(maxWidth, maxHeight) {
                     SettingsMetrics.forSize(maxWidth, maxHeight)
                 }
-                val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                val isDark = isDarkTheme()
 
                 // 身份块：标识瓷贴 + 标题 + 副题 + 点阵（摇晃）+ 状态位
                 val gateHead = @Composable { horizontal: Boolean ->

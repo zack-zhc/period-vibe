@@ -71,8 +71,7 @@ import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
-import com.example.periodvibe.ui.settings.components.AppleSegmented
-import com.example.periodvibe.ui.settings.components.AppleSegmentedBlock
+import com.example.periodvibe.ui.components.AppleSegmentedBlock
 import com.example.periodvibe.ui.settings.components.AppleStaticRow
 import com.example.periodvibe.ui.settings.components.AppleStepperRow
 import com.example.periodvibe.ui.settings.components.AppleSubPage
@@ -95,7 +94,7 @@ import com.example.periodvibe.ui.settings.components.textFaint
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
-import com.example.periodvibe.util.AppLockGuard
+import com.example.periodvibe.utils.AppLockGuard
 import java.time.LocalDateTime
 import java.time.LocalTime
 

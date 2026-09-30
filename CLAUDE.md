@@ -54,8 +54,7 @@ app/src/main/java/com/example/periodvibe/
 │   ├── applock/              # App lock screens
 │   └── theme/                # Compose theme
 ├── navigation/                # Navigation setup
-├── util/                      # Utilities
-└── utils/                     # More utilities
+└── utils/                     # Utilities (AppDateFormats / AppUtils / DateUtils / AlarmScheduler ...)
 ```
 
 ## Build & Run

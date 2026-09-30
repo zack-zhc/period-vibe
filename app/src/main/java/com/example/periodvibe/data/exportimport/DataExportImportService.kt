@@ -136,39 +136,16 @@ class DataExportImportService @Inject constructor(
     }
 
     /**
-     * 将数据写入文件
+     * 将数据写入文件（SAF IO 走 SafFileIo 共享通道）
      */
-    suspend fun writeToFile(context: Context, uri: Uri, content: String): Boolean {
-        return withContext(Dispatchers.IO) {
-            try {
-                val outputStream = context.contentResolver.openOutputStream(uri)
-                    ?: return@withContext false
-                outputStream.use { stream ->
-                    stream.write(content.toByteArray(Charsets.UTF_8))
-                }
-                true
-            } catch (e: Exception) {
-                e.printStackTrace()
-                false
-            }
-        }
-    }
+    suspend fun writeToFile(context: Context, uri: Uri, content: String): Boolean =
+        SafFileIo.writeText(context, uri, content)
 
     /**
-     * 从文件读取数据
+     * 从文件读取数据（SAF IO 走 SafFileIo 共享通道）
      */
-    suspend fun readFromFile(context: Context, uri: Uri): String? {
-        return withContext(Dispatchers.IO) {
-            try {
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    inputStream.bufferedReader(Charsets.UTF_8).readText()
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                null
-            }
-        }
-    }
+    suspend fun readFromFile(context: Context, uri: Uri): String? =
+        SafFileIo.readText(context, uri)
 
     private fun cycleToDto(cycle: Cycle): CycleDto {
         return CycleDto(

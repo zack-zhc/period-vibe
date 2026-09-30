@@ -49,7 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.history.HistoryMetrics
-import com.example.periodvibe.ui.theme.PillShape
+import com.example.periodvibe.ui.theme.PillShape
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // 悬浮批量操作条（预览 .bottombar）：60dp 高 30dp 全圆角胶囊，
 // 半透明材质底 + 阴影；左计数 15sp SemiBold，右 destructive 删除胶囊（禁用 = track 底浅字）
@@ -73,7 +75,7 @@ fun EditModeBottomBar(
     metrics: HistoryMetrics = HistoryMetrics.Default,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.BottomCenter
@@ -140,11 +142,7 @@ fun EditModeBottomBar(
 private fun DeletePill(enabled: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.94f else 1f,
-        animationSpec = androidx.compose.animation.core.tween(100),
-        label = "delPillScale"
-    )
+    val scale = rememberPressScale(interaction, 0.94f, enabled, androidx.compose.animation.core.tween(100))
     val track = MaterialTheme.colorScheme.surfaceVariant
     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     Row(

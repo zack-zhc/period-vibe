@@ -1,4 +1,4 @@
-package com.example.periodvibe.util
+package com.example.periodvibe.utils
 
 import com.example.periodvibe.navigation.Screen
 

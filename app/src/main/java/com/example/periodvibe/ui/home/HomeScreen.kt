@@ -57,10 +57,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,14 +73,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.ScrollState
 import com.example.periodvibe.ui.components.IosRubberBandState
 import androidx.compose.ui.unit.Density
+import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
-import com.example.periodvibe.ui.components.railContentStartInset
+import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.components.windowDpSizeWithRail
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -109,8 +108,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
-import com.example.periodvibe.ui.components.IosFormSheet
-import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
@@ -121,6 +118,9 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.rememberPressScale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,7 +129,7 @@ fun HomeScreen(
     onHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     showRecordSheetOnStart: Boolean = false,
-    darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+    darkTheme: Boolean = isDarkTheme(),
     // edge-to-edge：顶部/底部系统 inset 交给滚动体 padding，横屏无底栏时内容可滑到手势条后方
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
@@ -143,7 +143,6 @@ fun HomeScreen(
     val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
     val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
     val existingRecord by viewModel.existingRecord.collectAsStateWithLifecycle()
-    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
 
     var showPhaseDetail by rememberSaveable { mutableStateOf(false) }
 
@@ -152,21 +151,17 @@ fun HomeScreen(
         else -> false
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
     // 悬浮顶栏 + iOS 橡皮筋过滚（与统计/历史/设置/日历同源）
     val homeScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val homeBand = rememberIosRubberBand(homeScroll)
-    val homeDensity = LocalDensity.current
-    val errorMessageText = errorMessageRes?.let { stringResource(it) }
-    LaunchedEffect(errorMessageText) {
-        errorMessageText?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.consumeError()
-        }
-    }
+    // 错误 Snackbar 展示（共享副作用组件）
+    ErrorSnackbarEffect(
+        errorMessageRes = viewModel.errorMessage,
+        snackbarHostState = snackbarHostState,
+        onConsumed = { viewModel.consumeError() }
+    )
 
     // 如果需要在启动时显示记录弹窗
     LaunchedEffect(showRecordSheetOnStart) {
@@ -212,7 +207,6 @@ fun HomeScreen(
                 HomeContent(
                     scrollState = homeScroll,
                     band = homeBand,
-                    collapseDensity = homeDensity,
                     cycleDay = state.cycleDay,
                     daysUntilPeriod = state.daysUntilPeriod,
                     phase = state.phase,
@@ -266,69 +260,28 @@ fun HomeScreen(
                 if (showRecordSheet) viewModel.hideRecordSheet()
                 else viewModel.hideNewCycleSheet()
             }
-            if (sheetMetrics.useCenteredFormSheet) {
-                // 平板/大屏：底部抽屉升级为 iPad 式居中 form sheet（480dp、四角圆角、
-                // 遮罩渐暗、materialize 进出、拖拽条可抓取中断）
-                val formState = rememberIosFormSheetState()
-                IosFormSheet(
-                    state = formState,
-                    onDismissRequest = hideSheetState,
-                    // 遮罩盖满全窗，卡片居中在内容区（Rail 之外，由 LocalRailVisible 表达在场）
-                    contentStartInset = railContentStartInset()
-                ) {
-                    RecordBottomSheetContent(
-                        initialDate = selectedDate,
-                        hasCurrentCycle = hasCurrentCycle,
-                        existingRecord = existingRecord,
-                        onDismiss = {
-                            scope.launch { formState.hide() }.invokeOnCompletion {
-                                if (formState.isClosed) hideSheetState()
-                            }
-                        },
-                        onSave = { date, flowLevel, symptoms, mood, note ->
-                            scope.launch { formState.hide() }.invokeOnCompletion {
-                                if (formState.isClosed) {
-                                    if (showNewCycleSheet) {
-                                        viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
-                                    } else {
-                                        viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
-                                    }
-                                }
+            // 记录/新周期抽屉：平板 = iPad 式居中 form sheet；宽屏 = 限宽 600 居中
+            // 内容区；竖屏 = 28dp 顶圆角底部抽屉（AdaptiveSheet 三形态统一外壳）
+            AdaptiveSheet(
+                onDismissRequest = hideSheetState,
+                metrics = sheetMetrics,
+                useBottomSheetDragHandle = true
+            ) { sheetScope ->
+                RecordBottomSheetContent(
+                    initialDate = selectedDate,
+                    hasCurrentCycle = hasCurrentCycle,
+                    existingRecord = existingRecord,
+                    onDismiss = { sheetScope.dismissAfterAnimation { hideSheetState() } },
+                    onSave = { date, flowLevel, symptoms, mood, note ->
+                        sheetScope.dismissAfterAnimation {
+                            if (showNewCycleSheet) {
+                                viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
+                            } else {
+                                viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
                             }
                         }
-                    )
-                }
-            } else {
-                ModalBottomSheet(
-                    onDismissRequest = hideSheetState,
-                    sheetState = sheetState,
-                    // 宽屏：限宽 600 并居中在内容区（补偿左侧 Rail 宽度的一半）
-                    sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
-                    modifier = wideSheetCenterOffset(sheetMetrics),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    dragHandle = { SheetDragHandle() }
-                ) {
-                    RecordBottomSheetContent(
-                        initialDate = selectedDate,
-                        hasCurrentCycle = hasCurrentCycle,
-                        existingRecord = existingRecord,
-                        onDismiss = {
-                            scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                hideSheetState()
-                            }
-                        },
-                        onSave = { date, flowLevel, symptoms, mood, note ->
-                            scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                if (showNewCycleSheet) {
-                                    viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
-                                } else {
-                                    viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
-                                }
-                            }
-                        }
-                    )
-                }
+                    }
+                )
             }
         }
 
@@ -360,17 +313,6 @@ fun HomeScreen(
     }
 }
 
-/**
- * 宽屏底部抽屉的水平补偿：抽屉窗口盖满全窗（含 Rail），默认按全窗居中；
- * 预览稿要求居中在内容区（Rail 之外），因此向内容区方向偏移 Rail 宽度的一半。
- * 常驻 Rail 现由 LocalRailVisible 表达在场（导航栏不再按页面隐藏），限宽形态才偏移。
- */
-@Composable
-private fun wideSheetCenterOffset(metrics: HomeMetrics): Modifier {
-    if (!metrics.isWide) return Modifier
-    return Modifier.railSheetCenterOffset()
-}
-
 @Composable
 private fun HomeContent(
     cycleDay: Int,
@@ -385,7 +327,6 @@ private fun HomeContent(
     onRecordClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
-    collapseDensity: Density = LocalDensity.current,
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
     metrics: HomeMetrics = HomeMetrics.Default,
@@ -478,19 +419,8 @@ private fun HomeContent(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // iOS 大标题收缩：随滚动视差上移 + 缩小 + 淡出，收进磨砂顶栏
-            val greetingParallax = Modifier.graphicsLayer {
-                val y = scrollState.value.toFloat()
-                val px64 = with(collapseDensity) { 64.dp.toPx() }
-                val px20 = with(collapseDensity) { 20.dp.toPx() }
-                val px52 = with(collapseDensity) { 52.dp.toPx() }
-                val t = (y / px64).coerceIn(0f, 1f)
-                translationY = y * 0.35f - y * t * 0.55f
-                scaleX = 1f - t * 0.22f
-                scaleY = 1f - t * 0.22f
-                alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-                transformOrigin = TransformOrigin(0f, 0.5f)
-            }
+            // iOS 大标题收缩：随滚动视差上移 + 缩小 + 淡出，收进磨砂顶栏（共享公式）
+            val greetingParallax = Modifier.iosLargeTitleCollapse(scrollState)
 
             if (metrics.isWide) {
                 // ---------------- 宽屏双列（预览 .cols row）：
@@ -653,14 +583,8 @@ private fun GreetingSection(
 ) {
     val greeting = stringResource(getGreetingRes())
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == java.util.Locale.CHINESE.language
     val dateText = remember(locale) {
-        LocalDate.now().format(
-            DateTimeFormatter.ofPattern(
-                if (isChinese) "M月d日 · EEEE" else "MMM d · EEEE",
-                locale
-            )
-        )
+        LocalDate.now().format(AppDateFormats.monthDayWeekdayFormatter(locale))
     }
     // 胶囊跟随所处相位（擦洗预览时按预览日所属相位）换色
     val pillPhase = if (previewing) {
@@ -1029,10 +953,7 @@ private fun TodayOverviewCard(
     metrics: HomeMetrics = HomeMetrics.Default
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == java.util.Locale.CHINESE.language
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern(if (isChinese) "M月d日" else "MMM d", locale)
-    }
+    val dateFormatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
 
     // 下次经期值：优先推迟提示，其次今天，再次日期 + 倒计时
     val overdue = overdueDays?.takeIf { it > 0 }
@@ -1146,12 +1067,7 @@ private fun RecordCta(
     metrics: HomeMetrics = HomeMetrics.Default
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = tween(100),
-        label = "ctaScale"
-    )
+    val scale = rememberPressScale(interaction, 0.97f, true, tween(100))
     val buttonHeight = metrics.ctaHeight
     Button(
         onClick = onRecordClick,
@@ -1185,19 +1101,6 @@ private fun RecordCta(
             maxLines = 1
         )
     }
-}
-
-// 面板拖拽条（iOS grabber：36x5 半透明灰胶囊）
-@Composable
-private fun SheetDragHandle(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .padding(top = AppSpacing.md, bottom = AppSpacing.sm)
-            .width(36.dp)
-            .height(5.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-    )
 }
 
 @Composable
@@ -1613,8 +1516,6 @@ private fun PhaseDetailSheet(
     // 抽屉形态度量：按整窗分档（调用处传 sheetMetrics），非页面内容区度量
     sheetMetrics: HomeMetrics = HomeMetrics.Default
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     // Apple 风格：阶段详情强调色取相位色（预览 phaseSheetHTML title/tip 同色）
     val phaseAccent = phaseData(phase).accent
     val tips = stringArrayResource(getTodayTipResArray(phase))
@@ -1701,11 +1602,7 @@ private fun PhaseDetailSheet(
             val closeButtonHeight = 50.dp
             val interaction = remember { MutableInteractionSource() }
             val pressed = rememberPressState(interaction)
-            val buttonScale by animateFloatAsState(
-                targetValue = if (pressed) 0.97f else 1f,
-                animationSpec = tween(100),
-                label = "sheetBtnScale"
-            )
+            val buttonScale = rememberPressScale(interaction, 0.97f, true, tween(100))
             Button(
                 onClick = hideThenDismiss,
                 interactionSource = interaction,
@@ -1733,35 +1630,14 @@ private fun PhaseDetailSheet(
         }
     }
 
-    if (sheetMetrics.useCenteredFormSheet) {
-        // 平板：居中 form sheet（与记录面板同壳，480dp 限宽 + materialize + 拖拽条中断）
-        val formState = rememberIosFormSheetState()
-        IosFormSheet(
-            state = formState,
-            onDismissRequest = onDismiss,
-            // 居中在内容区（Rail 之外，由 LocalRailVisible 表达在场）
-            contentStartInset = railContentStartInset()
-        ) {
-            detailContent {
-                scope.launch { formState.hide() }.invokeOnCompletion {
-                    if (formState.isClosed) onDismiss()
-                }
-            }
-        }
-    } else {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
-            modifier = wideSheetCenterOffset(sheetMetrics),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            dragHandle = { SheetDragHandle() }
-        ) {
-            detailContent {
-                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-            }
-        }
+    // 平板 = 居中 form sheet（与记录面板同壳）；宽屏 = 限宽 600 居中内容区；
+    // 竖屏 = 28dp 顶圆角底部抽屉——三形态统一外壳
+    AdaptiveSheet(
+        onDismissRequest = onDismiss,
+        metrics = sheetMetrics,
+        useBottomSheetDragHandle = true
+    ) { sheetScope ->
+        detailContent { sheetScope.dismissAfterAnimation { onDismiss() } }
     }
 }
 

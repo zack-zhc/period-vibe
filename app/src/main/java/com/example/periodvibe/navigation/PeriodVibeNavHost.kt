@@ -20,12 +20,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -67,11 +65,10 @@ import com.example.periodvibe.ui.applock.AppLockScreen
 import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
 import com.example.periodvibe.ui.applock.PinSetupViewModel
+import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.LocalRailVisible
 import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
-import com.example.periodvibe.ui.components.IosFormSheet
-import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.calendar.CalendarScreen
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
@@ -90,8 +87,9 @@ import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.setup.InitialSetupScreen
 import com.example.periodvibe.ui.statistics.StatisticsScreen
 import com.example.periodvibe.ui.viewmodel.MainViewModel
-import com.example.periodvibe.util.AppLockGuard
+import com.example.periodvibe.utils.AppLockGuard
 import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.theme.isDarkTheme
 
 /**
  * 动画时长（毫秒）
@@ -275,7 +273,7 @@ fun PeriodVibeNavHost(
     // 明暗判定基于实际渲染的主题色值：MainActivity 提供的是本地化 Configuration 快照
     // （uiMode 变化时 LocalConfiguration 不刷新），isSystemInDarkTheme() 会停留在启动时的
     // 明暗，与已切换的 colorScheme 分叉（如浅色 UI 加载深色插画）
-    val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val darkTheme = isDarkTheme()
 
     // 关键安全修复：导航逻辑 - 修复竞态条件
     LaunchedEffect(showOnboarding, settings, isUnlocked, showPinSetupSheet) {
@@ -624,19 +622,19 @@ fun PeriodVibeNavHost(
     }
 
     if (showPinSetupSheet) {
-        // PIN 设置抽屉三形态（settings-adaptive-preview 平板/横屏机位）：
+        // PIN 设置抽屉（AdaptiveSheet 三形态统一外壳）：
         // 竖屏 = 全宽底部抽屉（现状）；横屏 = 限宽 600 居中 + 内容左文右键盘；
         // 平板 = iPad 式居中 form sheet。宽屏 Rail 常驻在隐私子页也可见，
         // 居中基准须从整窗换成内容区（Rail 之外），遮罩仍盖满全窗。
         // 本块与导航 Row 平级（提供域之外），按当前 chrome 显式重发 Rail 在场值。
         CompositionLocalProvider(LocalRailVisible provides showRailNow) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val pinMetrics = remember(maxWidth, maxHeight) {
-                SettingsMetrics.forSize(maxWidth, maxHeight)
-            }
             // PIN 抽屉度量按整窗宽高取档（抽屉模态盖满全窗）——
             // 宽屏 Rail 常驻后内容区比整窗窄 80dp，仅居中基准按内容区补偿，
             // 分档阈值与其余设置子页（按内容区分档）的差异不影响 sheet 形态选择
+            val pinMetrics = remember(maxWidth, maxHeight) {
+                SettingsMetrics.forSize(maxWidth, maxHeight)
+            }
             val dismissSheet: () -> Unit = {
                 pinSetupViewModel.resetPin()
                 showPinSetupSheet = false
@@ -646,69 +644,21 @@ fun PeriodVibeNavHost(
                 isUnlocked = true
                 lastUnlockedAt = SystemClock.elapsedRealtime()
             }
-            if (pinMetrics.useCenteredFormSheet) {
-                val formState = rememberIosFormSheetState()
-                IosFormSheet(
-                    state = formState,
-                    onDismissRequest = dismissSheet,
-                    // 居中在内容区（Rail 之外），遮罩仍盖满全窗
-                    contentStartInset = railContentStartInset()
-                ) {
-                    PinSetupScreen(
-                        onPinSet = {
-                            onPinSet()
-                            scope.launch { formState.hide() }.invokeOnCompletion {
-                                if (formState.isClosed) showPinSetupSheet = false
-                            }
-                        },
-                        viewModel = pinSetupViewModel,
-                        mode = pinSetupMode,
-                        metrics = pinMetrics,
-                        onCancel = {
-                            scope.launch { formState.hide() }.invokeOnCompletion {
-                                if (formState.isClosed) dismissSheet()
-                            }
-                        }
-                    )
-                }
-            } else {
-                val sheetState = rememberModalBottomSheetState(
-                    skipPartiallyExpanded = true
+            AdaptiveSheet(
+                onDismissRequest = dismissSheet,
+                metrics = pinMetrics,
+                contentStartInset = railContentStartInset()
+            ) { sheetScope ->
+                PinSetupScreen(
+                    onPinSet = {
+                        onPinSet()
+                        sheetScope.dismissAfterAnimation { showPinSetupSheet = false }
+                    },
+                    viewModel = pinSetupViewModel,
+                    mode = pinSetupMode,
+                    metrics = pinMetrics,
+                    onCancel = { sheetScope.dismissAfterAnimation { dismissSheet() } }
                 )
-                ModalBottomSheet(
-                    onDismissRequest = dismissSheet,
-                    sheetState = sheetState,
-                    // 宽屏：限宽 600 居中在内容区（Rail 之外），仅限宽形态套用偏移
-                    sheetMaxWidth = pinMetrics.bottomSheetMaxWidth,
-                    modifier = if (pinMetrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
-                    // 面板底色与预览 --sheet-bg 对齐（同首页记录抽屉）。
-                    // 注意：不要给 ModalBottomSheet 挂 fillMaxSize——modifier 作用于面板
-                    // Surface，会把抽屉撑成整屏高（遮罩/圆角顶全不可见）
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                ) {
-                    PinSetupScreen(
-                        onPinSet = {
-                            onPinSet()
-                            scope.launch {
-                                sheetState.hide()
-                            }.invokeOnCompletion {
-                                if (!sheetState.isVisible) {
-                                    showPinSetupSheet = false
-                                }
-                            }
-                        },
-                        viewModel = pinSetupViewModel,
-                        mode = pinSetupMode,
-                        metrics = pinMetrics,
-                        onCancel = {
-                            scope.launch {
-                                sheetState.hide()
-                            }.invokeOnCompletion {
-                                if (!sheetState.isVisible) dismissSheet()
-                            }
-                        }
-                    )
-                }
             }
         }
         }

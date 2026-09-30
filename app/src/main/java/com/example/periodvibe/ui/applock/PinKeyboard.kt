@@ -48,7 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.sin
+import kotlin.math.sin
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.components.rememberPressScale
 
 const val PIN_LENGTH = 4
 
@@ -87,7 +89,7 @@ fun PinKeyboard(
         val rowModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier
         // 按压灰底 = 预览 --track（浅 16% / 深 32% onSurface）
         val pressTint = MaterialTheme.colorScheme.onSurface.copy(
-            alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.32f else 0.16f
+            alpha = if (isDarkTheme()) 0.32f else 0.16f
         )
 
         Column(
@@ -139,11 +141,7 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, press
     // 裸键：静止透明底、按压灰底（预览 .key / .key:active）；瓷贴键：常驻灰圆底
     val restColor = if (bare) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
     // 按压动画对齐预览 .key：缩放 0.93 / 100ms；灰底 150ms 淡入淡出
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.93f else 1f,
-        animationSpec = tween(100),
-        label = "pinKeyScale"
-    )
+    val scale = rememberPressScale(interactionSource, 0.93f, enabled, tween(100))
     val bgColor by animateColorAsState(
         targetValue = if (pressed && enabled) pressTint else restColor,
         animationSpec = tween(150),
@@ -189,11 +187,7 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, press
 private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, pressTint: Color, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.93f else 1f,
-        animationSpec = tween(100),
-        label = "backspaceScale"
-    )
+    val scale = rememberPressScale(interactionSource, 0.93f, enabled, tween(100))
     val bgColor by animateColorAsState(
         targetValue = if (pressed && enabled) pressTint else Color.Transparent,
         animationSpec = tween(150),

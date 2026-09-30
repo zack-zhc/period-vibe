@@ -68,7 +68,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.roundToInt
+import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // ============================================================================
 // 日期选择 sheet（design-preview/setup-adaptive-preview.html 三机位同源）：
@@ -173,7 +175,6 @@ fun SetupDateSheet(
     // app UI 语言（含用户设置的语言）由 LocalizedContext 包装注入 Configuration；
     // Locale.getDefault() 是系统语言，会与 app 内语言设置分叉
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
 
     // 收起且静止时整棵子树退出组合：alpha=0 的图层仍会命中测试，
     // 不留节点才能避免全屏遮罩吞掉下层触摸
@@ -307,7 +308,6 @@ private fun SetupDateSheetContent(
     val today = LocalDate.now()
     // app UI 语言（含用户设置的语言）由 LocalizedContext 包装注入 Configuration
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
 
     Column(modifier = modifier) {
         // 头部：标题 + 清除
@@ -350,7 +350,7 @@ private fun SetupDateSheetContent(
             )
             Text(
                 text = viewMonth.format(
-                    DateTimeFormatter.ofPattern(if (isChinese) "yyyy年M月" else "MMMM yyyy", locale)
+                    AppDateFormats.fullMonthYearFormatter(locale)
                 ),
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
@@ -451,11 +451,7 @@ private fun DayCell(
     // 按下即时缩放（apple-design §1：反馈在 pointer-down，不等抬起）
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 700f),
-        label = "dayPress"
-    )
+    val scale = rememberPressScale(interactionSource, 0.88f, true, spring(dampingRatio = 1f, stiffness = 700f))
     Box(
         modifier = modifier
             // 横屏压缩：固定格高；其余机位随宽等比（aspect 1）

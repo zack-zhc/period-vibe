@@ -8,44 +8,25 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.AppFormFactorMetrics
+import com.example.periodvibe.ui.components.appFormFactorFor
+
 // ============================================================================
 // 历史记录页自适应度量（design-preview/history-adaptive-preview.html 三机位方案）：
 // 同一套内容、同一个手势引擎，只按可用空间重排（§16 顺序不变）。
-// - Portrait    内容区 <600dp：单列瀑布流（大标题 → 统计 2×2 → 年份分组 → 周期卡）现状不变
-// - Wide        ≥600dp（折叠内屏等）：双列分工（左列大标题+统计固定 / 右列列表独立滚动）
-// - WideCompact ≥600dp + 矮高度（手机横屏 ≈844×390）：双列 + 纵向度量全压缩
-// - Tablet      ≥840dp 且高 ≥600dp（平板/大屏）：双列放大、924dp 限宽居中，
-//               编辑记录抽屉升级为 iPad 式居中 form sheet
+// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
 // 历史页为 NavDisplay 目的地：导航栏常驻后宽屏 Rail 在场（showRail && chromeVisible），
 // 页面级 BoxWithConstraints 的宽度为 Rail 之外的内容区（再扣横向 inset）——断点按该
-// 内容区宽高判定，与 HomeMetrics 的 600dp 阈值同档。
+// 内容区宽高判定。
 // 注意：本文件度量只服务页面内容排布；盖满全窗的模态编辑抽屉形态分档另按整窗宽高
 // 取档（HistoryScreen sheetMetrics / rememberWindowDpSize），内容区分档在折叠屏
 // 展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
 // ============================================================================
 
-enum class HistoryFormFactor { Portrait, Wide, WideCompact, Tablet }
-
-/** 按内容区宽高判定机位形态（历史页无 Rail，内容区 = 窗口扣除横向 inset） */
-fun historyFormFactorFor(width: Dp, height: Dp): HistoryFormFactor = when {
-    width >= 840.dp && height >= 600.dp -> HistoryFormFactor.Tablet
-    width >= 600.dp && height < 520.dp -> HistoryFormFactor.WideCompact
-    width >= 600.dp -> HistoryFormFactor.Wide
-    else -> HistoryFormFactor.Portrait
-}
-
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
 @Immutable
-class HistoryMetrics(val factor: HistoryFormFactor) {
-
-    /** 双列分工（左列大标题+统计 / 右列列表独立滚动）；false = 单列瀑布流 */
-    val isWide: Boolean = factor != HistoryFormFactor.Portrait
-
-    /** 大屏形态：限宽居中构图 + 居中 form sheet */
-    val isTabletForm: Boolean = factor == HistoryFormFactor.Tablet
-
-    /** 矮高度（手机横屏）：纵向度量全压缩，为可用高度让路 */
-    val isCompactHeight: Boolean = factor == HistoryFormFactor.WideCompact
+class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
 
     // ---- 页面框架 ----
 
@@ -108,6 +89,17 @@ class HistoryMetrics(val factor: HistoryFormFactor) {
     val statLabelFontSize: TextUnit = if (isCompactHeight) 11.sp else 12.sp
     val statUnitFontSize: TextUnit = if (isCompactHeight) 11.5.sp else 13.sp
     val statValueTopPadding: Dp = if (isCompactHeight) 6.dp else 8.dp
+
+    /** 共享 StatTile 度量投影（ui/components/StatTile.kt；历史页不设跨行最小高 = 现状） */
+    fun statTileMetrics() = com.example.periodvibe.ui.components.StatTileMetrics(
+        shape = statTileShape,
+        hPadding = statTileHPadding,
+        topPadding = statTileTopPadding,
+        bottomPadding = statTileBottomPadding,
+        labelFontSize = statLabelFontSize,
+        unitFontSize = statUnitFontSize,
+        valueTopPadding = statValueTopPadding
+    )
 
     // ---- 列表（年份头 + 周期卡 / 编辑行） ----
 
@@ -213,13 +205,7 @@ class HistoryMetrics(val factor: HistoryFormFactor) {
     /** 宽屏空态双列（环左 / 文案+CTA 右）间距：横屏 40 / 平板 64 */
     val emptyColumnGap: Dp = if (isTabletForm) 64.dp else 40.dp
 
-    // ---- 编辑记录抽屉 / form sheet ----
-
-    /** 大屏：底部抽屉升级为 iPad 式居中 form sheet（模态任务配遮罩渐暗，§12） */
-    val useCenteredFormSheet: Boolean = isTabletForm
-
-    /** 宽屏底部抽屉限宽 600 居中；竖屏维持 M3 默认（640） */
-    val bottomSheetMaxWidth: Dp = if (isWide) 600.dp else 640.dp
+    // ---- 编辑记录抽屉 / form sheet：useCenteredFormSheet / bottomSheetMaxWidth 见 AppFormFactorMetrics ----
 
     companion object {
         /** 周期卡圆角（预览 .cyc-card 22dp） */
@@ -229,9 +215,9 @@ class HistoryMetrics(val factor: HistoryFormFactor) {
         private val StatTileShape20 = RoundedCornerShape(20.dp)
 
         /** 默认竖屏度量（参数默认值用） */
-        val Default: HistoryMetrics = HistoryMetrics(HistoryFormFactor.Portrait)
+        val Default: HistoryMetrics = HistoryMetrics(AppFormFactor.Portrait)
 
         fun forSize(width: Dp, height: Dp): HistoryMetrics =
-            HistoryMetrics(historyFormFactorFor(width, height))
+            HistoryMetrics(appFormFactorFor(width, height))
     }
 }

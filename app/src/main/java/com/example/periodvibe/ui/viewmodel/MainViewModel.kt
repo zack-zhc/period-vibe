@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.data.repository.SettingsRepository
 import com.example.periodvibe.domain.model.Settings
-import com.example.periodvibe.util.OnboardingManager
+import com.example.periodvibe.utils.OnboardingManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

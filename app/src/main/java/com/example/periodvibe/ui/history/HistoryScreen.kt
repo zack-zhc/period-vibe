@@ -16,6 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.components.ErrorSnackbarEffect
+import com.example.periodvibe.ui.components.StatTile
 import com.example.periodvibe.ui.components.IosConfirmAlert
 import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.background
@@ -64,21 +67,19 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.IosFormSheet
 import com.example.periodvibe.ui.components.LocalRailVisible
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
-import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.components.windowDpSizeWithRail
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -86,7 +87,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -153,6 +153,10 @@ import com.example.periodvibe.ui.theme.PillShape
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
+import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // 历史页卡片圆角 token：编辑行卡 20dp（预览 .erow-card）；周期卡圆角随 HistoryMetrics 机位变化
 private val HistoryCardShape = RoundedCornerShape(20.dp)
@@ -206,7 +210,7 @@ fun HistoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateHomeToRecord: () -> Unit,
     onNavigateToStatistics: () -> Unit = {},
-    darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+    darkTheme: Boolean = isDarkTheme(),
     modifier: Modifier = Modifier,
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
@@ -218,11 +222,9 @@ fun HistoryScreen(
     val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
     val selectedCycles by viewModel.selectedCycles.collectAsStateWithLifecycle()
     val showDeleteSelectedDialog by viewModel.showDeleteSelectedDialog.collectAsStateWithLifecycle()
-    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val isDark = darkTheme
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val errorMessageText = errorMessageRes?.let { stringResource(it) }
     // 列表滚动状态：驱动悬浮导航的材质层/标题渐显与大标题视差（预览 chromeTick）
     val listState = rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
         androidx.compose.foundation.lazy.LazyListState()
@@ -235,13 +237,12 @@ fun HistoryScreen(
     val emptyScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val emptyBand = rememberIosRubberBand(emptyScroll)
 
-    // 删除/编辑失败时通过 Snackbar 反馈
-    LaunchedEffect(errorMessageText) {
-        errorMessageText?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.consumeError()
-        }
-    }
+    // 错误 Snackbar 展示（共享副作用组件）
+    ErrorSnackbarEffect(
+        errorMessageRes = viewModel.errorMessage,
+        snackbarHostState = snackbarHostState,
+        onConsumed = { viewModel.consumeError() }
+    )
 
     // 检查是否有数据
     val hasData = when (val state = historyData) {
@@ -427,8 +428,6 @@ fun HistoryScreen(
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
 
     if (showDeleteDialog != null) {
         IosConfirmAlert(
@@ -475,76 +474,32 @@ fun HistoryScreen(
     }
 
     if (showEditDialog != null) {
-        // 编辑记录抽屉：平板升级为 iPad 式居中 form sheet；宽屏限宽 600 居中；
-        // 竖屏维持 M3 底部抽屉（与首页/日历记录抽屉同策略）。
-        // Rail 常驻后宽屏居中基准 = 内容区（Rail 之外），与首页记录抽屉同款补偿
-        if (sheetMetrics.useCenteredFormSheet) {
-            val formState = rememberIosFormSheetState()
-            IosFormSheet(
-                state = formState,
-                onDismissRequest = { viewModel.hideEditDialog() },
-                contentStartInset = railContentStartInset()
-            ) {
-                RecordBottomSheetContent(
-                    initialDate = showEditDialog!!.date,
-                    initialFlowLevel = showEditDialog!!.flowLevel,
-                    hasCurrentCycle = true,
-                    existingRecord = showEditDialog,
-                    onDismiss = {
-                        scope.launch { formState.hide() }.invokeOnCompletion {
-                            if (formState.isClosed) viewModel.hideEditDialog()
-                        }
-                    },
-                    onSave = { date, flowLevel, symptoms, mood, note ->
-                        scope.launch { formState.hide() }.invokeOnCompletion {
-                            if (formState.isClosed) {
-                                val updatedRecord = showEditDialog!!.copy(
-                                    date = date,
-                                    flowLevel = flowLevel,
-                                    symptoms = symptoms,
-                                    mood = mood,
-                                    note = note
-                                )
-                                viewModel.updateDailyRecord(updatedRecord)
-                                viewModel.hideEditDialog()
-                            }
-                        }
+        // 编辑记录抽屉（AdaptiveSheet 三形态统一外壳）：平板 = 居中 form sheet；
+        // 宽屏 = 限宽 600 居中在 Rail 之外内容区；竖屏 = M3 底部抽屉
+        AdaptiveSheet(
+            onDismissRequest = { viewModel.hideEditDialog() },
+            metrics = sheetMetrics,
+            contentStartInset = railContentStartInset()
+        ) { sheetScope ->
+            RecordBottomSheetContent(
+                initialDate = showEditDialog!!.date,
+                initialFlowLevel = showEditDialog!!.flowLevel,
+                hasCurrentCycle = true,
+                existingRecord = showEditDialog,
+                onDismiss = { sheetScope.dismissAfterAnimation { viewModel.hideEditDialog() } },
+                onSave = { date, flowLevel, symptoms, mood, note ->
+                    sheetScope.dismissAfterAnimation {
+                        val updatedRecord = showEditDialog!!.copy(
+                            date = date,
+                            flowLevel = flowLevel,
+                            symptoms = symptoms,
+                            mood = mood,
+                            note = note
+                        )
+                        viewModel.updateDailyRecord(updatedRecord)
                     }
-                )
-            }
-        } else {
-            ModalBottomSheet(
-                onDismissRequest = { viewModel.hideEditDialog() },
-                sheetState = sheetState,
-                // 宽屏：限宽 600 居中在内容区（Rail 常驻，居中对其补偿）
-                sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
-                modifier = if (sheetMetrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-            ) {
-                RecordBottomSheetContent(
-                    initialDate = showEditDialog!!.date,
-                    initialFlowLevel = showEditDialog!!.flowLevel,
-                    hasCurrentCycle = true,
-                    existingRecord = showEditDialog,
-                    onDismiss = {
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            viewModel.hideEditDialog()
-                        }
-                    },
-                    onSave = { date, flowLevel, symptoms, mood, note ->
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            val updatedRecord = showEditDialog!!.copy(
-                                date = date,
-                                flowLevel = flowLevel,
-                                symptoms = symptoms,
-                                mood = mood,
-                                note = note
-                            )
-                            viewModel.updateDailyRecord(updatedRecord)
-                        }
-                    }
-                )
-            }
+                }
+            )
         }
     }
     }
@@ -555,11 +510,7 @@ fun HistoryScreen(
 private fun NavTextPill(text: String, onClick: () -> Unit) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = tween(100),
-        label = "navPillScale"
-    )
+    val scale = rememberPressScale(interaction, 0.92f, true, tween(100))
     Box(
         modifier = Modifier
             .graphicsLayer {
@@ -701,12 +652,8 @@ internal fun HistoryContent(
         // iOS 大标题 + 副标题（浏览态；编辑态收起）
         if (!isEditMode) {
             item {
-                val y = scrollYState.value
-                val density = LocalDensity.current
-                val px64 = with(density) { 64.dp.toPx() }
-                val px20 = with(density) { 20.dp.toPx() }
-                val px52 = with(density) { 52.dp.toPx() }
-                val t = (y / px64).coerceIn(0f, 1f)
+                // LazyColumn 无 ScrollState：滚动量经 onGloballyPositioned 反推，
+                // 收缩公式走共享 iosLargeTitleCollapse（公式唯一权威在此修饰符内）
                 Column(
                     modifier = Modifier
                         .padding(horizontal = 24.dp)
@@ -715,12 +662,7 @@ internal fun HistoryContent(
                             val rest = restY ?: y.also { restY = it }
                             scrollYState.value = (rest - y).coerceAtLeast(0f)
                         }
-                        .graphicsLayer {
-                            translationY = y * 0.35f - y * t * 0.55f
-                            scaleX = 1f - t * 0.22f
-                            scaleY = 1f - t * 0.22f
-                            alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-                        },
+                        .iosLargeTitleCollapse { scrollYState.value },
                     horizontalAlignment = Alignment.Start
                 ) {
                     HistoryLargeTitle(metrics)
@@ -864,22 +806,20 @@ private fun StatsCards(
                 .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(metrics.statGridGap)
         ) {
-            StatTile(
-                label = stringResource(R.string.history_total_cycles),
+            StatTile(                label = stringResource(R.string.history_total_cycles),
                 chipColor = primary,
                 value = "$totalCycles",
                 valueColor = primary,
                 valueSize = metrics.statValueFontSize,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
-            StatTile(
-                label = stringResource(R.string.history_avg_cycle),
+            StatTile(                label = stringResource(R.string.history_avg_cycle),
                 chipColor = destructive,
                 value = avgCycleLength?.toString() ?: "--",
                 unit = unitDays,
                 valueSize = metrics.statValueFontSize,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -889,17 +829,15 @@ private fun StatsCards(
                 .height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(metrics.statGridGap)
         ) {
-            StatTile(
-                label = stringResource(R.string.history_avg_period),
+            StatTile(                label = stringResource(R.string.history_avg_period),
                 chipColor = primary,
                 value = avgPeriodLength?.toString() ?: "--",
                 unit = unitDays,
                 valueSize = metrics.statValueFontSize,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
-            StatTile(
-                label = stringResource(R.string.history_cycle_range),
+            StatTile(                label = stringResource(R.string.history_cycle_range),
                 chipColor = faint,
                 value = if (longestCycle != null && shortestCycle != null) {
                     "$shortestCycle – $longestCycle"
@@ -908,88 +846,13 @@ private fun StatsCards(
                 },
                 unit = unitDays,
                 valueSize = metrics.statRangeFontSize,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
     }
 }
 
-@Composable
-private fun StatTile(
-    label: String,
-    chipColor: Color,
-    value: String,
-    modifier: Modifier = Modifier,
-    unit: String? = null,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    valueSize: androidx.compose.ui.unit.TextUnit = 27.sp,
-    metrics: HistoryMetrics = HistoryMetrics.Default
-) {
-    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-    Surface(
-        shape = metrics.statTileShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(
-                start = metrics.statTileHPadding,
-                end = metrics.statTileHPadding,
-                top = metrics.statTileTopPadding,
-                bottom = metrics.statTileBottomPadding
-            )
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(chipColor)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = metrics.statLabelFontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp
-                    ),
-                    color = faint
-                )
-            }
-            Row(
-                modifier = Modifier.padding(top = metrics.statValueTopPadding),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = valueSize,
-                        lineHeight = valueSize,
-                        letterSpacing = (-0.55).sp
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = valueColor
-                )
-                if (unit != null) {
-                    Text(
-                        text = unit,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = metrics.statUnitFontSize,
-                            letterSpacing = 0.sp
-                        ),
-                        fontWeight = FontWeight.Medium,
-                        color = faint,
-                        modifier = Modifier.padding(start = 3.dp, bottom = 1.dp)
-                    )
-                }
-            }
-        }
-    }
-}
 
 // iOS 芯片（预览 .chip）：11.5sp SemiBold，tint-soft 底 + 主色文字；neutral 变体 track 底 + 二级文字
 @Composable
@@ -1431,7 +1294,7 @@ private fun CycleCard(
         return
     }
 
-    val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
+    val periodColor = MaterialThemeCalendarColors.period
     val locale = LocalConfiguration.current.locales[0]
     val flowDisplayText = when (cycleWithRecords.averageFlowLevel) {
         FlowLevel.LIGHT -> stringResource(R.string.history_flow_light)
@@ -1509,7 +1372,7 @@ private fun CycleCard(
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
-                                tint = if (isDark) OnCalendarPeriodDark else OnCalendarPeriodLight,
+                                tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -1629,12 +1492,9 @@ private fun EditModeCycleRow(
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
-    val monthYearFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern(if (isChinese) "yyyy年M月" else "MMM yyyy", locale)
-    }
+    val monthYearFormatter = remember(locale) { AppDateFormats.yearMonthFormatter(locale) }
     val monthYearText = cycleWithRecords.cycle.startDate.format(monthYearFormatter)
-    val periodColor = if (isDark) CalendarPeriodDark else CalendarPeriodLight
+    val periodColor = MaterialThemeCalendarColors.period
     // 按压缩放 0.98（预览 .erow:active .erow-card）
     val rowInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val rowPressed = rememberPressState(rowInteraction)

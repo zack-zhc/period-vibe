@@ -1,5 +1,8 @@
 package com.example.periodvibe.ui.components
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
@@ -37,4 +40,27 @@ fun rememberPressState(interactionSource: InteractionSource): Boolean {
         }
     }
     return pressed
+}
+
+/**
+ * 轻按缩放（rememberPressState 的标准消费端）：按下趋向 [pressedScale]、
+ * 松手回落 1f。全站 20+ 处 `animateFloatAsState(if (pressed) 0.xx else 1f)`
+ * + graphicsLayer 缩放由此统一；与 tint/alpha 联动的复合反馈仍直接组合
+ * [rememberPressState]。动画曲线默认 tween(100)（多数站点的现值），
+ * 原用弹簧的站点显式传 animationSpec 保持手感。
+ */
+@Composable
+fun rememberPressScale(
+    interactionSource: InteractionSource,
+    pressedScale: Float,
+    enabled: Boolean = true,
+    animationSpec: FiniteAnimationSpec<Float> = tween(100)
+): Float {
+    val pressed = rememberPressState(interactionSource)
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = animationSpec,
+        label = "pressScale"
+    )
+    return scale
 }

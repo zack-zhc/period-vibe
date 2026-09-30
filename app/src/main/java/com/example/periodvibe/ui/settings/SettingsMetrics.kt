@@ -8,48 +8,28 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.AppFormFactorMetrics
+import com.example.periodvibe.ui.components.appFormFactorFor
+
 // ============================================================================
 // 设置页自适应度量（design-preview/settings-adaptive-preview.html 三机位方案）：
 // 同一套分组列表内容，只按可用空间重排（§16 顺序不变）。
-// - Portrait     手机竖屏 <600dp：单列分组列表（现状不变）+ 半透明底栏
-// - Wide         宽屏 ≥600dp（折叠内屏等）：根页双列，宽屏基础度量
-// - WideCompact  宽屏 + 矮高度（手机横屏 ≈844×390）：根页双列一屏放尽，纵向度量全压缩
-// - Tablet       ≥840dp 且高 ≥600dp（平板/大屏）：根页双列限宽 760 居中 + 光学居中，
-//                PIN 设置抽屉升级为 iPad 式居中 form sheet
-// 断点与 MainActivity / HomeMetrics 对齐：窗口宽 ≥600dp 切左侧 NavigationRail 并隐藏底栏；
+// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
 // Rail 常驻在子页也可见，子页按内容区（Rail 之外）宽高分档、沿用 640dp 限宽居中单列，
 // 仅压缩/放大度量。
 // ============================================================================
 
-enum class SettingsFormFactor { Portrait, Wide, WideCompact, Tablet }
-
-/** 按内容区宽高判定机位形态（与 homeFormFactorFor 同断点） */
-fun settingsFormFactorFor(width: Dp, height: Dp): SettingsFormFactor = when {
-    width >= 840.dp && height >= 600.dp -> SettingsFormFactor.Tablet
-    width >= 600.dp && height < 520.dp -> SettingsFormFactor.WideCompact
-    width >= 600.dp -> SettingsFormFactor.Wide
-    else -> SettingsFormFactor.Portrait
-}
-
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
 @Immutable
-class SettingsMetrics(val factor: SettingsFormFactor) {
-
-    /** 根页双列（左：大标题+前两组 / 右：后两组+脚注）；false = 单列瀑布流 */
-    val isWide: Boolean = factor != SettingsFormFactor.Portrait
-
-    /** 大屏形态：限宽居中构图 + 居中 form sheet */
-    val isTabletForm: Boolean = factor == SettingsFormFactor.Tablet
-
-    /** 矮高度（手机横屏）：纵向度量全压缩，为一屏放尽让路 */
-    val isCompactHeight: Boolean = factor == SettingsFormFactor.WideCompact
+class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
 
     // ---- 根页双列排布 ----
 
     /** 根页内容限宽：竖屏 640（现状）/ 平板 760 居中（列表行不拉伸满宽，行长保持扫读效率）/ 其余铺满内容区 */
     val rootMaxWidth: Dp = when (factor) {
-        SettingsFormFactor.Portrait -> 640.dp
-        SettingsFormFactor.Tablet -> 760.dp
+        AppFormFactor.Portrait -> 640.dp
+        AppFormFactor.Tablet -> 760.dp
         else -> Dp.Unspecified
     }
     val columnGap: Dp = if (isTabletForm) 36.dp else 24.dp
@@ -66,8 +46,8 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
     // ---- 分组与行 ----
 
     val groupBottomPad: Dp = when (factor) {
-        SettingsFormFactor.WideCompact -> 14.dp
-        SettingsFormFactor.Tablet -> 28.dp
+        AppFormFactor.WideCompact -> 14.dp
+        AppFormFactor.Tablet -> 28.dp
         else -> 26.dp
     }
     val groupShape: Shape =
@@ -76,8 +56,8 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
     val groupHeaderBottomPad: Dp = if (isCompactHeight) 5.dp else 7.dp
 
     val rowMinHeight: Dp = when (factor) {
-        SettingsFormFactor.WideCompact -> 42.dp
-        SettingsFormFactor.Tablet -> 52.dp
+        AppFormFactor.WideCompact -> 42.dp
+        AppFormFactor.Tablet -> 52.dp
         else -> 46.dp
     }
     val rowHPad: Dp = 14.dp
@@ -100,13 +80,13 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
     val largeTitleSize: TextUnit = if (isCompactHeight) 25.sp else 34.sp
     val largeSubSize: TextUnit = if (isCompactHeight) 13.sp else 14.sp
     val largeTitleWrapTopPad: Dp = when (factor) {
-        SettingsFormFactor.WideCompact -> 2.dp
-        SettingsFormFactor.Portrait -> 18.dp
+        AppFormFactor.WideCompact -> 2.dp
+        AppFormFactor.Portrait -> 18.dp
         else -> 0.dp
     }
     val largeTitleWrapBottomPad: Dp = when (factor) {
-        SettingsFormFactor.WideCompact -> 8.dp
-        SettingsFormFactor.Tablet -> 12.dp
+        AppFormFactor.WideCompact -> 8.dp
+        AppFormFactor.Tablet -> 12.dp
         else -> 10.dp
     }
 
@@ -114,8 +94,8 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
     val largeTitleShrinksOnScroll: Boolean = !isWide
 
     val viewTitleSize: TextUnit = when (factor) {
-        SettingsFormFactor.WideCompact -> 20.sp
-        SettingsFormFactor.Tablet -> 26.sp
+        AppFormFactor.WideCompact -> 20.sp
+        AppFormFactor.Tablet -> 26.sp
         else -> 24.sp
     }
     val viewTitleTopPad: Dp = if (isCompactHeight) 6.dp else 10.dp
@@ -125,15 +105,15 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
 
     /** 根页顶部：状态栏 inset + 46dp 导航带 + 档位附加（横屏让路、平板同竖屏） */
     fun rootTopPadding(statusBarInset: Dp): Dp = statusBarInset + when (factor) {
-        SettingsFormFactor.WideCompact -> 44.dp
-        SettingsFormFactor.Tablet -> 46.dp
+        AppFormFactor.WideCompact -> 44.dp
+        AppFormFactor.Tablet -> 46.dp
         else -> 64.dp
     }
 
     /** 根页底部：竖屏底栏 overlay 由 Scaffold inset 提供，附加留白按档位 */
     fun rootBottomPadding(navBarInset: Dp): Dp = navBarInset + when (factor) {
-        SettingsFormFactor.WideCompact -> 8.dp
-        SettingsFormFactor.Tablet -> 28.dp
+        AppFormFactor.WideCompact -> 8.dp
+        AppFormFactor.Tablet -> 28.dp
         else -> 24.dp
     }
 
@@ -141,8 +121,8 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
     fun subTopPadding(statusBarInset: Dp): Dp = statusBarInset + 56.dp
 
     fun subBottomPadding(navBarInset: Dp): Dp = navBarInset + when (factor) {
-        SettingsFormFactor.WideCompact -> 16.dp
-        SettingsFormFactor.Tablet -> 28.dp
+        AppFormFactor.WideCompact -> 16.dp
+        AppFormFactor.Tablet -> 28.dp
         else -> 48.dp
     }
 
@@ -151,32 +131,26 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
 
     // ---- PIN 设置抽屉三形态 ----
 
-    /** 平板：底部抽屉升级为 iPad 式居中 form sheet（模态任务配遮罩渐暗，§12） */
-    val useCenteredFormSheet: Boolean = isTabletForm
-
-    /** 宽屏底部抽屉限宽 600 居中；竖屏维持 M3 默认（640） */
-    val bottomSheetMaxWidth: Dp = if (isWide) 600.dp else 640.dp
-
     /** 横屏矮高度：抽屉内容左文右键盘横排，一行放尽 */
     val pinHorizontalLayout: Boolean = isCompactHeight
 
     /** PIN 键尺寸上限：竖屏自适应（现状）/ 横屏 46 / 平板 60（预览稿三档） */
     val pinKeySize: Dp? = when (factor) {
-        SettingsFormFactor.WideCompact -> 46.dp
-        SettingsFormFactor.Tablet -> 60.dp
+        AppFormFactor.WideCompact -> 46.dp
+        AppFormFactor.Tablet -> 60.dp
         else -> null
     }
     val pinKeySpacing: Dp = when (factor) {
-        SettingsFormFactor.WideCompact -> 10.dp
-        SettingsFormFactor.Tablet -> 12.dp
+        AppFormFactor.WideCompact -> 10.dp
+        AppFormFactor.Tablet -> 12.dp
         else -> 14.dp
     }
 
     companion object {
         /** 默认竖屏度量（参数默认值用） */
-        val Default: SettingsMetrics = SettingsMetrics(SettingsFormFactor.Portrait)
+        val Default: SettingsMetrics = SettingsMetrics(AppFormFactor.Portrait)
 
         fun forSize(width: Dp, height: Dp): SettingsMetrics =
-            SettingsMetrics(settingsFormFactorFor(width, height))
+            SettingsMetrics(appFormFactorFor(width, height))
     }
 }

@@ -82,7 +82,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.sin
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // ============================================================================
 // 引导页（design-preview/onboarding-apple-preview.html 同源重设计）
@@ -167,7 +169,7 @@ internal fun OnboardingContent(
     val density = LocalDensity.current
     val sysBlue = MaterialTheme.colorScheme.secondary
     val pink = MaterialTheme.colorScheme.primary
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dark = isDarkTheme()
 
     Box(
         modifier = modifier
@@ -408,7 +410,7 @@ private fun OnboardingPageContent(
     val density = LocalDensity.current
     val d = pos - index
     val ad = minOf(abs(d), 1.4f)
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dark = isDarkTheme()
     // 插画微动效时间源（秒）：呼吸/旋转/描线/脉冲共用，与预览稿 CSS 动画同源周期
     val transition = rememberInfiniteTransition(label = "pageArt")
     val artTime by transition.animateFloat(
@@ -566,11 +568,7 @@ private fun OnboardingCta(
     val pink = MaterialTheme.colorScheme.primary
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.968f else 1f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 700f),
-        label = "ctaPress"
-    )
+    val scale = rememberPressScale(interactionSource, 0.968f, true, spring(dampingRatio = 1f, stiffness = 700f))
     val swap = ((pos - (pageCount - 2)) * 1.15f).coerceIn(0f, 1f)
 
     Box(

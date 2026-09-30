@@ -208,11 +208,7 @@ fun NavBarRoundButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
-        animationSpec = tween(100),
-        label = "navBarRoundBtnScale"
-    )
+    val scale = rememberPressScale(interaction, 0.88f, true, tween(100))
     Box(
         modifier = modifier
             .graphicsLayer {

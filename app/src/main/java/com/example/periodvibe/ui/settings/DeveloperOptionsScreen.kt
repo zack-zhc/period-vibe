@@ -41,6 +41,7 @@ import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
 import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 
 @Composable
 fun DeveloperOptionsScreen(
@@ -80,23 +81,11 @@ fun DeveloperOptionsScreen(
                 bottom = AppSpacing.lg + contentBottomInset
             )
     ) {
-        // 页题（与其余子页同款 24sp + 收缩收进磨砂顶栏）
-        val devDensity = LocalDensity.current
+        // 页题（与其余子页同款 24sp + 共享收缩公式收进磨砂顶栏）
         Column(
             modifier = Modifier
                 .padding(start = 4.dp, bottom = 10.dp)
-                .graphicsLayer {
-                    val y = devScroll.value.toFloat()
-                    val px64 = with(devDensity) { 64.dp.toPx() }
-                    val px20 = with(devDensity) { 20.dp.toPx() }
-                    val px52 = with(devDensity) { 52.dp.toPx() }
-                    val t = (y / px64).coerceIn(0f, 1f)
-                    translationY = y * 0.35f - y * t * 0.55f
-                    scaleX = 1f - t * 0.22f
-                    scaleY = 1f - t * 0.22f
-                    alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                }
+                .iosLargeTitleCollapse(devScroll)
         ) {
             Text(
                 text = stringResource(R.string.set_dev_options),

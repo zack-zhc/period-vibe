@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -47,15 +46,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.periodvibe.ui.theme.SysIndigoDark
-import com.example.periodvibe.ui.theme.SysIndigoLight
-import com.example.periodvibe.ui.theme.SysOrangeDark
-import com.example.periodvibe.ui.theme.SysOrangeLight
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.theme.extendedColors
+import com.example.periodvibe.utils.AppDateFormats
 
 // ============================================================================
 // 周期长度趋势折线图（Apple 风格擦洗交互，design-preview/statistics-apple-preview.html）
@@ -222,15 +220,12 @@ fun CycleTrendChart(
     if (points.isEmpty()) return
 
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern(if (isChinese) "M月d日" else "MMM d", locale)
-    }
+    val dateFormatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
     val textMeasurer = rememberTextMeasurer()
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
     val normalColor = MaterialTheme.colorScheme.primary
-    val shortColor = if (isDark) SysOrangeDark else SysOrangeLight
-    val longColor = if (isDark) SysIndigoDark else SysIndigoLight
+    val shortColor = extendedColors.sysOrange
+    val longColor = extendedColors.sysIndigo
     val faintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     val gridColor = MaterialTheme.colorScheme.surfaceVariant.let { it.copy(alpha = it.alpha * 0.75f) }
     val ringColor = MaterialTheme.colorScheme.surfaceContainerLowest

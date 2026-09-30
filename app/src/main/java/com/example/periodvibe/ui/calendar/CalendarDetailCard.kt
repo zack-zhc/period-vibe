@@ -53,6 +53,8 @@ import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.rememberPressScale
 
 // ============================================================================
 // 选中日详情卡（design-preview/calendar-apple-preview.html 的 .detail-card）：
@@ -217,8 +219,7 @@ private fun NoDataContextHeader(
     metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
-    val formatter = rememberFormatter(locale, isChinese)
+    val formatter = remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
     val track = MaterialTheme.colorScheme.surfaceVariant
     val primary = MaterialTheme.colorScheme.primary
 
@@ -279,8 +280,7 @@ private fun DetailHeader(
     metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
-    val formatter = rememberFormatter(locale, isChinese)
+    val formatter = remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
     val calendarColors = MaterialThemeCalendarColors
     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
 
@@ -367,13 +367,14 @@ private fun DetailActionRow(
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.98f else 1f,
+    // 行按压缩放（共享 helper；按压底色为组合反馈仍直接用 pressed）
+    val scale = rememberPressScale(
+        interaction,
+        0.98f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
-        ),
-        label = "detailRowScale"
+        )
     )
     Row(
         modifier = Modifier
@@ -426,13 +427,3 @@ private fun DetailActionRow(
     }
 }
 
-@Composable
-private fun rememberFormatter(
-    locale: Locale,
-    isChinese: Boolean
-): DateTimeFormatter = remember(locale) {
-    DateTimeFormatter.ofPattern(
-        if (isChinese) "M月d日 · EEEE" else "MMM d · EEEE",
-        locale
-    )
-}

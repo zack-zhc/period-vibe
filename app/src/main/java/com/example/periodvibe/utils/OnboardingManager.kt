@@ -1,4 +1,4 @@
-package com.example.periodvibe.util
+package com.example.periodvibe.utils
 
 import com.example.periodvibe.data.repository.SettingsRepository
 import javax.inject.Inject

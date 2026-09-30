@@ -8,45 +8,26 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.AppFormFactorMetrics
+import com.example.periodvibe.ui.components.appFormFactorFor
+
 // ============================================================================
 // 统计页自适应度量（design-preview/statistics-adaptive-preview.html 三机位方案）：
 // 同一套内容、同一个手势引擎，只按可用空间重排（§16 顺序不变）。
-// - Portrait    内容区 <600dp：单列瀑布流（大标题 → 规律性 → 指标 → 分段 → 趋势 → 症状 → 情绪）现状不变
-// - Wide        ≥600dp（折叠内屏等）：双列分工（左列大标题+规律性+指标固定 / 右列明细独立滚动）
-// - WideCompact ≥600dp + 矮高度（手机横屏 ≈844×390）：双列 + 纵向度量全压缩
-// - Tablet      ≥840dp 且高 ≥600dp（平板/大屏）：双列放大、924dp 限宽居中
+// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
 // 统计页是子页面：NavHost 的 Rail 只在顶级页显示（showRail && isTopLevel），
-// 因此宽屏下这里没有 Rail，顶栏通栏、全宽归内容区——断点直接按窗口（内容区）宽高判定，
-// 与 HistoryMetrics 同档。
+// 因此宽屏下这里没有 Rail，顶栏通栏、全宽归内容区——断点直接按窗口（内容区）宽高判定。
 // ============================================================================
-
-enum class StatisticsFormFactor { Portrait, Wide, WideCompact, Tablet }
-
-/** 按内容区宽高判定机位形态（统计页无 Rail，内容区 = 窗口扣除横向 inset） */
-fun statisticsFormFactorFor(width: Dp, height: Dp): StatisticsFormFactor = when {
-    width >= 840.dp && height >= 600.dp -> StatisticsFormFactor.Tablet
-    width >= 600.dp && height < 520.dp -> StatisticsFormFactor.WideCompact
-    width >= 600.dp -> StatisticsFormFactor.Wide
-    else -> StatisticsFormFactor.Portrait
-}
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
 @Immutable
 class StatisticsMetrics(
-    val factor: StatisticsFormFactor,
+    override val factor: AppFormFactor,
     /** 扣除顶栏/挖孔 inset 后的可用高（chrome-free）：真实机型横屏高度与顶部 inset 都
      *  连续变化（不等同设计稿 390dp / 30dp），矮高度档内按它再做分档压缩 */
     private val chromeFreeHeight: Dp = Dp.Infinity
-) {
-
-    /** 双列分工（左列摘要常驻 / 右列明细独立滚动）；false = 单列瀑布流 */
-    val isWide: Boolean = factor != StatisticsFormFactor.Portrait
-
-    /** 大屏形态：限宽居中构图 */
-    val isTabletForm: Boolean = factor == StatisticsFormFactor.Tablet
-
-    /** 矮高度（手机横屏）：纵向度量全压缩，为可用高度让路 */
-    val isCompactHeight: Boolean = factor == StatisticsFormFactor.WideCompact
+) : AppFormFactorMetrics {
 
     /** 超矮可用高（<360dp：小屏机横屏 / 挖孔留顶的大 inset / 分屏 / 窗口缩放）：
      *  左列摘要再压一档并隐藏装饰性副标题与 hero 元信息行，
@@ -246,6 +227,18 @@ class StatisticsMetrics(
         else -> 84.dp
     }
 
+    /** 共享 StatTile 度量投影（ui/components/StatTile.kt） */
+    fun statTileMetrics() = com.example.periodvibe.ui.components.StatTileMetrics(
+        shape = statTileShape,
+        hPadding = statTileHPadding,
+        topPadding = statTileTopPadding,
+        bottomPadding = statTileBottomPadding,
+        labelFontSize = statLabelFontSize,
+        unitFontSize = statUnitFontSize,
+        valueTopPadding = statValueTopPadding,
+        minHeight = statTileMinHeight
+    )
+
     // ---- 范围分段控件 ----
 
     val segmentedHeight: Dp = when {
@@ -391,7 +384,7 @@ class StatisticsMetrics(
         private val StatTileShape20 = RoundedCornerShape(20.dp)
 
         /** 默认竖屏度量（参数默认值用） */
-        val Default: StatisticsMetrics = StatisticsMetrics(StatisticsFormFactor.Portrait)
+        val Default: StatisticsMetrics = StatisticsMetrics(AppFormFactor.Portrait)
 
         /**
          * @param width 内容区宽（窗口宽扣横向 inset）
@@ -401,7 +394,7 @@ class StatisticsMetrics(
          */
         fun forSize(width: Dp, height: Dp, topInset: Dp = 0.dp): StatisticsMetrics =
             StatisticsMetrics(
-                statisticsFormFactorFor(width, height),
+                appFormFactorFor(width, height),
                 (height - topInset).coerceAtLeast(0.dp)
             )
     }

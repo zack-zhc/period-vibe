@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,11 +43,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
-import com.example.periodvibe.ui.theme.SegTrackDark
-import com.example.periodvibe.ui.theme.SegTrackLight
 import com.example.periodvibe.ui.settings.components.sysGreen
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.launch
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.theme.extendedColors
+import com.example.periodvibe.ui.components.PinCancelPill
+import com.example.periodvibe.ui.components.PinGateLayout
 
 /** PIN 设置模式：SETUP=首次设置，CHANGE=修改（先验证当前 PIN） */
 enum class PinSetupMode { SETUP, CHANGE }
@@ -70,7 +71,7 @@ fun PinSetupScreen(
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
     // 取消胶囊底 = seg-track 令牌（预览 .pin-cancel 同值：浅 12% / 深 24% 灰），非 surfaceVariant 洗白
-    val cancelBg = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SegTrackDark else SegTrackLight
+    val cancelBg = extendedColors.segTrack
     var stage by remember { mutableStateOf(if (mode == PinSetupMode.CHANGE) PinStage.VERIFY else PinStage.NEW) }
     // iOS 式 tips：错误就地顶替副题行转红（非 Snackbar / 独立错误行），重输第一位恢复；
     // 存资源 id：赋值点多在协程/回调（非 composable 上下文），解析放到组合期
@@ -271,50 +272,16 @@ fun PinSetupScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp)
             ) {
-                if (metrics.pinHorizontalLayout) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(28.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) { pinHead(true) }
-                    keyboard()
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    pinHead(false)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    keyboard()
-                }
-            }
+                // 横排/竖排容器 + 取消胶囊统一为共享组件
+                PinGateLayout(
+                    horizontal = metrics.pinHorizontalLayout,
+                    head = pinHead,
+                    keyboard = keyboard
+                )
             // 取消 = 放弃设置（预览 .pin-cancel：seg 轨道底胶囊）；
             // NavHost 收起抽屉并回退应用锁开关
             Spacer(modifier = Modifier.height(18.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(cancelBg)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onCancel
-                    )
-                    .padding(vertical = 11.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.set_cancel),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            PinCancelPill(text = stringResource(R.string.set_cancel), onCancel = onCancel)
             }
         }
     }

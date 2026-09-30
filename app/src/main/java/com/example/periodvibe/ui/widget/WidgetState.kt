@@ -13,6 +13,7 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.example.periodvibe.utils.AppDateFormats
 
 /**
  * 小组件渲染数据。Glance 1.1 的会话组合会复用首次 provideGlance 捕获的内容，
@@ -95,12 +96,7 @@ data class WidgetState(
         }
 
         private fun dateFormatter(context: Context): DateTimeFormatter {
-            val locale = Locale.getDefault()
-            val isChinese = locale.language == Locale.CHINESE.language
-            return DateTimeFormatter.ofPattern(
-                if (isChinese) "M月d日" else "MMM d",
-                locale
-            )
+            return AppDateFormats.monthDayFormatter(Locale.getDefault())
         }
     }
 }

@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.components.IosSegmented
+import com.example.periodvibe.ui.components.StatTile
+import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -102,6 +105,9 @@ import com.example.periodvibe.ui.theme.SysOrangeLight
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.theme.extendedColors
+import com.example.periodvibe.utils.AppDateFormats
 
 // ============================================================================
 // 分析页（Apple 风格重设计，design-preview/statistics-apple-preview.html）：
@@ -110,8 +116,6 @@ import kotlin.math.roundToInt
 // ============================================================================
 
 // 卡片圆角随 StatisticsMetrics 机位变化（预览 .card 22 / .stat-tile 20 / .segmented 14）
-private val SegmentedShape = RoundedCornerShape(14.dp)
-private val SegmentedPillShape = RoundedCornerShape(11.dp)
 
 // 数据点最小间距与图表范围默认档位
 private const val DEFAULT_RANGE_COUNT = 12
@@ -138,7 +142,7 @@ enum class TrendRange(val count: Int?) {
 fun StatisticsScreen(
     onNavigateBack: () -> Unit,
     onNavigateHomeToRecord: () -> Unit = {},
-    darkTheme: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+    darkTheme: Boolean = isDarkTheme(),
     modifier: Modifier = Modifier,
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
@@ -360,7 +364,7 @@ internal fun StatisticsContent(
                         metrics = metrics
                     )
                     SymptomStatsCard(records = visibleRecords, metrics = metrics)
-                    MoodStatsCard(records = visibleRecords, isDark = isDark, metrics = metrics)
+                    MoodStatsCard(records = visibleRecords, metrics = metrics)
                 }
             }
         }
@@ -411,7 +415,7 @@ internal fun StatisticsContent(
 
         // 5. 症状统计 + 情绪分布（与趋势图共用同一区间：取第 N 新周期起始日为下限）
         SymptomStatsCard(records = visibleRecords, metrics = metrics)
-        MoodStatsCard(records = visibleRecords, isDark = isDark, metrics = metrics)
+        MoodStatsCard(records = visibleRecords, metrics = metrics)
     }
 }
 
@@ -453,7 +457,6 @@ private fun LargeTitle(
     scrollState: ScrollState? = null,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -463,18 +466,8 @@ private fun LargeTitle(
                 top = metrics.largeTitleTopPadding,
                 bottom = metrics.largeTitleBottomPadding
             )
-            .graphicsLayer {
-                if (scrollState == null) return@graphicsLayer
-                val y = scrollState.value.toFloat()
-                val px64 = with(density) { 64.dp.toPx() }
-                val px20 = with(density) { 20.dp.toPx() }
-                val px52 = with(density) { 52.dp.toPx() }
-                val t = (y / px64).coerceIn(0f, 1f)
-                translationY = y * 0.35f - y * t * 0.55f
-                scaleX = 1f - t * 0.22f
-                scaleY = 1f - t * 0.22f
-                alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-            },
+            // iOS 大标题收缩（共享公式；scrollState 为 null = 宽屏左列常驻不收缩）
+            .iosLargeTitleCollapse(scrollState),
         horizontalAlignment = Alignment.Start
     ) {
         Text(
@@ -531,7 +524,7 @@ private fun RegularityHeroCard(
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isDark = isDarkTheme()
     val sufficient = state.validCycleCount >= MIN_POINTS_FOR_REGULARITY
 
     Surface(
@@ -671,8 +664,8 @@ private fun StatsGrid(
     metrics: StatisticsMetrics = StatisticsMetrics.Default
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val shortColor = if (isDark) SysOrangeDark else SysOrangeLight
-    val longColor = if (isDark) SysIndigoDark else SysIndigoLight
+    val shortColor = extendedColors.sysOrange
+    val longColor = extendedColors.sysIndigo
     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
     val unitDays = stringResource(R.string.history_unit_days)
 
@@ -693,7 +686,7 @@ private fun StatsGrid(
                 chipColor = primary,
                 value = "${state.totalCycles}",
                 valueColor = primary,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             StatTile(
@@ -701,7 +694,7 @@ private fun StatsGrid(
                 chipColor = shortColor,
                 value = state.avgCycleLength?.toString() ?: "--",
                 unit = unitDays,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -716,7 +709,7 @@ private fun StatsGrid(
                 chipColor = longColor,
                 value = state.avgPeriodLength?.toString() ?: "--",
                 unit = unitDays,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
             StatTile(
@@ -729,92 +722,17 @@ private fun StatsGrid(
                 },
                 unit = unitDays,
                 valueSize = metrics.statRangeFontSize,
-                metrics = metrics,
+                metrics = metrics.statTileMetrics(),
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
     }
 }
 
-@Composable
-private fun StatTile(
-    label: String,
-    chipColor: Color,
-    value: String,
-    modifier: Modifier = Modifier,
-    unit: String? = null,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    valueSize: androidx.compose.ui.unit.TextUnit = 27.sp,
-    metrics: StatisticsMetrics = StatisticsMetrics.Default
-) {
-    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-    Surface(
-        shape = metrics.statTileShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        modifier = modifier.defaultMinSize(minHeight = metrics.statTileMinHeight)
-    ) {
-        Column(
-            modifier = Modifier.padding(
-                start = metrics.statTileHPadding,
-                end = metrics.statTileHPadding,
-                top = metrics.statTileTopPadding,
-                bottom = metrics.statTileBottomPadding
-            )
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(chipColor)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = metrics.statLabelFontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.5.sp
-                    ),
-                    color = faint
-                )
-            }
-            Row(
-                modifier = Modifier.padding(top = metrics.statValueTopPadding),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = valueSize,
-                        lineHeight = valueSize,
-                        letterSpacing = (-0.55).sp
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = valueColor
-                )
-                if (unit != null) {
-                    Text(
-                        text = unit,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = metrics.statUnitFontSize,
-                            letterSpacing = 0.sp
-                        ),
-                        fontWeight = FontWeight.Medium,
-                        color = faint,
-                        modifier = Modifier.padding(start = 3.dp, bottom = 1.dp)
-                    )
-                }
-            }
-        }
-    }
-}
 
 // ============================================================================
-// iOS 分段控件（预览 .segmented）：track 底 + 实底弹簧滑块，
-// 可在飞行途中重定目标并继承速度（§3/§5）；数据不足（≤6 点）时整条隐藏
+// iOS 分段控件（预览 .segmented）：实底弹簧滑块可中断续滑（§3/§5）；
+// 实现统一在 ui/components/IosSegmented.kt，本页只做 TrendRange 映射与机位度量
 // ============================================================================
 
 @Composable
@@ -830,96 +748,18 @@ private fun RangeSegmentedControl(
         TrendRange.ALL to R.string.stat_range_all
     )
     val selectedIndex = options.indexOfFirst { it.first == range }.coerceAtLeast(0)
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val selectedColor = MaterialTheme.colorScheme.onSurface
-    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    // 弹簧滑块（以档位索引为单位）：切档时从当前位置/速度出发（可中断，§3）
-    val pillPosition = remember { Animatable(selectedIndex.toFloat()) }
-    LaunchedEffect(selectedIndex) {
-        pillPosition.animateTo(
-            targetValue = selectedIndex.toFloat(),
-            // response ≈ 0.32s → stiffness = (2π/0.32)²
-            animationSpec = spring(dampingRatio = 1f, stiffness = 385f),
-            initialVelocity = pillPosition.velocity
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = metrics.segmentedHPadding)
-            .clip(SegmentedShape)
-            .background(if (isDark) SegTrackDark else SegTrackLight)
-            .padding(3.dp)
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val pillWidth = maxWidth / options.size
-            val density = LocalDensity.current
-            val pillWidthPx = with(density) { pillWidth.toPx() }
-
-            // 实底滑块：浅色纯白 / 深色 #48484A + 轻阴影（预览 .seg-pill）
-            Box(
-                modifier = Modifier
-                    .graphicsLayer {
-                        translationX = pillPosition.value * pillWidthPx
-                    }
-                    .width(pillWidth)
-                    .height(metrics.segmentedHeight)
-                    .shadow(2.dp, SegmentedPillShape)
-                    .clip(SegmentedPillShape)
-                    .background(if (isDark) SegPillDark else SegPillLight)
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(metrics.segmentedHeight),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                options.forEachIndexed { index, (option, labelRes) ->
-                    val interaction = remember { MutableInteractionSource() }
-                    val pressed = rememberPressState(interaction)
-                    val labelScale by animateFloatAsState(
-                        targetValue = if (pressed) 0.94f else 1f,
-                        animationSpec = tween(100),
-                        label = "segBtnScale$index"
-                    )
-                    val labelColor by animateColorAsState(
-                        targetValue = if (index == selectedIndex) selectedColor else unselectedColor,
-                        animationSpec = tween(200),
-                        label = "segBtnColor$index"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(SegmentedPillShape)
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                onClick = { onRangeChange(option) }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(labelRes),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = metrics.segmentedFontSize,
-                                letterSpacing = 0.14.sp
-                            ),
-                            fontWeight = FontWeight.SemiBold,
-                            color = labelColor,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = labelScale
-                                scaleY = labelScale
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    }
+    IosSegmented(
+        options = options.map { stringResource(it.second) },
+        selectedIndex = selectedIndex,
+        onSelect = { index -> onRangeChange(options[index].first) },
+        modifier = modifier,
+        height = metrics.segmentedHeight,
+        fontSize = metrics.segmentedFontSize,
+        contentPadding = 3.dp,
+        hPadding = metrics.segmentedHPadding,
+        trackShape = RoundedCornerShape(14.dp),
+        pillShape = RoundedCornerShape(11.dp)
+    )
 }
 
 // ============================================================================
@@ -939,11 +779,8 @@ private fun TrendCard(
     val displayPoint = points[displayIndex]
 
     val locale = LocalConfiguration.current.locales[0]
-    val isChinese = locale.language == Locale.CHINESE.language
-    val dateFormatter = remember(locale) {
-        DateTimeFormatter.ofPattern(if (isChinese) "M月d日" else "MMM d", locale)
-    }
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val dateFormatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
+    val isDark = isDarkTheme()
 
     Surface(
         shape = metrics.cardShape,
@@ -1019,8 +856,8 @@ private fun TrendCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val normal = MaterialTheme.colorScheme.primary
-                val short = if (isDark) SysOrangeDark else SysOrangeLight
-                val long = if (isDark) SysIndigoDark else SysIndigoLight
+                val short = extendedColors.sysOrange
+                val long = extendedColors.sysIndigo
                 LegendDot(
                     color = normal,
                     label = stringResource(R.string.stat_legend_normal),
