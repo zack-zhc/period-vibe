@@ -72,9 +72,11 @@ fun PinKeyboard(
     bareKeys: Boolean = false
 ) {
     BoxWithConstraints(
+        // 键径封顶档（抽屉/横屏门）：包裹内容宽，避免键块两侧隐形空白破坏居中；
+        // 自适应档（锁屏竖屏等）维持铺满取键径
         modifier = modifier
             .widthIn(max = MaxKeypadWidth)
-            .fillMaxWidth()
+            .then(if (keySizeCap == null) Modifier.fillMaxWidth() else Modifier)
     ) {
         // 按键尺寸 = (可用宽度 - 两个键间间隙) / 3，宽屏封顶。
         // 显式固定尺寸，不依赖 weight/aspectRatio，保证圆形与间隙在所有设备上一致
@@ -89,9 +91,7 @@ fun PinKeyboard(
         )
 
         Column(
-            modifier = Modifier.then(
-                if (fillWidth) Modifier.fillMaxWidth() else Modifier.align(Alignment.Center)
-            ),
+            modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier,
             verticalArrangement = Arrangement.spacedBy(keySpacing)
         ) {
             Row(
