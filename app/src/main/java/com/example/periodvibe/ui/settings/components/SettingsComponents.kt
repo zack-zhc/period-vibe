@@ -806,6 +806,8 @@ private fun VerifyPinContent(
     var pin by remember { mutableStateOf("") }
     // iOS 式 tips：错码就地顶替副题行转红（非独立错误行），重输第一位恢复
     var error by remember { mutableStateOf<String?>(null) }
+    // 取消胶囊底 = seg-track 令牌（预览 .pin-cancel 同值），非 surfaceVariant 洗白
+    val cancelBg = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SegTrackDark else SegTrackLight
     val wrongTip = stringResource(R.string.pin_error_verify)
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
@@ -904,7 +906,7 @@ private fun VerifyPinContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                .background(cancelBg)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
+import com.example.periodvibe.ui.theme.SegTrackDark
+import com.example.periodvibe.ui.theme.SegTrackLight
 import com.example.periodvibe.ui.settings.components.sysGreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -66,6 +69,8 @@ fun PinSetupScreen(
     val verifyPin by viewModel.verifyPin.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
+    // 取消胶囊底 = seg-track 令牌（预览 .pin-cancel 同值：浅 12% / 深 24% 灰），非 surfaceVariant 洗白
+    val cancelBg = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SegTrackDark else SegTrackLight
     var stage by remember { mutableStateOf(if (mode == PinSetupMode.CHANGE) PinStage.VERIFY else PinStage.NEW) }
     // iOS 式 tips：错误就地顶替副题行转红（非 Snackbar / 独立错误行），重输第一位恢复；
     // 存资源 id：赋值点多在协程/回调（非 composable 上下文），解析放到组合期
@@ -292,7 +297,7 @@ fun PinSetupScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .background(cancelBg)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
