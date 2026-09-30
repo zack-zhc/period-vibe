@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.NavBarRoundButton
+import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,7 +65,7 @@ fun DeveloperOptionsScreen(
             // 应用内浅色 + 系统深色时本页无底色会露出黑色窗口背景（其余子页由 Scaffold containerColor 提供）
             .background(MaterialTheme.colorScheme.surface)
             // edge-to-edge：横向挖孔/系统栏为永久遮挡，在滚动体外消费
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .horizontalCutoutInsets()
     ) {
     Column(
         modifier = Modifier

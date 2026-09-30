@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,6 +74,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -85,6 +84,8 @@ import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.LocalRailVisible
+import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.displayNameRes
@@ -158,14 +159,25 @@ fun StatisticsScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             // 机位度量（design-preview/statistics-adaptive-preview.html 三机位方案）：
-            // 统计页是子页面、宽屏无 Rail，内容区宽 = 窗口宽扣横向挖孔 inset；
-            // ≥600dp 双列分工（左列摘要常驻 / 右列明细独立滚动），平板 924 限宽居中
+            // 导航 Rail 常驻后统计页宽屏也在内容区（Rail 之外），起始侧挖孔已被 Rail
+            // 覆盖、不再计入内容宽，仅扣 Rail 对侧横向 inset；≥600dp 双列分工
+            // （左列摘要常驻 / 右列明细独立滚动），平板 924 限宽居中
             val insetsDensity = LocalDensity.current
             val insetsLayoutDir = LocalLayoutDirection.current
-            val hInsetLeft = WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
-            val hInsetRight = WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+            val railVisible = LocalRailVisible.current
+            // Rail 在起始侧：LTR = 左，RTL = 右
+            val hInsetStart = if (railVisible) 0 else if (insetsLayoutDir == LayoutDirection.Ltr) {
+                WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
+            } else {
+                WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+            }
+            val hInsetEnd = if (insetsLayoutDir == LayoutDirection.Ltr) {
+                WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+            } else {
+                WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
+            }
             val metrics = StatisticsMetrics.forSize(
-                width = maxWidth - with(insetsDensity) { (hInsetLeft + hInsetRight).toDp() },
+                width = maxWidth - with(insetsDensity) { (hInsetStart + hInsetEnd).toDp() },
                 height = maxHeight,
                 // 矮高度分档按扣除顶栏 inset 后的可用高判定：挖孔深浅不同的真实机型
                 // 会落到各自放得下的档位（设计稿 390dp 机位对应 chrome-free ≈360dp）
@@ -183,7 +195,7 @@ fun StatisticsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .horizontalCutoutInsets()
                             .padding(top = paddingValues.calculateTopPadding()),
                         contentAlignment = Alignment.Center
                     ) {
@@ -298,7 +310,7 @@ internal fun StatisticsContent(
             modifier = modifier
                 .fillMaxSize()
                 // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（历史页同款）
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .horizontalCutoutInsets()
                 .padding(horizontal = metrics.screenHPadding),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -359,7 +371,7 @@ internal fun StatisticsContent(
         modifier = modifier
             .fillMaxWidth()
             // 横向挖孔在滚动体消费：顶栏材质通栏贴齐屏边（历史页同款）
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .horizontalCutoutInsets()
             .iosRubberBandSource(rubberBand)
             .verticalScroll(scrollState)
             .widthIn(max = 720.dp)
@@ -1141,7 +1153,7 @@ internal fun StatisticsEmptyState(
         modifier = modifier
             .fillMaxSize()
             // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（历史页同款）
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .horizontalCutoutInsets()
             .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
             // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)

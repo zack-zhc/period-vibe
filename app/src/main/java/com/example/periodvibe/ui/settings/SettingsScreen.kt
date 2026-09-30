@@ -7,14 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.settings.components.AppleGroup
@@ -150,7 +147,7 @@ private fun SettingsContent(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .horizontalCutoutInsets()
     ) {
         // 机位形态由内容区宽高决定：竖屏单列 / 横屏双列压缩 / 平板双列限宽居中
         val metrics = remember(maxWidth, maxHeight) { SettingsMetrics.forSize(maxWidth, maxHeight) }

@@ -743,7 +743,7 @@ private fun PrivacyContent(
     }
 
     if (showDisableAppLockSheet) {
-        // 验证抽屉三形态与 PIN 设置抽屉同族：度量按整窗（子页为 detail 路由，无 Rail）
+        // 验证抽屉三形态与 PIN 设置抽屉同族：度量按内容区宽高（BoxWithConstraints 已在 Rail 之外）
         BoxWithConstraints {
             val verifyMetrics = remember(maxWidth, maxHeight) {
                 SettingsMetrics.forSize(maxWidth, maxHeight)

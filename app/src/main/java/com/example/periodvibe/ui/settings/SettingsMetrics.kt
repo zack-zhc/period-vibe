@@ -17,7 +17,8 @@ import androidx.compose.ui.unit.sp
 // - Tablet       ≥840dp 且高 ≥600dp（平板/大屏）：根页双列限宽 760 居中 + 光学居中，
 //                PIN 设置抽屉升级为 iPad 式居中 form sheet
 // 断点与 MainActivity / HomeMetrics 对齐：窗口宽 ≥600dp 切左侧 NavigationRail 并隐藏底栏；
-// 子页（detail 路由）无 Rail，宽屏下沿用 640dp 限宽居中单列，仅压缩/放大度量。
+// Rail 常驻在子页也可见，子页按内容区（Rail 之外）宽高分档、沿用 640dp 限宽居中单列，
+// 仅压缩/放大度量。
 // ============================================================================
 
 enum class SettingsFormFactor { Portrait, Wide, WideCompact, Tablet }
@@ -58,6 +59,9 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
 
     /** 平板：垂直富余时根页整体下移做光学居中（不依赖 flex 居中，推入/退出过渡零跳动） */
     val rootOpticalTopPad: Dp = if (isTabletForm) 160.dp else 0.dp
+
+    /** 锁门平板档：顶部留白光学居中（稿 gate-body padding-top 150） */
+    val lockGateTopPad: Dp = if (isTabletForm) 150.dp else 0.dp
 
     // ---- 分组与行 ----
 

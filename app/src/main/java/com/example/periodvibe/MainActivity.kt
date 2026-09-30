@@ -179,7 +179,8 @@ class MainActivity : FragmentActivity() {
                 mainViewModel.getSettings().collect { settings ->
                     settings?.let {
                         themeMode = it.themeMode
-                        if (it.appLockEnabled) {
+                        // 隐私门双触发：应用锁或隐私模式任一开启即禁截屏/recents 缩略图
+                        if (it.appLockEnabled || it.privacyModeEnabled) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         } else {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

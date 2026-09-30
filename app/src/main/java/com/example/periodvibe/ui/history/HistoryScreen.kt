@@ -26,10 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -68,9 +65,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.IosFormSheet
+import com.example.periodvibe.ui.components.LocalRailVisible
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.railContentStartInset
+import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
@@ -114,6 +115,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -246,15 +248,26 @@ fun HistoryScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // 机位度量（design-preview/history-adaptive-preview.html 三机位方案）：
-        // 历史页是子页面、宽屏无 Rail，内容区宽 = 窗口宽扣横向挖孔 inset；
-        // ≥600dp 双列分工（左列大标题+统计常驻 / 右列列表独立滚动），
-        // 平板 924 限宽居中 + 编辑抽屉升级 iPad 式居中 form sheet
+        // 导航 Rail 常驻后历史页宽屏也在内容区（Rail 之外），起始侧挖孔已被 Rail
+        // 覆盖、不再计入内容宽，仅扣 Rail 对侧横向 inset；≥600dp 双列分工
+        // （左列大标题+统计常驻 / 右列列表独立滚动），平板 924 限宽居中 +
+        // 编辑抽屉升级 iPad 式居中 form sheet（居中基准内容区）
         val insetsDensity = LocalDensity.current
         val insetsLayoutDir = LocalLayoutDirection.current
-        val hInsetLeft = WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
-        val hInsetRight = WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+        val railVisible = LocalRailVisible.current
+        // Rail 在起始侧：LTR = 左，RTL = 右
+        val hInsetStart = if (railVisible) 0 else if (insetsLayoutDir == LayoutDirection.Ltr) {
+            WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
+        } else {
+            WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+        }
+        val hInsetEnd = if (insetsLayoutDir == LayoutDirection.Ltr) {
+            WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
+        } else {
+            WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
+        }
         val metrics = HistoryMetrics.forSize(
-            width = maxWidth - with(insetsDensity) { (hInsetLeft + hInsetRight).toDp() },
+            width = maxWidth - with(insetsDensity) { (hInsetStart + hInsetEnd).toDp() },
             height = maxHeight
         )
     Scaffold(
@@ -282,7 +295,7 @@ fun HistoryScreen(
                     LoadingState(
                         modifier = Modifier
                             .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .horizontalCutoutInsets()
                             .padding(top = paddingValues.calculateTopPadding())
                     )
                 }
@@ -456,14 +469,14 @@ fun HistoryScreen(
 
     if (showEditDialog != null) {
         // 编辑记录抽屉：平板升级为 iPad 式居中 form sheet；宽屏限宽 600 居中；
-        // 竖屏维持 M3 底部抽屉（与首页/日历记录抽屉同策略）
+        // 竖屏维持 M3 底部抽屉（与首页/日历记录抽屉同策略）。
+        // Rail 常驻后宽屏居中基准 = 内容区（Rail 之外），与首页记录抽屉同款补偿
         if (metrics.useCenteredFormSheet) {
             val formState = rememberIosFormSheetState()
             IosFormSheet(
                 state = formState,
                 onDismissRequest = { viewModel.hideEditDialog() },
-                // 历史页宽屏无 Rail，卡片直接居中全窗
-                contentStartInset = 0.dp
+                contentStartInset = railContentStartInset()
             ) {
                 RecordBottomSheetContent(
                     initialDate = showEditDialog!!.date,
@@ -496,8 +509,9 @@ fun HistoryScreen(
             ModalBottomSheet(
                 onDismissRequest = { viewModel.hideEditDialog() },
                 sheetState = sheetState,
-                // 宽屏：限宽 600 居中（历史页无 Rail，无需补偿偏移）
+                // 宽屏：限宽 600 居中在内容区（Rail 常驻，居中对其补偿）
                 sheetMaxWidth = metrics.bottomSheetMaxWidth,
+                modifier = if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             ) {
                 LocalizedAppContent {
@@ -608,7 +622,7 @@ internal fun HistoryContent(
             modifier = modifier
                 .fillMaxSize()
                 // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（与日历页同款修复）
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .horizontalCutoutInsets()
                 .padding(horizontal = metrics.screenHPadding),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -671,7 +685,7 @@ internal fun HistoryContent(
         state = listState,
         modifier = modifier
             // 横向挖孔在滚动体消费：顶栏材质通栏贴齐屏边（与日历页同款修复）
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .horizontalCutoutInsets()
             .iosRubberBandSource(rubberBand),
         verticalArrangement = Arrangement.spacedBy(metrics.listItemSpacing),
         contentPadding = PaddingValues(
@@ -1110,7 +1124,7 @@ internal fun EmptyState(
             modifier = modifier
                 .fillMaxSize()
                 // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（与日历页同款修复）
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .horizontalCutoutInsets()
                 .padding(horizontal = metrics.screenHPadding)
                 .padding(
                     top = contentTopInset + metrics.contentTopReserve,
@@ -1151,7 +1165,7 @@ internal fun EmptyState(
         modifier = modifier
             .fillMaxSize()
             // 横向挖孔在滚动体消费：顶栏材质通栏贴齐屏边（与日历页同款修复）
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .horizontalCutoutInsets()
             .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
             // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)

@@ -2,41 +2,63 @@ package com.example.periodvibe.ui.applock
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.components.IosConfirmAlert
+import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.util.AppLockGuard
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.sin
 
 /**
  * 沿 ContextWrapper 链向上查找 FragmentActivity。
@@ -52,11 +74,22 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
     return null
 }
 
+// ============================================================================
+// 应用锁门（design-preview/applock-adaptive-preview.html 交互稿）：
+// 门是页不是抽屉——全屏不透明铺盖、返回键吞掉、生物识别交给系统 BiometricPrompt
+// （门上无自建入口）。三机位排布复用 SettingsMetrics：竖屏纵向居中 / 横屏左身份右
+// 键盘横排 / 平板限宽 360 光学居中。错码摇晃摇完即清；输满 4 位 hold 150ms 再校验
+// （completion 节拍）；锁定期键盘 dim 0.3。开门揭示由 NavHost 的
+// LockTransitionMetadata 同帧交叉（门 fadeOut+scaleOut / 内容 fadeIn+scaleIn）。
+// ============================================================================
+
 @Composable
 fun AppLockScreen(
     onUnlock: () -> Unit,
     // 设置中的"生物识别解锁"开关（默认关闭，需用户手动开启）
     biometricEnabled: Boolean = false,
+    // 忘记 PIN：破坏性确认通过后回调（清数据 + 重置锁 + 回引导页，NavHost 实现）
+    onForgotPin: () -> Unit = {},
     viewModel: AppLockViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,7 +134,8 @@ fun AppLockScreen(
 
             // 自动弹生物识别：等 Activity 进入 RESUMED 后再弹，
             // 避免自动锁定（切后台）场景在 STOP 状态弹窗失败；取消后不重复弹，
-            // 仅当再次回前台（生命周期重新进入 RESUMED）时才会重新弹出
+            // 仅当再次回前台（生命周期重新进入 RESUMED）时才会重新弹出。
+            // 门上不提供手动入口：系统提示即生物识别的唯一 UI（交互稿决策）
             LaunchedEffect(biometricEnabled, biometricAvailable) {
                 val activity = context.findFragmentActivity() ?: return@LaunchedEffect
                 val shouldPrompt = AppLockGuard.shouldPromptBiometric(
@@ -117,87 +151,229 @@ fun AppLockScreen(
                 }
             }
 
-            // PIN 错误提示后自动清空，方便重新输入
+            val scope = rememberCoroutineScope()
+            val density = LocalDensity.current
+            var committing by remember { mutableStateOf(false) }
+            var showForgot by remember { mutableStateOf(false) }
+            val lockedOut = lockoutRemainingSeconds > 0
+
+            // 错码摇晃：0→1 驱动 sin 衰减波形；摇完立刻清空（因果同拍，替代旧 delay 1200）
+            val shake = remember { Animatable(0f) }
             LaunchedEffect(uiState) {
                 if (uiState is AppLockUiState.Error) {
-                    delay(1200)
+                    shake.animateTo(1f, tween(460, easing = LinearEasing))
+                    shake.snapTo(0f)
                     viewModel.clearError()
                     viewModel.onPinChange("")
                 }
             }
 
-            Column(
+            // 锁门是流的起点：吞掉返回键（§16 Wayfinding：无出处可回，不做陷阱式退出）
+            BackHandler { }
+
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .background(MaterialTheme.colorScheme.surface)
             ) {
-                Text(
-                    text = stringResource(R.string.applock_enter_pin_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.pin_privacy_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(32.dp))
-                PinDotRow(entered = pin.length)
-                Spacer(modifier = Modifier.height(16.dp))
-                Box(modifier = Modifier.height(24.dp)) {
-                    if (lockoutRemainingSeconds > 0L) {
-                        Text(
-                            text = stringResource(R.string.applock_lockout_message, lockoutRemainingSeconds),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    } else if (uiState is AppLockUiState.Error) {
-                        val error = uiState as AppLockUiState.Error
-                        Text(
-                            text = error.messageRes?.let { stringResource(it) } ?: error.message ?: "",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                val metrics = remember(maxWidth, maxHeight) {
+                    SettingsMetrics.forSize(maxWidth, maxHeight)
                 }
-                Spacer(modifier = Modifier.height(24.dp))
-                PinKeyboard(
-                    enabled = lockoutRemainingSeconds <= 0L,
-                    onNumberClick = { digit ->
-                        if (viewModel.pin.value.length < PIN_LENGTH) {
-                            viewModel.onPinChange(viewModel.pin.value + digit)
-                            // 输满 4 位自动校验
-                            if (viewModel.pin.value.length == PIN_LENGTH) {
-                                viewModel.onPinEntered()
+                val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+                // 身份块：标识瓷贴 + 标题 + 副题 + 点阵（摇晃）+ 状态位
+                val gateHead = @Composable { horizontal: Boolean ->
+                    val align = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
+                    val textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
+                    Column(horizontalAlignment = align) {
+                        Box(
+                            modifier = Modifier
+                                .size(if (horizontal) 40.dp else 56.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(
+                                        alpha = if (isDark) 0.16f else 0.10f
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(if (horizontal) 20.dp else 26.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(if (horizontal) 10.dp else 18.dp))
+                        Text(
+                            text = stringResource(R.string.applock_enter_pin_title),
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = if (horizontal) 22.sp else 26.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.52).sp
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = textAlign
+                        )
+                        Spacer(modifier = Modifier.height(if (horizontal) 3.dp else 6.dp))
+                        Text(
+                            text = stringResource(R.string.pin_privacy_hint),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = if (horizontal) 12.5.sp else 13.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = textAlign
+                        )
+                        Spacer(modifier = Modifier.height(if (horizontal) 14.dp else 28.dp))
+                        Row(
+                            modifier = Modifier.graphicsLayer {
+                                // 摇晃波形与预览 shakeDots 同参数（sin(v·18)·10·(1-v) dp）
+                                translationX = sin(shake.value * 18f) * 10f *
+                                    (1f - shake.value) * density.density
+                            }
+                        ) {
+                            PinDotRow(entered = pin.length)
+                        }
+                        Spacer(modifier = Modifier.height(if (horizontal) 8.dp else 14.dp))
+                        Box(modifier = Modifier.height(20.dp)) {
+                            if (lockedOut) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.applock_lockout_message,
+                                        lockoutRemainingSeconds
+                                    ),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = textAlign
+                                )
+                            } else if (uiState is AppLockUiState.Error) {
+                                val error = uiState as AppLockUiState.Error
+                                Text(
+                                    text = error.messageRes?.let { stringResource(it) }
+                                        ?: error.message ?: "",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = textAlign
+                                )
                             }
                         }
-                    },
-                    onBackspaceClick = {
-                        viewModel.onPinChange(viewModel.pin.value.dropLast(1))
                     }
-                )
-
-                // 手动触发生物识别（设置开启且设备支持时显示），锁定期间也可用（设备级验证，不受 PIN 倒计时限制）
-                if (biometricEnabled && biometricAvailable) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    TextButton(
-                        onClick = {
-                            context.findFragmentActivity()?.let { activity ->
-                                viewModel.showBiometricPrompt(activity)
-                            }
+                }
+                // 忘记 PIN：弱文字入口（§16 Agency：给被锁在自己数据外的人一条明示出路）
+                val forgotEntry = @Composable {
+                    Text(
+                        text = stringResource(R.string.applock_forgot_pin),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { showForgot = true }
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+                val keyboard = @Composable {
+                    // 锁定期键盘 dim 0.3（稿 .keypad.locked）；生物识别不受倒计时限制（系统提示）
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            alpha = if (lockedOut) 0.3f else 1f
                         }
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Fingerprint,
-                            contentDescription = null
+                        PinKeyboard(
+                            enabled = !lockedOut && !committing,
+                            keySizeCap = metrics.pinKeySize,
+                            keySpacing = metrics.pinKeySpacing,
+                            onNumberClick = { digit ->
+                                if (viewModel.pin.value.length < PIN_LENGTH) {
+                                    viewModel.onPinChange(viewModel.pin.value + digit)
+                                    // 输满 4 位：hold 150ms（completion 节拍）再校验
+                                    if (viewModel.pin.value.length == PIN_LENGTH) {
+                                        committing = true
+                                        scope.launch {
+                                            delay(150)
+                                            committing = false
+                                            viewModel.onPinEntered()
+                                        }
+                                    }
+                                }
+                            },
+                            onBackspaceClick = {
+                                viewModel.onPinChange(viewModel.pin.value.dropLast(1))
+                            }
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.applock_unlock_with_fingerprint))
                     }
                 }
+
+                if (metrics.pinHorizontalLayout) {
+                    // 横屏矮高度：左身份右键盘横排一行放尽（稿 landscape gate-body）
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 40.dp, vertical = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(36.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            gateHead(true)
+                            forgotEntry()
+                        }
+                        keyboard()
+                    }
+                } else {
+                    // 竖屏纵向居中（现状构图）；平板限宽 360 居中 + 顶部留白光学居中
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                top = metrics.lockGateTopPad,
+                                start = 28.dp,
+                                end = 28.dp,
+                                bottom = 24.dp
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = if (metrics.isTabletForm) {
+                            Arrangement.Top
+                        } else {
+                            Arrangement.Center
+                        }
+                    ) {
+                        Column(
+                            modifier = if (metrics.isTabletForm) {
+                                Modifier.widthIn(max = 360.dp)
+                            } else {
+                                Modifier
+                            },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            gateHead(false)
+                            forgotEntry()
+                            Spacer(modifier = Modifier.height(22.dp))
+                            keyboard()
+                        }
+                    }
+                }
+            }
+
+            // 忘记 PIN 破坏性确认（iOS 经典居中 alert，§16 确认只用于真不可逆）
+            if (showForgot) {
+                IosConfirmAlert(
+                    title = stringResource(R.string.applock_forgot_alert_title),
+                    message = stringResource(R.string.applock_forgot_alert_message),
+                    confirmText = stringResource(R.string.applock_forgot_alert_confirm),
+                    cancelText = stringResource(R.string.set_cancel),
+                    destructive = true,
+                    onConfirm = {
+                        showForgot = false
+                        onForgotPin()
+                    },
+                    onDismiss = { showForgot = false }
+                )
             }
         }
     }

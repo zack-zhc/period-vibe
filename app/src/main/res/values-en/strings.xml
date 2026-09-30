@@ -78,6 +78,10 @@
     <string name="applock_unlock_with_fingerprint">Unlock with fingerprint</string>
     <string name="applock_lockout_message">Too many attempts, try again in %1$d seconds</string>
     <string name="applock_wrong_pin">Wrong PIN</string>
+    <string name="applock_forgot_pin">Forgot PIN?</string>
+    <string name="applock_forgot_alert_title">Forgot your PIN?</string>
+    <string name="applock_forgot_alert_message">Your PIN cannot be recovered. Continuing erases all app data and resets the app lock. This cannot be undone.</string>
+    <string name="applock_forgot_alert_confirm">Erase &amp; Reset</string>
     <string name="pin_verify_title">Verify current PIN</string>
     <string name="pin_set_title">Set PIN</string>
     <string name="pin_new_title">Enter new PIN</string>

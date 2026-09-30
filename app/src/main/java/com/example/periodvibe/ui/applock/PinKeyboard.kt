@@ -1,7 +1,9 @@
 package com.example.periodvibe.ui.applock
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -228,22 +231,37 @@ fun PinDotRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(total) { index ->
-            val filled = index < entered
-            Box(
-                modifier = Modifier
-                    .size(15.dp)
-                    .clip(CircleShape)
-                    .background(if (filled) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .border(
-                        width = 2.dp,
-                        color = if (filled) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-                        },
-                        shape = CircleShape
-                    )
-            )
+            PinDot(filled = index < entered)
         }
     }
+}
+
+// 单颗点阵：点亮时 pop 入（§1 即时反馈，damping 0.55 轻弹）；熄灭直接落位
+@Composable
+private fun PinDot(filled: Boolean) {
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(filled) {
+        if (filled) {
+            scale.snapTo(0.4f)
+            scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 200f))
+        } else {
+            scale.snapTo(1f)
+        }
+    }
+    Box(
+        modifier = Modifier
+            .size(15.dp)
+            .scale(scale.value)
+            .clip(CircleShape)
+            .background(if (filled) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .border(
+                width = 2.dp,
+                color = if (filled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                },
+                shape = CircleShape
+            )
+    )
 }

@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -78,6 +77,8 @@ import androidx.compose.ui.unit.Density
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
+import com.example.periodvibe.ui.components.railContentStartInset
+import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
@@ -98,11 +99,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -268,8 +267,8 @@ fun HomeScreen(
                 IosFormSheet(
                     state = formState,
                     onDismissRequest = hideSheetState,
-                    // 遮罩盖满全窗，卡片居中在内容区（Rail 之外）
-                    contentStartInset = PeriodRailWidth
+                    // 遮罩盖满全窗，卡片居中在内容区（Rail 之外，由 LocalRailVisible 表达在场）
+                    contentStartInset = railContentStartInset()
                 ) {
                     RecordBottomSheetContent(
                         initialDate = selectedDate,
@@ -360,13 +359,12 @@ fun HomeScreen(
 /**
  * 宽屏底部抽屉的水平补偿：抽屉窗口盖满全窗（含 Rail），默认按全窗居中；
  * 预览稿要求居中在内容区（Rail 之外），因此向内容区方向偏移 Rail 宽度的一半。
+ * 常驻 Rail 现由 LocalRailVisible 表达在场（导航栏不再按页面隐藏），限宽形态才偏移。
  */
 @Composable
 private fun wideSheetCenterOffset(metrics: HomeMetrics): Modifier {
-    val layoutDirection = LocalLayoutDirection.current
     if (!metrics.isWide) return Modifier
-    val dx = if (layoutDirection == LayoutDirection.Ltr) PeriodRailWidth / 2 else -PeriodRailWidth / 2
-    return Modifier.offset(x = dx)
+    return Modifier.railSheetCenterOffset()
 }
 
 @Composable
@@ -1736,7 +1734,8 @@ private fun PhaseDetailSheet(
         IosFormSheet(
             state = formState,
             onDismissRequest = onDismiss,
-            contentStartInset = PeriodRailWidth
+            // 居中在内容区（Rail 之外，由 LocalRailVisible 表达在场）
+            contentStartInset = railContentStartInset()
         ) {
             detailContent {
                 scope.launch { formState.hide() }.invokeOnCompletion {

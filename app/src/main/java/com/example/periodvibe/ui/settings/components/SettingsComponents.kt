@@ -82,6 +82,8 @@ import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
 import com.example.periodvibe.ui.components.IosAlert
 import com.example.periodvibe.ui.components.IosFormSheet
+import com.example.periodvibe.ui.components.railContentStartInset
+import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.IosAlertAction
 import com.example.periodvibe.ui.components.IosAlertHairline
@@ -740,7 +742,12 @@ fun VerifyPinSheet(
     val scope = rememberCoroutineScope()
     if (metrics.useCenteredFormSheet) {
         val formState = rememberIosFormSheetState()
-        IosFormSheet(state = formState, onDismissRequest = onDismiss) {
+        // Rail 常驻后宽屏居中基准 = 内容区（Rail 之外），遮罩仍盖满全窗
+        IosFormSheet(
+            state = formState,
+            onDismissRequest = onDismiss,
+            contentStartInset = railContentStartInset()
+        ) {
             VerifyPinContent(
                 metrics = metrics,
                 verify = verify,
@@ -761,9 +768,11 @@ fun VerifyPinSheet(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
-            // 宽屏限宽 600 居中（同 PIN 设置抽屉）；不给 ModalBottomSheet 挂 fillMaxSize——
-            // modifier 作用于面板 Surface 会把抽屉撑成整屏高
+            // 宽屏限宽 600 居中在内容区（同 PIN 设置抽屉，Rail 常驻后按 Rail 补偿）；
+            // 不给 ModalBottomSheet 挂 fillMaxSize——modifier 作用于面板 Surface
+            // 会把抽屉撑成整屏高
             sheetMaxWidth = metrics.bottomSheetMaxWidth,
+            modifier = if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ) {
             VerifyPinContent(
