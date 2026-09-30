@@ -4,9 +4,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +55,6 @@ import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.util.AppLockGuard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.sin
 
 /**
  * 沿 ContextWrapper 链向上查找 FragmentActivity。
@@ -153,17 +148,15 @@ fun AppLockScreen(
             }
 
             val scope = rememberCoroutineScope()
-            val density = LocalDensity.current
             var committing by remember { mutableStateOf(false) }
             var showForgot by remember { mutableStateOf(false) }
             val lockedOut = lockoutRemainingSeconds > 0
 
-            // 错码摇晃：0→1 驱动 sin 衰减波形；摇完立刻清空（因果同拍，替代旧 delay 1200）
-            val shake = remember { Animatable(0f) }
+            // 错码摇晃（与设置/验证抽屉共用 PinDotShake）；摇完立刻清空（因果同拍）
+            val shake = rememberPinDotShake()
             LaunchedEffect(uiState) {
                 if (uiState is AppLockUiState.Error) {
-                    shake.animateTo(1f, tween(460, easing = LinearEasing))
-                    shake.snapTo(0f)
+                    shake.play()
                     viewModel.clearError()
                     viewModel.onPinChange("")
                 }
@@ -234,15 +227,10 @@ fun AppLockScreen(
                             textAlign = textAlign
                         )
                         Spacer(modifier = Modifier.height(if (horizontal) 14.dp else 28.dp))
-                        Row(
-                            modifier = Modifier.graphicsLayer {
-                                // 摇晃波形与预览 shakeDots 同参数（sin(v·18)·10·(1-v) dp）
-                                translationX = sin(shake.value * 18f) * 10f *
-                                    (1f - shake.value) * density.density
-                            }
-                        ) {
-                            PinDotRow(entered = pin.length)
-                        }
+                        PinDotRow(
+                            entered = pin.length,
+                            modifier = Modifier.pinDotShake(shake)
+                        )
                         Spacer(modifier = Modifier.height(if (horizontal) 8.dp else 14.dp))
                         Box(modifier = Modifier.height(20.dp)) {
                             if (lockedOut) {

@@ -2,6 +2,8 @@ package com.example.periodvibe.ui.applock
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,14 +38,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.sin
 
 const val PIN_LENGTH = 4
 
@@ -233,6 +239,33 @@ fun PinDotRow(
         repeat(total) { index ->
             PinDot(filled = index < entered)
         }
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 错码摇晃（锁屏门 / 设置抽屉 / 验证抽屉共用，与预览 shakeDots 同参数）：
+// 0→1 驱动 sin 衰减波形，play() 挂起至摇完，调用方在同一协程里接续清空输入（因果同拍）
+// ----------------------------------------------------------------------------
+@Stable
+class PinDotShake internal constructor(
+    internal val progress: Animatable<Float, AnimationVector1D> = Animatable(0f)
+) {
+    val value: Float get() = progress.value
+
+    suspend fun play() {
+        progress.animateTo(1f, tween(460, easing = LinearEasing))
+        progress.snapTo(0f)
+    }
+}
+
+@Composable
+fun rememberPinDotShake(): PinDotShake = remember { PinDotShake() }
+
+@Composable
+fun Modifier.pinDotShake(shake: PinDotShake): Modifier {
+    val density = LocalDensity.current
+    return graphicsLayer {
+        translationX = sin(shake.value * 18f) * 10f * (1f - shake.value) * density.density
     }
 }
 

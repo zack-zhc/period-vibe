@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,6 +81,8 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.applock.PIN_LENGTH
 import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
+import com.example.periodvibe.ui.applock.pinDotShake
+import com.example.periodvibe.ui.applock.rememberPinDotShake
 import com.example.periodvibe.ui.components.IosAlert
 import com.example.periodvibe.ui.components.IosFormSheet
 import com.example.periodvibe.ui.components.railContentStartInset
@@ -104,6 +107,7 @@ import com.example.periodvibe.ui.theme.SysOrangeDark
 import com.example.periodvibe.ui.theme.SysOrangeLight
 import com.example.periodvibe.ui.theme.SysTealDark
 import com.example.periodvibe.ui.theme.SysTealLight
+import kotlinx.coroutines.launch
 import com.example.periodvibe.utils.AppUtils
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -800,6 +804,8 @@ private fun VerifyPinContent(
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val wrongPinText = stringResource(R.string.applock_wrong_pin)
+    val scope = rememberCoroutineScope()
+    val shake = rememberPinDotShake()
 
     // 头部（面板题 + 点阵 + 错误位）在竖排 / 横排两种构图中复用，
     // 与 PinSetupScreen 同结构：横屏左文右键盘一行放尽，竖屏/平板纵向堆叠
@@ -825,7 +831,7 @@ private fun VerifyPinContent(
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
-            PinDotRow(entered = pin.length)
+            PinDotRow(entered = pin.length, modifier = Modifier.pinDotShake(shake))
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.height(20.dp)) {
                 error?.let {
@@ -853,6 +859,7 @@ private fun VerifyPinContent(
                         } else {
                             error = wrongPinText
                             pin = ""
+                            scope.launch { shake.play() }
                         }
                     }
                 }

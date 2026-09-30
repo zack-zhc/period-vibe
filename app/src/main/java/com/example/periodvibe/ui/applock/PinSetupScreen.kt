@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.settings.components.sysGreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** PIN 设置模式：SETUP=首次设置，CHANGE=修改（先验证当前 PIN） */
 enum class PinSetupMode { SETUP, CHANGE }
@@ -65,6 +67,8 @@ fun PinSetupScreen(
     val confirmPin by viewModel.confirmPin.collectAsStateWithLifecycle()
     val verifyPin by viewModel.verifyPin.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val shake = rememberPinDotShake()
     val wrongPinText = stringResource(R.string.applock_wrong_pin)
     var stage by remember { mutableStateOf(if (mode == PinSetupMode.CHANGE) PinStage.VERIFY else PinStage.NEW) }
     var verifyError by remember { mutableStateOf<String?>(null) }
@@ -77,6 +81,7 @@ fun PinSetupScreen(
             // 抽屉内先展示成功态，约 1s 后自动收起（与预览同序）
             showSuccess = true
         } else if (uiState is PinSetupUiState.Error) {
+            shake.play()
             snackbarHostState.showSnackbar(
                 context.getString((uiState as PinSetupUiState.Error).messageRes)
             )
@@ -129,6 +134,7 @@ fun PinSetupScreen(
                                 } else {
                                     verifyError = wrongPinText
                                     viewModel.resetVerifyPin()
+                                    scope.launch { shake.play() }
                                 }
                             }
                         }
@@ -190,7 +196,7 @@ fun PinSetupScreen(
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
-            PinDotRow(entered = enteredCount)
+            PinDotRow(entered = enteredCount, modifier = Modifier.pinDotShake(shake))
             Spacer(modifier = Modifier.height(12.dp))
             Box(modifier = Modifier.height(20.dp)) {
                 verifyError?.let {
