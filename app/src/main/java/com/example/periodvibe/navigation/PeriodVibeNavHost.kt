@@ -659,7 +659,12 @@ fun PeriodVibeNavHost(
                             },
                             viewModel = pinSetupViewModel,
                             mode = pinSetupMode,
-                            metrics = pinMetrics
+                            metrics = pinMetrics,
+                            onCancel = {
+                                scope.launch { formState.hide() }.invokeOnCompletion {
+                                    if (formState.isClosed) dismissSheet()
+                                }
+                            }
                         )
                     }
                 }
@@ -672,6 +677,8 @@ fun PeriodVibeNavHost(
                     sheetState = sheetState,
                     // 宽屏：限宽 600 居中（横屏矮高度内左文右键盘一行放尽）
                     sheetMaxWidth = pinMetrics.bottomSheetMaxWidth,
+                    // 面板底色与预览 --sheet-bg 对齐（同首页记录抽屉）
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                     modifier = Modifier.fillMaxSize()
                 ) {
                     LocalizedAppContent {
@@ -688,7 +695,14 @@ fun PeriodVibeNavHost(
                             },
                             viewModel = pinSetupViewModel,
                             mode = pinSetupMode,
-                            metrics = pinMetrics
+                            metrics = pinMetrics,
+                            onCancel = {
+                                scope.launch {
+                                    sheetState.hide()
+                                }.invokeOnCompletion {
+                                    if (!sheetState.isVisible) dismissSheet()
+                                }
+                            }
                         )
                     }
                 }

@@ -1,13 +1,17 @@
 package com.example.periodvibe.ui.applock
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -21,10 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
 
@@ -38,7 +45,8 @@ fun PinSetupScreen(
     onPinSet: () -> Unit,
     viewModel: PinSetupViewModel,
     mode: PinSetupMode = PinSetupMode.SETUP,
-    metrics: SettingsMetrics = SettingsMetrics.Default
+    metrics: SettingsMetrics = SettingsMetrics.Default,
+    onCancel: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -64,7 +72,10 @@ fun PinSetupScreen(
         }
     }
 
-    // 标题 / 点阵 / 键盘在竖排与横排两种构图中复用
+    // 标题 / 点阵 / 键盘在竖排与横排两种构图中复用。
+    // 抽屉内为面板题样式（预览 .sheet-title 20sp 黑体 + .sheet-sub 13sp 弱文）；
+    // 全屏锁屏沿用整页 headline 样式。
+    val inSheet = metrics.pinHorizontalLayout || metrics.useCenteredFormSheet
     val stageTitle = when (stage) {
         PinStage.VERIFY -> stringResource(R.string.pin_verify_title)
         PinStage.NEW -> if (mode == PinSetupMode.CHANGE) {
@@ -83,6 +94,7 @@ fun PinSetupScreen(
         PinKeyboard(
             keySizeCap = metrics.pinKeySize,
             keySpacing = metrics.pinKeySpacing,
+            bareKeys = inSheet,
             onNumberClick = { digit ->
                 when (stage) {
                     PinStage.VERIFY -> {
@@ -130,27 +142,42 @@ fun PinSetupScreen(
         )
     }
     // 横屏矮高度抽屉：左文右键盘横排一行放尽（预览 landscape .pin-body）；
-    // 竖屏 / 平板 form sheet：纵向居中堆叠（现状）
+    // 竖屏 / 平板 form sheet：纵向堆叠包裹高度（预览竖屏 .sheet）
     val pinHead = @Composable { horizontal: Boolean ->
         Column(
             horizontalAlignment = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
         ) {
             Text(
                 text = stageTitle,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
+                style = if (inSheet) {
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
+                    )
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
+                color = if (inSheet) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (inSheet) 2.dp else 8.dp))
             Text(
-                text = stringResource(R.string.pin_privacy_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = if (inSheet) {
+                    stringResource(R.string.pin_sheet_sub)
+                } else {
+                    stringResource(R.string.pin_privacy_hint)
+                },
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = if (inSheet) 13.sp else 14.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
             PinDotRow(entered = enteredCount)
-            Spacer(modifier = Modifier.height(16.dp))
-            Box(modifier = Modifier.height(24.dp)) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(modifier = Modifier.height(20.dp)) {
                 verifyError?.let {
                     Text(
                         text = it,
@@ -162,29 +189,55 @@ fun PinSetupScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (metrics.pinHorizontalLayout) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 28.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(28.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) { pinHead(true) }
-                keyboard()
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+        ) {
+            if (metrics.pinHorizontalLayout) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(28.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) { pinHead(true) }
+                    keyboard()
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    pinHead(false)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    keyboard()
+                }
             }
-        } else {
-            Column(
+            // 取消 = 放弃设置（预览 .pin-cancel：seg 轨道底胶囊）；
+            // NavHost 收起抽屉并回退应用锁开关
+            Spacer(modifier = Modifier.height(18.dp))
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onCancel
+                    )
+                    .padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
             ) {
-                pinHead(false)
-                Spacer(modifier = Modifier.height(16.dp))
-                keyboard()
+                Text(
+                    text = stringResource(R.string.set_cancel),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
         SnackbarHost(

@@ -83,6 +83,7 @@
     <string name="pin_new_title">Enter new PIN</string>
     <string name="pin_confirm_title">Confirm PIN</string>
     <string name="pin_privacy_hint">To protect your data</string>
+    <string name="pin_sheet_sub">To protect your data · 4 digits</string>
     <string name="pin_backspace">Backspace</string>
 
     <!-- Home info cards -->
