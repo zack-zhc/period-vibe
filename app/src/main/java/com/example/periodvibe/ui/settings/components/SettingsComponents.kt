@@ -3,7 +3,6 @@ package com.example.periodvibe.ui.settings.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,11 +81,14 @@ import com.example.periodvibe.ui.applock.PIN_LENGTH
 import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
 import com.example.periodvibe.ui.components.IosAlert
+import com.example.periodvibe.ui.components.IosFormSheet
+import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.IosAlertAction
 import com.example.periodvibe.ui.components.IosAlertHairline
 import com.example.periodvibe.ui.components.IosAlertRole
 import com.example.periodvibe.ui.components.IosConfirmAlert
 import com.example.periodvibe.ui.components.IosInfoAlert
+import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.SecondaryDark
 import com.example.periodvibe.ui.theme.SecondaryLight
@@ -100,14 +103,12 @@ import com.example.periodvibe.ui.theme.SysOrangeLight
 import com.example.periodvibe.ui.theme.SysTealDark
 import com.example.periodvibe.ui.theme.SysTealLight
 import com.example.periodvibe.utils.AppUtils
+import kotlinx.coroutines.launch
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
 // 对话框/Sheet 统一 28dp 大圆角（与设置卡同族）
 private val DlgShape = RoundedCornerShape(28.dp)
-private val SheetTopShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-// Sheet 内头部卡圆角（iOS 分组卡同族 22dp）
-private val SheetCardShape = RoundedCornerShape(22.dp)
 
 // ======================= Dialogs =======================
 
@@ -720,106 +721,152 @@ private fun AboutFeatureSeparator() {
     IosAlertHairline(modifier = Modifier.padding(start = 48.dp))
 }
 
-// ======================= 验证 PIN 全屏 Sheet =======================
+// ======================= 验证 PIN 抽屉 =======================
 
 /**
  * 验证当前 PIN（关闭应用锁场景）。验证通过回调 [onVerified]，失败提示并清空可重试。
- * 与 PIN 设置一致的全屏 ModalBottomSheet 样式。
+ * 与 PIN 设置抽屉同族（design-preview/settings-adaptive-preview.html）：竖屏底部抽屉 /
+ * 横屏限宽 600 / 平板居中 form sheet 三形态；面板题 + 点阵 + 裸键盘 + 取消胶囊，
+ * 内容包裹高度不撑满全屏（遮罩与圆角顶可见）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VerifyPinSheet(
     verify: (String) -> Boolean,
     onVerified: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    metrics: SettingsMetrics = SettingsMetrics.Default
+) {
+    val scope = rememberCoroutineScope()
+    if (metrics.useCenteredFormSheet) {
+        val formState = rememberIosFormSheetState()
+        IosFormSheet(state = formState, onDismissRequest = onDismiss) {
+            VerifyPinContent(
+                metrics = metrics,
+                verify = verify,
+                onVerified = {
+                    scope.launch { formState.hide() }.invokeOnCompletion {
+                        if (formState.isClosed) onVerified()
+                    }
+                },
+                onCancel = {
+                    scope.launch { formState.hide() }.invokeOnCompletion {
+                        if (formState.isClosed) onDismiss()
+                    }
+                }
+            )
+        }
+    } else {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            // 宽屏限宽 600 居中（同 PIN 设置抽屉）；不给 ModalBottomSheet 挂 fillMaxSize——
+            // modifier 作用于面板 Surface 会把抽屉撑成整屏高
+            sheetMaxWidth = metrics.bottomSheetMaxWidth,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+        ) {
+            VerifyPinContent(
+                metrics = metrics,
+                verify = verify,
+                onVerified = {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { onVerified() }
+                },
+                onCancel = {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                }
+            )
+        }
+    }
+}
+
+// 抽屉内容：面板题（验证标题 + 说明）+ 点阵 + 错误位 + 裸键盘 + 取消胶囊（预览竖屏 .sheet 构图）
+@Composable
+private fun VerifyPinContent(
+    metrics: SettingsMetrics,
+    verify: (String) -> Boolean,
+    onVerified: () -> Unit,
+    onCancel: () -> Unit
 ) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val wrongPinText = stringResource(R.string.applock_wrong_pin)
 
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
-    )
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = SheetTopShape,
-        modifier = Modifier.fillMaxSize()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(AppSpacing.lg),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            // 头部 tonal 卡（统一圆角 + 发丝边）：主题色 tonal 底（跟随浅/深主题），主题色盾牌 + 主色标题 + 说明
-            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-            Surface(
-                shape = SheetCardShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.22f else 0.10f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Shield,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(modifier = Modifier.width(AppSpacing.md))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.set_verify_pin_title),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.height(AppSpacing.xxs))
-                        Text(
-                            text = stringResource(R.string.set_verify_pin_message),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        Text(
+            text = stringResource(R.string.set_verify_pin_title),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.set_verify_pin_message),
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        PinDotRow(entered = pin.length)
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(modifier = Modifier.height(20.dp)) {
+            error?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
-            Spacer(modifier = Modifier.height(AppSpacing.lg))
-            PinDotRow(entered = pin.length)
-            Spacer(modifier = Modifier.height(AppSpacing.lg))
-            Box(modifier = Modifier.height(AppSpacing.xl)) {
-                error?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(AppSpacing.lg))
-            PinKeyboard(
-                onNumberClick = { digit ->
-                    if (pin.length < PIN_LENGTH) {
-                        pin += digit
-                        if (pin.length == PIN_LENGTH) {
-                            if (verify(pin)) {
-                                onVerified()
-                            } else {
-                                error = wrongPinText
-                                pin = ""
-                            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        PinKeyboard(
+            keySizeCap = metrics.pinKeySize,
+            keySpacing = metrics.pinKeySpacing,
+            bareKeys = true,
+            onNumberClick = { digit ->
+                if (pin.length < PIN_LENGTH) {
+                    pin += digit
+                    if (pin.length == PIN_LENGTH) {
+                        if (verify(pin)) {
+                            onVerified()
+                        } else {
+                            error = wrongPinText
+                            pin = ""
                         }
                     }
-                },
-                onBackspaceClick = { pin = pin.dropLast(1) }
+                }
+            },
+            onBackspaceClick = { pin = pin.dropLast(1) }
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onCancel
+                )
+                .padding(vertical = 11.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.set_cancel),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(AppSpacing.sm))
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.set_cancel))
-            }
         }
     }
 }

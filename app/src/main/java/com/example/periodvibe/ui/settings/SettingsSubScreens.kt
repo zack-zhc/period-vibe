@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -742,14 +743,21 @@ private fun PrivacyContent(
     }
 
     if (showDisableAppLockSheet) {
-        VerifyPinSheet(
-            verify = onVerifyCurrentPin,
-            onVerified = {
-                onDismissDisableAppLockSheet()
-                onToggleAppLock(false)
-            },
-            onDismiss = onDismissDisableAppLockSheet
-        )
+        // 验证抽屉三形态与 PIN 设置抽屉同族：度量按整窗（子页为 detail 路由，无 Rail）
+        BoxWithConstraints {
+            val verifyMetrics = remember(maxWidth, maxHeight) {
+                SettingsMetrics.forSize(maxWidth, maxHeight)
+            }
+            VerifyPinSheet(
+                verify = onVerifyCurrentPin,
+                onVerified = {
+                    onDismissDisableAppLockSheet()
+                    onToggleAppLock(false)
+                },
+                onDismiss = onDismissDisableAppLockSheet,
+                metrics = verifyMetrics
+            )
+        }
     }
 }
 
