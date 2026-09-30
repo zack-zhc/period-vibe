@@ -801,40 +801,45 @@ private fun VerifyPinContent(
     var error by remember { mutableStateOf<String?>(null) }
     val wrongPinText = stringResource(R.string.applock_wrong_pin)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.set_verify_pin_title),
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.3).sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = stringResource(R.string.set_verify_pin_message),
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        PinDotRow(entered = pin.length)
-        Spacer(modifier = Modifier.height(12.dp))
-        Box(modifier = Modifier.height(20.dp)) {
-            error?.let {
-                Text(
-                    text = it,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+    // 头部（面板题 + 点阵 + 错误位）在竖排 / 横排两种构图中复用，
+    // 与 PinSetupScreen 同结构：横屏左文右键盘一行放尽，竖屏/平板纵向堆叠
+    val pinHead = @Composable { horizontal: Boolean ->
+        Column(
+            horizontalAlignment = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(R.string.set_verify_pin_title),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.set_verify_pin_message),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            PinDotRow(entered = pin.length)
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(modifier = Modifier.height(20.dp)) {
+                error?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
+                    )
+                }
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+    }
+    val keyboard = @Composable {
         PinKeyboard(
             keySizeCap = metrics.pinKeySize,
             keySpacing = metrics.pinKeySpacing,
@@ -854,6 +859,32 @@ private fun VerifyPinContent(
             },
             onBackspaceClick = { pin = pin.dropLast(1) }
         )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 8.dp)
+    ) {
+        if (metrics.pinHorizontalLayout) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(28.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) { pinHead(true) }
+                keyboard()
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                pinHead(false)
+                Spacer(modifier = Modifier.height(16.dp))
+                keyboard()
+            }
+        }
         Spacer(modifier = Modifier.height(18.dp))
         Box(
             modifier = Modifier
