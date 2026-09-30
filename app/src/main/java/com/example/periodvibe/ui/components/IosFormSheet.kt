@@ -39,7 +39,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -186,9 +186,11 @@ fun IosFormSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     // 居中卡片：下沉 + 缩小 + 淡出（materialize 的逆过程）；
-                    // 横向内缩 Rail 宽使卡片居中在内容区；过高封顶屏高 - 64dp 卡内滚动
+                    // 横向内缩 Rail 宽使卡片居中在内容区；过高封顶屏高 - 64dp 卡内滚动。
+                    // cap 取应用上下文的全屏配置：Dialog 窗口自身的 LocalConfiguration 是
+                    // wrap 初期尺寸（很小），会把封顶压小裁切内容（折叠屏展开实测）
                     val layoutDirection = LocalLayoutDirection.current
-                    val maxHeightCap = (LocalConfiguration.current.screenHeightDp - 64).dp
+                    val maxHeightCap = (LocalContext.current.applicationContext.resources.configuration.screenHeightDp - 64).dp
                     Column(
                         modifier = Modifier
                             .then(

@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -54,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -743,21 +743,22 @@ private fun PrivacyContent(
     }
 
     if (showDisableAppLockSheet) {
-        // 验证抽屉三形态与 PIN 设置抽屉同族：度量按内容区宽高（BoxWithConstraints 已在 Rail 之外）
-        BoxWithConstraints {
-            val verifyMetrics = remember(maxWidth, maxHeight) {
-                SettingsMetrics.forSize(maxWidth, maxHeight)
-            }
-            VerifyPinSheet(
-                verify = onVerifyCurrentPin,
-                onVerified = {
-                    onDismissDisableAppLockSheet()
-                    onToggleAppLock(false)
-                },
-                onDismiss = onDismissDisableAppLockSheet,
-                metrics = verifyMetrics
-            )
+        // 验证抽屉三形态度量按整窗（LocalConfiguration）计算，与 NavHost 中 PIN 设置抽屉
+        // 同源同档——页面级 BoxWithConstraints 在 Rail 之外（折叠屏展开 773dp <840），
+        // 会掉到 Wide 档变成底部抽屉，与设置抽屉的 form sheet 形态不一致
+        val cfg = LocalConfiguration.current
+        val verifyMetrics = remember(cfg.screenWidthDp, cfg.screenHeightDp) {
+            SettingsMetrics.forSize(cfg.screenWidthDp.dp, cfg.screenHeightDp.dp)
         }
+        VerifyPinSheet(
+            verify = onVerifyCurrentPin,
+            onVerified = {
+                onDismissDisableAppLockSheet()
+                onToggleAppLock(false)
+            },
+            onDismiss = onDismissDisableAppLockSheet,
+            metrics = verifyMetrics
+        )
     }
 }
 
