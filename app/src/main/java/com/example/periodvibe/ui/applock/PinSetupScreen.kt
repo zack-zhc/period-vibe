@@ -73,9 +73,8 @@ fun PinSetupScreen(
     }
 
     // 标题 / 点阵 / 键盘在竖排与横排两种构图中复用。
-    // 抽屉内为面板题样式（预览 .sheet-title 20sp 黑体 + .sheet-sub 13sp 弱文）；
-    // 全屏锁屏沿用整页 headline 样式。
-    val inSheet = metrics.pinHorizontalLayout || metrics.useCenteredFormSheet
+    // 本页只存在于抽屉内（NavHost 三形态 sheet）：面板题样式
+    // （预览 .sheet-title 20sp 黑体 + .sheet-sub 13sp 弱文）+ 裸数字键。
     val stageTitle = when (stage) {
         PinStage.VERIFY -> stringResource(R.string.pin_verify_title)
         PinStage.NEW -> if (mode == PinSetupMode.CHANGE) {
@@ -94,7 +93,7 @@ fun PinSetupScreen(
         PinKeyboard(
             keySizeCap = metrics.pinKeySize,
             keySpacing = metrics.pinKeySpacing,
-            bareKeys = inSheet,
+            bareKeys = true,
             onNumberClick = { digit ->
                 when (stage) {
                     PinStage.VERIFY -> {
@@ -149,28 +148,18 @@ fun PinSetupScreen(
         ) {
             Text(
                 text = stageTitle,
-                style = if (inSheet) {
-                    MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.3).sp
-                    )
-                } else {
-                    MaterialTheme.typography.headlineMedium
-                },
-                color = if (inSheet) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(if (inSheet) 2.dp else 8.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = if (inSheet) {
-                    stringResource(R.string.pin_sheet_sub)
-                } else {
-                    stringResource(R.string.pin_privacy_hint)
-                },
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = if (inSheet) 13.sp else 14.sp
-                ),
+                text = stringResource(R.string.pin_sheet_sub),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )

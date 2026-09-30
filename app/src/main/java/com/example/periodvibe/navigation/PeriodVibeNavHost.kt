@@ -677,9 +677,10 @@ fun PeriodVibeNavHost(
                     sheetState = sheetState,
                     // 宽屏：限宽 600 居中（横屏矮高度内左文右键盘一行放尽）
                     sheetMaxWidth = pinMetrics.bottomSheetMaxWidth,
-                    // 面板底色与预览 --sheet-bg 对齐（同首页记录抽屉）
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    modifier = Modifier.fillMaxSize()
+                    // 面板底色与预览 --sheet-bg 对齐（同首页记录抽屉）。
+                    // 注意：不要给 ModalBottomSheet 挂 fillMaxSize——modifier 作用于面板
+                    // Surface，会把抽屉撑成整屏高（遮罩/圆角顶全不可见）
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                 ) {
                     LocalizedAppContent {
                         PinSetupScreen(
