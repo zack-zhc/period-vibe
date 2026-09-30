@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.components.IosConfirmAlert
+import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.util.AppLockGuard
 import kotlinx.coroutines.delay
@@ -171,10 +172,18 @@ fun AppLockScreen(
             // 锁门是流的起点：吞掉返回键（§16 Wayfinding：无出处可回，不做陷阱式退出）
             BackHandler { }
 
-            BoxWithConstraints(
+            // 外层不透明铺满全窗（含挖孔带）；内层消费横向安全 inset——门在
+            // ChromeHiddenScreens 中无 Rail 兜底挖孔区（LocalRailVisible=false），
+            // 横屏左侧挖孔会压住左列文案，必须让开（horizontalCutoutInsets 无 Rail 双侧消费）
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surface)
+            ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .horizontalCutoutInsets()
             ) {
                 val metrics = remember(maxWidth, maxHeight) {
                     SettingsMetrics.forSize(maxWidth, maxHeight)
@@ -358,6 +367,7 @@ fun AppLockScreen(
                         }
                     }
                 }
+            }
             }
 
             // 忘记 PIN 破坏性确认（iOS 经典居中 alert，§16 确认只用于真不可逆）
