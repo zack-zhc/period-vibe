@@ -84,6 +84,9 @@
     <string name="pin_confirm_title">Confirm PIN</string>
     <string name="pin_privacy_hint">To protect your data</string>
     <string name="pin_sheet_sub">To protect your data · 4 digits</string>
+    <string name="pin_confirm_sub">Enter it once more to confirm</string>
+    <string name="pin_set_done">PIN set</string>
+    <string name="pin_change_done">PIN updated</string>
     <string name="pin_backspace">Backspace</string>
 
     <!-- Home info cards -->

@@ -84,6 +84,9 @@
     <string name="pin_confirm_title">确认 PIN 码</string>
     <string name="pin_privacy_hint">为了您的数据安全</string>
     <string name="pin_sheet_sub">为了您的数据安全 · 4 位数字</string>
+    <string name="pin_confirm_sub">再输一次以确认</string>
+    <string name="pin_set_done">PIN 码已设置</string>
+    <string name="pin_change_done">PIN 码已修改</string>
     <string name="pin_backspace">退格</string>
 
     <!-- 首页信息卡 -->

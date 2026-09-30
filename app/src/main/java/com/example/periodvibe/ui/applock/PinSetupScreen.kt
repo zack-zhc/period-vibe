@@ -1,5 +1,7 @@
 package com.example.periodvibe.ui.applock
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,7 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -26,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
+import com.example.periodvibe.ui.settings.components.sysGreen
+import kotlinx.coroutines.delay
 
 /** PIN 设置模式：SETUP=首次设置，CHANGE=修改（先验证当前 PIN） */
 enum class PinSetupMode { SETUP, CHANGE }
@@ -57,10 +68,14 @@ fun PinSetupScreen(
     val wrongPinText = stringResource(R.string.applock_wrong_pin)
     var stage by remember { mutableStateOf(if (mode == PinSetupMode.CHANGE) PinStage.VERIFY else PinStage.NEW) }
     var verifyError by remember { mutableStateOf<String?>(null) }
+    var showSuccess by remember { mutableStateOf(false) }
+    // 成功绿勾 pop 入（预览 finish()：scale 0.3 → 1，damping 0.55）
+    val checkScale = remember { Animatable(0.3f) }
 
     LaunchedEffect(uiState) {
         if (uiState is PinSetupUiState.PinSet) {
-            onPinSet()
+            // 抽屉内先展示成功态，约 1s 后自动收起（与预览同序）
+            showSuccess = true
         } else if (uiState is PinSetupUiState.Error) {
             snackbarHostState.showSnackbar(
                 context.getString((uiState as PinSetupUiState.Error).messageRes)
@@ -69,6 +84,13 @@ fun PinSetupScreen(
             viewModel.resetPin()
             stage = PinStage.NEW
             viewModel.resetErrorState()
+        }
+    }
+    LaunchedEffect(showSuccess) {
+        if (showSuccess) {
+            checkScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 195f))
+            delay(1100)
+            onPinSet()
         }
     }
 
@@ -158,7 +180,11 @@ fun PinSetupScreen(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = stringResource(R.string.pin_sheet_sub),
+                text = if (stage == PinStage.CONFIRM) {
+                    stringResource(R.string.pin_confirm_sub)
+                } else {
+                    stringResource(R.string.pin_sheet_sub)
+                },
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
@@ -179,12 +205,52 @@ fun PinSetupScreen(
     }
 
     Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp)
-        ) {
-            if (metrics.pinHorizontalLayout) {
+        if (showSuccess) {
+            // 成功态（预览 finish()）：绿色面板题 + 绿勾 pop，键盘/点阵/取消全部隐藏，
+            // 抽屉包裹高度自然收缩
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = if (mode == PinSetupMode.CHANGE) {
+                        stringResource(R.string.pin_change_done)
+                    } else {
+                        stringResource(R.string.pin_set_done)
+                    },
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    color = sysGreen()
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .scale(checkScale.value)
+                        .background(sysGreen(), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+            ) {
+                if (metrics.pinHorizontalLayout) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -227,6 +293,7 @@ fun PinSetupScreen(
                     ),
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
             }
         }
         SnackbarHost(
