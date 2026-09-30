@@ -477,7 +477,8 @@
     <string name="applock_biometric_negative">Use PIN</string>
     <string name="applock_auth_failed">Authentication failed</string>
     <string name="pin_error_length">PIN must be 4 digits</string>
-    <string name="pin_error_mismatch">The two PINs do not match</string>
+    <string name="pin_error_mismatch">The two PINs do not match. Please set again</string>
+    <string name="pin_error_verify">Wrong PIN. Please try again</string>
 
     <!-- Import/export errors -->
     <string name="import_error_parse">Data parse failed: %1$s</string>

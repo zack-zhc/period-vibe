@@ -477,7 +477,8 @@
     <string name="applock_biometric_negative">使用 PIN 码</string>
     <string name="applock_auth_failed">认证失败</string>
     <string name="pin_error_length">PIN 码必须为 4 位数字</string>
-    <string name="pin_error_mismatch">两次输入的 PIN 码不一致</string>
+    <string name="pin_error_mismatch">两次输入的 PIN 码不一致，请重新设置</string>
+    <string name="pin_error_verify">PIN 码错误，请重试</string>
 
     <!-- 导入导出错误 -->
     <string name="import_error_parse">数据解析失败: %1$s</string>

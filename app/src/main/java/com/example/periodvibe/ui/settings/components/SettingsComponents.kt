@@ -1,6 +1,8 @@
 package com.example.periodvibe.ui.settings.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
@@ -802,8 +804,9 @@ private fun VerifyPinContent(
     onCancel: () -> Unit
 ) {
     var pin by remember { mutableStateOf("") }
+    // iOS 式 tips：错码就地顶替副题行转红（非独立错误行），重输第一位恢复
     var error by remember { mutableStateOf<String?>(null) }
-    val wrongPinText = stringResource(R.string.applock_wrong_pin)
+    val wrongTip = stringResource(R.string.pin_error_verify)
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
 
@@ -824,25 +827,27 @@ private fun VerifyPinContent(
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(2.dp))
+            // 副题行 = 解释位兼错误位：错码时就地转红顶替（200ms 交叉淡入），不新增占位行
+            val subColor by animateColorAsState(
+                targetValue = if (error != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(200),
+                label = "verifySubTip"
+            )
             Text(
-                text = stringResource(R.string.set_verify_pin_message),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = error ?: stringResource(R.string.set_verify_pin_message),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 13.sp,
+                    fontWeight = if (error != null) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = subColor,
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
             PinDotRow(entered = pin.length, modifier = Modifier.pinDotShake(shake))
-            Spacer(modifier = Modifier.height(12.dp))
-            Box(modifier = Modifier.height(20.dp)) {
-                error?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
-                    )
-                }
-            }
         }
     }
     val keyboard = @Composable {
@@ -851,13 +856,15 @@ private fun VerifyPinContent(
             keySpacing = metrics.pinKeySpacing,
             bareKeys = true,
             onNumberClick = { digit ->
+                // 重新输入第一位：红 tips 恢复灰副题
+                if (error != null && pin.isEmpty()) error = null
                 if (pin.length < PIN_LENGTH) {
                     pin += digit
                     if (pin.length == PIN_LENGTH) {
                         if (verify(pin)) {
                             onVerified()
                         } else {
-                            error = wrongPinText
+                            error = wrongTip
                             pin = ""
                             scope.launch { shake.play() }
                         }

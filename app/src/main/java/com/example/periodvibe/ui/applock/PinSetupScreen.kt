@@ -1,5 +1,7 @@
 package com.example.periodvibe.ui.applock
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -20,8 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -61,17 +60,16 @@ fun PinSetupScreen(
     metrics: SettingsMetrics = SettingsMetrics.Default,
     onCancel: () -> Unit = {}
 ) {
-    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pin by viewModel.pin.collectAsStateWithLifecycle()
     val confirmPin by viewModel.confirmPin.collectAsStateWithLifecycle()
     val verifyPin by viewModel.verifyPin.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
-    val wrongPinText = stringResource(R.string.applock_wrong_pin)
     var stage by remember { mutableStateOf(if (mode == PinSetupMode.CHANGE) PinStage.VERIFY else PinStage.NEW) }
-    var verifyError by remember { mutableStateOf<String?>(null) }
+    // iOS 式 tips：错误就地顶替副题行转红（非 Snackbar / 独立错误行），重输第一位恢复；
+    // 存资源 id：赋值点多在协程/回调（非 composable 上下文），解析放到组合期
+    var subErrorRes by remember { mutableStateOf<Int?>(null) }
     var showSuccess by remember { mutableStateOf(false) }
     // 成功绿勾 pop 入（预览 finish()：scale 0.3 → 1，damping 0.55）
     val checkScale = remember { Animatable(0.3f) }
@@ -81,11 +79,9 @@ fun PinSetupScreen(
             // 抽屉内先展示成功态，约 1s 后自动收起（与预览同序）
             showSuccess = true
         } else if (uiState is PinSetupUiState.Error) {
+            // 两次输入不一致等：摇晃 + 副题行转红顶替（iOS tips），清空并从首次输入重新开始
             shake.play()
-            snackbarHostState.showSnackbar(
-                context.getString((uiState as PinSetupUiState.Error).messageRes)
-            )
-            // 两次输入不一致：清空并从首次输入重新开始
+            subErrorRes = (uiState as PinSetupUiState.Error).messageRes
             viewModel.resetPin()
             stage = PinStage.NEW
             viewModel.resetErrorState()
@@ -122,17 +118,26 @@ fun PinSetupScreen(
             keySpacing = metrics.pinKeySpacing,
             bareKeys = true,
             onNumberClick = { digit ->
+                // 重新输入第一位：红 tips 恢复为当前阶段的灰副题
+                if (subErrorRes != null) {
+                    val curLen = when (stage) {
+                        PinStage.VERIFY -> viewModel.verifyPin.value.length
+                        PinStage.NEW -> viewModel.pin.value.length
+                        PinStage.CONFIRM -> viewModel.confirmPin.value.length
+                    }
+                    if (curLen == 0) subErrorRes = null
+                }
                 when (stage) {
                     PinStage.VERIFY -> {
                         if (viewModel.verifyPin.value.length < PIN_LENGTH) {
                             viewModel.onVerifyPinChange(viewModel.verifyPin.value + digit)
                             if (viewModel.verifyPin.value.length == PIN_LENGTH) {
                                 if (viewModel.verifyCurrentPin()) {
-                                    verifyError = null
+                                    subErrorRes = null
                                     viewModel.resetVerifyPin()
                                     stage = PinStage.NEW
                                 } else {
-                                    verifyError = wrongPinText
+                                    subErrorRes = R.string.pin_error_verify
                                     viewModel.resetVerifyPin()
                                     scope.launch { shake.play() }
                                 }
@@ -145,6 +150,7 @@ fun PinSetupScreen(
                             // 输满 4 位自动进入确认阶段
                             if (viewModel.pin.value.length == PIN_LENGTH) {
                                 stage = PinStage.CONFIRM
+                                subErrorRes = null
                             }
                         }
                     }
@@ -185,28 +191,32 @@ fun PinSetupScreen(
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(2.dp))
+            // 副题行 = 解释位兼错误位：错码时就地转红顶替（200ms 交叉淡入），不新增占位行
+            val subErrorText = subErrorRes?.let { stringResource(it) }
+            val subColor by animateColorAsState(
+                targetValue = if (subErrorText != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(200),
+                label = "pinSubTip"
+            )
             Text(
-                text = if (stage == PinStage.CONFIRM) {
+                text = subErrorText ?: if (stage == PinStage.CONFIRM) {
                     stringResource(R.string.pin_confirm_sub)
                 } else {
                     stringResource(R.string.pin_sheet_sub)
                 },
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 13.sp,
+                    fontWeight = if (subErrorText != null) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = subColor,
                 textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
             )
             Spacer(modifier = Modifier.height(16.dp))
             PinDotRow(entered = enteredCount, modifier = Modifier.pinDotShake(shake))
-            Spacer(modifier = Modifier.height(12.dp))
-            Box(modifier = Modifier.height(20.dp)) {
-                verifyError?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
         }
     }
 
@@ -302,9 +312,5 @@ fun PinSetupScreen(
             }
             }
         }
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
 }
