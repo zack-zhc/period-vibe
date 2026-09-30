@@ -1,7 +1,6 @@
 package com.example.periodvibe.ui.applock
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,12 +29,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 const val PIN_LENGTH = 4
 
@@ -70,6 +71,10 @@ fun PinKeyboard(
         // 键尺寸被压缩档封顶时行宽 < 可用宽：包裹内容居中，不拉伸留白
         val fillWidth = keySizeCap == null
         val rowModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier
+        // 按压灰底 = 预览 --track（浅 16% / 深 32% onSurface）
+        val pressTint = MaterialTheme.colorScheme.onSurface.copy(
+            alpha = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) 0.32f else 0.16f
+        )
 
         Column(
             modifier = Modifier.then(
@@ -81,25 +86,25 @@ fun PinKeyboard(
                 modifier = rowModifier,
                 horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
-                PinKey(size = keySize, number = 1, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(1) })
-                PinKey(size = keySize, number = 2, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(2) })
-                PinKey(size = keySize, number = 3, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(3) })
+                PinKey(size = keySize, number = 1, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(1) })
+                PinKey(size = keySize, number = 2, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(2) })
+                PinKey(size = keySize, number = 3, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(3) })
             }
             Row(
                 modifier = rowModifier,
                 horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
-                PinKey(size = keySize, number = 4, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(4) })
-                PinKey(size = keySize, number = 5, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(5) })
-                PinKey(size = keySize, number = 6, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(6) })
+                PinKey(size = keySize, number = 4, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(4) })
+                PinKey(size = keySize, number = 5, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(5) })
+                PinKey(size = keySize, number = 6, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(6) })
             }
             Row(
                 modifier = rowModifier,
                 horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
-                PinKey(size = keySize, number = 7, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(7) })
-                PinKey(size = keySize, number = 8, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(8) })
-                PinKey(size = keySize, number = 9, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(9) })
+                PinKey(size = keySize, number = 7, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(7) })
+                PinKey(size = keySize, number = 8, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(8) })
+                PinKey(size = keySize, number = 9, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(9) })
             }
             Row(
                 modifier = rowModifier,
@@ -107,15 +112,15 @@ fun PinKeyboard(
             ) {
                 // 空白占位，让 0 居中于 8 下方
                 Spacer(modifier = Modifier.size(keySize))
-                PinKey(size = keySize, number = 0, enabled = enabled, bare = bareKeys, onClick = { onNumberClick(0) })
-                BackspaceKey(size = keySize, enabled = enabled, bare = bareKeys, onClick = onBackspaceClick)
+                PinKey(size = keySize, number = 0, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(0) })
+                BackspaceKey(size = keySize, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = onBackspaceClick)
             }
         }
     }
 }
 
 @Composable
-private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, onClick: () -> Unit) {
+private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, pressTint: Color, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
@@ -127,7 +132,7 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, onCli
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (pressed && enabled) MaterialTheme.colorScheme.surfaceVariant else restColor)
+            .background(if (pressed && enabled) pressTint else restColor)
             .scale(scale)
             .clickable(
                 enabled = enabled,
@@ -142,14 +147,18 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, onCli
     ) {
         Text(
             text = number.toString(),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            // 字号随键径缩放（预览 .key font-size = key × 0.44），字重 600
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = (size.value * 0.44f).sp,
+                fontWeight = FontWeight.SemiBold
+            ),
             color = MaterialTheme.colorScheme.primary
         )
     }
 }
 
 @Composable
-private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, onClick: () -> Unit) {
+private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, pressTint: Color, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
     val scale by animateFloatAsState(targetValue = if (pressed) 0.95f else 1f, label = "backspaceScale")
@@ -158,7 +167,7 @@ private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, onClick: () 
         modifier = Modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (pressed && enabled) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+            .background(if (pressed && enabled) pressTint else Color.Transparent)
             .scale(scale)
             .clickable(
                 enabled = enabled,
@@ -169,7 +178,7 @@ private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, onClick: () 
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.Backspace,
+            imageVector = Icons.AutoMirrored.Outlined.Backspace,
             contentDescription = stringResource(com.example.periodvibe.R.string.pin_backspace),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(if (bare) size * 0.42f else 28.dp)
@@ -192,12 +201,16 @@ fun PinDotRow(
             val filled = index < entered
             Box(
                 modifier = Modifier
-                    .size(16.dp)
+                    .size(15.dp)
                     .clip(CircleShape)
                     .background(if (filled) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .border(
                         width = 2.dp,
-                        color = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        color = if (filled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                        },
                         shape = CircleShape
                     )
             )

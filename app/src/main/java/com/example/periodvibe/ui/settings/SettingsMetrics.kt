@@ -165,7 +165,7 @@ class SettingsMetrics(val factor: SettingsFormFactor) {
     val pinKeySpacing: Dp = when (factor) {
         SettingsFormFactor.WideCompact -> 10.dp
         SettingsFormFactor.Tablet -> 12.dp
-        else -> 16.dp
+        else -> 14.dp
     }
 
     companion object {
