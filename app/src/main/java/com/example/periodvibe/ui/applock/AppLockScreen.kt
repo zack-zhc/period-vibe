@@ -308,16 +308,16 @@ fun AppLockScreen(
                 }
 
                 if (metrics.pinHorizontalLayout) {
-                    // 横屏矮高度：左身份右键盘横排（稿 landscape gate-body）。整组在消费挖孔
-                    // inset 后的安全区内居中——挖孔在左在右都对称协调，不随孔位偏置
+                    // 横屏矮高度（稿 landscape gate-body）：身份列贴左、键盘贴右的两端构图，
+                    // 左右边距 = 挖孔 inset（horizontalCutoutInsets）+ 40dp，两侧对称让孔
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 40.dp, vertical = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally)
+                        horizontalArrangement = Arrangement.spacedBy(36.dp)
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             gateHead(true)
                             forgotEntry()
                         }
