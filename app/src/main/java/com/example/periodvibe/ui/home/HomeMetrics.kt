@@ -21,6 +21,9 @@ import com.example.periodvibe.ui.theme.HomeListShape
 //                垂直安全居中，底部抽屉升级为 iPad 式居中 form sheet
 // 断点与 MainActivity 对齐：窗口宽 ≥600dp 切左侧 NavigationRail 并隐藏底栏；
 // 这里按内容区（Rail 之外）的宽高进一步分档。
+// 注意：本文件度量只服务页面内容排布；盖满全窗的模态抽屉（记录/相位详情）
+// 形态分档另按整窗宽高取档（HomeScreen sheetMetrics / rememberWindowDpSize），
+// 内容区分档在折叠屏展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
 // ============================================================================
 
 enum class HomeFormFactor { Portrait, Wide, WideCompact, Tablet }

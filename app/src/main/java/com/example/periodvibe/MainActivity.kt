@@ -172,6 +172,11 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
+            // Activity 自行处理 configChanges（折叠/旋转不重建）：根组合必须先订阅 Compose
+            // 内置 LocalConfiguration（唯一新鲜的配置信号），否则折叠后根不重组，下方提供的
+            // 本地化配置快照与全窗模态分档全部停在旧值。读取须在根部的 override 之前
+            // （override 之后只能拿到快照值）
+            val systemConfig = LocalConfiguration.current
             val mainViewModel: MainViewModel = hiltViewModel()
             var themeMode by remember { mutableStateOf(Settings.ThemeMode.SYSTEM) }
 
@@ -210,7 +215,7 @@ class MainActivity : FragmentActivity() {
             key(localeRestartKey.intValue) {
                 val uiLocale = appUiLocale.value
                 val contentContext: Context = if (uiLocale != null) {
-                    val localizedConfig = Configuration(resources.configuration).apply {
+                    val localizedConfig = Configuration(systemConfig).apply {
                         setLocale(uiLocale)
                     }
                     val localizedContext = createConfigurationContext(localizedConfig)
@@ -218,7 +223,11 @@ class MainActivity : FragmentActivity() {
                 } else {
                     this@MainActivity
                 }
-                val localizedConfig = contentContext.resources.configuration
+                val localizedConfig = Configuration(contentContext.resources.configuration).apply {
+                    // 包装上下文快照的尺寸字段以新鲜系统配置为准（语言 override 只改 locale）
+                    screenWidthDp = systemConfig.screenWidthDp
+                    screenHeightDp = systemConfig.screenHeightDp
+                }
                 CompositionLocalProvider(
                     LocalContext provides contentContext,
                     LocalConfiguration provides localizedConfig,

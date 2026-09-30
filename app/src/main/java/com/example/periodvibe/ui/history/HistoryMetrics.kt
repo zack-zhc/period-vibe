@@ -16,9 +16,12 @@ import androidx.compose.ui.unit.sp
 // - WideCompact ≥600dp + 矮高度（手机横屏 ≈844×390）：双列 + 纵向度量全压缩
 // - Tablet      ≥840dp 且高 ≥600dp（平板/大屏）：双列放大、924dp 限宽居中，
 //               编辑记录抽屉升级为 iPad 式居中 form sheet
-// 历史页是子页面：NavHost 的 Rail 只在顶级页显示（showRail && isTopLevel），
-// 因此宽屏下这里没有 Rail，顶栏通栏、全宽归内容区——断点直接按窗口（内容区）宽高判定，
-// 与 HomeMetrics 的 600dp 阈值同档。
+// 历史页为 NavDisplay 目的地：导航栏常驻后宽屏 Rail 在场（showRail && chromeVisible），
+// 页面级 BoxWithConstraints 的宽度为 Rail 之外的内容区（再扣横向 inset）——断点按该
+// 内容区宽高判定，与 HomeMetrics 的 600dp 阈值同档。
+// 注意：本文件度量只服务页面内容排布；盖满全窗的模态编辑抽屉形态分档另按整窗宽高
+// 取档（HistoryScreen sheetMetrics / rememberWindowDpSize），内容区分档在折叠屏
+// 展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
 // ============================================================================
 
 enum class HistoryFormFactor { Portrait, Wide, WideCompact, Tablet }

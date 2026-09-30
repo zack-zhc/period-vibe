@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.components.rememberWindowDpSize
 import com.example.periodvibe.ui.settings.components.AboutDialog
 import com.example.periodvibe.ui.settings.components.AppleCheckRow
 import com.example.periodvibe.ui.settings.components.AppleGroup
@@ -743,22 +744,27 @@ private fun PrivacyContent(
     }
 
     if (showDisableAppLockSheet) {
-        // 验证抽屉三形态度量按整窗（LocalConfiguration）计算，与 NavHost 中 PIN 设置抽屉
-        // 同源同档——页面级 BoxWithConstraints 在 Rail 之外（折叠屏展开 773dp <840），
-        // 会掉到 Wide 档变成底部抽屉，与设置抽屉的 form sheet 形态不一致
-        val cfg = LocalConfiguration.current
-        val verifyMetrics = remember(cfg.screenWidthDp, cfg.screenHeightDp) {
-            SettingsMetrics.forSize(cfg.screenWidthDp.dp, cfg.screenHeightDp.dp)
+        // 验证抽屉三形态度量按整窗计算，与 NavHost 中 PIN 设置抽屉同源同档——
+        // 页面级 BoxWithConstraints 在 Rail 之外（折叠屏展开 773dp <840），
+        // 会掉到 Wide 档变成底部抽屉，与设置抽屉的 form sheet 形态不一致。
+        // 本子页无整窗布局锚点：外层 BoxWithConstraints 提供约束驱动重组
+        // （配置链路在 Activity 自处理 configChanges 不重建时不保证刷新），
+        // 尺寸实时查 WindowManager.currentWindowMetrics（窗口边界，不受 inset/Rail 影响）
+        BoxWithConstraints {
+            val windowSize = rememberWindowDpSize()
+            val verifyMetrics = remember(windowSize) {
+                SettingsMetrics.forSize(windowSize.width, windowSize.height)
+            }
+            VerifyPinSheet(
+                verify = onVerifyCurrentPin,
+                onVerified = {
+                    onDismissDisableAppLockSheet()
+                    onToggleAppLock(false)
+                },
+                onDismiss = onDismissDisableAppLockSheet,
+                metrics = verifyMetrics
+            )
         }
-        VerifyPinSheet(
-            verify = onVerifyCurrentPin,
-            onVerified = {
-                onDismissDisableAppLockSheet()
-                onToggleAppLock(false)
-            },
-            onDismiss = onDismissDisableAppLockSheet,
-            metrics = verifyMetrics
-        )
     }
 }
 

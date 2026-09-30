@@ -21,6 +21,9 @@ import com.example.periodvibe.ui.theme.HomeListShape
 // 断点与 CalendarScreen 现状对齐：内容区宽 ≥700dp 进双栏（twoPane），
 // 700~840dp 为紧凑双栏；≥600dp 的 Rail 切换由 MainActivity 负责，这里按 Rail 之外的
 // 内容区宽高进一步分档（与 HomeMetrics 同构）。
+// 注意：本文件度量只服务页面内容排布；盖满全窗的模态记录抽屉形态分档另按整窗宽高
+// 取档（CalendarScreen sheetMetrics / rememberWindowDpSize），内容区分档在折叠屏
+// 展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
 // ============================================================================
 
 enum class CalendarFormFactor { Portrait, Wide, WideCompact, Tablet }

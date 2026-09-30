@@ -80,6 +80,7 @@ import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.windowDpSizeWithRail
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -186,6 +187,11 @@ fun HomeScreen(
             .fillMaxSize()
     ) {
         val metrics = remember(maxWidth, maxHeight) { HomeMetrics.forSize(maxWidth, maxHeight) }
+        // 抽屉形态分档按整窗（布局驱动：内容区 + Rail = 整窗宽，Rail 在场无底栏时
+        // maxHeight 即整窗高）；配置链路在 Activity 自处理 configChanges 不重建时
+        // 不保证刷新，不可用。页面内容排布仍按内容区分档（metrics 不变）
+        val windowSize = windowDpSizeWithRail()
+        val sheetMetrics = remember(windowSize) { HomeMetrics.forSize(windowSize.width, windowSize.height) }
         when (val state = homeData) {
             is HomeUiState.Loading -> {
                 LoadingState()
@@ -260,7 +266,7 @@ fun HomeScreen(
                 if (showRecordSheet) viewModel.hideRecordSheet()
                 else viewModel.hideNewCycleSheet()
             }
-            if (metrics.useCenteredFormSheet) {
+            if (sheetMetrics.useCenteredFormSheet) {
                 // 平板/大屏：底部抽屉升级为 iPad 式居中 form sheet（480dp、四角圆角、
                 // 遮罩渐暗、materialize 进出、拖拽条可抓取中断）
                 val formState = rememberIosFormSheetState()
@@ -297,8 +303,8 @@ fun HomeScreen(
                     onDismissRequest = hideSheetState,
                     sheetState = sheetState,
                     // 宽屏：限宽 600 并居中在内容区（补偿左侧 Rail 宽度的一半）
-                    sheetMaxWidth = metrics.bottomSheetMaxWidth,
-                    modifier = wideSheetCenterOffset(metrics),
+                    sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
+                    modifier = wideSheetCenterOffset(sheetMetrics),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     dragHandle = { SheetDragHandle() }
@@ -350,7 +356,7 @@ fun HomeScreen(
             PhaseDetailSheet(
                 phase = currentPhase,
                 onDismiss = { showPhaseDetail = false },
-                metrics = metrics
+                sheetMetrics = sheetMetrics
             )
         }
     }
@@ -1606,7 +1612,8 @@ private fun PhaseDetailSheet(
     phase: CyclePhase,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    metrics: HomeMetrics = HomeMetrics.Default
+    // 抽屉形态度量：按整窗分档（调用处传 sheetMetrics），非页面内容区度量
+    sheetMetrics: HomeMetrics = HomeMetrics.Default
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -1728,7 +1735,7 @@ private fun PhaseDetailSheet(
         }
     }
 
-    if (metrics.useCenteredFormSheet) {
+    if (sheetMetrics.useCenteredFormSheet) {
         // 平板：居中 form sheet（与记录面板同壳，480dp 限宽 + materialize + 拖拽条中断）
         val formState = rememberIosFormSheetState()
         IosFormSheet(
@@ -1747,8 +1754,8 @@ private fun PhaseDetailSheet(
         ModalBottomSheet(
             onDismissRequest = onDismiss,
             sheetState = sheetState,
-            sheetMaxWidth = metrics.bottomSheetMaxWidth,
-            modifier = wideSheetCenterOffset(metrics),
+            sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
+            modifier = wideSheetCenterOffset(sheetMetrics),
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             dragHandle = { SheetDragHandle() }

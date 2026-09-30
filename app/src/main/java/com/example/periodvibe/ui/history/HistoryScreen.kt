@@ -74,6 +74,7 @@ import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.windowDpSizeWithRail
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -270,6 +271,10 @@ fun HistoryScreen(
             width = maxWidth - with(insetsDensity) { (hInsetStart + hInsetEnd).toDp() },
             height = maxHeight
         )
+        // 编辑抽屉形态分档按整窗（布局驱动，与首页/日历同策略）：内容区 + Rail = 整窗宽；
+        // 页面内容排布仍按内容区分档（metrics 不变）
+        val windowSize = windowDpSizeWithRail()
+        val sheetMetrics = remember(windowSize) { HistoryMetrics.forSize(windowSize.width, windowSize.height) }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
@@ -471,7 +476,7 @@ fun HistoryScreen(
         // 编辑记录抽屉：平板升级为 iPad 式居中 form sheet；宽屏限宽 600 居中；
         // 竖屏维持 M3 底部抽屉（与首页/日历记录抽屉同策略）。
         // Rail 常驻后宽屏居中基准 = 内容区（Rail 之外），与首页记录抽屉同款补偿
-        if (metrics.useCenteredFormSheet) {
+        if (sheetMetrics.useCenteredFormSheet) {
             val formState = rememberIosFormSheetState()
             IosFormSheet(
                 state = formState,
@@ -510,8 +515,8 @@ fun HistoryScreen(
                 onDismissRequest = { viewModel.hideEditDialog() },
                 sheetState = sheetState,
                 // 宽屏：限宽 600 居中在内容区（Rail 常驻，居中对其补偿）
-                sheetMaxWidth = metrics.bottomSheetMaxWidth,
-                modifier = if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
+                sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
+                modifier = if (sheetMetrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             ) {
                 LocalizedAppContent {

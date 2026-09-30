@@ -69,6 +69,7 @@ import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.windowDpSizeWithRail
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.PeriodRailWidth
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
@@ -204,6 +205,10 @@ fun CalendarScreen(
             // 高密度真机横屏内容区可能仅 ~650dp：仍是横屏形态（压缩度量 + 双栏下限 600dp），
             // 不再退化为竖屏单栏巨型格子
             val metrics = CalendarMetrics.forSize(maxWidth, maxHeight)
+            // 记录抽屉形态分档按整窗（布局驱动，与首页同策略）：内容区 + Rail = 整窗宽；
+            // 页面内容排布仍按内容区分档（metrics 不变）
+            val windowSize = windowDpSizeWithRail()
+            val sheetMetrics = remember(windowSize) { CalendarMetrics.forSize(windowSize.width, windowSize.height) }
             // rail 可见且内容区足够宽 → 双栏一屏布局；否则维持手机单栏
             val twoPane = metrics.twoPane
             // 700~840dp 为紧凑双栏（展开折叠屏）：收窄页边距/栏间距与右栏宽度，避免日历格子被压得过小
@@ -272,7 +277,7 @@ fun CalendarScreen(
             // 竖屏维持 M3 底部抽屉（与首页 RecordBottomSheet 同策略）
             if (showRecordSheet) {
                 val hideRecordSheet = { showRecordSheet = false }
-                if (metrics.useCenteredFormSheet) {
+                if (sheetMetrics.useCenteredFormSheet) {
                     val formState = rememberIosFormSheetState()
                     IosFormSheet(
                         state = formState,
@@ -312,8 +317,8 @@ fun CalendarScreen(
                         onDismissRequest = hideRecordSheet,
                         sheetState = sheetState,
                         // 宽屏：限宽 600 并居中在内容区（补偿左侧 Rail 宽度的一半）
-                        sheetMaxWidth = metrics.bottomSheetMaxWidth,
-                        modifier = wideSheetCenterOffset(metrics),
+                        sheetMaxWidth = sheetMetrics.bottomSheetMaxWidth,
+                        modifier = wideSheetCenterOffset(sheetMetrics),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                     ) {
                         LocalizedAppContent {

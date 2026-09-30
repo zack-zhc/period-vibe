@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +40,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -168,11 +168,17 @@ fun IosFormSheet(
         }
         // Dialog 窗口会用自身 view context 覆盖 LocalContext，包一层本地化容器，
         // 面板内 stringResource 才跟随应用语言（与 IosAlert 同方案）
-        LocalizedAppContent {
-            // 结构镜像 IosAlert（真机验证过的 Dialog 浮窗形态）：
-            // 全屏 Box → 遮罩 Box（颜色 alpha 渐暗）contentAlignment 居中 → 卡片为其子。
-            Box(modifier = modifier.fillMaxSize()) {
-                Box(
+            LocalizedAppContent {
+                // 结构镜像 IosAlert（真机验证过的 Dialog 浮窗形态）：
+                // 全屏 BoxWithConstraints → 遮罩 Box（颜色 alpha 渐暗）contentAlignment 居中 → 卡片为其子。
+                // 根用 BoxWithConstraints：抽屉窗口盖满全窗，maxHeight 即整窗高，且窗口随
+                // 折叠/旋转 resize 时约束驱动重组——配置链路（LocalConfiguration /
+                // applicationContext）在 Activity 自处理 configChanges 不重建时不保证刷新
+                BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+                    // 封顶屏高 - 64dp：抽屉窗口盖满全窗，maxHeight 即整窗高；
+                    // Dialog 窗口自身的 LocalConfiguration 是 wrap 初期尺寸（很小）不可用
+                    val maxHeightCap = maxHeight - 64.dp
+                    Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
@@ -186,11 +192,8 @@ fun IosFormSheet(
                     contentAlignment = Alignment.Center
                 ) {
                     // 居中卡片：下沉 + 缩小 + 淡出（materialize 的逆过程）；
-                    // 横向内缩 Rail 宽使卡片居中在内容区；过高封顶屏高 - 64dp 卡内滚动。
-                    // cap 取应用上下文的全屏配置：Dialog 窗口自身的 LocalConfiguration 是
-                    // wrap 初期尺寸（很小），会把封顶压小裁切内容（折叠屏展开实测）
+                    // 横向内缩 Rail 宽使卡片居中在内容区；过高封顶卡内滚动
                     val layoutDirection = LocalLayoutDirection.current
-                    val maxHeightCap = (LocalContext.current.applicationContext.resources.configuration.screenHeightDp - 64).dp
                     Column(
                         modifier = Modifier
                             .then(
