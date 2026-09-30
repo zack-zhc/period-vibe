@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 // 导航路由定义 - 使用 @Serializable 和 NavKey
 @Serializable
-sealed interface Screen : NavKey {
+sealed interface Screen : NavKey, java.io.Serializable {
     // 初始/引导页面
     @Serializable
     data object Loading : Screen
@@ -45,12 +45,6 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object Reminders : Screen
-
-    @Serializable
-    data object Theme : Screen
-
-    @Serializable
-    data object Language : Screen
 
     @Serializable
     data object Privacy : Screen

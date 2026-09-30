@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -62,7 +63,6 @@ import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.periodvibe.domain.model.Settings
-import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.ui.applock.AppLockScreen
 import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
@@ -84,11 +84,9 @@ import com.example.periodvibe.ui.settings.DataManagementScreen
 import com.example.periodvibe.ui.settings.DeveloperOptionsScreen
 import com.example.periodvibe.ui.settings.PrivacyScreen
 import com.example.periodvibe.ui.settings.RemindersScreen
-import com.example.periodvibe.ui.settings.LanguageScreen
 import com.example.periodvibe.ui.settings.SettingsScreen
 import com.example.periodvibe.ui.settings.SettingsViewModel
 import com.example.periodvibe.ui.settings.SettingsMetrics
-import com.example.periodvibe.ui.settings.ThemeScreen
 import com.example.periodvibe.ui.setup.InitialSetupScreen
 import com.example.periodvibe.ui.statistics.StatisticsScreen
 import com.example.periodvibe.ui.viewmodel.MainViewModel
@@ -186,11 +184,11 @@ fun PeriodVibeNavHost(
     val showOnboarding by mainViewModel.showOnboarding.collectAsStateWithLifecycle()
     val settings by mainViewModel.getSettings().collectAsStateWithLifecycle(initialValue = null)
 
-    var showPinSetupSheet by remember { mutableStateOf(false) }
+    var showPinSetupSheet by rememberSaveable { mutableStateOf(false) }
     var pinSetupMode by remember { mutableStateOf(PinSetupMode.SETUP) }
     // 锁定发生前的当前返回栈（含二级页面），解锁后恢复到原位置
-    var preLockBackStack by remember { mutableStateOf<List<Screen>?>(null) }
-    var showRecordSheetOnHome by remember { mutableStateOf(false) }
+    var preLockBackStack by rememberSaveable { mutableStateOf<List<Screen>?>(null) }
+    var showRecordSheetOnHome by rememberSaveable { mutableStateOf(false) }
     val pinSetupViewModel: PinSetupViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
 
@@ -362,24 +360,22 @@ fun PeriodVibeNavHost(
         entry<Screen.AppLock>(metadata = LockTransitionMetadata) {
             // 门是页不是抽屉（交互稿决策）：全屏不透明铺盖、返回键吞掉、
             // 生物识别交给系统 BiometricPrompt（门上无自建入口）
-            LocalizedAppContent {
-                AppLockScreen(
-                    // 生物识别解锁开关（设置中手动开启）；开启且设备支持时自动弹系统提示，PIN 始终兜底
-                    biometricEnabled = settings?.appLockBiometricEnabled == true,
-                    onUnlock = unlockAndRestore,
-                    // 忘记 PIN：清除全部数据并重置锁，回引导页（onboarding 完成标记随之清除）
-                    onForgotPin = {
-                        scope.launch {
-                            settingsViewModel.clearAllData()
-                            isUnlocked = true
-                            lastUnlockedAt = SystemClock.elapsedRealtime()
-                            lastStoppedAt = 0L
-                            preLockBackStack = null
-                            navState.resetTo(Screen.Onboarding)
-                        }
+            AppLockScreen(
+                // 生物识别解锁开关（设置中手动开启）；开启且设备支持时自动弹系统提示，PIN 始终兜底
+                biometricEnabled = settings?.appLockBiometricEnabled == true,
+                onUnlock = unlockAndRestore,
+                // 忘记 PIN：清除全部数据并重置锁，回引导页（onboarding 完成标记随之清除）
+                onForgotPin = {
+                    scope.launch {
+                        settingsViewModel.clearAllData()
+                        isUnlocked = true
+                        lastUnlockedAt = SystemClock.elapsedRealtime()
+                        lastStoppedAt = 0L
+                        preLockBackStack = null
+                        navState.resetTo(Screen.Onboarding)
                     }
-                )
-            }
+                }
+            )
         }
 
         entry<Screen.Onboarding> {
@@ -465,8 +461,6 @@ fun PeriodVibeNavHost(
                 SettingsScreen(
                     onNavigateToCycleParameters = { navigateToDetail(Screen.CycleParameters) },
                     onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
-                    onNavigateToTheme = { navigateToDetail(Screen.Theme) },
-                    onNavigateToLanguage = { navigateToDetail(Screen.Language) },
                     onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
                     onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
                     onNavigateToAbout = { navigateToDetail(Screen.About) },
@@ -528,20 +522,6 @@ fun PeriodVibeNavHost(
         // 子页面 - 提醒设置（带滑动动画）
         entry<Screen.Reminders>(metadata = SlideInFromRightMetadata) {
             RemindersScreen(
-                onNavigateBack = goBack
-            )
-        }
-
-        // 子页面 - 主题设置（带滑动动画）
-        entry<Screen.Theme>(metadata = SlideInFromRightMetadata) {
-            ThemeScreen(
-                onNavigateBack = goBack
-            )
-        }
-
-        // 子页面 - 语言设置（带滑动动画）
-        entry<Screen.Language>(metadata = SlideInFromRightMetadata) {
-            LanguageScreen(
                 onNavigateBack = goBack
             )
         }
@@ -674,24 +654,22 @@ fun PeriodVibeNavHost(
                     // 居中在内容区（Rail 之外），遮罩仍盖满全窗
                     contentStartInset = railContentStartInset()
                 ) {
-                    LocalizedAppContent {
-                        PinSetupScreen(
-                            onPinSet = {
-                                onPinSet()
-                                scope.launch { formState.hide() }.invokeOnCompletion {
-                                    if (formState.isClosed) showPinSetupSheet = false
-                                }
-                            },
-                            viewModel = pinSetupViewModel,
-                            mode = pinSetupMode,
-                            metrics = pinMetrics,
-                            onCancel = {
-                                scope.launch { formState.hide() }.invokeOnCompletion {
-                                    if (formState.isClosed) dismissSheet()
-                                }
+                    PinSetupScreen(
+                        onPinSet = {
+                            onPinSet()
+                            scope.launch { formState.hide() }.invokeOnCompletion {
+                                if (formState.isClosed) showPinSetupSheet = false
                             }
-                        )
-                    }
+                        },
+                        viewModel = pinSetupViewModel,
+                        mode = pinSetupMode,
+                        metrics = pinMetrics,
+                        onCancel = {
+                            scope.launch { formState.hide() }.invokeOnCompletion {
+                                if (formState.isClosed) dismissSheet()
+                            }
+                        }
+                    )
                 }
             } else {
                 val sheetState = rememberModalBottomSheetState(
@@ -708,30 +686,28 @@ fun PeriodVibeNavHost(
                     // Surface，会把抽屉撑成整屏高（遮罩/圆角顶全不可见）
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                 ) {
-                    LocalizedAppContent {
-                        PinSetupScreen(
-                            onPinSet = {
-                                onPinSet()
-                                scope.launch {
-                                    sheetState.hide()
-                                }.invokeOnCompletion {
-                                    if (!sheetState.isVisible) {
-                                        showPinSetupSheet = false
-                                    }
-                                }
-                            },
-                            viewModel = pinSetupViewModel,
-                            mode = pinSetupMode,
-                            metrics = pinMetrics,
-                            onCancel = {
-                                scope.launch {
-                                    sheetState.hide()
-                                }.invokeOnCompletion {
-                                    if (!sheetState.isVisible) dismissSheet()
+                    PinSetupScreen(
+                        onPinSet = {
+                            onPinSet()
+                            scope.launch {
+                                sheetState.hide()
+                            }.invokeOnCompletion {
+                                if (!sheetState.isVisible) {
+                                    showPinSetupSheet = false
                                 }
                             }
-                        )
-                    }
+                        },
+                        viewModel = pinSetupViewModel,
+                        mode = pinSetupMode,
+                        metrics = pinMetrics,
+                        onCancel = {
+                            scope.launch {
+                                sheetState.hide()
+                            }.invokeOnCompletion {
+                                if (!sheetState.isVisible) dismissSheet()
+                            }
+                        }
+                    )
                 }
             }
         }

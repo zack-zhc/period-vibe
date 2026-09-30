@@ -49,10 +49,6 @@ data class Settings(
         )
     }
 
-    fun updateThemeMode(mode: ThemeMode): Settings {
-        return copy(themeMode = mode)
-    }
-
     fun updateCycleParameters(
         cycleLength: Int,
         periodLength: Int

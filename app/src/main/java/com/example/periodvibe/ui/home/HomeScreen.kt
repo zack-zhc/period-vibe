@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -106,7 +107,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.components.IosFormSheet
@@ -145,7 +145,7 @@ fun HomeScreen(
     val existingRecord by viewModel.existingRecord.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
 
-    var showPhaseDetail by remember { mutableStateOf(false) }
+    var showPhaseDetail by rememberSaveable { mutableStateOf(false) }
 
     val hasCurrentCycle = when (val state = homeData) {
         is HomeUiState.Success -> state.hasCurrentCycle
@@ -157,7 +157,7 @@ fun HomeScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     // 悬浮顶栏 + iOS 橡皮筋过滚（与统计/历史/设置/日历同源）
-    val homeScroll = rememberScrollState()
+    val homeScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val homeBand = rememberIosRubberBand(homeScroll)
     val homeDensity = LocalDensity.current
     val errorMessageText = errorMessageRes?.let { stringResource(it) }
@@ -309,27 +309,25 @@ fun HomeScreen(
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                     dragHandle = { SheetDragHandle() }
                 ) {
-                    LocalizedAppContent {
-                        RecordBottomSheetContent(
-                            initialDate = selectedDate,
-                            hasCurrentCycle = hasCurrentCycle,
-                            existingRecord = existingRecord,
-                            onDismiss = {
-                                scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                    hideSheetState()
-                                }
-                            },
-                            onSave = { date, flowLevel, symptoms, mood, note ->
-                                scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                    if (showNewCycleSheet) {
-                                        viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
-                                    } else {
-                                        viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
-                                    }
+                    RecordBottomSheetContent(
+                        initialDate = selectedDate,
+                        hasCurrentCycle = hasCurrentCycle,
+                        existingRecord = existingRecord,
+                        onDismiss = {
+                            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                hideSheetState()
+                            }
+                        },
+                        onSave = { date, flowLevel, symptoms, mood, note ->
+                            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                if (showNewCycleSheet) {
+                                    viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
+                                } else {
+                                    viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
                                 }
                             }
-                        )
-                    }
+                        }
+                    )
                 }
             }
         }
@@ -1760,10 +1758,8 @@ private fun PhaseDetailSheet(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             dragHandle = { SheetDragHandle() }
         ) {
-            LocalizedAppContent {
-                detailContent {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-                }
+            detailContent {
+                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
             }
         }
     }

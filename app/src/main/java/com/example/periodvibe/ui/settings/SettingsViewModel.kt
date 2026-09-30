@@ -18,7 +18,6 @@ import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.utils.AlarmScheduler
 import com.example.periodvibe.utils.NotificationScheduler
-import com.example.periodvibe.util.LanguageManager
 import androidx.room.withTransaction
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -39,8 +38,7 @@ class SettingsViewModel @Inject constructor(
     private val securityRepository: SecurityRepository,
     private val dataExportImportService: DataExportImportService,
     private val csvExportImportService: CsvExportImportService,
-    private val notificationScheduler: NotificationScheduler,
-    private val languageManager: LanguageManager
+    private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
     private val alarmScheduler = AlarmScheduler(context)
@@ -154,7 +152,7 @@ class SettingsViewModel @Inject constructor(
                         appLockDelayMinutes = 0,
                         appLockBiometricEnabled = false,
                         privacyModeEnabled = false,
-                        language = com.example.periodvibe.util.LanguageManager.LANG_SYSTEM,
+                        language = "system",
                         periodNotificationEnabled = true,
                         ovulationNotificationEnabled = true,
                         ovulationNotificationDaysBefore = 1
@@ -633,28 +631,6 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(autoCalculateCycle = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-            }
-        }
-    }
-
-    fun updateThemeMode(mode: com.example.periodvibe.domain.model.Settings.ThemeMode) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.updateThemeMode(mode)
-                settingsRepository.updateSettings(updatedSettings)
-            }
-        }
-    }
-
-    /** 更新应用语言（DB + 镜像 + 应用配置；API 31-32 由 UI 触发 Activity.recreate） */
-    fun updateLanguage(language: String) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(language = language)
-                settingsRepository.updateSettings(updatedSettings)
-                languageManager.apply(language)
             }
         }
     }

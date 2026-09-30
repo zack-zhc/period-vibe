@@ -2,6 +2,7 @@ package com.example.periodvibe.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlin.math.roundToInt
@@ -78,8 +80,6 @@ import com.example.periodvibe.ui.theme.PeriodVibeTheme
 fun SettingsScreen(
     onNavigateToCycleParameters: () -> Unit,
     onNavigateToReminders: () -> Unit,
-    onNavigateToTheme: () -> Unit,
-    onNavigateToLanguage: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
@@ -103,8 +103,6 @@ fun SettingsScreen(
             SettingsContent(
                 onNavigateToCycleParameters = onNavigateToCycleParameters,
                 onNavigateToReminders = onNavigateToReminders,
-                onNavigateToTheme = onNavigateToTheme,
-                onNavigateToLanguage = onNavigateToLanguage,
                 onNavigateToPrivacy = onNavigateToPrivacy,
                 onNavigateToDataManagement = onNavigateToDataManagement,
                 onNavigateToAbout = onNavigateToAbout,
@@ -119,8 +117,6 @@ fun SettingsScreen(
 private fun SettingsContent(
     onNavigateToCycleParameters: () -> Unit,
     onNavigateToReminders: () -> Unit,
-    onNavigateToTheme: () -> Unit,
-    onNavigateToLanguage: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
@@ -128,7 +124,7 @@ private fun SettingsContent(
     modifier: Modifier = Modifier
 ) {
     val title = stringResource(R.string.set_title)
-    val scrollState = rememberScrollState()
+    val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val topInset = contentPadding.calculateTopPadding()
     val bottomInset = contentPadding.calculateBottomPadding()
     // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
@@ -167,23 +163,6 @@ private fun SettingsContent(
                     icon = Icons.Default.Notifications,
                     iconTint = sysRed(),
                     onClick = onNavigateToReminders
-                )
-            }
-        }
-        val personalizeGroup = @Composable {
-            AppleGroup(header = stringResource(R.string.set_group_personalize)) {
-                AppleNavRow(
-                    label = stringResource(R.string.set_theme),
-                    icon = Icons.Default.Palette,
-                    iconTint = sysPurple(),
-                    onClick = onNavigateToTheme
-                )
-                AppleRowDivider(insetStart = metrics.tileDividerInset)
-                AppleNavRow(
-                    label = stringResource(R.string.set_language),
-                    icon = Icons.Default.Language,
-                    iconTint = sysBlue(),
-                    onClick = onNavigateToLanguage
                 )
             }
         }
@@ -277,7 +256,7 @@ private fun SettingsContent(
                     )
             ) {
                 if (metrics.isWide) {
-                    // 宽屏根页双列：左 = 大标题 + 周期 + 个性化 / 右 = 数据与隐私 + 通用 + 脚注。
+                    // 宽屏根页双列：左 = 大标题 + 周期 / 右 = 数据与隐私 + 通用 + 脚注。
                     // 横屏一屏放尽零滚动；平板限宽居中（rootMaxWidth）+ 顶部留白光学居中。
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -287,7 +266,6 @@ private fun SettingsContent(
                         Column(modifier = Modifier.weight(1f)) {
                             largeTitle()
                             cycleGroup()
-                            personalizeGroup()
                         }
                         Column(
                             modifier = Modifier
@@ -303,7 +281,6 @@ private fun SettingsContent(
                     // 竖屏：单列瀑布流（现状不变）
                     largeTitle()
                     cycleGroup()
-                    personalizeGroup()
                     dataGroup()
                     generalGroup()
                     privacyFootnote()
@@ -339,8 +316,6 @@ private fun SettingsScreenPreview() {
         SettingsContent(
             onNavigateToCycleParameters = { },
             onNavigateToReminders = { },
-            onNavigateToTheme = { },
-            onNavigateToLanguage = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
             onNavigateToAbout = { }
@@ -355,8 +330,6 @@ private fun SettingsScreenLandscapePreview() {
         SettingsContent(
             onNavigateToCycleParameters = { },
             onNavigateToReminders = { },
-            onNavigateToTheme = { },
-            onNavigateToLanguage = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
             onNavigateToAbout = { }
@@ -371,8 +344,6 @@ private fun SettingsScreenTabletPreview() {
         SettingsContent(
             onNavigateToCycleParameters = { },
             onNavigateToReminders = { },
-            onNavigateToTheme = { },
-            onNavigateToLanguage = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
             onNavigateToAbout = { }
@@ -387,8 +358,6 @@ private fun SettingsScreenTabletDarkPreview() {
         SettingsContent(
             onNavigateToCycleParameters = { },
             onNavigateToReminders = { },
-            onNavigateToTheme = { },
-            onNavigateToLanguage = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
             onNavigateToAbout = { }

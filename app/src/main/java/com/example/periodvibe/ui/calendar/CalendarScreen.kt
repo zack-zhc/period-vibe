@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -60,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.periodvibe.R
-import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.components.IosFormSheet
@@ -97,9 +97,9 @@ fun CalendarScreen(
     val showEndCycleDialog by viewModel.showEndCycleDialog.collectAsStateWithLifecycle()
     val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
-    var showRecordSheet by remember { mutableStateOf(false) }
-    var recordDate by remember { mutableStateOf(java.time.LocalDate.now()) }
-    var recordMode by remember { mutableStateOf(RecordMode.AUTO) }
+    var showRecordSheet by rememberSaveable { mutableStateOf(false) }
+    var recordDate by rememberSaveable { mutableStateOf(java.time.LocalDate.now()) }
+    var recordMode by rememberSaveable { mutableStateOf(RecordMode.AUTO) }
 
     val hasCurrentCycle = activeCycle?.isCurrentCycle == true
 
@@ -321,32 +321,30 @@ fun CalendarScreen(
                         modifier = wideSheetCenterOffset(sheetMetrics),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                     ) {
-                        LocalizedAppContent {
-                            RecordBottomSheetContent(
-                                initialDate = recordDate,
-                                hasCurrentCycle = hasCurrentCycle,
-                                existingRecord = selectedDateRecord,
-                                onDismiss = {
-                                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                        hideRecordSheet()
-                                    }
-                                },
-                                onSave = { date, flowLevel, symptoms, mood, note ->
-                                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                        viewModel.saveRecord(
-                                            date = date,
-                                            mode = recordMode,
-                                            flowLevel = flowLevel,
-                                            existingRecord = selectedDateRecord,
-                                            symptoms = symptoms,
-                                            mood = mood,
-                                            note = note
-                                        )
-                                        hideRecordSheet()
-                                    }
+                        RecordBottomSheetContent(
+                            initialDate = recordDate,
+                            hasCurrentCycle = hasCurrentCycle,
+                            existingRecord = selectedDateRecord,
+                            onDismiss = {
+                                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                    hideRecordSheet()
                                 }
-                            )
-                        }
+                            },
+                            onSave = { date, flowLevel, symptoms, mood, note ->
+                                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                    viewModel.saveRecord(
+                                        date = date,
+                                        mode = recordMode,
+                                        flowLevel = flowLevel,
+                                        existingRecord = selectedDateRecord,
+                                        symptoms = symptoms,
+                                        mood = mood,
+                                        note = note
+                                    )
+                                    hideRecordSheet()
+                                }
+                            }
+                        )
                     }
                 }
             }

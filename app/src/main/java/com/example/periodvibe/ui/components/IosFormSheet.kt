@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import com.example.periodvibe.LocalizedAppContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -166,73 +165,69 @@ fun IosFormSheet(
             dialogWindow?.setDimAmount(0f)
             dialogWindow?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         }
-        // Dialog 窗口会用自身 view context 覆盖 LocalContext，包一层本地化容器，
-        // 面板内 stringResource 才跟随应用语言（与 IosAlert 同方案）
-            LocalizedAppContent {
-                // 结构镜像 IosAlert（真机验证过的 Dialog 浮窗形态）：
-                // 全屏 BoxWithConstraints → 遮罩 Box（颜色 alpha 渐暗）contentAlignment 居中 → 卡片为其子。
-                // 根用 BoxWithConstraints：抽屉窗口盖满全窗，maxHeight 即整窗高，且窗口随
-                // 折叠/旋转 resize 时约束驱动重组——配置链路（LocalConfiguration /
-                // applicationContext）在 Activity 自处理 configChanges 不重建时不保证刷新
-                BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-                    // 封顶屏高 - 64dp：抽屉窗口盖满全窗，maxHeight 即整窗高；
-                    // Dialog 窗口自身的 LocalConfiguration 是 wrap 初期尺寸（很小）不可用
-                    val maxHeightCap = maxHeight - 64.dp
-                    Box(
+            // 结构镜像 IosAlert（真机验证过的 Dialog 浮窗形态）：
+            // 全屏 BoxWithConstraints → 遮罩 Box（颜色 alpha 渐暗）contentAlignment 居中 → 卡片为其子。
+            // 根用 BoxWithConstraints：抽屉窗口盖满全窗，maxHeight 即整窗高，且窗口随
+            // 折叠/旋转 resize 时约束驱动重组——配置链路（LocalConfiguration /
+            // applicationContext）在 Activity 自处理 configChanges 不重建时不保证刷新
+            BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+                // 封顶屏高 - 64dp：抽屉窗口盖满全窗，maxHeight 即整窗高；
+                // Dialog 窗口自身的 LocalConfiguration 是 wrap 初期尺寸（很小）不可用
+                val maxHeightCap = maxHeight - 64.dp
+                Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        scrimColor.copy(alpha = SCRIM_PEAK_ALPHA * (1f - state.collapse.value))
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { requestDismiss() }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                // 居中卡片：下沉 + 缩小 + 淡出（materialize 的逆过程）；
+                // 横向内缩 Rail 宽使卡片居中在内容区；过高封顶卡内滚动
+                val layoutDirection = LocalLayoutDirection.current
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            scrimColor.copy(alpha = SCRIM_PEAK_ALPHA * (1f - state.collapse.value))
+                        .then(
+                            if (layoutDirection == LayoutDirection.Ltr) {
+                                Modifier.padding(start = contentStartInset)
+                            } else {
+                                Modifier.padding(end = contentStartInset)
+                            }
                         )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { requestDismiss() }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // 居中卡片：下沉 + 缩小 + 淡出（materialize 的逆过程）；
-                    // 横向内缩 Rail 宽使卡片居中在内容区；过高封顶卡内滚动
-                    val layoutDirection = LocalLayoutDirection.current
-                    Column(
-                        modifier = Modifier
-                            .then(
-                                if (layoutDirection == LayoutDirection.Ltr) {
-                                    Modifier.padding(start = contentStartInset)
-                                } else {
-                                    Modifier.padding(end = contentStartInset)
-                                }
-                            )
-                            .width(width)
-                            .heightIn(max = maxHeightCap)
-                            .graphicsLayer {
-                                val v = state.collapse.value
-                                translationY = v * SinkOffset.toPx()
-                                val s = 1f - (1f - HIDDEN_SCALE) * v
-                                scaleX = s
-                                scaleY = s
-                                alpha = (1f - v * 1.7f).coerceIn(0f, 1f)
-                            }
-                            .onSizeChanged { state.sheetHeightPx = it.height.toFloat() }
-                            .shadow(24.dp, FormSheetShape, spotColor = Color.Black.copy(alpha = 0.30f))
-                            .clip(FormSheetShape)
-                            .background(containerColor)
-                        ) {
-                            FormSheetGrabber(
-                                state = state,
-                                grabberColor = grabberColor,
-                                onDismissed = { dismissNow() }
-                            )
-                            // weight(fill=false)：内容矮时卡片包裹高度，内容高超顶后在卡内滚动
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f, fill = false)
-                            ) {
-                                content()
-                            }
+                        .width(width)
+                        .heightIn(max = maxHeightCap)
+                        .graphicsLayer {
+                            val v = state.collapse.value
+                            translationY = v * SinkOffset.toPx()
+                            val s = 1f - (1f - HIDDEN_SCALE) * v
+                            scaleX = s
+                            scaleY = s
+                            alpha = (1f - v * 1.7f).coerceIn(0f, 1f)
                         }
-                }
+                        .onSizeChanged { state.sheetHeightPx = it.height.toFloat() }
+                        .shadow(24.dp, FormSheetShape, spotColor = Color.Black.copy(alpha = 0.30f))
+                        .clip(FormSheetShape)
+                        .background(containerColor)
+                    ) {
+                        FormSheetGrabber(
+                            state = state,
+                            grabberColor = grabberColor,
+                            onDismissed = { dismissNow() }
+                        )
+                        // weight(fill=false)：内容矮时卡片包裹高度，内容高超顶后在卡内滚动
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                        ) {
+                            content()
+                        }
+                    }
             }
         }
     }

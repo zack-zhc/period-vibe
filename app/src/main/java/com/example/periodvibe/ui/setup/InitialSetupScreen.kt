@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,7 +115,7 @@ fun InitialSetupScreen(
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    var showSheet by remember { mutableStateOf(false) }
+    var showSheet by rememberSaveable { mutableStateOf(false) }
 
     // 滑杆显示值：触碰才写 VM（autoCalculateCycle 语义不变）
     var cycleDisplay by remember { mutableIntStateOf(setupData.cycleLength ?: DEFAULT_CYCLE) }

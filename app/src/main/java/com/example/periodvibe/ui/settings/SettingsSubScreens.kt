@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -470,142 +471,6 @@ private fun RemindersContent(
     }
 }
 
-// ==================== 主题设置页面 ====================
-@Composable
-fun ThemeScreen(
-    onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = hiltViewModel()
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    ThemeContent(
-        uiState = uiState,
-        onNavigateBack = onNavigateBack,
-        onUpdateThemeMode = { viewModel.updateThemeMode(it) },
-        modifier = modifier
-    )
-}
-
-@Composable
-private fun ThemeContent(
-    uiState: SettingsUiState,
-    onNavigateBack: () -> Unit,
-    onUpdateThemeMode: (com.example.periodvibe.domain.model.Settings.ThemeMode) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    AppleSubPage(
-        title = stringResource(R.string.set_theme),
-        onBack = onNavigateBack,
-        modifier = modifier
-    ) {
-        if (uiState !is SettingsUiState.Success) {
-            LoadingBlock()
-            return@AppleSubPage
-        }
-        val state = uiState
-        val themeMode = state.themeMode
-
-        // 外观分段：浅色 / 深色 / 系统
-        AppleGroup(header = stringResource(R.string.set_theme_group_header)) {
-            AppleSegmentedBlock(
-                options = listOf(
-                    stringResource(R.string.set_theme_light),
-                    stringResource(R.string.set_theme_dark),
-                    stringResource(R.string.set_theme_system)
-                ),
-                selectedIndex = when (themeMode) {
-                    com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT -> 0
-                    com.example.periodvibe.domain.model.Settings.ThemeMode.DARK -> 1
-                    else -> 2
-                },
-                onSelect = { index ->
-                    onUpdateThemeMode(
-                        when (index) {
-                            0 -> com.example.periodvibe.domain.model.Settings.ThemeMode.LIGHT
-                            1 -> com.example.periodvibe.domain.model.Settings.ThemeMode.DARK
-                            else -> com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM
-                        }
-                    )
-                }
-            )
-        }
-    }
-}
-
-// ==================== 语言设置页面 ====================
-@Composable
-fun LanguageScreen(
-    onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = hiltViewModel()
-) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-
-    LanguageContent(
-        uiState = uiState,
-        onNavigateBack = onNavigateBack,
-        onSelectLanguage = { language ->
-            AppLockGuard.skipNextLockDueToLanguageChange = true
-            viewModel.updateLanguage(language)
-            // API 31-32 无 LocaleManager，需手动重启 Activity 使新语言生效。
-            // 用 finish+startActivity+overridePendingTransition(0,0) 替代 recreate()，
-            // 消除重建时的过渡动画（黑屏闪烁）
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                val activity = context as? android.app.Activity
-                if (activity != null) {
-                    val intent = Intent(activity, activity::class.java)
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    activity.startActivity(intent)
-                    activity.finish()
-                    @Suppress("DEPRECATION")
-                    activity.overridePendingTransition(0, 0)
-                }
-            }
-        },
-        modifier = modifier
-    )
-}
-
-@Composable
-private fun LanguageContent(
-    uiState: SettingsUiState,
-    onNavigateBack: () -> Unit,
-    onSelectLanguage: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    AppleSubPage(
-        title = stringResource(R.string.set_language),
-        onBack = onNavigateBack,
-        modifier = modifier
-    ) {
-        if (uiState !is SettingsUiState.Success) {
-            LoadingBlock()
-            return@AppleSubPage
-        }
-        val state = uiState
-        val languageOptions = listOf(
-            com.example.periodvibe.util.LanguageManager.LANG_SYSTEM to stringResource(R.string.set_language_system),
-            com.example.periodvibe.util.LanguageManager.LANG_ZH to stringResource(R.string.set_language_zh),
-            com.example.periodvibe.util.LanguageManager.LANG_EN to stringResource(R.string.set_language_en)
-        )
-
-        AppleGroup(header = stringResource(R.string.set_language_hint)) {
-            languageOptions.forEachIndexed { index, (value, label) ->
-                AppleCheckRow(
-                    label = label,
-                    checked = state.language == value,
-                    onClick = { onSelectLanguage(value) }
-                )
-                if (index != languageOptions.lastIndex) {
-                    AppleRowDivider()
-                }
-            }
-        }
-    }
-}
-
 // ==================== 隐私设置页面 ====================
 @Composable
 fun PrivacyScreen(
@@ -615,7 +480,7 @@ fun PrivacyScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var showDisableAppLockSheet by remember { mutableStateOf(false) }
+    var showDisableAppLockSheet by rememberSaveable { mutableStateOf(false) }
 
     PrivacyContent(
         uiState = uiState,
@@ -1065,7 +930,7 @@ private fun AboutContent(
     val context = LocalContext.current
     val versionName = remember { com.example.periodvibe.utils.AppUtils.getVersionName(context) }
 
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
     var clickCount by remember { mutableIntStateOf(0) }
     var firstClickTime by remember { mutableLongStateOf(0L) }
 
@@ -1240,18 +1105,6 @@ private fun CycleParametersScreenManualPreview() {
             onUpdateCycleLength = { },
             onUpdatePeriodLength = { },
             onUpdateLutealPhase = { }
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "主题设置")
-@Composable
-private fun ThemeScreenPreview() {
-    PeriodVibeTheme {
-        ThemeContent(
-            uiState = previewState(),
-            onNavigateBack = { },
-            onUpdateThemeMode = { }
         )
     }
 }

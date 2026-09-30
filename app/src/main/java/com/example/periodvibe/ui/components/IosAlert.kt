@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import com.example.periodvibe.LocalizedAppContent
 import kotlinx.coroutines.launch
 
 // ============================================================================
@@ -144,129 +143,125 @@ fun IosAlert(
                 android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
             )
         }
-        // Dialog 窗口会用自身 view context 覆盖 LocalContext，包一层本地化容器，
-        // 窗口内（含 content 槽）stringResource 才跟随应用语言
-        LocalizedAppContent {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            MaterialTheme.colorScheme.scrim.copy(
-                                alpha = (if (isDark) 0.55f else 0.32f) * progress
-                            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        MaterialTheme.colorScheme.scrim.copy(
+                            alpha = (if (isDark) 0.55f else 0.32f) * progress
                         )
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { requestExit(onDismissRequest) }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = modifier
+                        .width(width)
+                        .graphicsLayer {
+                            scaleX = 0.86f + 0.14f * progress
+                            scaleY = 0.86f + 0.14f * progress
+                            alpha = progress
+                        }
+                        .clip(RoundedCornerShape(14.dp))
+                        // 完全不透明卡面：避免透出背后内容发灰，保证文字对比
+                        .background(
+                            if (isDark) Color(0xFF1E1E20) else Color.White
+                        )
+                        // 卡片自身消费点击，避免穿透到 scrim
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = { requestExit(onDismissRequest) }
-                        ),
-                    contentAlignment = Alignment.Center
+                            onClick = {}
+                        )
                 ) {
                     Column(
-                        modifier = modifier
-                            .width(width)
-                            .graphicsLayer {
-                                scaleX = 0.86f + 0.14f * progress
-                                scaleY = 0.86f + 0.14f * progress
-                                alpha = progress
-                            }
-                            .clip(RoundedCornerShape(14.dp))
-                            // 完全不透明卡面：避免透出背后内容发灰，保证文字对比
-                            .background(
-                                if (isDark) Color(0xFF1E1E20) else Color.White
-                            )
-                            // 卡片自身消费点击，避免穿透到 scrim
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {}
-                            )
+                        modifier = Modifier
+                            // 撑满卡宽：否则头部按最宽子项包裹，短文案弹窗会整体偏左
+                            .fillMaxWidth()
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 20.dp,
+                                bottom = if (content == null) 16.dp else 10.dp
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(
-                            modifier = Modifier
-                                // 撑满卡宽：否则头部按最宽子项包裹，短文案弹窗会整体偏左
-                                .fillMaxWidth()
-                                .padding(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 20.dp,
-                                    bottom = if (content == null) 16.dp else 10.dp
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            headerIcon?.let { icon ->
-                                icon()
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
+                        headerIcon?.let { icon ->
+                            icon()
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 17.sp,
+                                letterSpacing = (-0.17).sp
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        if (message != null) {
                             Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 17.sp,
-                                    letterSpacing = (-0.17).sp
+                                text = message,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    letterSpacing = 0.sp
                                 ),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 5.dp)
                             )
-                            if (message != null) {
-                                Text(
-                                    text = message,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 13.sp,
-                                        lineHeight = 19.sp,
-                                        letterSpacing = 0.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(top = 5.dp)
-                                )
-                            }
                         }
-                        content?.let { body ->
-                            Column(
-                                modifier = Modifier.padding(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    bottom = 16.dp
-                                )
-                            ) { body() }
-                        }
-                        if (actions.isNotEmpty()) {
-                            IosAlertHairline()
-                            when (actions.size) {
-                                1 -> IosAlertActionButton(
+                    }
+                    content?.let { body ->
+                        Column(
+                            modifier = Modifier.padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 16.dp
+                            )
+                        ) { body() }
+                    }
+                    if (actions.isNotEmpty()) {
+                        IosAlertHairline()
+                        when (actions.size) {
+                            1 -> IosAlertActionButton(
+                                action = actions[0],
+                                onClick = { requestExit(actions[0].onClick) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            2 -> Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                                IosAlertActionButton(
                                     action = actions[0],
                                     onClick = { requestExit(actions[0].onClick) },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.weight(1f)
                                 )
-                                2 -> Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .fillMaxHeight()
+                                        .background(hairline)
+                                )
+                                IosAlertActionButton(
+                                    action = actions[1],
+                                    onClick = { requestExit(actions[1].onClick) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            else -> Column {
+                                actions.forEachIndexed { index, action ->
+                                    if (index > 0) IosAlertHairline()
                                     IosAlertActionButton(
-                                        action = actions[0],
-                                        onClick = { requestExit(actions[0].onClick) },
-                                        modifier = Modifier.weight(1f)
+                                        action = action,
+                                        onClick = { requestExit(action.onClick) },
+                                        modifier = Modifier.fillMaxWidth()
                                     )
-                                    Box(
-                                        modifier = Modifier
-                                            .width(1.dp)
-                                            .fillMaxHeight()
-                                            .background(hairline)
-                                    )
-                                    IosAlertActionButton(
-                                        action = actions[1],
-                                        onClick = { requestExit(actions[1].onClick) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                else -> Column {
-                                    actions.forEachIndexed { index, action ->
-                                        if (index > 0) IosAlertHairline()
-                                        IosAlertActionButton(
-                                            action = action,
-                                            onClick = { requestExit(action.onClick) },
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
                                 }
                             }
                         }

@@ -93,6 +93,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -127,7 +128,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.R
-import com.example.periodvibe.LocalizedAppContent
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.usecase.CycleWithRecords
@@ -224,13 +224,15 @@ fun HistoryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessageText = errorMessageRes?.let { stringResource(it) }
     // 列表滚动状态：驱动悬浮导航的材质层/标题渐显与大标题视差（预览 chromeTick）
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) {
+        androidx.compose.foundation.lazy.LazyListState()
+    }
     // 滚动像素偏移（由大标题 onGloballyPositioned 实测，静止为 0）
     val scrollY = remember { mutableStateOf(0f) }
     // 悬浮顶栏材质渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(listState)
     // 空状态滚动体：无数据时顶栏与橡皮筋仍接入（返回钮常在、页面可拖拽过滚回弹）
-    val emptyScroll = rememberScrollState()
+    val emptyScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val emptyBand = rememberIosRubberBand(emptyScroll)
 
     // 删除/编辑失败时通过 Snackbar 反馈
@@ -519,31 +521,29 @@ fun HistoryScreen(
                 modifier = if (sheetMetrics.isWide) Modifier.railSheetCenterOffset() else Modifier,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
             ) {
-                LocalizedAppContent {
-                    RecordBottomSheetContent(
-                        initialDate = showEditDialog!!.date,
-                        initialFlowLevel = showEditDialog!!.flowLevel,
-                        hasCurrentCycle = true,
-                        existingRecord = showEditDialog,
-                        onDismiss = {
-                            scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                viewModel.hideEditDialog()
-                            }
-                        },
-                        onSave = { date, flowLevel, symptoms, mood, note ->
-                            scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                val updatedRecord = showEditDialog!!.copy(
-                                    date = date,
-                                    flowLevel = flowLevel,
-                                    symptoms = symptoms,
-                                    mood = mood,
-                                    note = note
-                                )
-                                viewModel.updateDailyRecord(updatedRecord)
-                            }
+                RecordBottomSheetContent(
+                    initialDate = showEditDialog!!.date,
+                    initialFlowLevel = showEditDialog!!.flowLevel,
+                    hasCurrentCycle = true,
+                    existingRecord = showEditDialog,
+                    onDismiss = {
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            viewModel.hideEditDialog()
                         }
-                    )
-                }
+                    },
+                    onSave = { date, flowLevel, symptoms, mood, note ->
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            val updatedRecord = showEditDialog!!.copy(
+                                date = date,
+                                flowLevel = flowLevel,
+                                symptoms = symptoms,
+                                mood = mood,
+                                note = note
+                            )
+                            viewModel.updateDailyRecord(updatedRecord)
+                        }
+                    }
+                )
             }
         }
     }
