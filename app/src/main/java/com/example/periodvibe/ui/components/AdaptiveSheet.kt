@@ -70,8 +70,8 @@ class AdaptiveSheetContentScope internal constructor(
  * 自适应抽屉外壳。
  *
  * @param metrics 调用方机位度量（AppFormFactorMetrics：useCenteredFormSheet /
- *   bottomSheetMaxWidth / isWide 决定形态与几何）。注意盖满全窗的模态抽屉应按
- *   整窗宽高取档（各页 sheetMetrics / rememberWindowDpSize），页面内容度量不适用。
+ *   bottomSheetMaxWidth / isWide 决定形态与几何）。盖满全窗的模态抽屉应按整窗
+ *   Window Size Class 取档（各页 calculateWindowSizeClass），页面内容区度量不适用。
  * @param contentStartInset form sheet 居中区起点内缩（Rail 在场 = PeriodRailWidth）；
  *   缺省自动取 railContentStartInset()。无 Rail 的页面（设置子页/初始设置）传 0.dp
  * @param sheetMaxWidthOverride 限宽覆盖（缺省取 metrics.bottomSheetMaxWidth）

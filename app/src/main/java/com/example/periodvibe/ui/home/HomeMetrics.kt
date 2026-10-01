@@ -1,27 +1,33 @@
 package com.example.periodvibe.ui.home
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
+import com.example.periodvibe.ui.components.windowSizeClassFor
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.HomeHeroShape
 import com.example.periodvibe.ui.theme.HomeListShape
 
 // ============================================================================
-// 首页自适应度量（design-preview/home-adaptive-preview.html 三机位方案）：
-// 同一套内容、同一个手势引擎，只按可用空间重排（§16 顺序不变）。
-// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt（Portrait/Wide/
-// WideCompact/Tablet），本文件只保留页面专属的视觉度量。
-// 注意：本文件度量只服务页面内容排布；盖满全窗的模态抽屉（记录/相位详情）
-// 形态分档另按整窗宽高取档（HomeScreen sheetMetrics / rememberWindowDpSize），
-// 内容区分档在折叠屏展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
+// 首页自适应度量（design-preview/home-adaptive-preview.html WSC 驱动方案）：
+// 同一套内容、同一个手势引擎，只按 Material Window Size Class 重排（§16 顺序不变）。
+// 机位枚举统一在 ui/components/AppFormFactor.kt；WSC → 形态的映射见
+// appFormFactorFor(WindowSizeClass)（宽 Compact → Portrait；高 Compact → WideCompact；
+// 宽 Medium → Wide；宽 Expanded → Tablet），本文件只保留页面专属的视觉度量。
+// 档位按整窗（含 Rail）计算，与预览帧视口口径一致；折叠展开 851×882 与平板
+// 1180×820 同入 Tablet 档（限宽 920 在前者不生效，差异仅放大度量与留白比例）。
+// Activity 走系统默认销毁重建（manifest 不声明 configChanges），
+// calculateWindowSizeClass() 的配置链路每次重建都是新鲜值。
 // ============================================================================
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
@@ -152,7 +158,14 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
         /** 默认竖屏度量（参数默认值用） */
         val Default: HomeMetrics = HomeMetrics(AppFormFactor.Portrait)
 
-        fun forSize(width: Dp, height: Dp): HomeMetrics =
-            HomeMetrics(appFormFactorFor(width, height))
+        /** 运行时入口：整窗 Material Window Size Class 取档（calculateWindowSizeClass()） */
+        @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+        fun forWindowSizeClass(windowSizeClass: WindowSizeClass): HomeMetrics =
+            HomeMetrics(appFormFactorFor(windowSizeClass))
+
+        /** 整窗 dp 尺寸取档（@Preview 机位规格入口） */
+        @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+        fun forWindowSize(windowSize: DpSize): HomeMetrics =
+            forWindowSizeClass(windowSizeClassFor(windowSize))
     }
 }

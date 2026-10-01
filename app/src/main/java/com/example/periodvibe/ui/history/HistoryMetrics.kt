@@ -1,9 +1,11 @@
 package com.example.periodvibe.ui.history
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -11,17 +13,19 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
+import com.example.periodvibe.ui.components.windowSizeClassFor
 
 // ============================================================================
-// 历史记录页自适应度量（design-preview/history-adaptive-preview.html 三机位方案）：
-// 同一套内容、同一个手势引擎，只按可用空间重排（§16 顺序不变）。
-// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
-// 历史页为 NavDisplay 目的地：导航栏常驻后宽屏 Rail 在场（showRail && chromeVisible），
-// 页面级 BoxWithConstraints 的宽度为 Rail 之外的内容区（再扣横向 inset）——断点按该
-// 内容区宽高判定。
-// 注意：本文件度量只服务页面内容排布；盖满全窗的模态编辑抽屉形态分档另按整窗宽高
-// 取档（HistoryScreen sheetMetrics / rememberWindowDpSize），内容区分档在折叠屏
-// 展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
+// 历史记录页自适应度量（design-preview/history-adaptive-preview.html WSC 驱动方案）：
+// 同一套内容、同一个手势引擎，只按 Material Window Size Class 重排（§16 顺序不变）。
+// 机位枚举统一在 ui/components/AppFormFactor.kt；WSC → 形态映射见
+// appFormFactorFor(WindowSizeClass)：宽 Compact → Portrait 单列；高 Compact →
+// WideCompact 压缩双列；宽 Medium → Wide 双列基础度量；宽 Expanded → Tablet
+// 924 限宽居中 + 居中 form sheet。本文件只保留页面专属度量。
+// 档位按整窗（含 Rail）计算，与预览帧视口口径一致；历史页宽屏 Rail 在场
+// （导航栏常驻），双列布局落在 Rail 之外的内容区。
+// 页面内容与盖满全窗的模态编辑抽屉共用同一档位（整窗口径天然覆盖抽屉，
+// 不再需要单独的 sheetMetrics 链路）。
 // ============================================================================
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
@@ -217,7 +221,12 @@ class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics 
         /** 默认竖屏度量（参数默认值用） */
         val Default: HistoryMetrics = HistoryMetrics(AppFormFactor.Portrait)
 
-        fun forSize(width: Dp, height: Dp): HistoryMetrics =
-            HistoryMetrics(appFormFactorFor(width, height))
+        /** 运行时入口：整窗 Material Window Size Class 取档（calculateWindowSizeClass()） */
+        fun forWindowSizeClass(windowSizeClass: WindowSizeClass): HistoryMetrics =
+            HistoryMetrics(appFormFactorFor(windowSizeClass))
+
+        /** 整窗 dp 尺寸取档（@Preview 机位规格入口） */
+        fun forWindowSize(windowSize: DpSize): HistoryMetrics =
+            forWindowSizeClass(windowSizeClassFor(windowSize))
     }
 }

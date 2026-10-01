@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
@@ -42,7 +43,7 @@ private fun OnboardingPreview_Landscape() {
     PeriodVibeTheme {
         OnboardingContent(
             pages = PREVIEW_PAGES,
-            metrics = OnboardingMetrics.forSize(844.dp, 390.dp),
+            metrics = OnboardingMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             onCompleteClick = {},
             modifier = Modifier.fillMaxSize()
         )
@@ -59,7 +60,7 @@ private fun OnboardingPreview_Tablet() {
     PeriodVibeTheme {
         OnboardingContent(
             pages = PREVIEW_PAGES,
-            metrics = OnboardingMetrics.forSize(1180.dp, 820.dp),
+            metrics = OnboardingMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
             onCompleteClick = {},
             modifier = Modifier.fillMaxSize()
         )
@@ -77,7 +78,7 @@ private fun OnboardingPreview_LandscapeDark() {
     PeriodVibeTheme(darkTheme = true) {
         OnboardingContent(
             pages = PREVIEW_PAGES,
-            metrics = OnboardingMetrics.forSize(844.dp, 390.dp),
+            metrics = OnboardingMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             onCompleteClick = {},
             modifier = Modifier.fillMaxSize()
         )

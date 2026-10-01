@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.FlowLevel
@@ -166,7 +167,7 @@ private fun StatisticsScreenPreview_Landscape() {
                 rubberBand = rememberIosRubberBand(androidx.compose.foundation.rememberScrollState()),
                 state = previewState(RICH_LENGTHS, LocalDate.of(2026, 3, 12), 346),
                 isDark = false,
-                metrics = StatisticsMetrics.forSize(844.dp, 390.dp),
+                metrics = StatisticsMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -186,7 +187,7 @@ private fun StatisticsScreenPreview_Tablet() {
                 rubberBand = rememberIosRubberBand(androidx.compose.foundation.rememberScrollState()),
                 state = previewState(RICH_LENGTHS, LocalDate.of(2026, 3, 12), 346),
                 isDark = false,
-                metrics = StatisticsMetrics.forSize(1180.dp, 820.dp),
+                metrics = StatisticsMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -204,7 +205,7 @@ private fun StatisticsScreenPreview_Empty_Landscape() {
         PreviewScaffoldShell(isDark = false) {
             StatisticsEmptyState(
                 onNavigateHomeToRecord = {},
-                metrics = StatisticsMetrics.forSize(844.dp, 390.dp),
+                metrics = StatisticsMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
                 modifier = Modifier.fillMaxSize()
             )
         }

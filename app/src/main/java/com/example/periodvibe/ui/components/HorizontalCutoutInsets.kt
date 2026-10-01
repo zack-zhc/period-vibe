@@ -1,7 +1,5 @@
 package com.example.periodvibe.ui.components
 
-import android.view.WindowManager
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -12,47 +10,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.ui.home.PeriodRailWidth
-
-/**
- * 整窗（物理屏幕）宽高，单位 dp，实时查询 [android.view.WindowManager.getCurrentWindowMetrics]。
- * 用于没有可靠布局锚点的组合（如设置子页的验证抽屉）：查询值在每次重组时都新鲜，
- * 配合外层 BoxWithConstraints 的约束驱动重组，折叠/旋转后不会停旧值。
- * 不受 Rail / 挖孔 inset 影响（返回的是窗口边界）。
- */
-@Composable
-fun rememberWindowDpSize(): DpSize {
-    val density = LocalDensity.current
-    val bounds = LocalContext.current.getSystemService(WindowManager::class.java)
-        .currentWindowMetrics.bounds
-    return remember(bounds.width(), bounds.height(), density.density) {
-        with(density) { DpSize(bounds.width().toDp(), bounds.height().toDp()) }
-    }
-}
-
-/**
- * 页面级 BoxWithConstraints 内推导整窗宽高：内容区宽 + Rail 宽 = 整窗宽（Rail 在场时
- * 无底栏，maxHeight 即整窗高；Rail 不在场时整窗档 ≥840dp 不可达，高度误差不影响
- * 抽屉形态）。布局约束在折叠/旋转时必然刷新重组——Activity 自处理 configChanges
- * 不重建时，LocalConfiguration 与 applicationContext 配置均不保证刷新，配置链路不可用。
- */
-@Composable
-fun BoxWithConstraintsScope.windowDpSizeWithRail(): DpSize {
-    val railVisible = LocalRailVisible.current
-    return remember(maxWidth, maxHeight, railVisible) {
-        DpSize(maxWidth + if (railVisible) PeriodRailWidth else 0.dp, maxHeight)
-    }
-}
 
 /**
  * 宽屏左侧 Rail 是否在场（NavHost 按 showRail 与页面所在 chrome 提供；导航栏常驻后

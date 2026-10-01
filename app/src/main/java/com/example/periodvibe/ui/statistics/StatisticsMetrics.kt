@@ -1,9 +1,11 @@
 package com.example.periodvibe.ui.statistics
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -11,13 +13,18 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
+import com.example.periodvibe.ui.components.windowSizeClassFor
 
 // ============================================================================
-// 统计页自适应度量（design-preview/statistics-adaptive-preview.html 三机位方案）：
-// 同一套内容、同一个手势引擎，只按可用空间重排（§16 顺序不变）。
-// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
-// 统计页是子页面：NavHost 的 Rail 只在顶级页显示（showRail && isTopLevel），
-// 因此宽屏下这里没有 Rail，顶栏通栏、全宽归内容区——断点直接按窗口（内容区）宽高判定。
+// 统计页自适应度量（design-preview/statistics-adaptive-preview.html WSC 驱动方案）：
+// 同一套内容、同一个手势引擎，只按 Material Window Size Class 重排（§16 顺序不变）。
+// 机位枚举统一在 ui/components/AppFormFactor.kt；WSC → 形态映射见
+// appFormFactorFor(WindowSizeClass)：宽 Compact → Portrait 单列；高 Compact →
+// WideCompact 压缩双列；宽 Medium → Wide 双列（左列 264 / 图表 210）；
+// 宽 Expanded → Tablet 924 限宽居中双列（左列 340 / 图表 240）。本文件只保留页面专属度量。
+// 档位按整窗判定（与预览帧视口口径一致）；WideCompact 档内的超矮/基础/放松三小档
+// 仍按扣除顶栏后的可用高（布局派生，chromeFreeHeight）细分——真实机型横屏高度连续，
+// 不按 WSC 高度档一刀切。统计页无盖满全窗的模态抽屉，不需要独立 sheet 链路。
 // ============================================================================
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
@@ -387,15 +394,21 @@ class StatisticsMetrics(
         val Default: StatisticsMetrics = StatisticsMetrics(AppFormFactor.Portrait)
 
         /**
-         * @param width 内容区宽（窗口宽扣横向 inset）
-         * @param height 窗口高
-         * @param topInset 顶栏/状态栏 inset：矮高度分档按扣除它之后的可用高判定，
-         *                 使挖孔深浅不同的真实机型落到各自放得下的档位
+         * 运行时入口：整窗 Material Window Size Class 取档（calculateWindowSizeClass()）。
+         * @param chromeFreeHeight 扣除顶栏/状态栏 inset 后的可用高（布局派生）：
+         *   WideCompact 档内按它再分超矮/基础/放松三小档，使挖孔深浅不同的真实机型
+         *   落到各自放得下的档位
          */
-        fun forSize(width: Dp, height: Dp, topInset: Dp = 0.dp): StatisticsMetrics =
-            StatisticsMetrics(
-                appFormFactorFor(width, height),
-                (height - topInset).coerceAtLeast(0.dp)
-            )
+        fun forWindowSizeClass(
+            windowSizeClass: WindowSizeClass,
+            chromeFreeHeight: Dp = Dp.Infinity
+        ): StatisticsMetrics = StatisticsMetrics(
+            appFormFactorFor(windowSizeClass),
+            chromeFreeHeight
+        )
+
+        /** 整窗 dp 尺寸取档（@Preview 机位规格入口） */
+        fun forWindowSize(windowSize: DpSize): StatisticsMetrics =
+            forWindowSizeClass(windowSizeClassFor(windowSize), windowSize.height)
     }
 }

@@ -24,12 +24,9 @@ import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -67,7 +64,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.LocalRailVisible
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -76,13 +72,14 @@ import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.windowDpSizeWithRail
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -115,9 +112,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -204,7 +200,7 @@ private val editModeExit = shrinkVertically(
     )
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun HistoryScreen(
     onNavigateBack: () -> Unit,
@@ -250,34 +246,15 @@ fun HistoryScreen(
         else -> false
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // 机位度量（design-preview/history-adaptive-preview.html 三机位方案）：
-        // 导航 Rail 常驻后历史页宽屏也在内容区（Rail 之外），起始侧挖孔已被 Rail
-        // 覆盖、不再计入内容宽，仅扣 Rail 对侧横向 inset；≥600dp 双列分工
-        // （左列大标题+统计常驻 / 右列列表独立滚动），平板 924 限宽居中 +
-        // 编辑抽屉升级 iPad 式居中 form sheet（居中基准内容区）
-        val insetsDensity = LocalDensity.current
-        val insetsLayoutDir = LocalLayoutDirection.current
-        val railVisible = LocalRailVisible.current
-        // Rail 在起始侧：LTR = 左，RTL = 右
-        val hInsetStart = if (railVisible) 0 else if (insetsLayoutDir == LayoutDirection.Ltr) {
-            WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
-        } else {
-            WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
-        }
-        val hInsetEnd = if (insetsLayoutDir == LayoutDirection.Ltr) {
-            WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
-        } else {
-            WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
-        }
-        val metrics = HistoryMetrics.forSize(
-            width = maxWidth - with(insetsDensity) { (hInsetStart + hInsetEnd).toDp() },
-            height = maxHeight
-        )
-        // 编辑抽屉形态分档按整窗（布局驱动，与首页/日历同策略）：内容区 + Rail = 整窗宽；
-        // 页面内容排布仍按内容区分档（metrics 不变）
-        val windowSize = windowDpSizeWithRail()
-        val sheetMetrics = remember(windowSize) { HistoryMetrics.forSize(windowSize.width, windowSize.height) }
+    // 机位度量按整窗 Material Window Size Class 取档（design-preview/history-adaptive-preview.html）：
+    // 宽 Compact → 单列瀑布流；宽 Medium → 双列分工（左列大标题+统计常驻 / 右列列表独立滚动）；
+    // 宽 Expanded → 924 限宽居中双列 + 居中 form sheet；高 Compact → 纵向度量全压缩。
+    // 编辑抽屉与页面内容共用同一档位（整窗口径天然覆盖抽屉，sheetMetrics 链路废弃）。
+    // Activity 走系统默认销毁重建（manifest 无 configChanges），WSC 配置链路每次重建都新鲜
+    val activity = LocalContext.current as android.app.Activity
+    val windowSizeClass = calculateWindowSizeClass(activity)
+    val metrics = remember(windowSizeClass) { HistoryMetrics.forWindowSizeClass(windowSizeClass) }
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
@@ -475,10 +452,11 @@ fun HistoryScreen(
 
     if (showEditDialog != null) {
         // 编辑记录抽屉（AdaptiveSheet 三形态统一外壳）：平板 = 居中 form sheet；
-        // 宽屏 = 限宽 600 居中在 Rail 之外内容区；竖屏 = M3 底部抽屉
+        // 宽屏 = 限宽 600 居中在 Rail 之外内容区；竖屏 = M3 底部抽屉。
+        // 档位与页面内容同一整窗 WSC
         AdaptiveSheet(
             onDismissRequest = { viewModel.hideEditDialog() },
-            metrics = sheetMetrics,
+            metrics = metrics,
             contentStartInset = railContentStartInset()
         ) { sheetScope ->
             RecordBottomSheetContent(

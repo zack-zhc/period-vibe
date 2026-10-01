@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +23,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +55,7 @@ import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.utils.AppLockGuard
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
 
 /**
@@ -80,6 +81,7 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
 // LockTransitionMetadata 同帧交叉（门 fadeOut+scaleOut / 内容 fadeIn+scaleIn）。
 // ============================================================================
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun AppLockScreen(
     onUnlock: () -> Unit,
@@ -174,13 +176,18 @@ fun AppLockScreen(
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surface)
             ) {
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .horizontalCutoutInsets()
             ) {
-                val metrics = remember(maxWidth, maxHeight) {
-                    SettingsMetrics.forSize(maxWidth, maxHeight)
+                // 锁门三机位排布复用 SettingsMetrics 四档，按整窗 WSC 取档
+                //（design-preview/applock-adaptive-preview.html：竖屏纵向居中 / 横屏左文右键盘 /
+                // 平板限宽 360 居中 + 光学留白）；门在 ChromeHiddenScreens 中无 Rail，整窗即内容区
+                val lockWindowClass =
+                    calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+                val metrics = remember(lockWindowClass) {
+                    SettingsMetrics.forWindowSizeClass(lockWindowClass)
                 }
                 val isDark = isDarkTheme()
 

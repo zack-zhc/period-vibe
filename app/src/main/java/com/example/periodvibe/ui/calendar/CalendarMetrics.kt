@@ -1,6 +1,7 @@
 package com.example.periodvibe.ui.calendar
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -14,78 +15,90 @@ import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.HomeListShape
 
 // ============================================================================
-// 日历页自适应度量（design-preview/calendar-adaptive-preview.html 三机位方案）：
-// 同一套内容、同一个手势引擎，只按可用空间重排（§16 顺序不变）。
-// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
-// 日历双栏（twoPane）的 Wide 档下限为 700dp（宽于其余页面的 600dp）：网格需要更宽
-// 内容区才能双栏放尽；紧凑双栏档下限 600dp = Rail 出现门槛——高密度真机横屏内容区
-// 可能仅 ~650dp（< 双栏阈值 700），但仍是"矮高度横屏"，落 WideCompact 档用压缩
-// 度量，否则退化为竖屏单栏巨型格子（真机缺陷单）。
-// 注意：本文件度量只服务页面内容排布；盖满全窗的模态记录抽屉形态分档另按整窗宽高
-// 取档（CalendarScreen sheetMetrics / rememberWindowDpSize），内容区分档在折叠屏
-// 展开会掉出 Tablet 档，误把 form sheet 降成底部抽屉。
+// 日历页自适应度量（design-preview/calendar-adaptive-preview.html WSC 驱动方案）：
+// 同一套内容、同一个手势引擎，只按 Material Window Size Class 重排（§16 顺序不变）。
+// 机位枚举统一在 ui/components/AppFormFactor.kt；WSC → 形态映射见
+// appFormFactorFor(WindowSizeClass)，档位按整窗（含 Rail）计算，与预览帧视口口径一致：
+// - 宽 Compact               → Portrait：单列瀑布流 + 半透明底栏
+// - 高 Compact（宽 ≥ Medium）→ WideCompact：Rail + 压缩双栏，一屏放尽零滚动
+// - 宽 Medium                → Wide（预览 Fold 档）：Rail + 标准双栏
+//   （侧栏 260 / 栏距 16 / 页边距 16 / 气泡 36，日历列伸缩填满不限宽）
+// - 宽 Expanded              → Tablet：924 限宽居中双栏 + 居中 form sheet
+// twoPane = 宽度档非 Compact（整窗 ≥600dp，与 MainActivity Rail 门槛一致）；
+// 旧内容区 700dp 下限废弃——折叠内屏（673dp = Medium）从"回退单栏巨型格子"
+// 升级为标准双栏，600~700dp 不再有空档。
+// 页面内容与盖满全窗的模态记录抽屉共用同一档位（整窗口径天然覆盖抽屉，
+// 不再需要单独的 sheetMetrics 链路）。
 // ============================================================================
 
-/** 日历页 Wide 档下限：双栏网格需要的最小内容区宽（其余页面 600dp） */
-private val WideMinContentWidth = 700.dp
-
-/** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
+/** 一套机位的全部布局度量（值取自预览稿各档 CSS） */
 @Immutable
-class CalendarMetrics(
-    override val factor: AppFormFactor,
-    /** 双栏布局开关：度量档位为宽屏形态且内容区 ≥600dp；窄于该值用同档度量单栏显示 */
-    val twoPane: Boolean = factor != AppFormFactor.Portrait
-) : AppFormFactorMetrics {
+class CalendarMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
+
+    /** 双栏布局开关 = 宽度档非 Compact（Rail 在场即双栏） */
+    val twoPane: Boolean get() = isWide
 
     // ---- 页面框架 ----
 
-    /** 双栏时屏幕两侧留白：横屏 16 / 平板 32 / 其余 24（现状） */
-    val screenHPadding: Dp = when {
-        isCompactHeight -> 16.dp
-        isTabletForm -> 32.dp
-        else -> 24.dp
-    }
+    /** 双栏时屏幕两侧留白：平板 32 / 横屏与 Fold 16（预览 .content padding） */
+    val screenHPadding: Dp = if (isTabletForm) 32.dp else 16.dp
 
-    /** 双栏栏距：紧凑双栏 16 / 平板 24（现状 compactTwoPane 16 / 其余 24） */
-    fun columnGap(compactTwoPane: Boolean): Dp = when {
-        isTabletForm -> 24.dp
-        compactTwoPane -> 16.dp
-        else -> 24.dp
-    }
+    /** 双栏栏距：平板 24 / 其余 16（预览 .cols gap） */
+    val columnGap: Dp = if (isTabletForm) 24.dp else 16.dp
 
-    /** 右侧栏宽：横屏 280 / 紧凑双栏 300 / 平板与宽屏 340（现状 300/340） */
-    fun sidePanelWidth(compactTwoPane: Boolean): Dp = when {
-        isCompactHeight -> 280.dp
-        isTabletForm -> 340.dp
-        compactTwoPane -> 300.dp
+    /** 右侧栏宽：Fold 260 / 横屏 280 / 平板 340（预览 .col-side width） */
+    val sidePanelWidth: Dp = when (factor) {
+        AppFormFactor.Wide -> 260.dp
+        AppFormFactor.WideCompact -> 280.dp
         else -> 340.dp
     }
 
-    /** 右侧栏内图例与详情卡的间距：横屏 12 / 其余 16 */
-    val sideColumnGap: Dp = if (isCompactHeight) 12.dp else 16.dp
+    /** 右侧栏内图例与详情卡的间距：横屏 12 / Fold 14 / 平板 16 */
+    val sideColumnGap: Dp = when (factor) {
+        AppFormFactor.Wide -> 14.dp
+        AppFormFactor.WideCompact -> 12.dp
+        else -> 16.dp
+    }
 
-    /** 日历列宽上限：横屏限宽 332（6 行月份一屏放尽）/ 双栏 560（现状）/ 单栏不限 */
+    /** 日历列宽上限：横屏 332（6 行月份一屏放尽）/ 平板 560（行宽封顶 924 = 560+24+340）/
+     *  Fold 伸缩填满不限宽（限宽居中构图只属于 Expanded）/ 单栏不限 */
     val calendarColumnMaxWidth: Dp = when {
-        twoPane && isCompactHeight -> 332.dp
-        twoPane -> 560.dp
+        isCompactHeight -> 332.dp
+        isTabletForm -> 560.dp
         else -> Dp.Unspecified
     }
+
+    /** 双栏整行宽上限 = 日历列 + 栏距 + 侧栏；Fold 不限宽。
+     *  Dp.Unspecified 参与加法会溢出成垃圾值，必须先判再合 */
+    val twoPaneRowMaxWidth: Dp =
+        if (calendarColumnMaxWidth == Dp.Unspecified) {
+            Dp.Unspecified
+        } else {
+            calendarColumnMaxWidth + columnGap + sidePanelWidth
+        }
 
     /** 平板：双栏在头部以下的可视区内安全居中（内容超高自动回退顶对齐） */
     val verticalSafeCenter: Boolean = isTabletForm
 
     // ---- 悬浮月份头部 ----
 
-    /** 头部行高：横屏压到 44 为网格让路；其余 52（现状） */
-    val headerHeight: Dp = if (isCompactHeight) 44.dp else CALENDAR_HEADER_HEIGHT
+    /** 头部行高（状态栏 inset 之下）：横屏压到 44 为网格让路 / Fold 58 / 平板 74
+     * （预览 .cal-header 高减状态栏：74−30 / 92−34 / 108−34）；竖屏 52（现状） */
+    val headerHeight: Dp = when (factor) {
+        AppFormFactor.WideCompact -> 44.dp
+        AppFormFactor.Wide -> 58.dp
+        AppFormFactor.Tablet -> 74.dp
+        AppFormFactor.Portrait -> CALENDAR_HEADER_HEIGHT
+    }
 
     /** 头部底缘渐隐高：横屏 8 / 其余 12（现状） */
     val headerFadeHeight: Dp = if (isCompactHeight) 8.dp else CALENDAR_HEADER_FADE_HEIGHT
 
-    val monthTitleFontSize: TextUnit = when {
-        isTabletForm -> 26.sp
-        isCompactHeight -> 20.sp
-        else -> 24.sp
+    val monthTitleFontSize: TextUnit = when (factor) {
+        AppFormFactor.Tablet -> 26.sp
+        AppFormFactor.WideCompact -> 20.sp
+        AppFormFactor.Wide -> 22.sp
+        AppFormFactor.Portrait -> 24.sp
     }
     val monthYearFontSize: TextUnit = if (isCompactHeight) 13.sp else 15.sp
 
@@ -104,16 +117,18 @@ class CalendarMetrics(
     /** 格子行高：横屏固定 44（放弃 1:1，6 行月份零滚动）；null = 维持 aspectRatio 1 */
     val cellHeight: Dp? = if (isCompactHeight) 44.dp else null
 
-    /** 日期气泡直径：横屏 34 / 平板 46 / 其余 38（现状） */
-    val bubbleSize: Dp = when {
-        isTabletForm -> 46.dp
-        isCompactHeight -> 34.dp
-        else -> 38.dp
+    /** 日期气泡直径：横屏 34 / Fold 36 / 平板 46 / 竖屏 38 */
+    val bubbleSize: Dp = when (factor) {
+        AppFormFactor.Tablet -> 46.dp
+        AppFormFactor.WideCompact -> 34.dp
+        AppFormFactor.Wide -> 36.dp
+        AppFormFactor.Portrait -> 38.dp
     }
-    val bubbleFontSize: TextUnit = when {
-        isTabletForm -> 18.sp
-        isCompactHeight -> 14.sp
-        else -> 16.sp
+    val bubbleFontSize: TextUnit = when (factor) {
+        AppFormFactor.Tablet -> 18.sp
+        AppFormFactor.WideCompact -> 14.sp
+        AppFormFactor.Wide -> 15.sp
+        AppFormFactor.Portrait -> 16.sp
     }
 
     /** 相位事件点 / 已记录徽标：随气泡缩放 */
@@ -175,18 +190,19 @@ class CalendarMetrics(
     val heroNumSize: Dp = if (isCompactHeight) 44.dp else 52.dp
     val heroNumFontSize: TextUnit = if (isCompactHeight) 19.sp else 22.sp
 
-    // ---- 记录抽屉 / form sheet：useCenteredFormSheet / bottomSheetMaxWidth 见 AppFormFactorMetrics ----
+    // ---- 记录抽屉 / form sheet ----
+
+    /** 底部抽屉限宽：Fold 520 / 横屏 600（限宽居中在内容区）；竖屏维持 M3 默认 640。
+     *  平板走居中 form sheet（useCenteredFormSheet），此值不参与 */
+    override val bottomSheetMaxWidth: Dp
+        get() = if (factor == AppFormFactor.Wide) 520.dp else super.bottomSheetMaxWidth
 
     companion object {
         /** 默认竖屏度量（参数默认值用） */
         val Default: CalendarMetrics = CalendarMetrics(AppFormFactor.Portrait)
 
-        fun forSize(width: Dp, height: Dp): CalendarMetrics {
-            val factor = appFormFactorFor(width, height, wideMinWidth = WideMinContentWidth)
-            return CalendarMetrics(
-                factor = factor,
-                twoPane = factor != AppFormFactor.Portrait && width >= 600.dp
-            )
-        }
+        /** 运行时入口：整窗 Material Window Size Class 取档（calculateWindowSizeClass()） */
+        fun forWindowSizeClass(windowSizeClass: WindowSizeClass): CalendarMetrics =
+            CalendarMetrics(appFormFactorFor(windowSizeClass))
     }
 }

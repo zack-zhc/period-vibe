@@ -16,7 +16,6 @@ import com.example.periodvibe.ui.components.AppleSegmentedBlock
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -41,6 +40,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.IosRubberBandState
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -810,6 +812,7 @@ fun AppleSubPage(
     }
 }
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun ApplePageBody(
     title: String,
@@ -822,14 +825,19 @@ fun ApplePageBody(
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
     ) {
         // 子页不重排（§16）：沿用应用现状 640dp 限宽居中单列，横屏/平板只压缩或放大度量。
-        // 宽屏 Rail 常驻在子页也可见，内容区即 Rail 之外的窗口区域。
-        val metrics = remember(maxWidth, maxHeight) { SettingsMetrics.forSize(maxWidth, maxHeight) }
+        // 度量档位按整窗 WSC 取档（与根页/抽屉同源同档）；Rail 在场时子页内容区即
+        // Rail 之外的窗口区域，限宽居中不受档位影响
+        val subWindowClass =
+            calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+        val metrics = remember(subWindowClass) {
+            SettingsMetrics.forWindowSizeClass(subWindowClass)
+        }
         CompositionLocalProvider(LocalSettingsMetrics provides metrics) {
             Column(
                 modifier = Modifier

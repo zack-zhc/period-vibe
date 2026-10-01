@@ -1,9 +1,11 @@
 package com.example.periodvibe.ui.settings
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -11,13 +13,19 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
+import com.example.periodvibe.ui.components.windowSizeClassFor
 
 // ============================================================================
-// 设置页自适应度量（design-preview/settings-adaptive-preview.html 三机位方案）：
-// 同一套分组列表内容，只按可用空间重排（§16 顺序不变）。
-// 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
-// Rail 常驻在子页也可见，子页按内容区（Rail 之外）宽高分档、沿用 640dp 限宽居中单列，
-// 仅压缩/放大度量。
+// 设置页自适应度量（design-preview/settings-adaptive-preview.html WSC 驱动方案）：
+// 同一套分组列表内容，只按 Material Window Size Class 重排（§16 顺序不变）。
+// 机位枚举统一在 ui/components/AppFormFactor.kt；WSC → 形态映射见
+// appFormFactorFor(WindowSizeClass)：宽 Compact → Portrait 单列分组列表；
+// 高 Compact → WideCompact 根页双列零滚动 + PIN 抽屉左文右键盘；
+// 宽 Medium → Wide 根页双列基础度量 + PIN 抽屉限宽 600；宽 Expanded → Tablet
+// 根页 760 限宽居中双列 + 居中 form sheet。本文件只保留页面专属度量。
+// 档位按整窗（含 Rail）计算，与预览帧视口口径一致；根页为顶级页宽屏有 Rail，
+// 子页（detail 路由）沿用 640dp 限宽居中单列不重排（§16），仅度量随档压缩。
+// 应用锁门（AppLockScreen）复用本度量，仍走 forSize dp 链路（其设计档另页）。
 // ============================================================================
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */
@@ -150,7 +158,12 @@ class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
         /** 默认竖屏度量（参数默认值用） */
         val Default: SettingsMetrics = SettingsMetrics(AppFormFactor.Portrait)
 
-        fun forSize(width: Dp, height: Dp): SettingsMetrics =
-            SettingsMetrics(appFormFactorFor(width, height))
+        /** 运行时入口：整窗 Material Window Size Class 取档（calculateWindowSizeClass()） */
+        fun forWindowSizeClass(windowSizeClass: WindowSizeClass): SettingsMetrics =
+            SettingsMetrics(appFormFactorFor(windowSizeClass))
+
+        /** 整窗 dp 尺寸取档（@Preview 机位规格入口） */
+        fun forWindowSize(windowSize: DpSize): SettingsMetrics =
+            forWindowSizeClass(windowSizeClassFor(windowSize))
     }
 }

@@ -36,7 +36,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -169,7 +171,11 @@ private val LockTransitionMetadata = metadata {
 /**
  * 创建并记住 TopLevelBackStack 实例（状态可跨配置变更与进程死亡保存）
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalAnimationApi::class,
+    ExperimentalMaterial3WindowSizeClassApi::class
+)
 @Composable
 fun PeriodVibeNavHost(
     mainViewModel: MainViewModel,
@@ -628,12 +634,13 @@ fun PeriodVibeNavHost(
         // 居中基准须从整窗换成内容区（Rail 之外），遮罩仍盖满全窗。
         // 本块与导航 Row 平级（提供域之外），按当前 chrome 显式重发 Rail 在场值。
         CompositionLocalProvider(LocalRailVisible provides showRailNow) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            // PIN 抽屉度量按整窗宽高取档（抽屉模态盖满全窗）——
-            // 宽屏 Rail 常驻后内容区比整窗窄 80dp，仅居中基准按内容区补偿，
-            // 分档阈值与其余设置子页（按内容区分档）的差异不影响 sheet 形态选择
-            val pinMetrics = remember(maxWidth, maxHeight) {
-                SettingsMetrics.forSize(maxWidth, maxHeight)
+        Box(modifier = Modifier.fillMaxSize()) {
+            // PIN 抽屉度量按整窗 WSC 取档（抽屉模态盖满全窗，整窗口径天然覆盖）；
+            // 居中基准仍按内容区（Rail 之外）补偿，遮罩盖满全窗
+            val pinWindowClass =
+                calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+            val pinMetrics = remember(pinWindowClass) {
+                SettingsMetrics.forWindowSizeClass(pinWindowClass)
             }
             val dismissSheet: () -> Unit = {
                 pinSetupViewModel.resetPin()

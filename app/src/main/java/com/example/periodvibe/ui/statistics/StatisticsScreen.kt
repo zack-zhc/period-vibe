@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -48,6 +46,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,13 +71,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -87,7 +86,6 @@ import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
-import com.example.periodvibe.ui.components.LocalRailVisible
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -138,6 +136,7 @@ enum class TrendRange(val count: Int?) {
     ALL(null)
 }
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun StatisticsScreen(
     onNavigateBack: () -> Unit,
@@ -162,30 +161,15 @@ fun StatisticsScreen(
             // 改由各内容分支（双列 Box / 竖屏滚动列 / 空态 / 加载）自行消费
             modifier = Modifier.fillMaxSize()
         ) {
-            // 机位度量（design-preview/statistics-adaptive-preview.html 三机位方案）：
-            // 导航 Rail 常驻后统计页宽屏也在内容区（Rail 之外），起始侧挖孔已被 Rail
-            // 覆盖、不再计入内容宽，仅扣 Rail 对侧横向 inset；≥600dp 双列分工
-            // （左列摘要常驻 / 右列明细独立滚动），平板 924 限宽居中
-            val insetsDensity = LocalDensity.current
-            val insetsLayoutDir = LocalLayoutDirection.current
-            val railVisible = LocalRailVisible.current
-            // Rail 在起始侧：LTR = 左，RTL = 右
-            val hInsetStart = if (railVisible) 0 else if (insetsLayoutDir == LayoutDirection.Ltr) {
-                WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
-            } else {
-                WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
-            }
-            val hInsetEnd = if (insetsLayoutDir == LayoutDirection.Ltr) {
-                WindowInsets.safeDrawing.getRight(insetsDensity, insetsLayoutDir)
-            } else {
-                WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
-            }
-            val metrics = StatisticsMetrics.forSize(
-                width = maxWidth - with(insetsDensity) { (hInsetStart + hInsetEnd).toDp() },
-                height = maxHeight,
-                // 矮高度分档按扣除顶栏 inset 后的可用高判定：挖孔深浅不同的真实机型
-                // 会落到各自放得下的档位（设计稿 390dp 机位对应 chrome-free ≈360dp）
-                topInset = topInset
+            // 机位度量按整窗 Material Window Size Class 取档（design-preview/statistics-adaptive-preview.html）：
+            // 宽 Compact → 单列瀑布流；宽 Medium → 双列分工（左列摘要常驻 / 右列明细独立滚动）；
+            // 宽 Expanded → 924 限宽居中双列；高 Compact → 纵向度量全压缩。
+            // Activity 走系统默认销毁重建（manifest 无 configChanges），WSC 配置链路每次重建都新鲜。
+            // BoxWithConstraints 保留只为 maxHeight：WideCompact 档内的超矮/基础/放松
+            // 三小档按扣除顶栏后的可用高（布局派生）细分，与档位判定解耦
+            val metrics = StatisticsMetrics.forWindowSizeClass(
+                windowSizeClass = calculateWindowSizeClass(LocalContext.current as android.app.Activity),
+                chromeFreeHeight = (maxHeight - topInset).coerceAtLeast(0.dp)
             )
             // 宽屏右列独立滚动体；左列摘要溢出时的兜底滚动体（竖屏不使用）。
             // 顶栏材质跟随两列中较大的滚动量渐显：任一列滚动都把裁剪线藏进材质带

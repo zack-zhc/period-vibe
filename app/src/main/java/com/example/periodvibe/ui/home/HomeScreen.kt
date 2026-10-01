@@ -79,9 +79,11 @@ import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
-import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.windowDpSizeWithRail
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -103,6 +105,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -122,7 +125,7 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun HomeScreen(
     onCalendarClick: () -> Unit,
@@ -174,19 +177,19 @@ fun HomeScreen(
         }
     }
 
-    // 机位形态由内容区（Rail 之外）宽高决定：竖屏单列 / 横屏双列压缩 / 平板双列放大
+    // 机位形态由整窗 Material Window Size Class 决定（design-preview WSC 驱动方案）：
+    // 宽 Compact → 竖屏单列；宽 Medium → 双列；宽 Expanded → 平板放大限宽；
+    // 高 Compact → 纵向度量全压缩。页面内容与盖满全窗的模态抽屉（记录/相位详情）
+    // 共用同一档位，不再有内容区/整窗两套分档。
     BoxWithConstraints(
         // edge-to-edge：横向挖孔 inset 下移到各内容分支消费（horizontalCutoutInsets），
         // 顶栏材质层得以通栏贴齐 Rail/屏边；纵向 inset 交给滚动体
         modifier = modifier
             .fillMaxSize()
     ) {
-        val metrics = remember(maxWidth, maxHeight) { HomeMetrics.forSize(maxWidth, maxHeight) }
-        // 抽屉形态分档按整窗（布局驱动：内容区 + Rail = 整窗宽，Rail 在场无底栏时
-        // maxHeight 即整窗高）；配置链路在 Activity 自处理 configChanges 不重建时
-        // 不保证刷新，不可用。页面内容排布仍按内容区分档（metrics 不变）
-        val windowSize = windowDpSizeWithRail()
-        val sheetMetrics = remember(windowSize) { HomeMetrics.forSize(windowSize.width, windowSize.height) }
+        val activity = LocalContext.current as Activity
+        val windowSizeClass = calculateWindowSizeClass(activity)
+        val metrics = remember(windowSizeClass) { HomeMetrics.forWindowSizeClass(windowSizeClass) }
         when (val state = homeData) {
             is HomeUiState.Loading -> {
                 LoadingState()
@@ -264,7 +267,7 @@ fun HomeScreen(
             // 内容区；竖屏 = 28dp 顶圆角底部抽屉（AdaptiveSheet 三形态统一外壳）
             AdaptiveSheet(
                 onDismissRequest = hideSheetState,
-                metrics = sheetMetrics,
+                metrics = metrics,
                 useBottomSheetDragHandle = true
             ) { sheetScope ->
                 RecordBottomSheetContent(
@@ -307,7 +310,7 @@ fun HomeScreen(
             PhaseDetailSheet(
                 phase = currentPhase,
                 onDismiss = { showPhaseDetail = false },
-                sheetMetrics = sheetMetrics
+                sheetMetrics = metrics
             )
         }
     }
@@ -1513,7 +1516,7 @@ private fun PhaseDetailSheet(
     phase: CyclePhase,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    // 抽屉形态度量：按整窗分档（调用处传 sheetMetrics），非页面内容区度量
+    // 抽屉形态度量：与页面内容同一整窗 WSC 档位（调用处传 metrics）
     sheetMetrics: HomeMetrics = HomeMetrics.Default
 ) {
     // Apple 风格：阶段详情强调色取相位色（预览 phaseSheetHTML title/tip 同色）
@@ -1768,7 +1771,7 @@ private fun HomeScreenPreview_Landscape() {
             periodLength = 5,
             hasCurrentCycle = true,
             ovulationDate = LocalDate.now().minusDays(8),
-            metrics = HomeMetrics.forSize(844.dp, 390.dp),
+            metrics = HomeMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             viewportHeight = 390.dp
         )
     }
@@ -1790,7 +1793,7 @@ private fun HomeScreenPreview_Tablet() {
             periodLength = 5,
             hasCurrentCycle = true,
             ovulationDate = LocalDate.now().minusDays(8),
-            metrics = HomeMetrics.forSize(1180.dp, 820.dp),
+            metrics = HomeMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
             viewportHeight = 820.dp
         )
     }
@@ -1807,7 +1810,7 @@ private fun HomeScreenPreview_NoData_Landscape() {
         NoDataState(
             darkTheme = false,
             onStartClick = {},
-            metrics = HomeMetrics.forSize(844.dp, 390.dp),
+            metrics = HomeMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             viewportHeight = 390.dp
         )
     }
@@ -1824,7 +1827,7 @@ private fun HomeScreenPreview_NoData_Tablet() {
         NoDataState(
             darkTheme = false,
             onStartClick = {},
-            metrics = HomeMetrics.forSize(1180.dp, 820.dp),
+            metrics = HomeMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
             viewportHeight = 820.dp
         )
     }

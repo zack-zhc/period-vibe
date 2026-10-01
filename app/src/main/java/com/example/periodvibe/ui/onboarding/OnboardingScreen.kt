@@ -44,6 +44,8 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +66,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -82,7 +85,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sin
+import kotlin.math.sin
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.components.rememberPressScale
 
@@ -108,6 +111,7 @@ private fun rubberband(over: Float, dim: Float, c: Float = 0.55f): Float =
 private fun project(velocityPx: Float): Float =
     velocityPx / 1000f * DECEL_RATE / (1f - DECEL_RATE)
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun OnboardingScreen(
     onGetStarted: () -> Unit,
@@ -124,9 +128,16 @@ fun OnboardingScreen(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // 三机位度量：同一套内容只按可用空间重排（竖屏纵向 / 宽屏页内双列 / 平板限宽居中）
-        val metrics = remember(maxWidth, maxHeight) { OnboardingMetrics.forSize(maxWidth, maxHeight) }
+    Box(modifier = modifier.fillMaxSize()) {
+        // 三机位度量按整窗 Material Window Size Class 取档（design-preview/onboarding-adaptive-preview.html）：
+        // 宽 Compact → 纵向构图；宽 Medium → 页内横排双列；宽 Expanded → 900 限宽居中 + 放大构图；
+        // 高 Compact → 横排双列压缩度量 + 底栏合并一行。引导页无 Rail/底栏，整窗即内容区。
+        // Activity 走系统默认销毁重建（manifest 无 configChanges），WSC 配置链路每次重建都新鲜
+        val onboardingWindowClass =
+            calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+        val metrics = remember(onboardingWindowClass) {
+            OnboardingMetrics.forWindowSizeClass(onboardingWindowClass)
+        }
         OnboardingContent(
             pages = viewModel.pages,
             metrics = metrics,
@@ -576,7 +587,9 @@ private fun OnboardingCta(
             .then(
                 // 矮高度：固定宽居右（拇指热区）；宽屏/平板限宽居中；竖屏全宽（现状）
                 if (metrics.ctaFixedWidth != Dp.Unspecified) Modifier.width(metrics.ctaFixedWidth)
-                else Modifier.fillMaxWidth().widthIn(max = metrics.ctaMaxWidth)
+                // widthIn 须在 fillMaxWidth 之外：反之 fillMaxWidth 的 minWidth 会把
+                // 内层 max 反向夹回全宽，限宽失效（预览 Tablet 档 CTA 限宽 420 居中）
+                else Modifier.widthIn(max = metrics.ctaMaxWidth).fillMaxWidth()
             )
             .height(metrics.ctaHeight)
             .shadow(

@@ -14,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.components.rememberWindowDpSize
 import com.example.periodvibe.ui.settings.components.AboutDialog
 import com.example.periodvibe.ui.settings.components.AppleCheckRow
 import com.example.periodvibe.ui.settings.components.AppleGroup
@@ -497,6 +496,7 @@ fun PrivacyScreen(
     )
 }
 
+@OptIn(androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 private fun PrivacyContent(
     uiState: SettingsUiState,
@@ -608,27 +608,22 @@ private fun PrivacyContent(
     }
 
     if (showDisableAppLockSheet) {
-        // 验证抽屉三形态度量按整窗计算，与 NavHost 中 PIN 设置抽屉同源同档——
-        // 页面级 BoxWithConstraints 在 Rail 之外（折叠屏展开 773dp <840），
-        // 会掉到 Wide 档变成底部抽屉，与设置抽屉的 form sheet 形态不一致。
-        // 本子页无整窗布局锚点：外层 BoxWithConstraints 提供约束驱动重组
-        // （配置链路在 Activity 自处理 configChanges 不重建时不保证刷新），
-        // 尺寸实时查 WindowManager.currentWindowMetrics（窗口边界，不受 inset/Rail 影响）
-        BoxWithConstraints {
-            val windowSize = rememberWindowDpSize()
-            val verifyMetrics = remember(windowSize) {
-                SettingsMetrics.forSize(windowSize.width, windowSize.height)
-            }
-            VerifyPinSheet(
-                verify = onVerifyCurrentPin,
-                onVerified = {
-                    onDismissDisableAppLockSheet()
-                    onToggleAppLock(false)
-                },
-                onDismiss = onDismissDisableAppLockSheet,
-                metrics = verifyMetrics
-            )
+        // 验证抽屉三形态度量按整窗 WSC 取档，与 NavHost 中 PIN 设置抽屉同源同档——
+        // 整窗口径天然覆盖盖满全窗的模态抽屉；旧内容区分档在折叠屏展开
+        // （773dp <840）会掉到 Wide 档，误把 form sheet 降成底部抽屉
+        val verifyWindowClass = calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+        val verifyMetrics = remember(verifyWindowClass) {
+            SettingsMetrics.forWindowSizeClass(verifyWindowClass)
         }
+        VerifyPinSheet(
+            verify = onVerifyCurrentPin,
+            onVerified = {
+                onDismissDisableAppLockSheet()
+                onToggleAppLock(false)
+            },
+            onDismiss = onDismissDisableAppLockSheet,
+            metrics = verifyMetrics
+        )
     }
 }
 

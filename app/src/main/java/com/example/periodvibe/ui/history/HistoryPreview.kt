@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
@@ -228,7 +229,7 @@ private fun HistoryScreenPreview_Landscape() {
             shortestCycle = 28,
             avgPeriodLength = 5,
             isDark = false,
-            metrics = HistoryMetrics.forSize(844.dp, 390.dp),
+            metrics = HistoryMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -261,7 +262,7 @@ private fun HistoryScreenPreview_Tablet() {
             shortestCycle = 28,
             avgPeriodLength = 5,
             isDark = false,
-            metrics = HistoryMetrics.forSize(1180.dp, 820.dp),
+            metrics = HistoryMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -278,7 +279,7 @@ private fun HistoryScreenPreview_Empty_Landscape() {
     PeriodVibeTheme {
         EmptyState(
             onNavigateHomeToRecord = { },
-            metrics = HistoryMetrics.forSize(844.dp, 390.dp),
+            metrics = HistoryMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -295,7 +296,7 @@ private fun HistoryScreenPreview_Empty_Tablet() {
     PeriodVibeTheme {
         EmptyState(
             onNavigateHomeToRecord = { },
-            metrics = HistoryMetrics.forSize(1180.dp, 820.dp),
+            metrics = HistoryMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -328,7 +329,7 @@ private fun HistoryScreenPreview_EditMode_Landscape() {
             shortestCycle = 28,
             avgPeriodLength = 5,
             isDark = false,
-            metrics = HistoryMetrics.forSize(844.dp, 390.dp),
+            metrics = HistoryMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             modifier = Modifier.fillMaxSize()
         )
     }

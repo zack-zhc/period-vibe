@@ -1,33 +1,69 @@
 package com.example.periodvibe.ui.components
 
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
 // ============================================================================
 // 全应用自适应机位形态的唯一权威定义（自适应设计体系，design-preview 各预览同源）。
 //
-// 各页面此前各自定义 XxxFormFactor 枚举与完全相同的断点判定（仅日历页 Wide 档
-// 下限 700dp 例外），七份拷贝间靠注释约定"同断点"维持一致；统一到这里后，
-// 调整折叠/横屏/平板分档只需改一处。
+// 各页面此前各自定义 XxxFormFactor 枚举与完全相同的断点判定，七份拷贝间靠注释
+// 约定"同断点"维持一致；统一到这里后，调整折叠/横屏/平板分档只需改一处。
 //
-// - Portrait     手机竖屏 <600dp：单列瀑布流（各页现状）
-// - Wide         宽屏 ≥wideMinWidth（默认 600dp，折叠内屏等）：双列/双栏，宽屏基础度量
-// - WideCompact  宽屏 + 矮高度（≥600dp 且高 <520dp，手机横屏 ≈844×390）：双列 + 纵向度量全压缩
-// - Tablet       ≥840dp 且高 ≥600dp（平板/大屏）：双列放大、限宽居中、居中 form sheet
-// 断点与 MainActivity 对齐（窗口宽 ≥600dp 切 Rail），页面按内容区（Rail 之外）宽高分档。
+// 形态档位（各页共用）：
+// - Portrait     手机竖屏：单列瀑布流（各页现状）
+// - Wide         宽屏基础档（首页预览叫 Wide、日历预览叫 Fold）：双列/双栏
+// - WideCompact  宽屏 + 矮高度（手机横屏 ≈844×390）：双列 + 纵向度量全压缩
+// - Tablet       平板/大屏：双列放大、限宽居中、居中 form sheet
+//
+// 取档链路有两条：
+// 1) 首页 / 日历 —— Material Window Size Class（整窗，含 Rail）：
+//    appFormFactorFor(WindowSizeClass)，映射 design-preview 各自适应预览
+//    （宽 Compact <600dp ≤ Medium <840dp ≤ Expanded；高 Compact <480dp ≤ Medium
+//    <900dp ≤ Expanded）。断点与 MainActivity 对齐（窗口宽 ≥600dp 切 Rail）。
+// 2) 其余页面 —— 内容区（Rail 之外）dp 断点：appFormFactorFor(width, height)。
 // ============================================================================
 
 enum class AppFormFactor { Portrait, Wide, WideCompact, Tablet }
 
 /**
- * 按内容区（Rail 之外）宽高判定机位形态。
- * @param wideMinWidth Wide 档下限宽度：日历页为 700dp（双栏网格需要更宽内容区），
- *                     其余页面默认 600dp。WideCompact（≥600 + 矮高度）与 Tablet 各页统一。
+ * 按 Material Window Size Class 判定机位形态（首页/日历，design-preview 各自适应
+ * 预览 WSC 驱动方案同源；日历预览的 Fold 档即本映射的 Wide）。档位基于整窗宽高
+ * （含 Rail），与预览帧视口口径一致：
+ * - 宽 Compact（<600dp）                    → Portrait：单列 + 半透明底栏
+ * - 宽 ≥ Medium × 高 Compact（<480dp）      → WideCompact：Rail + 双列，纵向度量全压缩
+ * - 宽 Medium（<840dp）× 高 ≥ Medium        → Wide：Rail + 双列基础度量
+ * - 宽 Expanded（≥840dp）× 高 ≥ Medium      → Tablet：放大度量 + 限宽居中 + 居中 form sheet
  */
-fun appFormFactorFor(width: Dp, height: Dp, wideMinWidth: Dp = 600.dp): AppFormFactor = when {
+fun appFormFactorFor(windowSizeClass: WindowSizeClass): AppFormFactor = when {
+    windowSizeClass.widthSizeClass == WindowWidthSizeClass.Compact -> AppFormFactor.Portrait
+    windowSizeClass.heightSizeClass == WindowHeightSizeClass.Compact -> AppFormFactor.WideCompact
+    windowSizeClass.widthSizeClass == WindowWidthSizeClass.Medium -> AppFormFactor.Wide
+    else -> AppFormFactor.Tablet
+}
+
+/**
+ * 由整窗 dp 尺寸换算 [WindowSizeClass]（官方 calculateFromSize，断点即 Material
+ * 标准：宽 Compact <600dp ≤ Medium <840dp ≤ Expanded；高 Compact <480dp ≤ Medium
+ * <900dp ≤ Expanded）。供非组合路径（@Preview 机位规格）使用，与运行时
+ * calculateWindowSizeClass() 同一套分桶。
+ */
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+fun windowSizeClassFor(windowSize: DpSize): WindowSizeClass =
+    WindowSizeClass.calculateFromSize(windowSize)
+
+/**
+ * 按内容区（Rail 之外）宽高判定机位形态（历史/设置/统计/引导等页仍走 dp 断点链路；
+ * 首页/日历已切整窗 WSC 取档）。
+ */
+fun appFormFactorFor(width: Dp, height: Dp): AppFormFactor = when {
     width >= 840.dp && height >= 600.dp -> AppFormFactor.Tablet
     width >= 600.dp && height < 520.dp -> AppFormFactor.WideCompact
-    width >= wideMinWidth -> AppFormFactor.Wide
+    width >= 600.dp -> AppFormFactor.Wide
     else -> AppFormFactor.Portrait
 }
 

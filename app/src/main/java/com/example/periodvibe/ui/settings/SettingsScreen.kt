@@ -3,7 +3,6 @@ package com.example.periodvibe.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,8 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -114,6 +116,7 @@ fun SettingsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 private fun SettingsContent(
     onNavigateToCycleParameters: () -> Unit,
@@ -135,13 +138,16 @@ private fun SettingsContent(
     // 宽屏根页大标题移入左列常驻，不参与滚动收缩（同 StatisticsScreen 处理）。
     // 公式在共享 iosLargeTitleCollapse 内（含底部过滚跟手），此处不再自持 px 换算
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
     ) {
-        // 机位形态由内容区宽高决定：竖屏单列 / 横屏双列压缩 / 平板双列限宽居中
-        val metrics = remember(maxWidth, maxHeight) { SettingsMetrics.forSize(maxWidth, maxHeight) }
+        // 机位形态按整窗 Material Window Size Class 取档（design-preview/settings-adaptive-preview.html）：
+        // 宽 Compact → 单列分组列表；宽 Medium → 根页双列基础度量；宽 Expanded → 760 限宽居中双列；
+        // 高 Compact → 双列零滚动压缩度量。Activity 走系统默认销毁重建，WSC 配置链路每次重建都新鲜
+        val windowSizeClass = calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+        val metrics = remember(windowSizeClass) { SettingsMetrics.forWindowSizeClass(windowSizeClass) }
 
         // 四组分组卡与脚注：双列分支与单列分支共用，DOM 级顺序不变（§16 Familiarity）
         val cycleGroup = @Composable {
