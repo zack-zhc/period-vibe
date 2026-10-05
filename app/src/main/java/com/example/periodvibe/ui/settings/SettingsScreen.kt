@@ -247,10 +247,10 @@ private fun SettingsContent(
                     .iosRubberBandSource(rubberBand)
                     .verticalScroll(scrollState)
                     .padding(
-                        start = 20.dp,
+                        start = metrics.rootHPadding,
                         // edge-to-edge：顶 inset 让位悬浮导航（46dp 导航带），底 inset 随内容滚动
                         top = metrics.rootTopPadding(topInset) + metrics.rootOpticalTopPad,
-                        end = 20.dp,
+                        end = metrics.rootHPadding,
                         bottom = metrics.rootBottomPadding(bottomInset)
                     )
             ) {

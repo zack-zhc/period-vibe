@@ -45,6 +45,11 @@ class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
     /** 右列首行与左列大标题字面顶的光学对齐补偿 */
     val columnBTopPad: Dp = if (isWide) 6.dp else 0.dp
 
+    /** 根页滚动体横向页边距：平板 0——限宽 760 的居中构图由双列块自身完成
+     *（预览 tablet .content 横向 padding 0、.cols max-width 760 margin auto；页边距叠加在
+     * 限宽之外会把可用宽压到 760 以下使限宽失效），其余档位 20（现状，根页无限宽居中构图） */
+    val rootHPadding: Dp = if (isTabletForm) 0.dp else 20.dp
+
     /** 平板：垂直富余时根页整体下移做光学居中（不依赖 flex 居中，推入/退出过渡零跳动） */
     val rootOpticalTopPad: Dp = if (isTabletForm) 160.dp else 0.dp
 
