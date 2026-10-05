@@ -34,24 +34,23 @@ class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
 
     // ---- 根页双列排布 ----
 
-    /** 根页内容限宽：竖屏 640（现状）/ 平板 760 居中（列表行不拉伸满宽，行长保持扫读效率）/ 其余铺满内容区 */
-    val rootMaxWidth: Dp = when (factor) {
-        AppFormFactor.Portrait -> 640.dp
-        AppFormFactor.Tablet -> 760.dp
-        else -> Dp.Unspecified
-    }
+    /** 根页双列仅服务矮高度横屏（纵向放不下、需横向逃逸一屏放尽）；
+     *  Wide/Tablet 单列限宽居中——设置根页是条目少的扁平菜单，双列只会撕出参差
+     *  死空间（右列底部约三成留白、组眉与大标题同高抢基线），限宽单列才是可读构图
+     *  （留白即层级，与应用子页 640 限宽同一语言） */
+    val rootTwoColumn: Boolean = isCompactHeight
+
+    /** 根页内容限宽：双列档铺满内容区 / 其余 640 居中（列表行不拉伸满宽，行长保持扫读效率） */
+    val rootMaxWidth: Dp = if (rootTwoColumn) Dp.Unspecified else 640.dp
     val columnGap: Dp = if (isTabletForm) 36.dp else 24.dp
 
-    /** 右列首行与左列大标题字面顶的光学对齐补偿 */
-    val columnBTopPad: Dp = if (isWide) 6.dp else 0.dp
+    /** 双列右列首行与左列大标题字面顶的光学对齐补偿 */
+    val columnBTopPad: Dp = if (rootTwoColumn) 6.dp else 0.dp
 
     /** 根页滚动体横向页边距：平板 0——限宽 760 的居中构图由双列块自身完成
      *（预览 tablet .content 横向 padding 0、.cols max-width 760 margin auto；页边距叠加在
      * 限宽之外会把可用宽压到 760 以下使限宽失效），其余档位 20（现状，根页无限宽居中构图） */
     val rootHPadding: Dp = if (isTabletForm) 0.dp else 20.dp
-
-    /** 平板：垂直富余时根页整体下移做光学居中（不依赖 flex 居中，推入/退出过渡零跳动） */
-    val rootOpticalTopPad: Dp = if (isTabletForm) 160.dp else 0.dp
 
     /** 锁门平板档：顶部留白光学居中（稿 gate-body padding-top 150） */
     val lockGateTopPad: Dp = if (isTabletForm) 150.dp else 0.dp
@@ -103,8 +102,8 @@ class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
         else -> 10.dp
     }
 
-    /** 宽屏根页大标题在左列常驻，不参与滚动收缩（同 StatisticsScreen 处理） */
-    val largeTitleShrinksOnScroll: Boolean = !isWide
+    /** 双列档大标题在左列常驻不参与滚动收缩；单列档随滚动收进磨砂顶栏（同竖屏） */
+    val largeTitleShrinksOnScroll: Boolean = !rootTwoColumn
 
     val viewTitleSize: TextUnit = when (factor) {
         AppFormFactor.WideCompact -> 20.sp

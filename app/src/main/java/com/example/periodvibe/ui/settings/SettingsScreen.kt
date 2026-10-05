@@ -249,14 +249,14 @@ private fun SettingsContent(
                     .padding(
                         start = metrics.rootHPadding,
                         // edge-to-edge：顶 inset 让位悬浮导航（46dp 导航带），底 inset 随内容滚动
-                        top = metrics.rootTopPadding(topInset) + metrics.rootOpticalTopPad,
+                        top = metrics.rootTopPadding(topInset),
                         end = metrics.rootHPadding,
                         bottom = metrics.rootBottomPadding(bottomInset)
                     )
             ) {
-                if (metrics.isWide) {
-                    // 宽屏根页双列：左 = 大标题 + 周期 / 右 = 数据与隐私 + 通用 + 脚注。
-                    // 横屏一屏放尽零滚动；平板限宽居中（rootMaxWidth）+ 顶部留白光学居中。
+                if (metrics.rootTwoColumn) {
+                    // 矮高度横屏根页双列：左 = 大标题 + 周期 / 右 = 数据与隐私 + 通用 + 脚注，
+                    // 一屏放尽零滚动。Wide/Tablet 走单列限宽 640 居中（见 rootMaxWidth）
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(metrics.columnGap),
