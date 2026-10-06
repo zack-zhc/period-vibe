@@ -349,6 +349,8 @@
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>
     <string name="set_large_sub">Your rhythm, defined by you</string>
+    <string name="set_detail_placeholder_title">Select a setting</string>
+    <string name="set_detail_placeholder_desc">Settings details will appear here</string>
     <string name="set_group_lock">Lock</string>
     <string name="set_theme_group_header">Appearance · Choose your preference</string>
     <string name="set_manual_group_header">Manual values · Use values you set</string>

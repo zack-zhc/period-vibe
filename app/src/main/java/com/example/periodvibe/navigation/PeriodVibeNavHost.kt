@@ -71,6 +71,7 @@ import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.LocalRailVisible
 import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
+import com.example.periodvibe.ui.components.supportsListDetailPanes
 import com.example.periodvibe.ui.calendar.CalendarScreen
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
@@ -84,8 +85,10 @@ import com.example.periodvibe.ui.settings.DeveloperOptionsScreen
 import com.example.periodvibe.ui.settings.PrivacyScreen
 import com.example.periodvibe.ui.settings.RemindersScreen
 import com.example.periodvibe.ui.settings.SettingsScreen
+import com.example.periodvibe.ui.settings.SettingsDetailPlaceholder
 import com.example.periodvibe.ui.settings.SettingsViewModel
 import com.example.periodvibe.ui.settings.SettingsMetrics
+import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.setup.InitialSetupScreen
 import com.example.periodvibe.ui.statistics.StatisticsScreen
 import com.example.periodvibe.ui.viewmodel.MainViewModel
@@ -349,6 +352,25 @@ fun PeriodVibeNavHost(
         navState.resetTo(screen)
     }
 
+    // ==================== 设置页 list/detail 双栏（自适应 skill §3.1） ====================
+    // 列表栏 = 设置根页（Screen.Settings），详情栏 = 5 个设置子页（见下方 entry metadata）。
+    // 分栏门限 = Tablet 档（宽 ≥840dp 且高 ≥600dp 的常规大屏，见 supportsListDetailPanes）：
+    // - Medium 档（600~839dp，典型书本式折叠展开 773dp）内容区扣掉 80dp Rail 后放不下
+    //   360dp 列表 + 360dp 详情，分栏只会让详情比现状整页推入更挤，故不分栏；
+    // - 手机横屏（如 914×411dp）宽度虽落 Expanded，但高 Compact —— 矮窗保留 WideCompact
+    //   的"根页双列零滚动 + 纵向压缩"专用构图，不分栏。
+    // 场景策略在 enabled=false 时返回 null，自动落回 Nav3 单栏
+    // （手机竖/横、折叠展开渲染与改造前逐帧一致，含子页滑入动画）。
+    val settingsListDetail = supportsListDetailPanes(
+        calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+    )
+    val listDetailStrategy = remember(settingsListDetail) {
+        SettingsListDetailSceneStrategy<Screen>(
+            enabled = settingsListDetail,
+            detailPlaceholder = { SettingsDetailPlaceholder() }
+        )
+    }
+
     // 使用 entryProvider DSL 定义目的地
     val entryProvider = entryProvider<Screen> {
         // 初始/引导页面
@@ -456,22 +478,25 @@ fun PeriodVibeNavHost(
         }
 
         // 顶部级路由 - 设置（iOS 大标题在页面内滚动收起，不设 TopAppBar）
-        entry<Screen.Settings> {
+        // list/detail 的列表栏：宽屏分栏且未选中设置项时，详情栏显示占位
+        entry<Screen.Settings>(metadata = settingsListPaneMetadata()) {
             // 底部导航栏由宿主层常驻提供；inset 仍交给页面内滚动体 contentPadding
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = MaterialTheme.colorScheme.surface
             ) { paddingValues ->
-                SettingsScreen(
-                    onNavigateToCycleParameters = { navigateToDetail(Screen.CycleParameters) },
-                    onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
-                    onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
-                    onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
-                    onNavigateToAbout = { navigateToDetail(Screen.About) },
-                    // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = paddingValues
-                )
+                CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+                    SettingsScreen(
+                        onNavigateToCycleParameters = { navigateToDetail(Screen.CycleParameters) },
+                        onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
+                        onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
+                        onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
+                        onNavigateToAbout = { navigateToDetail(Screen.About) },
+                        // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = paddingValues
+                    )
+                }
             }
         }
 
@@ -516,47 +541,67 @@ fun PeriodVibeNavHost(
             )
         }
 
-        // 子页面 - 周期参数设置（带滑动动画）
-        entry<Screen.CycleParameters>(metadata = SlideInFromRightMetadata) {
-            CycleParametersScreen(
-                onNavigateBack = goBack
-            )
+        // 子页面 - 周期参数设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
+        entry<Screen.CycleParameters>(
+            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+        ) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+                CycleParametersScreen(
+                    onNavigateBack = goBack
+                )
+            }
         }
 
-        // 子页面 - 提醒设置（带滑动动画）
-        entry<Screen.Reminders>(metadata = SlideInFromRightMetadata) {
-            RemindersScreen(
-                onNavigateBack = goBack
-            )
+        // 子页面 - 提醒设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
+        entry<Screen.Reminders>(
+            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+        ) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+                RemindersScreen(
+                    onNavigateBack = goBack
+                )
+            }
         }
 
-        // 子页面 - 隐私设置（带滑动动画）
-        entry<Screen.Privacy>(metadata = SlideInFromRightMetadata) {
-            PrivacyScreen(
-                onNavigateBack = goBack,
-                onNavigateToPinSetup = { mode ->
-                    // ViewModel 跨 Sheet 存活：清掉上次会话残留的 PinSet 终态与已输 PIN，
-                    // 否则重新开启应用锁时 Sheet 一打开就触发 onPinSet 直接关闭，无法再次开启
-                    pinSetupViewModel.resetPin()
-                    pinSetupMode = mode
-                    showPinSetupSheet = true
-                }
-            )
+        // 子页面 - 隐私设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
+        entry<Screen.Privacy>(
+            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+        ) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+                PrivacyScreen(
+                    onNavigateBack = goBack,
+                    onNavigateToPinSetup = { mode ->
+                        // ViewModel 跨 Sheet 存活：清掉上次会话残留的 PinSet 终态与已输 PIN，
+                        // 否则重新开启应用锁时 Sheet 一打开就触发 onPinSet 直接关闭，无法再次开启
+                        pinSetupViewModel.resetPin()
+                        pinSetupMode = mode
+                        showPinSetupSheet = true
+                    }
+                )
+            }
         }
 
-        // 子页面 - 数据管理（带滑动动画）
-        entry<Screen.DataManagement>(metadata = SlideInFromRightMetadata) {
-            DataManagementScreen(
-                onNavigateBack = goBack
-            )
+        // 子页面 - 数据管理（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
+        entry<Screen.DataManagement>(
+            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+        ) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+                DataManagementScreen(
+                    onNavigateBack = goBack
+                )
+            }
         }
 
-        // 子页面 - 关于（带滑动动画）
-        entry<Screen.About>(metadata = SlideInFromRightMetadata) {
-            AboutScreen(
-                onNavigateBack = goBack,
-                onNavigateToDeveloperOptions = { navigateToDetail(Screen.DeveloperOptions) }
-            )
+        // 子页面 - 关于（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
+        entry<Screen.About>(
+            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+        ) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+                AboutScreen(
+                    onNavigateBack = goBack,
+                    onNavigateToDeveloperOptions = { navigateToDetail(Screen.DeveloperOptions) }
+                )
+            }
         }
     }
 
@@ -607,6 +652,9 @@ fun PeriodVibeNavHost(
                             rememberSaveableStateHolderNavEntryDecorator(),
                             rememberViewModelStoreNavEntryDecorator()
                         ),
+                        // 设置页 list/detail：整窗 Expanded 时列表栏 + 详情栏并排；
+                        // 其余档位该策略返回 null，由 Nav3 默认单栏渲染
+                        sceneStrategies = listOf(listDetailStrategy),
                         // 默认没有动画，子页面通过 metadata 设置自己的动画
                         transitionSpec = {
                             ContentTransform(EnterTransition.None, ExitTransition.None)

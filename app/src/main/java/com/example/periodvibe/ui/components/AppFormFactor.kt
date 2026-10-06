@@ -68,6 +68,18 @@ fun appFormFactorFor(width: Dp, height: Dp): AppFormFactor = when {
 }
 
 /**
+ * 设置页 list/detail 分栏门限（整窗 WSC 判定）：仅 [AppFormFactor.Tablet] 档
+ * （宽 ≥840dp **且** 高 ≥600dp 的常规大屏）分栏，其余档位一律单栏。
+ *
+ * 为什么宽度够还要卡高度：两栏并排时栏高 = 窗口高，矮窗分栏没有纵向余量；
+ * 手机横屏（如 914×411dp）虽然窗宽落 Expanded，但高度是 Compact，本应用在
+ * WideCompact 档已有"根页双列零滚动 + 纵向度量全压缩"的专用构图，
+ * 分栏会把它换成两个未压缩的窄栏，反而更挤。桌面矮窗（如 1200×450dp）同理。
+ */
+fun supportsListDetailPanes(windowSizeClass: WindowSizeClass): Boolean =
+    appFormFactorFor(windowSizeClass) == AppFormFactor.Tablet
+
+/**
  * 页面度量类的机位形态公共派生属性（各 *Metrics 实现此接口后免去七处雷同声明）。
  * 页面专属的视觉度量仍留在各 *Metrics 类内。
  */

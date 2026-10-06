@@ -2,6 +2,7 @@ package com.example.periodvibe.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,6 +62,7 @@ import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
 import com.example.periodvibe.ui.settings.components.AppleSettingsNav
+import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.settings.components.LocalSettingsMetrics
 import com.example.periodvibe.ui.settings.components.sysBlue
 import com.example.periodvibe.ui.settings.components.sysGreen
@@ -138,7 +141,7 @@ private fun SettingsContent(
     // 宽屏根页大标题移入左列常驻，不参与滚动收缩（同 StatisticsScreen 处理）。
     // 公式在共享 iosLargeTitleCollapse 内（含底部过滚跟手），此处不再自持 px 换算
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
@@ -146,8 +149,17 @@ private fun SettingsContent(
         // 机位形态按整窗 Material Window Size Class 取档（design-preview/settings-adaptive-preview.html）：
         // 宽 Compact → 单列分组列表；宽 Medium → 根页双列基础度量；宽 Expanded → 760 限宽居中双列；
         // 高 Compact → 双列零滚动压缩度量。Activity 走系统默认销毁重建，WSC 配置链路每次重建都新鲜
+        // 例外：整窗 Expanded 时设置页走 list/detail 双栏，本页即左侧列表栏——
+        // 按面板自身宽高取档（否则 1180dp 平板的 Tablet 档度量会塞进 ~360dp 窄栏）
         val windowSizeClass = calculateWindowSizeClass(LocalContext.current as android.app.Activity)
-        val metrics = remember(windowSizeClass) { SettingsMetrics.forWindowSizeClass(windowSizeClass) }
+        val listDetailPane = LocalSettingsListDetailPane.current
+        val metrics = remember(windowSizeClass, listDetailPane, maxWidth, maxHeight) {
+            if (listDetailPane) {
+                SettingsMetrics.forPaneSize(DpSize(maxWidth, maxHeight))
+            } else {
+                SettingsMetrics.forWindowSizeClass(windowSizeClass)
+            }
+        }
 
         // 四组分组卡与脚注：双列分支与单列分支共用，DOM 级顺序不变（§16 Familiarity）
         val cycleGroup = @Composable {
@@ -361,5 +373,25 @@ private fun SettingsScreenTabletDarkPreview() {
             onNavigateToDataManagement = { },
             onNavigateToAbout = { }
         )
+    }
+}
+
+/**
+ * list/detail 双栏的列表栏（整窗 Expanded 分栏时本页被约束为 ~360dp 宽）：
+ * 面板取档（SettingsMetrics.forPaneSize）下度量落 Portrait 档，验证窄栏内行/组不溢出。
+ */
+@Preview(showBackground = true, name = "设置主页 - 双栏列表栏", widthDp = 360, heightDp = 820)
+@Composable
+private fun SettingsScreenListPanePreview() {
+    PeriodVibeTheme {
+        CompositionLocalProvider(LocalSettingsListDetailPane provides true) {
+            SettingsContent(
+                onNavigateToCycleParameters = { },
+                onNavigateToReminders = { },
+                onNavigateToPrivacy = { },
+                onNavigateToDataManagement = { },
+                onNavigateToAbout = { }
+            )
+        }
     }
 }

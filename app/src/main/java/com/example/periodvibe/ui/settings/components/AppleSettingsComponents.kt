@@ -16,6 +16,7 @@ import com.example.periodvibe.ui.components.AppleSegmentedBlock
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -76,6 +77,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
@@ -93,6 +95,17 @@ import com.example.periodvibe.ui.components.rememberPressScale
 
 /** 当前机位度量：SettingsContent / AppleSubPage 提供；组件缺省竖屏（现状不变） */
 val LocalSettingsMetrics = staticCompositionLocalOf { SettingsMetrics.Default }
+
+/**
+ * 设置页是否运行在 list/detail 双栏场景（仅 Tablet 档常规大屏，由 PeriodVibeNavHost 提供）：
+ * - 列表栏 = 设置根页（SettingsContent），详情栏 = 5 个设置子页（AppleSubPage）
+ * - 为 true 时两侧面板按**面板自身**宽高取档（SettingsMetrics.forPaneSize），
+ *   而非整窗 WSC——双栏面板宽远小于窗口，整窗档会把平板度量塞进 ~400dp 窄栏
+ * - 详情栏不再显示返回箭头（Material list/detail 约定：返回交给列表栏与系统返回）
+ * 其余档位（手机竖/横、折叠展开、桌面矮窗）该策略不生效，本值恒为 false，
+ * 渲染与改造前逐帧一致（横屏仍走 WideCompact 双列零滚动 + 纵向压缩）。
+ */
+val LocalSettingsListDetailPane = staticCompositionLocalOf { false }
 
 // ----------------------------------------------------------------------------
 // iOS 系统色助手（值统一注册在 theme/ExtendedColors.kt，由 PeriodVibeTheme 提供；
@@ -804,7 +817,8 @@ fun AppleSubPage(
     ) { paddingValues ->
         ApplePageBody(
             title = title,
-            onBack = onBack,
+            // 双栏详情栏不显示返回箭头：返回语义交给列表栏与系统返回（保留单栏现状）
+            onBack = if (LocalSettingsListDetailPane.current) null else onBack,
             topInset = paddingValues.calculateTopPadding(),
             bottomInset = paddingValues.calculateBottomPadding(),
             content = content
@@ -825,18 +839,23 @@ fun ApplePageBody(
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
     ) {
         // 子页不重排（§16）：沿用应用现状 640dp 限宽居中单列，横屏/平板只压缩或放大度量。
-        // 度量档位按整窗 WSC 取档（与根页/抽屉同源同档）；Rail 在场时子页内容区即
-        // Rail 之外的窗口区域，限宽居中不受档位影响
+        // 度量档位：单栏按整窗 WSC 取档（与根页/抽屉同源同档）；list/detail 双栏时
+        // 本页只是详情面板，按面板自身宽高取档（否则平板度量会塞进 ~400dp 窄栏）
         val subWindowClass =
             calculateWindowSizeClass(LocalContext.current as android.app.Activity)
-        val metrics = remember(subWindowClass) {
-            SettingsMetrics.forWindowSizeClass(subWindowClass)
+        val listDetailPane = LocalSettingsListDetailPane.current
+        val metrics = remember(subWindowClass, listDetailPane, maxWidth, maxHeight) {
+            if (listDetailPane) {
+                SettingsMetrics.forPaneSize(DpSize(maxWidth, maxHeight))
+            } else {
+                SettingsMetrics.forWindowSizeClass(subWindowClass)
+            }
         }
         CompositionLocalProvider(LocalSettingsMetrics provides metrics) {
             Column(

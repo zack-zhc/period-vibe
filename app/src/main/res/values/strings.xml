@@ -349,6 +349,8 @@
     <string name="set_group_fertility">排卵与易孕</string>
     <string name="set_title">设置</string>
     <string name="set_large_sub">你的节奏，你来定义</string>
+    <string name="set_detail_placeholder_title">选择一个设置项</string>
+    <string name="set_detail_placeholder_desc">设置项详情会显示在这里</string>
     <string name="set_group_lock">锁定</string>
     <string name="set_theme_group_header">外观 · 选择你的偏好</string>
     <string name="set_manual_group_header">手动值 · 使用手动设置的值</string>

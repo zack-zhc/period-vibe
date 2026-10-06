@@ -25,6 +25,8 @@ import com.example.periodvibe.ui.components.windowSizeClassFor
 // 根页 760 限宽居中双列 + 居中 form sheet。本文件只保留页面专属度量。
 // 档位按整窗（含 Rail）计算，与预览帧视口口径一致；根页为顶级页宽屏有 Rail，
 // 子页（detail 路由）沿用 640dp 限宽居中单列不重排（§16），仅度量随档压缩。
+// 例外：Tablet 档常规大屏下设置页走 list/detail 双栏（见 SettingsListDetailSceneStrategy），
+// 此时两侧面板按面板自身宽高取档（forPaneSize）。
 // 应用锁门（AppLockScreen）复用本度量，仍走 forSize dp 链路（其设计档另页）。
 // ============================================================================
 
@@ -165,6 +167,15 @@ class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
         /** 运行时入口：整窗 Material Window Size Class 取档（calculateWindowSizeClass()） */
         fun forWindowSizeClass(windowSizeClass: WindowSizeClass): SettingsMetrics =
             SettingsMetrics(appFormFactorFor(windowSizeClass))
+
+        /**
+         * 面板取档入口（list/detail 双栏）：按面板自身宽高取档，而非整窗 WSC——
+         * 双栏下面板宽远小于窗口（1180dp 平板的列表栏约 360dp、详情栏约 740dp），
+         * 沿用整窗档会把平板度量塞进窄栏（根页横向页边距 0、行高 52dp、组卡 16dp 圆角）。
+         * 复用内容区 dp 断点链路 [appFormFactorFor]（宽 600/840 + 高 520/600 分档）。
+         */
+        fun forPaneSize(size: DpSize): SettingsMetrics =
+            SettingsMetrics(appFormFactorFor(size.width, size.height))
 
         /** 整窗 dp 尺寸取档（@Preview 机位规格入口） */
         fun forWindowSize(windowSize: DpSize): SettingsMetrics =
