@@ -108,6 +108,35 @@ class NotificationSchedulerTest {
     }
 
     @Test
+    fun `no cycle data does not cancel the daily reminder it just scheduled`() = runTest {
+        // 回归：无周期数据时曾走 cancelAll()，把上一行刚安排好的每日记录提醒一起撤掉，
+        // 表现为"提醒开关全开但从来不响"
+        coEvery { settingsRepository.getSettingsSync() } returns settings(missedLog = true)
+        coEvery { cycleRepository.getAllCyclesOnce() } returns emptyList()
+
+        scheduler.rescheduleAllNotifications()
+
+        coVerify(exactly = 0) { alarmScheduler.cancelAll() }
+        coVerify(exactly = 0) { alarmScheduler.cancel(NotificationType.MISSED_LOG) }
+        coVerify { alarmScheduler.cancelPredictionReminders() }
+    }
+
+    @Test
+    fun `period reminder is scheduled before the predicted period`() = runTest {
+        val cycle = activeCycle(today)
+        coEvery { settingsRepository.getSettingsSync() } returns settings()
+        coEvery { cycleRepository.getAllCyclesOnce() } returns listOf(cycle)
+        coEvery { cycleRepository.getAllDailyRecordsOnce() } returns emptyList()
+        coEvery { predictionEngine.predict(any(), any(), any()) } returns futurePrediction()
+
+        scheduler.rescheduleAllNotifications()
+
+        // 默认提前 3 天：预测经期日 09:00 之前的提醒必须排上
+        coVerify { alarmScheduler.schedule(NotificationType.PERIOD_START, any(), any(), any()) }
+        coVerify(exactly = 0) { alarmScheduler.cancel(NotificationType.PERIOD_START) }
+    }
+
+    @Test
     fun `missed log is cancelled when disabled`() = runTest {
         coEvery { settingsRepository.getSettingsSync() } returns settings(missedLog = false)
         coEvery { cycleRepository.getAllCyclesOnce() } returns emptyList()
@@ -195,5 +224,71 @@ class NotificationSchedulerTest {
         coVerify { alarmScheduler.cancel(NotificationType.PERIOD_END) }
         coVerify { alarmScheduler.cancel(NotificationType.PERIOD_DUE) }
         coVerify { alarmScheduler.cancel(NotificationType.FERTILE_START) }
+    }
+
+    @Test
+    fun `total disabled still cancels everything including daily reminder`() = runTest {
+        coEvery { settingsRepository.getSettingsSync() } returns settings(notificationEnabled = false)
+        coEvery { cycleRepository.getAllCyclesOnce() } returns emptyList()
+
+        scheduler.rescheduleAllNotifications()
+
+        coVerify { alarmScheduler.cancelAll() }
+        coVerify(exactly = 0) { alarmScheduler.scheduleDaily(any(), any(), any(), any()) }
+    }
+
+    // ==================== 跨周期自动续排 ====================
+
+    @Test
+    fun `daily maintenance alarm is armed whenever reminders are on`() = runTest {
+        coEvery { settingsRepository.getSettingsSync() } returns settings(missedLog = true)
+        coEvery { cycleRepository.getAllCyclesOnce() } returns emptyList()
+
+        scheduler.rescheduleAllNotifications()
+
+        // 没有周期数据也要排：数据补齐后仍需每天重排
+        coVerify { alarmScheduler.scheduleDailyReschedule() }
+        coVerify(exactly = 0) { alarmScheduler.cancelDailyReschedule() }
+    }
+
+    @Test
+    fun `daily maintenance alarm is cancelled when notifications are off`() = runTest {
+        coEvery { settingsRepository.getSettingsSync() } returns settings(notificationEnabled = false)
+        coEvery { cycleRepository.getAllCyclesOnce() } returns emptyList()
+
+        scheduler.rescheduleAllNotifications()
+
+        coVerify { alarmScheduler.cancelDailyReschedule() }
+    }
+
+    @Test
+    fun `stale prediction rolls the reminder forward to a future cycle`() = runTest {
+        // 用户三个月没开应用：预测经期日停在 90 天前，只顺延一个周期仍然过期——
+        // 提醒必须一路滚到未来，否则"下个周期自动提醒"断掉
+        coEvery { settingsRepository.getSettingsSync() } returns settings()
+        coEvery { cycleRepository.getAllCyclesOnce() } returns listOf(activeCycle(today.minusDays(120)))
+        coEvery { cycleRepository.getAllDailyRecordsOnce() } returns emptyList()
+        coEvery { predictionEngine.predict(any(), any(), any()) } returns futurePrediction(offsetDays = -90)
+
+        scheduler.rescheduleAllNotifications()
+
+        coVerify { alarmScheduler.schedule(NotificationType.PERIOD_START, any(), any(), any()) }
+        coVerify(exactly = 0) { alarmScheduler.cancel(NotificationType.PERIOD_START) }
+    }
+
+    @Test
+    fun `stale prediction rolls period due and fertile start forward too`() = runTest {
+        coEvery { settingsRepository.getSettingsSync() } returns settings(
+            periodDue = true,
+            fertileStart = true
+        )
+        coEvery { cycleRepository.getAllCyclesOnce() } returns listOf(activeCycle(today.minusDays(120)))
+        coEvery { cycleRepository.getAllDailyRecordsOnce() } returns emptyList()
+        coEvery { predictionEngine.predict(any(), any(), any()) } returns futurePrediction(offsetDays = -90)
+
+        scheduler.rescheduleAllNotifications()
+
+        coVerify { alarmScheduler.schedule(NotificationType.PERIOD_DUE, any(), any(), any()) }
+        coVerify { alarmScheduler.schedule(NotificationType.FERTILE_START, any(), any(), any()) }
     }
 }

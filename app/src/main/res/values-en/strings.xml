@@ -375,6 +375,18 @@
 
     <!-- Reminders -->
     <string name="set_reminders">Reminders</string>
+    <string name="set_next_reminder">Next reminder</string>
+    <string name="set_next_reminder_none">Not scheduled</string>
+    <string name="set_next_reminder_value">%1$s · %2$s</string>
+    <string name="set_next_reminder_daily_at">Daily %1$s</string>
+    <string name="set_notif_permission_title">System notifications are off</string>
+    <string name="set_notif_permission_message">Reminders are scheduled, but the system does not allow this app to show notifications, so nothing will appear. Please enable notifications.</string>
+    <string name="set_notif_permission_action">Enable</string>
+    <string name="set_group_reliability">Reliability</string>
+    <string name="set_battery_unrestricted">Unrestricted background</string>
+    <string name="set_battery_unrestricted_desc">Without a battery-optimization exemption the system may delay or clear reminders; allowing background activity is recommended</string>
+    <string name="set_battery_allowed">Allowed</string>
+    <string name="set_battery_not_allowed">Not allowed</string>
     <string name="set_exact_alarm_title">Reminders may be late</string>
     <string name="set_exact_alarm_message">Android 12+ requires the "Exact alarm" permission for on-time reminders. Enable it in system settings.</string>
     <string name="set_exact_alarm_action">Enable</string>

@@ -6,6 +6,7 @@ import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.NotificationType
 import com.example.periodvibe.domain.model.Symptom
 
 /** 领域模型展示名的资源映射（domain 层保持数据/颜色，文案由 UI 层按语言解析） */
@@ -91,6 +92,19 @@ fun ExportFormat.displayNameRes(): Int {
     return when (this) {
         ExportFormat.JSON -> R.string.dlg_export_format_json
         ExportFormat.CSV -> R.string.dlg_export_format_csv
+    }
+}
+
+/** 提醒类型的展示名（提醒设置页"下次提醒"行；与通知标题同源，避免两套文案） */
+fun NotificationType.displayNameRes(): Int {
+    return when (this) {
+        NotificationType.PERIOD_START -> R.string.notif_period_title
+        NotificationType.OVULATION -> R.string.notif_ovulation_title
+        NotificationType.PAD_CHANGE -> R.string.notif_pad_change_title
+        NotificationType.MISSED_LOG -> R.string.notif_missed_log_title
+        NotificationType.PERIOD_END -> R.string.notif_period_end_title
+        NotificationType.PERIOD_DUE -> R.string.notif_period_due_title
+        NotificationType.FERTILE_START -> R.string.notif_fertile_start_title
     }
 }
 

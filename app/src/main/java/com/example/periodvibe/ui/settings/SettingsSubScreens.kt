@@ -1,8 +1,10 @@
 package com.example.periodvibe.ui.settings
 
+import android.Manifest
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
@@ -44,7 +47,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -61,9 +66,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.settings.components.AboutDialog
 import com.example.periodvibe.ui.settings.components.AppleCheckRow
 import com.example.periodvibe.ui.settings.components.AppleGroup
@@ -93,7 +103,11 @@ import com.example.periodvibe.ui.settings.components.textFaint
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.utils.AlarmScheduler
+import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.utils.AppLockGuard
+import com.example.periodvibe.utils.BatteryOptimization
+import com.example.periodvibe.utils.NotificationPermissions
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -230,6 +244,86 @@ fun RemindersScreen(
         viewModel.rescheduleNotifications()
     }
 
+    // 系统通知是否可用（权限被拒 / 通知被关 / 渠道被关）：回前台重新检查，
+    // 用户去系统设置开启后返回，横幅自动消失
+    var systemNotificationsEnabled by rememberSystemStateOnResume {
+        areNotificationsDeliverable(context)
+    }
+
+    // 电池优化白名单：不在白名单时系统可能延迟甚至清理闹钟（详见 BatteryOptimization）
+    var batteryUnrestricted by rememberSystemStateOnResume {
+        BatteryOptimization.isIgnoringBatteryOptimizations(context)
+    }
+    val batterySettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        batteryUnrestricted = BatteryOptimization.isIgnoringBatteryOptimizations(context)
+    }
+
+    val notificationSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        systemNotificationsEnabled = areNotificationsDeliverable(context)
+    }
+    // Android 13+ 首次请求；已被拒绝过则系统不再弹窗，直接落到系统通知设置页
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        systemNotificationsEnabled = areNotificationsDeliverable(context)
+        if (granted) {
+            viewModel.rescheduleNotifications()
+        } else {
+            notificationSettingsLauncher.launch(appNotificationSettingsIntent(context))
+        }
+    }
+    val onOpenNotificationSettings: () -> Unit = {
+        val needsRuntimeRequest =
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+        if (needsRuntimeRequest) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            notificationSettingsLauncher.launch(appNotificationSettingsIntent(context))
+        }
+    }
+
+    // 下次提醒：来自 ViewModel 的调度快照（重排后刷新），用户可直接看到提醒是否真的排上了
+    val scheduledAlarms by viewModel.scheduledAlarms.collectAsStateWithLifecycle()
+    val alarmScheduler = remember { AlarmScheduler(context) }
+
+    // 每日维护闹钟丢失时（应用更新、系统清理闹钟）打开本页即补上，
+    // 否则"下个周期自动提醒"会静默失效
+    LaunchedEffect(uiState, systemNotificationsEnabled) {
+        val state = uiState
+        if (state is SettingsUiState.Success && state.notificationEnabled &&
+            !alarmScheduler.isDailyRescheduleScheduled()
+        ) {
+            viewModel.rescheduleNotifications()
+        }
+    }
+    val nextReminderFormatter = AppDateFormats.rememberMonthDayTimeFormatter()
+    val nextReminderText = remember(scheduledAlarms, nextReminderFormatter) {
+        val now = LocalDateTime.now()
+        val next = scheduledAlarms.firstOrNull { it.at.isAfter(now) }
+            ?: scheduledAlarms.firstOrNull { it.repeating }
+        next?.let { alarm ->
+            val whenText = if (alarm.repeating && !alarm.at.isAfter(now)) {
+                // 每日重复提醒已过首次触发时间：只显示时刻（它每天都响）
+                context.getString(
+                    R.string.set_next_reminder_daily_at,
+                    "%02d:%02d".format(alarm.at.hour, alarm.at.minute)
+                )
+            } else {
+                nextReminderFormatter.format(alarm.at)
+            }
+            context.getString(
+                R.string.set_next_reminder_value,
+                whenText,
+                context.getString(alarm.type.displayNameRes())
+            )
+        } ?: context.getString(R.string.set_next_reminder_none)
+    }
+
     RemindersContent(
         uiState = uiState,
         showTimeDialog = showTimeDialog,
@@ -254,8 +348,46 @@ fun RemindersScreen(
             }
             exactAlarmLauncher.launch(intent)
         },
+        systemNotificationsEnabled = systemNotificationsEnabled,
+        onOpenNotificationSettings = onOpenNotificationSettings,
+        nextReminderText = nextReminderText,
+        batteryUnrestricted = batteryUnrestricted,
+        onOpenBatterySettings = {
+            batterySettingsLauncher.launch(BatteryOptimization.settingsIntent(context))
+        },
         modifier = modifier
     )
+}
+
+/** 系统通知设置页（应用级通知开关）意图 */
+private fun appNotificationSettingsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+
+/** 通知能否真正送达：应用通知总开关（含 Android 13+ 权限）+ 提醒渠道开关 */
+private fun areNotificationsDeliverable(context: Context): Boolean =
+    NotificationPermissions.areNotificationsEnabled(context) &&
+        !NotificationPermissions.isChannelBlocked(context)
+
+/**
+ * 在系统侧可变的布尔状态（系统通知可用 / 电池优化白名单）：
+ * 初值即查询，回到前台（用户从系统设置返回）重新查询。
+ */
+@Composable
+private fun rememberSystemStateOnResume(query: () -> Boolean): MutableState<Boolean> {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val state = remember { mutableStateOf(query()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                state.value = query()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return state
 }
 
 @Composable
@@ -278,6 +410,11 @@ private fun RemindersContent(
     onToggleFertileStartNotification: (Boolean) -> Unit,
     showExactAlarmHint: Boolean = false,
     onRequestExactAlarmPermission: () -> Unit = {},
+    systemNotificationsEnabled: Boolean = true,
+    onOpenNotificationSettings: () -> Unit = {},
+    nextReminderText: String? = null,
+    batteryUnrestricted: Boolean = true,
+    onOpenBatterySettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     AppleSubPage(
@@ -291,67 +428,28 @@ private fun RemindersContent(
         }
         val state = uiState
 
-        if (showExactAlarmHint) {
-            // 精确闹钟权限横幅：iOS 分组卡同族（14dp 圆角白卡 + 红瓷贴）
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 26.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .background(sysRed(), RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onError,
-                            modifier = Modifier.size(17.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.set_exact_alarm_title),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.set_exact_alarm_message),
-                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                            color = textFaint(),
-                            modifier = Modifier.padding(top = 1.dp)
-                        )
-                    }
-                    Button(
-                        onClick = onRequestExactAlarmPermission,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.set_exact_alarm_action),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
+        // 系统通知被关（权限被拒/通知被关/渠道被关）：闹钟照常触发但通知不会显示，
+        // 必须明说——否则用户看到的就是"开关都开着，从来没响过"
+        if (!systemNotificationsEnabled) {
+            ReminderWarningBanner(
+                title = stringResource(R.string.set_notif_permission_title),
+                message = stringResource(R.string.set_notif_permission_message),
+                actionLabel = stringResource(R.string.set_notif_permission_action),
+                onAction = onOpenNotificationSettings
+            )
         }
 
-        // 主开关
+        if (showExactAlarmHint) {
+            ReminderWarningBanner(
+                title = stringResource(R.string.set_exact_alarm_title),
+                message = stringResource(R.string.set_exact_alarm_message),
+                actionLabel = stringResource(R.string.set_exact_alarm_action),
+                onAction = onRequestExactAlarmPermission
+            )
+        }
+
+        // 主开关 + 下次提醒：开关打开时直接给出"下一次什么时候响"，
+        // 提醒是几周后的事情，没有这行用户无法判断到底有没有生效
         AppleGroup {
             AppleSwitchRow(
                 label = stringResource(R.string.set_reminders_master),
@@ -363,6 +461,13 @@ private fun RemindersContent(
                 checked = state.notificationEnabled,
                 onCheckedChange = onToggleNotificationEnabled
             )
+            if (state.notificationEnabled && nextReminderText != null) {
+                AppleRowDivider()
+                AppleStaticRow(
+                    label = stringResource(R.string.set_next_reminder),
+                    value = nextReminderText
+                )
+            }
         }
 
         // 经期组：主开关关闭时整组联动淡出且不可点（预览 dep:master）
@@ -457,6 +562,23 @@ private fun RemindersContent(
                 onClick = onShowTimeDialog
             )
         }
+
+        // 可靠性：电池优化白名单。不在白名单时系统会限制后台、清理闹钟甚至强制停止应用，
+        // 那些情况下提醒不会到点响（且应用无法自救）——给状态 + 一键入口
+        AppleGroup(header = stringResource(R.string.set_group_reliability)) {
+            AppleNavRow(
+                label = stringResource(R.string.set_battery_unrestricted),
+                description = stringResource(R.string.set_battery_unrestricted_desc),
+                icon = Icons.Default.BatteryFull,
+                iconTint = if (batteryUnrestricted) sysGreen() else sysOrange(),
+                value = if (batteryUnrestricted) {
+                    stringResource(R.string.set_battery_allowed)
+                } else {
+                    stringResource(R.string.set_battery_not_allowed)
+                },
+                onClick = onOpenBatterySettings
+            )
+        }
     }
 
     val state = uiState
@@ -466,6 +588,73 @@ private fun RemindersContent(
             onDismiss = { onHideTimeDialog() },
             onConfirm = { time -> onUpdateNotificationTime(time) }
         )
+    }
+}
+
+// 提醒页警示横幅（系统通知被关 / 缺精确闹钟权限）：iOS 分组卡同族
+// （14dp 圆角白卡 + 红瓷贴 + 主色胶囊按钮）
+@Composable
+private fun ReminderWarningBanner(
+    title: String,
+    message: String,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 26.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .background(sysRed(), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onError,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = textFaint(),
+                    modifier = Modifier.padding(top = 1.dp)
+                )
+            }
+            Button(
+                onClick = onAction,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                ),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
     }
 }
 
@@ -1069,6 +1258,34 @@ private fun RemindersScreenDisabledPreview() {
             onTogglePeriodEndNotification = { },
             onTogglePeriodDueNotification = { },
             onToggleFertileStartNotification = { }
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "提醒设置 - 系统通知被关闭")
+@Composable
+private fun RemindersScreenSystemNotificationOffPreview() {
+    PeriodVibeTheme {
+        RemindersContent(
+            uiState = previewState(),
+            showTimeDialog = false,
+            onNavigateBack = { },
+            onToggleNotificationEnabled = { },
+            onUpdateNotificationDaysBefore = { },
+            onShowTimeDialog = { },
+            onHideTimeDialog = { },
+            onUpdateNotificationTime = { },
+            onTogglePeriodNotification = { },
+            onToggleOvulationNotification = { },
+            onUpdateOvulationDaysBefore = { },
+            onTogglePadChangeNotification = { },
+            onToggleMissedLogNotification = { },
+            onTogglePeriodEndNotification = { },
+            onTogglePeriodDueNotification = { },
+            onToggleFertileStartNotification = { },
+            systemNotificationsEnabled = false,
+            nextReminderText = "10月29日 09:00 · 经期提醒",
+            batteryUnrestricted = false
         )
     }
 }

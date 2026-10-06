@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,7 +33,7 @@ class NotificationScheduler @Inject constructor(
                 val settings = settingsRepository.getSettingsSync()
                 if (settings != null && settings.notificationEnabled) {
                     val cycles = cycleRepository.getAllCyclesOnce()
-                    // 每日记录提醒不依赖周期数据
+                    // 每日记录提醒不依赖周期数据，先安排
                     scheduleMissedLog(settings)
                     if (cycles.isNotEmpty()) {
                         val records = cycleRepository.getAllDailyRecordsOnce()
@@ -45,13 +46,19 @@ class NotificationScheduler @Inject constructor(
                             schedulePeriodDue(settings, prediction)
                             scheduleFertileStart(settings, prediction)
                         } else {
-                            alarmScheduler.cancelAll()
+                            // 只撤依赖预测的类型：cancelAll 会把上面刚安排好的每日记录提醒也撤掉
+                            alarmScheduler.cancelPredictionReminders()
                         }
                     } else {
-                        alarmScheduler.cancelAll()
+                        // 无周期数据（新装 / 清空数据）：同上，保留每日记录提醒
+                        alarmScheduler.cancelPredictionReminders()
                     }
+                    // 每日维护闹钟：一次性提醒触发后不会自己续排，靠它每天重排一次，
+                    // 用户几周不开应用也能收到下一个周期的提醒
+                    alarmScheduler.scheduleDailyReschedule()
                 } else {
                     alarmScheduler.cancelAll()
+                    alarmScheduler.cancelDailyReschedule()
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -71,23 +78,16 @@ class NotificationScheduler @Inject constructor(
         try {
             val nextPeriodDate = prediction.nextPeriodStart
             val cycleLength = prediction.predictedCycleLength.coerceAtLeast(1)
-            val now = LocalDateTime.now()
 
-            var notificationDateTime = LocalDateTime.of(
-                nextPeriodDate.minusDays(settings.notificationDaysBefore.toLong()),
-                settings.notificationTime
+            // 预测时刻已过（用户没记录新周期 / 数据较旧）时按周期长度向后滚动到未来：
+            // 只顺延一次是不够的——长期不开应用会一路过期，"下个周期自动提醒"就断在这里
+            val notificationDateTime = rollForwardToFuture(
+                seedDate = nextPeriodDate.minusDays(settings.notificationDaysBefore.toLong()),
+                time = settings.notificationTime,
+                cycleLength = cycleLength
             )
 
-            // 预测的提醒时间已过（周期推迟/数据较旧）：顺延到下一个预测周期，而不是直接取消
-            if (!notificationDateTime.isAfter(now)) {
-                notificationDateTime = LocalDateTime.of(
-                    nextPeriodDate.plusDays(cycleLength.toLong())
-                        .minusDays(settings.notificationDaysBefore.toLong()),
-                    settings.notificationTime
-                )
-            }
-
-            if (notificationDateTime.isAfter(now)) {
+            if (notificationDateTime != null) {
                 val message = if (settings.privacyModeEnabled) {
                     context.getString(com.example.periodvibe.R.string.notif_privacy_message)
                 } else {
@@ -114,25 +114,15 @@ class NotificationScheduler @Inject constructor(
         }
 
         try {
-            val ovulationDate = prediction.ovulationDate
             val cycleLength = prediction.predictedCycleLength.coerceAtLeast(1)
-            val now = LocalDateTime.now()
-
-            var notificationDateTime = LocalDateTime.of(
-                ovulationDate.minusDays(settings.ovulationNotificationDaysBefore.toLong()),
-                settings.notificationTime
+            val notificationDateTime = rollForwardToFuture(
+                seedDate = prediction.ovulationDate
+                    .minusDays(settings.ovulationNotificationDaysBefore.toLong()),
+                time = settings.notificationTime,
+                cycleLength = cycleLength
             )
 
-            // 预测的提醒时间已过（周期推迟/数据较旧）：顺延到下一个预测周期，而不是直接取消
-            if (!notificationDateTime.isAfter(now)) {
-                val nextOvulationDate = ovulationDate.plusDays(cycleLength.toLong())
-                notificationDateTime = LocalDateTime.of(
-                    nextOvulationDate.minusDays(settings.ovulationNotificationDaysBefore.toLong()),
-                    settings.notificationTime
-                )
-            }
-
-            if (notificationDateTime.isAfter(now)) {
+            if (notificationDateTime != null) {
                 val message = if (settings.privacyModeEnabled) {
                     context.getString(com.example.periodvibe.R.string.notif_privacy_message)
                 } else {
@@ -201,7 +191,7 @@ class NotificationScheduler @Inject constructor(
         }
     }
 
-    /** 经期结束提醒：预计经期最后一天早上提醒记录结束。 */
+    /** 经期结束提醒：预计经期最后一天早上提醒记录结束（已过则滚到下一个周期的经期末）。 */
     private suspend fun schedulePeriodEnd(settings: Settings, cycles: List<Cycle>, prediction: Prediction) {
         if (!settings.periodEndNotificationEnabled) {
             alarmScheduler.cancel(NotificationType.PERIOD_END)
@@ -209,12 +199,13 @@ class NotificationScheduler @Inject constructor(
         }
         try {
             val window = realPeriodWindow(cycles, prediction) ?: return
-            val endDateTime = LocalDateTime.of(window.second, settings.notificationTime)
-            scheduleOnceInFuture(
+            scheduleRollingOnce(
                 NotificationType.PERIOD_END,
-                endDateTime,
-                context.getString(com.example.periodvibe.R.string.notif_period_end_title),
-                if (settings.privacyModeEnabled) {
+                seedDate = window.second,
+                settings = settings,
+                prediction = prediction,
+                title = context.getString(com.example.periodvibe.R.string.notif_period_end_title),
+                message = if (settings.privacyModeEnabled) {
                     context.getString(com.example.periodvibe.R.string.notif_privacy_message)
                 } else {
                     context.getString(com.example.periodvibe.R.string.notif_period_end_message)
@@ -232,12 +223,13 @@ class NotificationScheduler @Inject constructor(
             return
         }
         try {
-            val dueDateTime = LocalDateTime.of(prediction.nextPeriodStart, settings.notificationTime)
-            scheduleOnceInFuture(
+            scheduleRollingOnce(
                 NotificationType.PERIOD_DUE,
-                dueDateTime,
-                context.getString(com.example.periodvibe.R.string.notif_period_due_title),
-                if (settings.privacyModeEnabled) {
+                seedDate = prediction.nextPeriodStart,
+                settings = settings,
+                prediction = prediction,
+                title = context.getString(com.example.periodvibe.R.string.notif_period_due_title),
+                message = if (settings.privacyModeEnabled) {
                     context.getString(com.example.periodvibe.R.string.notif_privacy_message)
                 } else {
                     context.getString(com.example.periodvibe.R.string.notif_period_due_message)
@@ -255,12 +247,13 @@ class NotificationScheduler @Inject constructor(
             return
         }
         try {
-            val startDateTime = LocalDateTime.of(prediction.fertileWindow.start, settings.notificationTime)
-            scheduleOnceInFuture(
+            scheduleRollingOnce(
                 NotificationType.FERTILE_START,
-                startDateTime,
-                context.getString(com.example.periodvibe.R.string.notif_fertile_start_title),
-                if (settings.privacyModeEnabled) {
+                seedDate = prediction.fertileWindow.start,
+                settings = settings,
+                prediction = prediction,
+                title = context.getString(com.example.periodvibe.R.string.notif_fertile_start_title),
+                message = if (settings.privacyModeEnabled) {
                     context.getString(com.example.periodvibe.R.string.notif_privacy_message)
                 } else {
                     context.getString(com.example.periodvibe.R.string.notif_fertile_start_message)
@@ -271,18 +264,52 @@ class NotificationScheduler @Inject constructor(
         }
     }
 
-    /** 单次提醒：仅当时间在未来才调度，否则取消（避免历史过期闹钟）。 */
-    private fun scheduleOnceInFuture(
+    /**
+     * 一次性提醒：把该周期的触发时刻按周期长度向后滚动到未来后调度；
+     * 滚不到（极端配置）则取消。
+     */
+    private fun scheduleRollingOnce(
         type: NotificationType,
-        dateTime: LocalDateTime,
+        seedDate: LocalDate,
+        settings: Settings,
+        prediction: Prediction,
         title: String,
         message: String
     ) {
-        if (dateTime.isAfter(LocalDateTime.now())) {
-            alarmScheduler.schedule(type, dateTime, title, message)
+        val at = rollForwardToFuture(
+            seedDate = seedDate,
+            time = settings.notificationTime,
+            cycleLength = prediction.predictedCycleLength.coerceAtLeast(1)
+        )
+        if (at != null) {
+            alarmScheduler.schedule(type, at, title, message)
         } else {
             alarmScheduler.cancel(type)
         }
+    }
+
+    /**
+     * 把"某一周期的提醒时刻"按周期长度逐周期向后滚动，直到落在未来（最多 [maxRolls] 个周期）。
+     *
+     * 为什么不能只顺延一次：预测的下次经期基于最后一次记录的周期起点，用户长期不记录
+     * （几周~几个月不开应用）时它会一直停在过去；只顺延一次仍然过期，提醒就此断掉。
+     * 这里一路滚到未来，配合每日维护闹钟（[AlarmScheduler.scheduleDailyReschedule]）
+     * 就得到"下个周期自动提醒"。
+     */
+    private fun rollForwardToFuture(
+        seedDate: LocalDate,
+        time: LocalTime,
+        cycleLength: Int,
+        now: LocalDateTime = LocalDateTime.now(),
+        maxRolls: Int = MAX_ROLL_FORWARD_CYCLES
+    ): LocalDateTime? {
+        var candidate = LocalDateTime.of(seedDate, time)
+        var rolls = 0
+        while (!candidate.isAfter(now) && rolls < maxRolls) {
+            candidate = candidate.plusDays(cycleLength.toLong())
+            rolls++
+        }
+        return candidate.takeIf { it.isAfter(now) }
     }
 
     /**
@@ -306,4 +333,12 @@ class NotificationScheduler @Inject constructor(
 
     private fun LocalDate.max(other: LocalDate): LocalDate =
         if (this.isAfter(other)) this else other
+
+    private companion object {
+        /**
+         * 向后滚动的最多周期数（24 个周期 ≈ 2 年）：防止异常数据（周期长度极小/预测日期
+         * 极旧）下无限循环，滚不到未来就放弃并取消该提醒。
+         */
+        const val MAX_ROLL_FORWARD_CYCLES = 24
+    }
 }

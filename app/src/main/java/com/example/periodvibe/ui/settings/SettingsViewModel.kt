@@ -49,6 +49,14 @@ class SettingsViewModel @Inject constructor(
     private val _showTimeDialog = MutableStateFlow(false)
     val showTimeDialog: StateFlow<Boolean> = _showTimeDialog.asStateFlow()
 
+    /**
+     * 已安排的提醒快照（提醒设置页"下次提醒"展示）。
+     * 只在 [rescheduleNotificationsInternal] 里刷新：重排是异步的，若由 UI 侧直接读
+     * SharedPreferences，会读到重排前的旧值（用户改了时间却看到旧时间）。
+     */
+    private val _scheduledAlarms = MutableStateFlow<List<AlarmScheduler.ScheduledAlarm>>(emptyList())
+    val scheduledAlarms: StateFlow<List<AlarmScheduler.ScheduledAlarm>> = _scheduledAlarms.asStateFlow()
+
     private val _showClearDataConfirmationDialog = MutableStateFlow(false)
     val showClearDataConfirmationDialog: StateFlow<Boolean> = _showClearDataConfirmationDialog.asStateFlow()
 
@@ -105,6 +113,10 @@ class SettingsViewModel @Inject constructor(
 
     init {
         loadSettings()
+        // 进入设置页先取一次调度记录（应用启动时已重排过，这里只是把现状读出来）
+        viewModelScope.launch {
+            _scheduledAlarms.value = alarmScheduler.scheduledAll()
+        }
     }
 
     private fun loadSettings() {
@@ -581,9 +593,19 @@ class SettingsViewModel @Inject constructor(
         showImportResultDialog()
     }
 
+    /**
+     * 重排提醒并刷新"下次提醒"快照。
+     * 所有"改设置 → 重排"都走这里（而不是直接调 notificationScheduler），
+     * 保证调度记录与页面展示同步更新。
+     */
+    private suspend fun rescheduleNotificationsInternal() {
+        notificationScheduler.rescheduleAllNotifications()
+        _scheduledAlarms.value = alarmScheduler.scheduledAll()
+    }
+
     private suspend fun tryRescheduleNotification() {
         try {
-            notificationScheduler.rescheduleAllNotifications()
+            rescheduleNotificationsInternal()
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -687,7 +709,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(privacyModeEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -698,7 +720,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(notificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -709,7 +731,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(notificationDaysBefore = daysBefore)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -720,7 +742,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(notificationTime = time)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
             hideTimeDialog()
         }
@@ -732,7 +754,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(periodNotificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -743,7 +765,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(ovulationNotificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -754,7 +776,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(ovulationNotificationDaysBefore = daysBefore)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -765,7 +787,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(padChangeNotificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -776,7 +798,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(missedLogNotificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -787,7 +809,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(periodEndNotificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -798,7 +820,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(periodDueNotificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }
@@ -809,7 +831,7 @@ class SettingsViewModel @Inject constructor(
             currentSettings?.let {
                 val updatedSettings = it.copy(fertileStartNotificationEnabled = enabled)
                 settingsRepository.updateSettings(updatedSettings)
-                notificationScheduler.rescheduleAllNotifications()
+                rescheduleNotificationsInternal()
             }
         }
     }

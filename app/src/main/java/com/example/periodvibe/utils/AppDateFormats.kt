@@ -35,6 +35,16 @@ object AppDateFormats {
         DateTimeFormatter.ofPattern(if (isChinese(locale)) "M月d日" else "MMM d", locale)
 
     @Composable
+    fun rememberMonthDayTimeFormatter(): DateTimeFormatter {
+        val locale = appLocale()
+        return remember(locale) { monthDayTimeFormatter(locale) }
+    }
+
+    /** 3月5日 09:00 / Mar 5, 09:00（提醒设置页"下次提醒"） */
+    fun monthDayTimeFormatter(locale: Locale): DateTimeFormatter =
+        DateTimeFormatter.ofPattern(if (isChinese(locale)) "M月d日 HH:mm" else "MMM d, HH:mm", locale)
+
+    @Composable
     fun rememberMonthDayWeekdayFormatter(): DateTimeFormatter {
         val locale = appLocale()
         return remember(locale) { monthDayWeekdayFormatter(locale) }
