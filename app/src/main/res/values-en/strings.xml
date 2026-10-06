@@ -616,7 +616,7 @@
     <string name="dlg_export_failure_title">Export failed</string>
     <string name="dlg_export_format_title">Choose export format</string>
     <string name="dlg_export_format_json">JSON format</string>
-    <string name="dlg_export_format_json_hint">Recommended, preserves all data</string>
+    <string name="dlg_export_format_json_hint">Preserves all data</string>
     <string name="dlg_export_format_csv">CSV format</string>
     <string name="dlg_export_format_csv_hint">Opens in Excel for easy viewing</string>
     <string name="dlg_export_recommended">Recommended</string>

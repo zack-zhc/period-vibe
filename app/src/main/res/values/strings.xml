@@ -616,7 +616,7 @@
     <string name="dlg_export_failure_title">导出失败</string>
     <string name="dlg_export_format_title">选择导出格式</string>
     <string name="dlg_export_format_json">JSON 格式</string>
-    <string name="dlg_export_format_json_hint">推荐格式，完整保留所有数据</string>
+    <string name="dlg_export_format_json_hint">完整保留所有数据</string>
     <string name="dlg_export_format_csv">CSV 格式</string>
     <string name="dlg_export_format_csv_hint">可在 Excel 中打开，便于查看</string>
     <string name="dlg_export_recommended">推荐</string>

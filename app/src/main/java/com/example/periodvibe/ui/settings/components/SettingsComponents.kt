@@ -69,6 +69,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -416,6 +417,10 @@ fun ExportResultDialog(
     )
 }
 
+// 导出格式选项卡（iOS inset 分组行）：
+// 图标与标题首行光学对齐；「推荐」徽标与标题同行、描述独占整行。
+// 徽标曾放在行尾，把描述压到约 110dp——英文会逐字换行（Recommended 断成 "Recommend/ed"），
+// 这是本次优化的直接成因，故徽标不再与描述抢宽度。
 @Composable
 private fun ExportFormatOption(
     icon: ImageVector,
@@ -434,42 +439,77 @@ private fun ExportFormatOption(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(AppSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = AppSpacing.md, vertical = AppSpacing.md),
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(24.dp)
+                // 与标题首行光学对齐（整行居中会让多行描述的卡片图标偏下）
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(22.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (recommended) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.primaryContainer
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.dlg_export_recommended),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = AppSpacing.sm, vertical = 2.dp)
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = (-0.2).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // fill = false：标题只占自身宽度，徽标紧贴其后而不是被推到行尾
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (recommended) {
+                        RecommendedBadge()
+                    }
                 }
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        letterSpacing = 0.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp)
+                )
             }
         }
+    }
+}
+
+/** 「推荐」胶囊徽标：单行不换行，弱底强字 */
+@Composable
+private fun RecommendedBadge() {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer
+    ) {
+        Text(
+            text = stringResource(R.string.dlg_export_recommended),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp
+            ),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+        )
     }
 }
 
@@ -777,5 +817,27 @@ private fun VerifyPinContent(
 private fun AboutDialogPreview() {
     com.example.periodvibe.ui.theme.PeriodVibeTheme {
         AboutDialog(onDismiss = { })
+    }
+}
+
+// 英文是换行回归的现场（Recommended / 徽标挤窄描述列）：两个语言各留一张
+@androidx.compose.ui.tooling.preview.Preview(
+    showBackground = true,
+    name = "导出格式弹窗 - 英文",
+    locale = "en",
+    apiLevel = 34
+)
+@Composable
+private fun ExportFormatDialogEnglishPreview() {
+    com.example.periodvibe.ui.theme.PeriodVibeTheme {
+        ExportFormatDialog(onDismiss = { }, onFormatSelected = { })
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true, name = "导出格式弹窗", apiLevel = 34)
+@Composable
+private fun ExportFormatDialogPreview() {
+    com.example.periodvibe.ui.theme.PeriodVibeTheme {
+        ExportFormatDialog(onDismiss = { }, onFormatSelected = { })
     }
 }
