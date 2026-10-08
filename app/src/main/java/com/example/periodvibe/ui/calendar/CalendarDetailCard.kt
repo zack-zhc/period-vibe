@@ -49,6 +49,7 @@ import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
+import com.example.periodvibe.ui.theme.primaryInk
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
@@ -83,6 +84,9 @@ fun CalendarDetailCard(
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
+        // 动作行的主色文字/图标取 primaryInk：原 primary 当 15sp 标题只有 3.65:1、
+        // 当 12% tint 底上的图标只有 2.78:1（点/底块等填充仍用 primary 原色）
+        val actionInk = primaryInk()
         if (day == null) {
             // 未选中：引导行（.empty-detail）
             Row(
@@ -139,9 +143,9 @@ fun CalendarDetailCard(
             )
             DetailActionRow(
                 icon = Icons.Outlined.Add,
-                iconTint = MaterialTheme.colorScheme.primary,
+                iconTint = actionInk,
                 title = stringResource(R.string.cal_start_cycle),
-                titleColor = MaterialTheme.colorScheme.primary,
+                titleColor = actionInk,
                 titleBold = true,
                 onClick = onNewCycleClick,
                 metrics = metrics
@@ -157,16 +161,15 @@ fun CalendarDetailCard(
         )
         val hasPeriodRecord = day.record?.isPeriod == true
         val hasActiveCycle = activeCycle?.isCurrentCycle == true && day.date >= activeCycle.startDate
-        val primary = MaterialTheme.colorScheme.primary
         val destructive = destructiveColor()
 
         if (activeCycle == null && !hasDataBranch(day, activeCycle)) {
             // 周期外且无记录：开始周期
             DetailActionRow(
                 icon = Icons.Outlined.Add,
-                iconTint = primary,
+                iconTint = actionInk,
                 title = stringResource(R.string.cal_start_cycle),
-                titleColor = primary,
+                titleColor = actionInk,
                 titleBold = true,
                 onClick = onNewCycleClick,
                 metrics = metrics
@@ -175,7 +178,7 @@ fun CalendarDetailCard(
             // 记录 / 编辑行
             DetailActionRow(
                 icon = Icons.Rounded.WaterDrop,
-                iconTint = primary,
+                iconTint = actionInk,
                 title = stringResource(
                     if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
                 ),

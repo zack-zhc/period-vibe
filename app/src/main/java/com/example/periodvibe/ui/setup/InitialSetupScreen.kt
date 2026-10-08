@@ -819,10 +819,10 @@ private fun EnterReveal(index: Int, content: @Composable () -> Unit) {
             initialVelocity = 0.4f
         )
     }
-    val p = progress.value.coerceIn(0f, 1f)
+    // 逐帧值统一在 graphicsLayer 块内读取（draw 阶段），入场期间不重组 Box 内容
     Box(
         modifier = Modifier.graphicsLayer {
-            alpha = p
+            alpha = progress.value.coerceIn(0f, 1f)
             translationY = with(density) { ((1f - progress.value.coerceIn(0f, 1.15f)) * 22).dp.toPx() }
         }
     ) { content() }

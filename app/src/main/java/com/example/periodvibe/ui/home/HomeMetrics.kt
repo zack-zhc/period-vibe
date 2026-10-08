@@ -93,7 +93,9 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
         AppFormFactor.Tablet -> 26.dp
         else -> AppSpacing.lg
     }
-    val backToTodayTopPad: Dp = if (isCompactHeight) AppSpacing.sm else AppSpacing.md + AppSpacing.xxs
+    /** 回到今天插槽高度：胶囊本体（16sp 行高 + 上下 8dp 内距 = 32dp）+ 与环的间距。
+     *  常驻占位，胶囊进出不改变卡片高度（擦洗跨过"今天"时下方卡片不跳，§2 直接操控） */
+    val backToTodaySlotH: Dp = if (isCompactHeight) 40.dp else 46.dp
 
     // ---- 环心文案 ----
 

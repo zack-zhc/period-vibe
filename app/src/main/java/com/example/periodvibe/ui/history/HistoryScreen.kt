@@ -233,9 +233,10 @@ fun HistoryScreen(
     val emptyScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val emptyBand = rememberIosRubberBand(emptyScroll)
 
-    // 错误 Snackbar 展示（共享副作用组件）
+    // 错误 Snackbar 展示（共享副作用组件，收值不收流）
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     ErrorSnackbarEffect(
-        errorMessageRes = viewModel.errorMessage,
+        errorMessageRes = errorMessageRes,
         snackbarHostState = snackbarHostState,
         onConsumed = { viewModel.consumeError() }
     )

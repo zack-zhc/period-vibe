@@ -60,7 +60,7 @@ import com.example.periodvibe.ui.theme.PillShape
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Locale
+import java.util.Locale
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
@@ -312,7 +312,8 @@ private fun WeekdayHeader(
     val sundayIndex = if (isChinese) 0 else weekdays.lastIndex
     // iOS 星期行：小号 Bold 正字距灰字，周日红
     val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f)
-    val sundayColor = MaterialThemeCalendarColors.sundayHighlight
+    // 文字取 sundayInk：原 #FF3B30 当 11sp 文字压在卡面上只有 3.55:1（点/徽标等填充仍用原色）
+    val sundayColor = MaterialThemeCalendarColors.sundayInk
 
     Row(
         modifier = modifier
@@ -344,9 +345,7 @@ private fun CalendarDaysGrid(
     metrics: CalendarMetrics = CalendarMetrics.Default
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        val rows by remember(days) {
-            androidx.compose.runtime.derivedStateOf { days.chunked(7) }
-        }
+        val rows = remember(days) { days.chunked(7) }
 
         rows.forEach { rowDays ->
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -430,12 +429,13 @@ private fun DayContent(
         else -> Color.Transparent
     }
 
-    // 数字色：经期/今天白字；周日（无相位底色）红字；其余正文色
+    // 数字色：经期/今天白字；周日（无相位底色）红字；其余正文色。
+    // 周日是文字不是色块，取 sundayInk（原色当 15sp 数字只有 3.55:1）
     val isSunday = day.date.dayOfWeek == DayOfWeek.SUNDAY
     val textColor: Color = when {
         day.dayType == CalendarDayType.PERIOD || day.isToday -> Color.White
         baseBg != Color.Transparent -> onSurface
-        isSunday -> calendarColors.sundayHighlight
+        isSunday -> calendarColors.sundayInk
         else -> onSurface
     }
 
@@ -535,7 +535,8 @@ private fun DayContent(
                             Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = stringResource(R.string.cal_recorded),
-                                tint = calendarColors.period,
+                                // 小图形压在白色徽标底上：原经期色只有 3.65:1，取文字安全变体
+                                tint = calendarColors.periodInk,
                                 modifier = Modifier.size(metrics.badgeIconSize)
                             )
                         }

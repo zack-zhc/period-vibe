@@ -27,7 +27,7 @@ import kotlin.math.sin
  * 颜色使用品牌主容器色（浅色下为 #AE2F34，与设计稿一致；深色下自动适配）。
  */
 @Composable
-fun BloomLoadingIndicator(modifier: Modifier = Modifier.size(96.dp)) {
+fun BloomLoadingIndicator(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "bloom_loading")
     val petalProgress by transition.animateFloat(
         initialValue = 0f,
@@ -50,7 +50,8 @@ fun BloomLoadingIndicator(modifier: Modifier = Modifier.size(96.dp)) {
 
     val color = MaterialTheme.colorScheme.primaryContainer
 
-    Canvas(modifier = modifier) {
+    // 内部兜底 96dp：调用方传 size 时其链在前的 size 先生效（组件 API 指南：默认值不吞调用方 modifier）
+    Canvas(modifier = modifier.size(96.dp)) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val unit = size.minDimension

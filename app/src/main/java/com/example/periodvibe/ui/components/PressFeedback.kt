@@ -5,7 +5,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,4 +65,15 @@ fun rememberPressScale(
         label = "pressScale"
     )
     return scale
+}
+
+/**
+ * 关掉 Material 涟漪的子树包装：M3 的 Button / Surface(onClick) 没有 indication 参数，
+ * 官方开关是把 [LocalRippleConfiguration] 置 null（涟漪节点不再挂载）。按下反馈交给
+ * 缩放/底色，与全站 `indication = null` 的约定一致——两者叠加会同时"缩放 + 涟漪扩散"，
+ * 是两套物理语汇。
+ */
+@Composable
+fun IosNoRipple(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalRippleConfiguration provides null, content = content)
 }

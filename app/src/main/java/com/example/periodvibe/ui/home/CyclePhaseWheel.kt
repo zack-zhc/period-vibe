@@ -289,14 +289,27 @@ fun rememberCycleRingScrubState(
     return state
 }
 
-// 环擦洗手势：起手判向（横向占优则接管、纵向则让位页面滚动），拖拽 1:1 跟手，
-// 松手动量投射 + 弹簧吸附（速度接管）。子级消费 positionChange 后父级 verticalScroll 不再滚动。
-private fun Modifier.ringScrubGesture(state: CycleRingScrubState): Modifier =
-    pointerInput(state) {
+// 环擦洗手势（§2 直接操控 / §10 手势设计）：起手做**空间**仲裁——触点落在环带上
+// （含当日标记光晕的余量）则本次手势归擦洗，落在环内圈数字区或圆外四角留白则让位页面滚动。
+// 此前用方向仲裁（dx/dy 谁大谁定夺），但环是圆：3 点 / 9 点位置的切向就是竖直方向，
+// "从当天标记往下拖"会被判成纵向滚动而弃权——长周期下约第 8 / 22 天根本擦不动。
+// 内圈仍保留方向仲裁（横拖接管、竖拖归滚动），维持原有手感。
+// 拖拽 1:1 跟手，松手动量投射 + 弹簧吸附（速度接管）。子级消费 positionChange 后父级
+// verticalScroll 不再滚动。
+private fun Modifier.ringScrubGesture(state: CycleRingScrubState, strokeWidth: Dp): Modifier =
+    pointerInput(state, strokeWidth) {
         val slop = viewConfiguration.touchSlop
+        // 环带判定半径：外沿 = 环外缘 + 标记光晕半径（抓标记时手感更松），
+        // 内沿 = 环外缘 − 2.5 倍环宽（覆盖活动段加粗 1.35× 与落点误差）
+        // 环形画布为正方形，取短边即直径（IntSize 无 minDimension）
+        val outerHalf = minOf(size.width, size.height) / 2f
+        val outerPx = outerHalf + MARKER_HALO_RADIUS.toPx()
+        val innerPx = outerHalf - strokeWidth.toPx() * 2.5f
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val center = Offset(size.width / 2f, size.height / 2f)
+            val grabRadius = hypot(down.position.x - center.x, down.position.y - center.y)
+            val onBand = grabRadius in innerPx..outerPx
             val grabOffset = state.ringAngle.value - pointerAngleDeg(down.position, center)
             var unwrapped = state.ringAngle.value
             var scrubbing = false
@@ -315,7 +328,8 @@ private fun Modifier.ringScrubGesture(state: CycleRingScrubState): Modifier =
                 val dy = change.position.y - down.position.y
                 if (!scrubbing) {
                     if (hypot(dx, dy) > slop) {
-                        if (abs(dx) >= abs(dy)) {
+                        // 环带上无条件接管（圆的切向在左右两侧为竖直）；内圈沿用方向仲裁
+                        if (onBand || abs(dx) >= abs(dy)) {
                             scrubbing = true
                             state.isScrubbing = true
                         } else {
@@ -436,7 +450,7 @@ fun CyclePhaseWheel(
                     Modifier
                 }
             )
-            .then(if (interactive) Modifier.ringScrubGesture(scrubState!!) else Modifier),
+            .then(if (interactive) Modifier.ringScrubGesture(scrubState!!, strokeWidth) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(size)) {

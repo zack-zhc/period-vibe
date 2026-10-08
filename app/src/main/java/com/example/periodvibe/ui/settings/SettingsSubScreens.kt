@@ -81,6 +81,7 @@ import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
 import com.example.periodvibe.ui.components.AppleSegmentedBlock
+import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.ui.settings.components.AppleStaticRow
 import com.example.periodvibe.ui.settings.components.AppleStepperRow
 import com.example.periodvibe.ui.settings.components.AppleSubPage
@@ -889,14 +890,6 @@ fun DataManagementScreen(
         }
     }
 
-    // 生成导出文件名
-    fun generateExportFileName(): String {
-        val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
-        val timestamp = LocalDateTime.now().format(formatter)
-        val extension = viewModel.getSelectedExportFormat().extension
-        return "period_vibe_backup_$timestamp.$extension"
-    }
-
     // 分享最近导出的备份文件（SAF Uri 直接走系统分享，无需 FileProvider）
     fun shareExportedFile(uri: android.net.Uri, mimeType: String) {
         val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -998,7 +991,7 @@ fun DataManagementScreen(
                 viewModel.setSelectedExportFormat(format)
                 // 豁免自动锁定：系统文件选择器打开期间切回 app 不要求重新解锁
                 AppLockGuard.isSystemPickerActive = true
-                exportFileLauncher.launch(generateExportFileName())
+                exportFileLauncher.launch(generateExportFileName(format))
             }
         )
     }
@@ -1363,4 +1356,14 @@ private fun AboutScreenPreview() {
             onNavigateToDeveloperOptions = { }
         )
     }
+}
+
+/**
+ * 生成导出备份文件名（SAF CreateDocument 建议名）。
+ * 顶层函数：仅在导出格式确认回调里调用，时间戳取调用时刻，不参与组合。
+ */
+private fun generateExportFileName(format: ExportFormat): String {
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
+    val timestamp = LocalDateTime.now().format(formatter)
+    return "period_vibe_backup_$timestamp.${format.extension}"
 }

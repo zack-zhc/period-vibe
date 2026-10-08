@@ -59,12 +59,27 @@ val OnPhaseMenstrualLight = Color(0xFFFFFFFF)
 val OnPhaseMenstrualDark = Color(0xFFFFFFFF)
 
 // ---------------------------------------------------------------------------
+// 阶段色的「文字安全」浅色变体（accentText 用）
+// 上面四个浅色阶段色是 iOS 系统色：饱和度高、明度也高，当 13sp 文字压在自身
+// 12% tint 底上只有 2.1–3.2:1（WCAG AA 小字需 4.5:1、非文本图形需 3:1），
+// 卵泡期 teal 连图形那条线都没过。这组是同色相压暗后的等价值，实测：
+// 在自身 12% tint 上 4.5:1、在白卡上 5.9–6.1:1。原色继续用于填充、弧段与标记点。
+// ---------------------------------------------------------------------------
+val PhaseMenstrualInkLight = Color(0xFFBD213F)  // tint 4.51:1 / white 6.08:1
+val PhaseFollicularInkLight = Color(0xFF1E6D7B) // tint 4.53:1 / white 5.95:1
+val PhaseOvulationInkLight = Color(0xFF8C42B2)  // tint 4.51:1 / white 5.94:1
+val PhaseLutealInkLight = Color(0xFF005FC7)     // tint 4.55:1 / white 6.07:1
+
+// ---------------------------------------------------------------------------
 // 浅色方案（Light, default）：iOS grouped 浅灰底 + 白卡
 // ---------------------------------------------------------------------------
 val PrimaryLight = Color(0xFFFF2D55)
 val OnPrimaryLight = Color(0xFFFFFFFF)
 val PrimaryContainerLight = Color(0xFFFFD9E1)
 val OnPrimaryContainerLight = Color(0xFF4A0016)
+// 品牌主色的「文字安全」浅色变体（primaryInk 用）：primary 当 13sp 文字压在自身
+// 10–12% tint 底上只有 2.78:1，压暗后 tint 上 4.5:1、白卡上 6.1:1（算法同阶段色 ink）
+val PrimaryInkLight = Color(0xFFBD213F)
 
 val SecondaryLight = Color(0xFF007AFF)
 val OnSecondaryLight = Color(0xFFFFFFFF)
@@ -192,6 +207,9 @@ val CalendarTodayLight = Color(0xFFFF9F0A)
 val CalendarTodayDark = Color(0xFFFF9F0A)
 val CalendarSundayLight = Color(0xFFFF3B30)
 val CalendarSundayDark = Color(0xFFFF453A)
+// 周日高亮的「文字安全」浅色变体（sundayInk 用）：#FF3B30 当 11–15sp 文字压在卡面上只有
+// 3.55:1，压暗后白底 6.07:1 / 自身 tint 4.52:1；深色模式原色 4.99:1 已达标，不另设
+val CalendarSundayInkLight = Color(0xFFBA2B23)
 
 // ---------------------------------------------------------------------------
 // 情绪专属色（design-preview --mood-*，浅色/深色两档）：iOS 系统色

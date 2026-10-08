@@ -30,6 +30,10 @@ data class CalendarColors(
     val luteal: Color,
     /** 周日高亮色：柔和砖红，区别于 error（错误语义）与 period（经期语义） */
     val sundayHighlight: Color,
+    /** 经期色的文字/图标安全变体：勾选徽标等压在浅底上的小图形用（浅色模式压暗一档） */
+    val periodInk: Color,
+    /** 周日高亮的文字安全变体：星期行与网格里的周日数字都是文字（浅色模式压暗一档） */
+    val sundayInk: Color,
 )
 
 /** 当前日历配色。未在 [PeriodVibeTheme] 下使用会抛出异常。 */
@@ -46,6 +50,8 @@ val LightCalendarColors = CalendarColors(
     follicular = PhaseFollicularLight,
     luteal = CalendarLutealLight,
     sundayHighlight = CalendarSundayLight,
+    periodInk = PhaseMenstrualInkLight,
+    sundayInk = CalendarSundayInkLight,
 )
 
 /** 深色主题日历配色 */
@@ -57,6 +63,9 @@ val DarkCalendarColors = CalendarColors(
     follicular = PhaseFollicularDark,
     luteal = CalendarLutealDark,
     sundayHighlight = CalendarSundayDark,
+    // 深色模式原系统色已达标（period 4.83:1 / sunday 4.99:1），文字变体即原色
+    periodInk = CalendarPeriodDark,
+    sundayInk = CalendarSundayDark,
 )
 
 /**

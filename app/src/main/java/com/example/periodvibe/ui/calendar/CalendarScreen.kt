@@ -99,9 +99,10 @@ fun CalendarScreen(
     val hasCurrentCycle = activeCycle?.isCurrentCycle == true
 
     val snackbarHostState = remember { SnackbarHostState() }
-    // 错误 Snackbar 展示（共享副作用组件）
+    // 错误 Snackbar 展示（共享副作用组件，收值不收流）
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     ErrorSnackbarEffect(
-        errorMessageRes = viewModel.errorMessage,
+        errorMessageRes = errorMessageRes,
         snackbarHostState = snackbarHostState,
         onConsumed = { viewModel.consumeError() }
     )
@@ -142,19 +143,17 @@ fun CalendarScreen(
     }
 
     // 获取选中日期的记录
-    val selectedDateRecord by remember(selectedDate, currentPageYearMonth, calendarPages) {
-        derivedStateOf {
-            selectedDate?.let { date ->
-                val yearMonth = YearMonth.from(date)
-                val uiState = calendarPages[yearMonth]
-                if (uiState is CalendarUiState.Success) {
-                    uiState.days
-                        .filterIsInstance<CalendarDay.Data>()
-                        .find { it.date == date }
-                        ?.record
-                } else {
-                    null
-                }
+    val selectedDateRecord = remember(selectedDate, currentPageYearMonth, calendarPages) {
+        selectedDate?.let { date ->
+            val yearMonth = YearMonth.from(date)
+            val uiState = calendarPages[yearMonth]
+            if (uiState is CalendarUiState.Success) {
+                uiState.days
+                    .filterIsInstance<CalendarDay.Data>()
+                    .find { it.date == date }
+                    ?.record
+            } else {
+                null
             }
         }
     }
@@ -179,7 +178,8 @@ fun CalendarScreen(
         }
     }
 
-    val todayYearMonth = remember { YearMonth.now() }
+    // "今天"随页面翻动刷新：跨午夜停留时以翻页为失效键，避免整月陈旧
+    val todayYearMonth = remember(currentPageYearMonth) { YearMonth.now() }
     val isCurrentMonth = currentPageYearMonth == todayYearMonth
 
     Box(

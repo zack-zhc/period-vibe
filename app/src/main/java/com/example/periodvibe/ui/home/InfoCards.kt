@@ -47,6 +47,7 @@ import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.HomeListShape
 import com.example.periodvibe.ui.theme.phaseData
+import com.example.periodvibe.ui.theme.primaryInk
 
 // 获取今日贴士（按阶段从 string-array 中随机取一条，返回资源 ID 数组由组合侧解析）
 fun getTodayTipResArray(phase: CyclePhase): Int {
@@ -218,8 +219,9 @@ fun FeaturePreviewCard(
     modifier: Modifier = Modifier,
     metrics: HomeMetrics = HomeMetrics.Default
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val tipsAccent = phaseData(CyclePhase.OVULATION).accent
+    // 图标压在 12% tint 底上：浅色模式用文字安全变体（primary / 阶段色原色当图形只有 2.1–2.8:1）
+    val primaryIcon = primaryInk()
+    val tipsAccent = phaseData(CyclePhase.OVULATION).accentText
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -240,7 +242,7 @@ fun FeaturePreviewCard(
         GroupedListCard(shape = metrics.listShape) {
             GroupedRow(
                 icon = Icons.Outlined.CalendarMonth,
-                iconTint = primary,
+                iconTint = primaryIcon,
                 title = stringResource(R.string.home_feature_prediction),
                 value = stringResource(R.string.home_feature_prediction_desc),
                 minHeight = metrics.rowMinHeight,

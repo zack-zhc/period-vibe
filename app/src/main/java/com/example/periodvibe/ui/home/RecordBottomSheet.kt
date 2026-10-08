@@ -56,9 +56,12 @@ import com.example.periodvibe.ui.recordDisplayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatter
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
+
+// 经量选项：无(null) + 全档位，顶层常量避免组合期重建列表
+private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entries
 
 /**
  * 记录弹窗内容（Apple 预览 recordSheetHTML/startSheetHTML 同款扁平结构）：
@@ -146,7 +149,7 @@ fun RecordBottomSheetContent(
             horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
         ) {
-            val options: List<FlowLevel?> = listOf(null) + FlowLevel.entries
+            val options: List<FlowLevel?> = FlowLevelOptions
             options.forEach { level ->
                 RecordChip(
                     text = stringResource(level.recordDisplayNameRes()),

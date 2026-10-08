@@ -1,6 +1,5 @@
 package com.example.periodvibe.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -13,15 +12,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.IosConfirmAlert
-import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -60,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -76,6 +71,7 @@ import androidx.compose.ui.unit.Density
 import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.components.IosNoRipple
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
@@ -86,11 +82,9 @@ import androidx.compose.ui.platform.LocalContext
 import android.app.Activity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -117,6 +111,7 @@ import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
 import com.example.periodvibe.ui.theme.PillShape
 import com.example.periodvibe.ui.theme.phaseData
+import com.example.periodvibe.ui.theme.primaryInk
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -159,9 +154,10 @@ fun HomeScreen(
     // 悬浮顶栏 + iOS 橡皮筋过滚（与统计/历史/设置/日历同源）
     val homeScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val homeBand = rememberIosRubberBand(homeScroll)
-    // 错误 Snackbar 展示（共享副作用组件）
+    // 错误 Snackbar 展示（共享副作用组件，收值不收流）
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     ErrorSnackbarEffect(
-        errorMessageRes = viewModel.errorMessage,
+        errorMessageRes = errorMessageRes,
         snackbarHostState = snackbarHostState,
         onConsumed = { viewModel.consumeError() }
     )
@@ -596,7 +592,7 @@ private fun GreetingSection(
         phase
     }
     val pillAccent by animateColorAsState(
-        targetValue = phaseData(pillPhase).accent,
+        targetValue = phaseData(pillPhase).accentText,
         animationSpec = tween(300),
         label = "pillAccent"
     )
@@ -633,6 +629,7 @@ private fun GreetingSection(
             modifier = Modifier.padding(top = AppSpacing.xs)
         )
         // 相位胶囊：相位色 12% tint 底 + 相位色文字 + 圆点
+        // （文字用 accentText：浅色模式下原系统色当 13sp 文字对比度只有 2.1–3.2:1）
         Surface(
             shape = PillShape,
             color = pillAccent.copy(alpha = 0.12f),
@@ -697,6 +694,8 @@ private fun MainStatusCard(
     fillHeight: Boolean = false
 ) {
     val phaseData = phaseData(phase)
+    // 品牌主色的"文字安全"变体（浅色模式下 primary 直接当 13sp 文字压 tint 底只有 2.78:1）
+    val backInk = primaryInk()
     // 预测模式且预测日期已过时，不再显示误导性的"第 X 天"
     val showPredictedCountdown = !hasCurrentCycle && daysUntilPeriod > 0
     // 环心强调色随擦洗日所属弧段取色（预测模式下安全期/易孕期无独立弧段）
@@ -706,7 +705,7 @@ private fun MainStatusCard(
         emphasisPhaseFor(cycleDay, cycleLength, periodLength, phase)
     }
     val ringAccent by animateColorAsState(
-        targetValue = phaseData(ringAccentPhase).accent,
+        targetValue = phaseData(ringAccentPhase).accentText,
         animationSpec = tween(300),
         label = "ringAccent"
     )
@@ -825,35 +824,60 @@ private fun MainStatusCard(
                 }
             }
 
-            // 回到今天：偏离今天时弹簧入场（scale 0.8→1 + 淡入）
-            AnimatedVisibility(
-                visible = previewing && scrubState != null,
-                enter = fadeIn(tween(200)) + scaleIn(
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
-                    initialScale = 0.8f
-                ),
-                exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.8f)
+            // 回到今天：偏离今天时弹簧入场（scale 0.8→1 + 淡入），
+            // 用弹簧而非 AnimatedVisibility 的固定时长补间：途中可被抓取反向（§3 可中断）。
+            // 常驻插槽（§2 直接操控）：胶囊在固定高度的槽内进出，擦洗跨过"今天"时
+            // 卡片高度不变——否则下方卡片会在手指还按着的时候整体跳一下（§11 帧级品质）
+            val scrubbable = scrubState != null
+            val backVisible = previewing && scrubbable
+            val backAlpha by animateFloatAsState(
+                targetValue = if (backVisible) 1f else 0f,
+                animationSpec = tween(200),
+                label = "backToTodayAlpha"
+            )
+            val backScale by animateFloatAsState(
+                targetValue = if (backVisible) 1f else 0.8f,
+                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+                label = "backToTodayScale"
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 只有可擦洗（存在当前周期）时才占位：预测模式下胶囊永不出现，卡片维持
+                    // 原高度；占位/释放发生在换周期这类非手势时刻，拖拽中依旧零位移
+                    .heightIn(min = if (scrubbable) metrics.backToTodaySlotH else 0.dp),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                Surface(
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    onClick = { scrubState?.backToToday() },
-                    modifier = Modifier.padding(top = metrics.backToTodayTopPad)
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_back_to_today),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm)
-                    )
+                if (scrubbable) {
+                    Surface(
+                        shape = PillShape,
+                        color = backInk.copy(alpha = 0.10f),
+                        contentColor = backInk,
+                        enabled = backVisible,
+                        onClick = { scrubState.backToToday() },
+                        modifier = Modifier.graphicsLayer {
+                            alpha = backAlpha
+                            scaleX = backScale
+                            scaleY = backScale
+                        }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_back_to_today),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm)
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+// 环心文案的系统字号放大上限（环为固定直径图形，见 RingCenter 注释）
+private const val RING_TEXT_FONT_SCALE_CAP = 1.3f
 
 // 圆环中心三段式文案：周期进度 / 「第 X 天」(数字加粗放大) / 共 N 天
 @Composable
@@ -867,49 +891,59 @@ private fun RingCenter(
     modifier: Modifier = Modifier,
     metrics: HomeMetrics = HomeMetrics.Default
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+    // 环心文案单独钳制 fontScale（§15 Dynamic Type）：环是固定直径的图形，字号跟着系统
+    // 无限放大会顶出色带；页面其余文字仍完全跟随系统设置。1.3× 下三层文案实测仍在环内圈之内
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = density.density,
+            fontScale = density.fontScale.coerceAtMost(RING_TEXT_FONT_SCALE_CAP)
+        )
     ) {
-        // 小标签：Bold 正字距（iOS eyebrow）
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = metrics.ringLabelFontSize,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-        )
-        Spacer(modifier = Modifier.height(AppSpacing.xxs))
-        Text(
-            text = big,
-            style = MaterialTheme.typography.displayMedium.copy(
-                fontSize = metrics.bigNumberFontSize,
-                lineHeight = metrics.bigNumberFontSize * 1.036f,
-                letterSpacing = (-1.4).sp
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-        )
-        if (sub != null) {
-            Spacer(modifier = Modifier.height(AppSpacing.xs))
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // 小标签：Bold 正字距（iOS eyebrow）
             Text(
-                text = sub,
+                text = label,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = metrics.ringSubFontSize,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = metrics.ringLabelFontSize,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
                 ),
-                color = if (subHighlighted) {
-                    accent
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+            )
+            Spacer(modifier = Modifier.height(AppSpacing.xxs))
+            Text(
+                text = big,
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontSize = metrics.bigNumberFontSize,
+                    lineHeight = metrics.bigNumberFontSize * 1.036f,
+                    letterSpacing = (-1.4).sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
                 }
             )
+            if (sub != null) {
+                Spacer(modifier = Modifier.height(AppSpacing.xs))
+                Text(
+                    text = sub,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = metrics.ringSubFontSize,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = if (subHighlighted) {
+                        accent
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
         }
     }
 }
@@ -1013,7 +1047,7 @@ private fun TodayOverviewCard(
             )
             GroupedRow(
                 icon = Icons.Rounded.WaterDrop,
-                iconTint = phaseData(CyclePhase.MENSTRATION).accent,
+                iconTint = phaseData(CyclePhase.MENSTRATION).accentText,
                 title = stringResource(R.string.home_next_period),
                 value = nextPeriodValue,
                 minHeight = metrics.rowMinHeight,
@@ -1027,7 +1061,7 @@ private fun TodayOverviewCard(
                 GroupedRowDivider()
                 GroupedRow(
                     icon = PhaseIcons.Ovulation,
-                    iconTint = phaseData(CyclePhase.OVULATION).accent,
+                    iconTint = phaseData(CyclePhase.OVULATION).accentText,
                     title = stringResource(R.string.home_ovulation_day),
                     value = ovulationDate.format(dateFormatter),
                     minHeight = metrics.rowMinHeight,
@@ -1041,7 +1075,7 @@ private fun TodayOverviewCard(
             GroupedRowDivider()
             GroupedRow(
                 icon = phaseData(phase).icon,
-                iconTint = phaseData(phase).accent,
+                iconTint = phaseData(phase).accentText,
                 title = stringResource(R.string.home_current_phase),
                 value = phaseValue,
                 showChevron = true,
@@ -1072,37 +1106,41 @@ private fun RecordCta(
     val interaction = remember { MutableInteractionSource() }
     val scale = rememberPressScale(interaction, 0.97f, true, tween(100))
     val buttonHeight = metrics.ctaHeight
-    Button(
-        onClick = onRecordClick,
-        interactionSource = interaction,
-        shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .fillMaxWidth()
-            .height(buttonHeight),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ),
-        contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.WaterDrop,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(
-                if (hasCurrentCycle) R.string.home_cta_record else R.string.home_fab_start
+    // 涟漪关掉：反馈由缩放的按压态承担（与全站 indication = null 一致）；
+    // heightIn（而非 height）：系统字号放大时按钮随文案长高，不裁字（§15 Dynamic Type）
+    IosNoRipple {
+        Button(
+            onClick = onRecordClick,
+            interactionSource = interaction,
+            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+            modifier = modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .fillMaxWidth()
+                .heightIn(min = buttonHeight),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ),
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
+            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WaterDrop,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(
+                    if (hasCurrentCycle) R.string.home_cta_record else R.string.home_fab_start
+                ),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -1442,36 +1480,38 @@ private fun EmptyHaloHero(
                 .widthIn(max = metrics.emptyMsgMaxWidth)
         )
 
-        // 开始按钮：主题色全宽胶囊 CTA，与有数据页同规格
+        // 开始按钮：主题色全宽胶囊 CTA，与有数据页同规格（无涟漪 + heightIn 同上）
         val buttonHeight = metrics.ctaHeight
-        Button(
-            onClick = onStartClick,
-            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-            modifier = Modifier
-                .padding(top = AppSpacing.lg + AppSpacing.xxs)
-                .fillMaxWidth()
-                .height(buttonHeight)
-                .graphicsLayer {
-                    scaleX = buttonScale.value
-                    scaleY = buttonScale.value
-                },
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.home_fab_start),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
-                fontWeight = FontWeight.SemiBold
-            )
+        IosNoRipple {
+            Button(
+                onClick = onStartClick,
+                shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+                modifier = Modifier
+                    .padding(top = AppSpacing.lg + AppSpacing.xxs)
+                    .fillMaxWidth()
+                    .heightIn(min = buttonHeight)
+                    .graphicsLayer {
+                        scaleX = buttonScale.value
+                        scaleY = buttonScale.value
+                    },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.home_fab_start),
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
@@ -1519,8 +1559,9 @@ private fun PhaseDetailSheet(
     // 抽屉形态度量：与页面内容同一整窗 WSC 档位（调用处传 metrics）
     sheetMetrics: HomeMetrics = HomeMetrics.Default
 ) {
-    // Apple 风格：阶段详情强调色取相位色（预览 phaseSheetHTML title/tip 同色）
-    val phaseAccent = phaseData(phase).accent
+    // Apple 风格：阶段详情强调色取相位色（预览 phaseSheetHTML title/tip 同色）；
+    // 用 accentText：20sp 标题本身就是强调色文字，浅色模式下原系统色对比度不足
+    val phaseAccent = phaseData(phase).accentText
     val tips = stringArrayResource(getTodayTipResArray(phase))
 
     // 面板内容（预览 phaseSheetHTML 的扁平结构）：标题/描述/贴士小节/按钮直接铺在面板上
@@ -1601,34 +1642,35 @@ private fun PhaseDetailSheet(
                 }
             }
 
-            // 底部：全宽主色胶囊按钮（.sheet-btn，按压缩放 0.97）
+            // 底部：全宽主色胶囊按钮（.sheet-btn，按压缩放 0.97、无涟漪、heightIn 适配大字号）
             val closeButtonHeight = 50.dp
             val interaction = remember { MutableInteractionSource() }
-            val pressed = rememberPressState(interaction)
             val buttonScale = rememberPressScale(interaction, 0.97f, true, tween(100))
-            Button(
-                onClick = hideThenDismiss,
-                interactionSource = interaction,
-                shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                modifier = Modifier
-                    .graphicsLayer {
-                        scaleX = buttonScale
-                        scaleY = buttonScale
-                    }
-                    .padding(top = 22.dp)
-                    .fillMaxWidth()
-                    .height(closeButtonHeight),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                contentPadding = ButtonDefaults.contentPaddingFor(closeButtonHeight)
-            ) {
-                Text(
-                    text = stringResource(R.string.home_phase_dialog_ok),
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                    fontWeight = FontWeight.SemiBold
-                )
+            IosNoRipple {
+                Button(
+                    onClick = hideThenDismiss,
+                    interactionSource = interaction,
+                    shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = buttonScale
+                            scaleY = buttonScale
+                        }
+                        .padding(top = 22.dp)
+                        .fillMaxWidth()
+                        .heightIn(min = closeButtonHeight),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    contentPadding = ButtonDefaults.contentPaddingFor(closeButtonHeight)
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_phase_dialog_ok),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     }
