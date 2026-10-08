@@ -393,6 +393,10 @@ fun PeriodVibeNavHost(
                 // 忘记 PIN：清除全部数据并重置锁，回引导页（onboarding 完成标记随之清除）
                 onForgotPin = {
                     scope.launch {
+                        // 先重置锁再清数据：PIN 与 appLockEnabled 必须一起清掉，
+                        // 否则本次的 isUnlocked 只是进程内豁免，切后台/重启后仍会弹锁屏
+                        // 而 PIN 已被遗忘（见 SettingsViewModel.resetAppLock 注释）
+                        settingsViewModel.resetAppLock()
                         settingsViewModel.clearAllData()
                         isUnlocked = true
                         lastUnlockedAt = SystemClock.elapsedRealtime()

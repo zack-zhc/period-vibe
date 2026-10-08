@@ -860,6 +860,27 @@ class SettingsViewModel @Inject constructor(
     fun consumeError() {
         _errorMessage.value = null
     }
+
+    /**
+     * 重置应用锁：删除 PIN、清失败次数与锁定倒计时，并关闭应用锁与生物识别开关。
+     *
+     * 「忘记 PIN → 清除并重置」是锁门上唯一的出路（字符串承诺"清除全部应用数据并重置应用锁"）：
+     * 只清记录不清锁会把人锁在门外——置 isUnlocked 只是本进程的临时豁免，appLockEnabled 仍为
+     * true 时切后台/重启后照样弹锁屏，而 PIN 已被用户遗忘，形成死循环（FLAG_SECURE 也继续生效）。
+     * 与「数据管理 → 清除所有数据」区分：后者只清记录，不动锁。
+     */
+    fun resetAppLock() {
+        viewModelScope.launch {
+            securityRepository.deletePin()
+            securityRepository.resetFailedAttempts()
+            val currentSettings = settingsRepository.getSettingsSync()
+            currentSettings?.let {
+                settingsRepository.updateSettings(
+                    it.copy(appLockEnabled = false, appLockBiometricEnabled = false)
+                )
+            }
+        }
+    }
 }
 
 sealed class SettingsUiState {
