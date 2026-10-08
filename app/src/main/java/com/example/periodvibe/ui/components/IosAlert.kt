@@ -23,8 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,15 +70,16 @@ enum class IosAlertRole {
     Destructive
 }
 
-/** 警示框动作按钮定义（列表顺序即视觉顺序：两按钮时左→右） */
-data class IosAlertAction(
-    val text: String,
-    val onClick: () -> Unit,
-    val role: IosAlertRole = IosAlertRole.Default
-)
-
 // 退场动画时长：缩放+淡出完成后才真正回调（状态移除 Dialog）
 private const val AlertExitMillis = 160
+
+/**
+ * 槽内按钮的退场编排：按钮经它包装 onClick（先播退场动画再回调真动作）。
+ * 私有实现细节——仅在 [IosAlert] 的 actions 槽提供域内生效，槽外默认直通。
+ */
+private val LocalIosAlertExit =
+    compositionLocalOf<(action: () -> Unit) -> Unit> { { action -> action() } }
+
 
 /**
  * iOS 风格警示框外壳。
@@ -87,7 +90,8 @@ private const val AlertExitMillis = 160
  * @param width 卡片宽度（iOS 标准 270pt 上下，内容型弹窗可加宽）
  * @param headerIcon 标题上方的居中图标槽（如关于页应用图标），可空
  * @param content 正文之下的自定义内容槽（左对齐，自带 16dp 水平内边距），可空
- * @param actions 动作按钮：1 个通栏、2 个横向发丝分割、3 个及以上纵向发丝分割
+ * @param actions 动作按钮槽：槽内用 [IosAlertActionButton]（1 个通栏、2 个横向发丝分割、
+ *   3 个及以上纵向发丝分割由槽内自行排布）；退场动画编排自动生效
  */
 @Composable
 fun IosAlert(
@@ -98,10 +102,9 @@ fun IosAlert(
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
-    actions: List<IosAlertAction> = emptyList()
+    actions: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val isDark = isDarkTheme()
-    val hairline = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.16f else 0.14f)
 
     var visible by remember { mutableStateOf(false) }
     var exiting by remember { mutableStateOf(false) }
@@ -169,10 +172,9 @@ fun IosAlert(
                             alpha = progress
                         }
                         .clip(RoundedCornerShape(14.dp))
-                        // 完全不透明卡面：避免透出背后内容发灰，保证文字对比
-                        .background(
-                            if (isDark) Color(0xFF1E1E20) else Color.White
-                        )
+                        // 完全不透明卡面：避免透出背后内容发灰，保证文字对比。
+                        // 接主题卡面令牌（浅纯白 / 深 #1C1C1E，Color.kt SurfaceContainerLowest* 同源）
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                         // 卡片自身消费点击，避免穿透到 scrim
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -229,42 +231,13 @@ fun IosAlert(
                             )
                         ) { body() }
                     }
-                    if (actions.isNotEmpty()) {
+                    actions?.let { slot ->
                         IosAlertHairline()
-                        when (actions.size) {
-                            1 -> IosAlertActionButton(
-                                action = actions[0],
-                                onClick = { requestExit(actions[0].onClick) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            2 -> Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
-                                IosAlertActionButton(
-                                    action = actions[0],
-                                    onClick = { requestExit(actions[0].onClick) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .fillMaxHeight()
-                                        .background(hairline)
-                                )
-                                IosAlertActionButton(
-                                    action = actions[1],
-                                    onClick = { requestExit(actions[1].onClick) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            else -> Column {
-                                actions.forEachIndexed { index, action ->
-                                    if (index > 0) IosAlertHairline()
-                                    IosAlertActionButton(
-                                        action = action,
-                                        onClick = { requestExit(action.onClick) },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
+                        // 槽内按钮经退场编排：先播缩放/淡出，动画完结才回调真动作
+                        CompositionLocalProvider(
+                            LocalIosAlertExit provides { action -> requestExit(action) }
+                        ) {
+                            slot()
                         }
                     }
                 }
@@ -294,14 +267,20 @@ fun IosConfirmAlert(
         message = message,
         width = width,
         content = content,
-        actions = listOf(
-            IosAlertAction(text = cancelText, onClick = onDismiss, role = IosAlertRole.Cancel),
-            IosAlertAction(
-                text = confirmText,
-                onClick = onConfirm,
-                role = if (destructive) IosAlertRole.Destructive else IosAlertRole.Default
+        actions = {
+            IosAlertActionsPair(
+                first = {
+                    IosAlertActionButton(text = cancelText, onClick = onDismiss, role = IosAlertRole.Cancel)
+                },
+                second = {
+                    IosAlertActionButton(
+                        text = confirmText,
+                        onClick = onConfirm,
+                        role = if (destructive) IosAlertRole.Destructive else IosAlertRole.Default
+                    )
+                }
             )
-        )
+        }
     )
 }
 
@@ -316,7 +295,7 @@ fun IosInfoAlert(
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
-    secondaryAction: IosAlertAction? = null
+    secondaryAction: (@Composable () -> Unit)? = null
 ) {
     IosAlert(
         title = title,
@@ -327,12 +306,16 @@ fun IosInfoAlert(
         headerIcon = headerIcon,
         content = content,
         actions = if (secondaryAction != null) {
-            listOf(
-                IosAlertAction(text = dismissText, onClick = onDismiss, role = IosAlertRole.Cancel),
-                secondaryAction
-            )
+            {
+                IosAlertActionsPair(
+                    first = {
+                        IosAlertActionButton(text = dismissText, onClick = onDismiss, role = IosAlertRole.Cancel)
+                    },
+                    second = secondaryAction
+                )
+            }
         } else {
-            listOf(IosAlertAction(text = dismissText, onClick = onDismiss))
+            { IosAlertActionButton(text = dismissText, onClick = onDismiss) }
         }
     )
 }
@@ -351,35 +334,45 @@ fun IosAlertHairline(modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * 警示框动作按钮（actions 槽内专用）：经 [LocalIosAlertExit] 编排退场动画。
+ * 1 个按钮时通栏；2 个按钮时用 [IosAlertActionsPair] 并排（发丝分割）；3+ 纵向排。
+ */
 @Composable
-private fun IosAlertActionButton(
-    action: IosAlertAction,
+fun IosAlertActionButton(
+    text: String,
     onClick: () -> Unit,
+    role: IosAlertRole = IosAlertRole.Default,
     modifier: Modifier = Modifier
 ) {
+    val requestExit = LocalIosAlertExit.current
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
     Box(
         modifier = modifier
+            // 撑满所在格：按钮自身不定宽时 Box 只包住文字，并排双按钮又被外层格子按
+            // TopStart 摆放，文字会贴着自己半格的左沿（实测 Cancel/Delete 各偏半格中心
+            // 约 39px），按压底色也只有文字宽。撑满后文字在格内居中、点击区覆盖整格
+            .fillMaxWidth()
             .height(44.dp)
             .background(
                 if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
             )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = { requestExit(onClick) }),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = action.text,
+            text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 16.5.sp,
                 letterSpacing = (-0.16).sp
             ),
-            fontWeight = if (action.role == IosAlertRole.Cancel) {
+            fontWeight = if (role == IosAlertRole.Cancel) {
                 FontWeight.Normal
             } else {
                 FontWeight.SemiBold
             },
-            color = if (action.role == IosAlertRole.Destructive) {
+            color = if (role == IosAlertRole.Destructive) {
                 MaterialTheme.colorScheme.error
             } else {
                 // 取消/默认动作色 = iOS systemBlue（色彩体系中的 secondary）
@@ -388,5 +381,23 @@ private fun IosAlertActionButton(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 8.dp)
         )
+    }
+}
+
+/** 双按钮并排布局：左右各半、中间竖向发丝分割（iOS 双动作警示框标准形态） */
+@Composable
+fun IosAlertActionsPair(
+    first: @Composable () -> Unit,
+    second: @Composable () -> Unit
+) {
+    Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+        Box(modifier = Modifier.weight(1f)) { first() }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDarkTheme()) 0.16f else 0.14f))
+        )
+        Box(modifier = Modifier.weight(1f)) { second() }
     }
 }

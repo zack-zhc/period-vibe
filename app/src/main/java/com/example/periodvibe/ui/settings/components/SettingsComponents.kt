@@ -88,7 +88,8 @@ import com.example.periodvibe.ui.components.PinGateLayout
 import com.example.periodvibe.ui.components.IosAlert
 import com.example.periodvibe.ui.components.railContentStartInset
 import com.example.periodvibe.ui.components.railSheetCenterOffset
-import com.example.periodvibe.ui.components.IosAlertAction
+import com.example.periodvibe.ui.components.IosAlertActionButton
+import com.example.periodvibe.ui.components.IosAlertActionsPair
 import com.example.periodvibe.ui.components.IosAlertHairline
 import com.example.periodvibe.ui.components.IosAlertRole
 import com.example.periodvibe.ui.components.IosConfirmAlert
@@ -400,19 +401,25 @@ fun ExportResultDialog(
         onDismissRequest = onDismiss,
         actions = if (success && onShare != null) {
             // 成功且有可分享文件时提供分享入口（右首选加粗），同时保留关闭
-            listOf(
-                IosAlertAction(
-                    text = stringResource(R.string.set_confirm),
-                    onClick = onDismiss,
-                    role = IosAlertRole.Cancel
-                ),
-                IosAlertAction(
-                    text = stringResource(R.string.dlg_export_share),
-                    onClick = onShare
+            {
+                IosAlertActionsPair(
+                    first = {
+                        IosAlertActionButton(
+                            text = stringResource(R.string.set_confirm),
+                            onClick = onDismiss,
+                            role = IosAlertRole.Cancel
+                        )
+                    },
+                    second = {
+                        IosAlertActionButton(
+                            text = stringResource(R.string.dlg_export_share),
+                            onClick = onShare
+                        )
+                    }
                 )
-            )
+            }
         } else {
-            listOf(IosAlertAction(text = stringResource(R.string.set_confirm), onClick = onDismiss))
+            { IosAlertActionButton(text = stringResource(R.string.set_confirm), onClick = onDismiss) }
         }
     )
 }
@@ -538,13 +545,13 @@ fun ExportFormatDialog(
                 onClick = { onFormatSelected(com.example.periodvibe.data.exportimport.ExportFormat.CSV) }
             )
         },
-        actions = listOf(
-            IosAlertAction(
+        actions = {
+            IosAlertActionButton(
                 text = stringResource(R.string.set_cancel),
                 onClick = onDismiss,
                 role = IosAlertRole.Cancel
             )
-        )
+        }
     )
 }
 
