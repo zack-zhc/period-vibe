@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.Density
 import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.FrostedTopBar
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import com.example.periodvibe.ui.components.IosNoRipple
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
@@ -119,6 +121,7 @@ import java.time.format.DateTimeFormatter
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.LocalPageHazeState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -154,6 +157,8 @@ fun HomeScreen(
     // 悬浮顶栏 + iOS 橡皮筋过滚（与统计/历史/设置/日历同源）
     val homeScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val homeBand = rememberIosRubberBand(homeScroll)
+    // 顶栏进度模糊的采样源：滚动体（见 HomeContent / NoDataState 的 hazeSource）
+    val hazeState = rememberHazeState()
     // 错误 Snackbar 展示（共享副作用组件，收值不收流）
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     ErrorSnackbarEffect(
@@ -199,7 +204,11 @@ fun HomeScreen(
                     contentTopInset = contentTopInset,
                     contentBottomInset = contentBottomInset,
                     metrics = metrics,
-                    viewportHeight = maxHeight
+                    viewportHeight = maxHeight,
+                    // 顶栏进度模糊采样源：源节点自带实心底色，静止时采样层不透明
+                    modifier = Modifier
+                        .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.surface)
                 )
             }
             is HomeUiState.Success -> {
@@ -225,7 +234,11 @@ fun HomeScreen(
                     contentTopInset = contentTopInset,
                     contentBottomInset = contentBottomInset,
                     metrics = metrics,
-                    viewportHeight = maxHeight
+                    viewportHeight = maxHeight,
+                    // 顶栏进度模糊采样源：源节点自带实心底色，静止时采样层不透明
+                    modifier = Modifier
+                        .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.surface)
                 )
             }
         }
@@ -235,10 +248,11 @@ fun HomeScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
 
-        // 悬浮顶栏：滚动时渐显不透明纯色材质，居中标题接替收缩的大标题
+        // 悬浮顶栏：滚动时渐显进度模糊材质（haze progressive blur），居中标题接替收缩的大标题
         FrostedTopBar(
             scrollState = homeScroll,
             topInset = contentTopInset,
+            hazeState = hazeState,
             rubberBand = homeBand,
             modifier = Modifier.align(Alignment.TopCenter),
             title = {
@@ -260,27 +274,30 @@ fun HomeScreen(
                 else viewModel.hideNewCycleSheet()
             }
             // 记录/新周期抽屉：平板 = iPad 式居中 form sheet；宽屏 = 限宽 600 居中
-            // 内容区；竖屏 = 28dp 顶圆角底部抽屉（AdaptiveSheet 三形态统一外壳）
-            AdaptiveSheet(
-                onDismissRequest = hideSheetState,
-                metrics = metrics,
-                useBottomSheetDragHandle = true
-            ) { sheetScope ->
-                RecordBottomSheetContent(
-                    initialDate = selectedDate,
-                    hasCurrentCycle = hasCurrentCycle,
-                    existingRecord = existingRecord,
-                    onDismiss = { sheetScope.dismissAfterAnimation { hideSheetState() } },
-                    onSave = { date, flowLevel, symptoms, mood, note ->
-                        sheetScope.dismissAfterAnimation {
-                            if (showNewCycleSheet) {
-                                viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
-                            } else {
-                                viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
+            // 内容区；竖屏 = 28dp 顶圆角底部抽屉（AdaptiveSheet 三形态统一外壳）。
+            // 页面采样源随 CompositionLocal 进到抽屉窗口：面板玻璃材质与顶栏进度模糊同源
+            CompositionLocalProvider(LocalPageHazeState provides hazeState) {
+                AdaptiveSheet(
+                    onDismissRequest = hideSheetState,
+                    metrics = metrics,
+                    useBottomSheetDragHandle = true
+                ) { sheetScope ->
+                    RecordBottomSheetContent(
+                        initialDate = selectedDate,
+                        hasCurrentCycle = hasCurrentCycle,
+                        existingRecord = existingRecord,
+                        onDismiss = { sheetScope.dismissAfterAnimation { hideSheetState() } },
+                        onSave = { date, flowLevel, symptoms, mood, note ->
+                            sheetScope.dismissAfterAnimation {
+                                if (showNewCycleSheet) {
+                                    viewModel.saveNewCycle(date, flowLevel, symptoms, mood, note)
+                                } else {
+                                    viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
+                                }
                             }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
 
@@ -329,7 +346,8 @@ private fun HomeContent(
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
     metrics: HomeMetrics = HomeMetrics.Default,
-    viewportHeight: Dp = Dp.Unspecified
+    viewportHeight: Dp = Dp.Unspecified,
+    modifier: Modifier = Modifier
 ) {
     // 相位环擦洗（仅当前周期存在时可擦洗；预测模式退回静态环）
     val scrubState = rememberCycleRingScrubState(
@@ -397,7 +415,7 @@ private fun HomeContent(
         Modifier.height(IntrinsicSize.Min)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)

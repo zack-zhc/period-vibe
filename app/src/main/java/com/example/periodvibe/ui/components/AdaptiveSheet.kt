@@ -2,23 +2,39 @@ package com.example.periodvibe.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.ui.theme.AppSpacing
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 
 // ============================================================================
 // 自适应抽屉外壳（三形态统一入口）：平板 = iPad 式居中 form sheet（IosFormSheet）；
@@ -97,6 +113,8 @@ fun AdaptiveSheet(
             state = formState,
             onDismissRequest = onDismissRequest,
             modifier = modifier,
+            // 大屏 form sheet 同样吃页面采样源：面板玻璃材质（同 haze 配方）
+            hazeState = LocalPageHazeState.current,
             // Rail 常驻后居中基准 = 内容区（Rail 之外），遮罩仍盖满全窗
             contentStartInset = contentStartInset ?: railContentStartInset()
         ) {
@@ -104,40 +122,98 @@ fun AdaptiveSheet(
         }
     } else {
         val scope = rememberCoroutineScope()
-        if (useBottomSheetDragHandle) {
+        // 顶圆角（预览 .sheet）：两种面板材质的形状一致
+        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        // 有页面采样源 → 面板玻璃材质（容器透明 + 拖拽条移入内容，示例 BottomSheet.kt 同款）；
+        // 无源 → 维持不透明面板与 M3 拖拽条
+        val panelHazeState = LocalPageHazeState.current
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            sheetState = sheetState,
+            sheetMaxWidth = sheetMaxWidthOverride ?: metrics.bottomSheetMaxWidth,
+            modifier = modifier.then(
+                if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier
+            ),
+            containerColor = if (panelHazeState != null) {
+                Color.Transparent
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            },
+            shape = sheetShape,
+            // 系统栏 inset 的归属：容器态由 M3 施加（材质本来就铺满整条 Surface）；
+            // 玻璃态材质画在面板自己身上、必须通到屏底，故容器不再施加 inset，
+            // 改由面板消费底部安全区（导航栏/键盘）——见 AdaptiveSheetHazePanel
+            contentWindowInsets = if (panelHazeState != null) {
+                { WindowInsets(0, 0, 0, 0) }
+            } else {
+                { BottomSheetDefaults.modalWindowInsets }
+            },
             // 记录抽屉族：28dp 顶圆角 + 自绘拖拽条（36×5 灰胶囊，原 SheetDragHandle）。
             // 宽屏：限宽 600 居中在内容区（向内容区方向偏移 Rail 宽的一半）；
             // 不给 ModalBottomSheet 挂 fillMaxSize——modifier 作用于面板 Surface
-            // 会把抽屉撑成整屏高（遮罩/圆角顶全不可见）
-            ModalBottomSheet(
-                onDismissRequest = onDismissRequest,
-                sheetState = sheetState,
-                sheetMaxWidth = sheetMaxWidthOverride ?: metrics.bottomSheetMaxWidth,
-                modifier = modifier.then(
-                    if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier
-                ),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                    topStart = 28.dp,
-                    topEnd = 28.dp
-                ),
-                dragHandle = { AdaptiveSheetDragHandle() }
-            ) {
+            // 会把抽屉撑成整屏高（遮罩/圆角顶全不可见）。
+            // 玻璃面板下 M3 拖拽条会把 haze 材质从中间切开，故容器不带拖拽条、改由面板内容自带
+            dragHandle = if (panelHazeState != null) {
+                null
+            } else if (useBottomSheetDragHandle) {
+                { AdaptiveSheetDragHandle() }
+            } else {
+                { BottomSheetDefaults.DragHandle() }
+            }
+        ) {
+            val body: @Composable () -> Unit = {
                 content(AdaptiveSheetContentScope(null, sheetState, scope))
             }
-        } else {
-            ModalBottomSheet(
-                onDismissRequest = onDismissRequest,
-                sheetState = sheetState,
-                sheetMaxWidth = sheetMaxWidthOverride ?: metrics.bottomSheetMaxWidth,
-                modifier = modifier.then(
-                    if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier
-                ),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-            ) {
-                content(AdaptiveSheetContentScope(null, sheetState, scope))
+            if (panelHazeState != null) {
+                AdaptiveSheetHazePanel(
+                    hazeState = panelHazeState,
+                    shape = sheetShape,
+                    customDragHandle = useBottomSheetDragHandle,
+                    content = body
+                )
+            } else {
+                body()
             }
         }
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 抽屉玻璃面板（示例 BottomSheet.kt 同款）：M3 容器透明后由面板自己画材质，
+// 拖拽条作为面板内容置顶（容器层放拖拽条会把 haze 材质从中间切开）。
+// ----------------------------------------------------------------------------
+@OptIn(ExperimentalHazeApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun AdaptiveSheetHazePanel(
+    hazeState: HazeState,
+    shape: RoundedCornerShape,
+    customDragHandle: Boolean,
+    content: @Composable () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val style = remember(colors, shape) {
+        GlassStyle.regular then GlassStyle {
+            backgroundColor(colors.surface)
+            tint(colors.surface.copy(alpha = 0.14f))
+            shape(shape)
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .hazeGlass(input = HazeInput.Backdrop(hazeState), style = style)
+            // 材质铺满整条抽屉（edge-to-edge 到屏底）；内容按底部安全区（导航栏 + 键盘）内缩，
+            // 与容器态 M3 的 modalWindowInsets 观感一致（顶部 inset 对非满高抽屉不适用）
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+    ) {
+        // 拖拽条：面板是普通 Column（起始对齐），自绘胶囊需显式居中
+        //（M3 默认拖拽条自带整宽居中，两个分支视觉一致）
+        if (customDragHandle) {
+            AdaptiveSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
+        } else {
+            BottomSheetDefaults.DragHandle()
+        }
+        content()
     }
 }
 

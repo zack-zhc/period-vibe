@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -73,6 +72,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.periodvibe.ui.components.LocalPageHazeState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -197,6 +206,9 @@ fun CalendarScreen(
         val windowSizeClass = calculateWindowSizeClass(activity)
         val metrics = remember(windowSizeClass) { CalendarMetrics.forWindowSizeClass(windowSizeClass) }
         val twoPane = metrics.twoPane
+        // 页面级 haze 采样源（顶栏进度模糊 + 记录抽屉玻璃面板共用一份）：
+        // 抽屉是独立窗口，靠 CompositionLocal 把源送进去
+        val hazeState = rememberHazeState()
 
         Column(
             // edge-to-edge：底部 inset 挂进滚动体之后的 padding，视口延伸到屏幕底边；
@@ -252,6 +264,7 @@ fun CalendarScreen(
                     recordMode = RecordMode.EDIT
                     showRecordSheet = true
                 },
+                hazeState = hazeState,
                 contentBottomInset = contentPadding.calculateBottomPadding()
             )
         }
@@ -261,6 +274,8 @@ fun CalendarScreen(
         // 竖屏 = M3 底部抽屉。档位与页面内容同一整窗 WSC
         if (showRecordSheet) {
             val hideRecordSheet = { showRecordSheet = false }
+            // 页面采样源随 CompositionLocal 进到抽屉窗口：面板玻璃材质与头部进度模糊同源
+            CompositionLocalProvider(LocalPageHazeState provides hazeState) {
             AdaptiveSheet(
                 onDismissRequest = hideRecordSheet,
                 metrics = metrics,
@@ -287,6 +302,7 @@ fun CalendarScreen(
                         }
                     }
                 )
+            }
             }
         }
 
@@ -340,6 +356,7 @@ private fun CalendarContent(
     onEndCycleClick: () -> Unit,
     onNewCycleClick: (java.time.LocalDate) -> Unit,
     onEditClick: (java.time.LocalDate) -> Unit,
+    hazeState: HazeState,
     contentBottomInset: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val currentUiState = calendarPages[currentPageYearMonth]
@@ -400,7 +417,7 @@ private fun CalendarContent(
                 // 在折叠展开实测收敛到错误余白，双栏被推离顶部并溢出底部）
                 val safeCenterMinHeight = if (metrics.verticalSafeCenter) {
                     (maxHeight - topInset - metrics.headerHeight -
-                        metrics.headerFadeHeight - bottomPad).coerceAtLeast(0.dp)
+                        metrics.headerBlurExtension - bottomPad).coerceAtLeast(0.dp)
                 } else {
                     0.dp
                 }
@@ -411,11 +428,14 @@ private fun CalendarContent(
                     // 横向挖孔归属见 horizontalCutoutInsets：有 Rail 时 Start 侧只让开深于 Rail 的部分
                     modifier = Modifier
                         .fillMaxSize()
+                        // 头部进度模糊采样源：源节点自带实心底色，保证静止时采样层不透明
+                        .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.surface)
                         .horizontalCutoutInsets()
                         .iosRubberBandSource(twoPaneBand)
                         .verticalScroll(twoPaneScroll)
                         .padding(
-                            top = topInset + metrics.headerHeight + metrics.headerFadeHeight,
+                            top = topInset + metrics.headerHeight + metrics.headerBlurExtension,
                             start = metrics.screenHPadding,
                             end = metrics.screenHPadding,
                             bottom = bottomPad
@@ -477,15 +497,16 @@ private fun CalendarContent(
                     onHistoryClick = onNavigateToHistory,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
-                    fadeHeight = metrics.headerFadeHeight,
+                    blurExtension = metrics.headerBlurExtension,
                     metrics = metrics,
+                    hazeState = hazeState,
                     rubberBand = twoPaneBand,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
         } else {
             // 手机单栏：滚动视口铺满（含空白区，任意位置可拖拽/橡皮筋），
-            // 内容从头部下滚过（头部为不透明纯色，无需录制磨砂画面）。
+            // 内容从头部下滚过（头部为进度模糊材质，滚过的内容透出模糊影子）。
             // 无 Rail 时横向挖孔为永久遮挡，在滚动体上消费（头部行在屏顶不与挖孔相交）
             val phoneScroll = rememberScrollState()
             val phoneBand = rememberIosRubberBand(phoneScroll)
@@ -493,11 +514,14 @@ private fun CalendarContent(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        // 头部进度模糊采样源：源节点自带实心底色，保证静止时采样层不透明
+                        .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.surface)
                         .horizontalCutoutInsets()
                         .iosRubberBandSource(phoneBand)
                         .verticalScroll(phoneScroll)
                         .padding(
-                            top = topInset + metrics.headerHeight + metrics.headerFadeHeight,
+                            top = topInset + metrics.headerHeight + metrics.headerBlurExtension,
                             bottom = 16.dp + contentBottomInset
                         ),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -537,8 +561,9 @@ private fun CalendarContent(
                     onHistoryClick = onNavigateToHistory,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
-                    fadeHeight = metrics.headerFadeHeight,
+                    blurExtension = metrics.headerBlurExtension,
                     metrics = metrics,
+                    hazeState = hazeState,
                     rubberBand = phoneBand,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
@@ -547,7 +572,8 @@ private fun CalendarContent(
     }
 }
 
-// 悬浮月份头部：不透明纯色材质层 + 底缘渐隐（内容从其下滚过但不可透见；预览 .cal-header）
+// 悬浮月份头部：进度模糊材质层（内容从其下滚过透出模糊影子；预览 .cal-header）
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 private fun FloatingMonthHeader(
     yearMonth: YearMonth,
@@ -557,26 +583,38 @@ private fun FloatingMonthHeader(
     onNextMonth: () -> Unit,
     onTodayClick: () -> Unit,
     onHistoryClick: () -> Unit,
+    hazeState: HazeState,
     topInset: Dp = 0.dp,
     headerHeight: Dp = CALENDAR_HEADER_HEIGHT,
-    fadeHeight: Dp = CALENDAR_HEADER_FADE_HEIGHT,
+    // 模糊带下探高度（原底缘渐隐带，现并入模糊带）：带高 = 状态栏 + 头部行 + 本值
+    blurExtension: Dp = CALENDAR_HEADER_BLUR_EXTENSION,
     metrics: CalendarMetrics = CalendarMetrics.Default,
     rubberBand: IosRubberBandState? = null,
     modifier: Modifier = Modifier
 ) {
+    // 进度模糊材质（与 FrostedTopBar 同配方）：模糊自顶边最强、向下渐隐到无；
+    // HazeMaterials.regular 为 @Composable（读主题），不能在 remember 块内调用
+    val blurMaterial = HazeMaterials.regular(calendarHeaderBackground())
+    val blurStyle = remember(blurMaterial) {
+        blurMaterial.then {
+            progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
+        }
+    }
     Column(modifier = modifier) {
-        // 材质带自屏幕顶边起（含状态栏区），与 FrostedTopBar 同构：
-        // 头部行内容下移 topInset 落在带内；纯色不透明，无磨砂模糊
+        // 材质带自屏幕顶边起（含状态栏区 + 头部行 + 下探段），与 FrostedTopBar 同构；
+        // 无底缘渐隐/分割线——模糊自身的渐隐就是收边
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(topInset + headerHeight)
+                .height(topInset + headerHeight + blurExtension)
         ) {
-            // 材质色覆盖整条带（状态栏区 + 月份行），两段同色融为一体
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(calendarHeaderBackground())
+                    .hazeBlur(
+                        input = HazeInput.Sources(hazeState),
+                        style = blurStyle
+                    )
             )
             CalendarMonthHeader(
                 yearMonth = yearMonth,
@@ -593,16 +631,6 @@ private fun FloatingMonthHeader(
                     .height(headerHeight)
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(fadeHeight)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(calendarHeaderFadeColor(), Color.Transparent)
-                    )
-                )
-        )
     }
 }
 

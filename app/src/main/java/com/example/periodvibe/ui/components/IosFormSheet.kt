@@ -51,6 +51,11 @@ import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 
 // ============================================================================
 // iPad 式居中 form sheet（design-preview/home-adaptive-preview.html 平板机位 .sheet）：
@@ -78,7 +83,7 @@ private const val HIDDEN_SCALE = 0.94f
 private const val SCRIM_PEAK_ALPHA = 0.35f
 
 // 卡片四角圆角（预览平板 .sheet border-radius 28px）
-private val FormSheetShape: Shape = RoundedCornerShape(28.dp)
+private val FormSheetShape = RoundedCornerShape(28.dp)
 
 /**
  * form sheet 收起进度状态：1 = 完全隐藏、0 = 完全展开（与预览 sheetY 同语义）。
@@ -117,16 +122,20 @@ fun rememberIosFormSheetState(): IosFormSheetState {
  * @param state 收起进度状态（rememberIosFormSheetState 创建）
  * @param onDismissRequest 收起动画播完后回调（返回键 / 点遮罩 / 拖拽条甩下）
  * @param width 卡片宽度（预览平板 480dp）
+ * @param hazeState 页面级采样源（LocalPageHazeState）：非空时卡片画玻璃材质（与抽屉同一配方），
+ *   空则回退现状不透明卡面。Dialog 是独立窗口，采样靠 CompositionLocal 把源送进来
  * @param contentStartInset 卡片居中区起点的横向内缩（宽屏左侧 Rail 宽度）：
  *   遮罩仍盖满全窗，卡片居中在内容区而非全窗中心（预览 §12 层级：Rail 为结构分隔层）
  * @param content 面板内容（ColumnScope；顶部拖拽条由外壳提供）
  */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun IosFormSheet(
     state: IosFormSheetState,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 480.dp,
+    hazeState: HazeState? = null,
     contentStartInset: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -134,6 +143,15 @@ fun IosFormSheet(
     val scrimColor = MaterialTheme.colorScheme.scrim
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val grabberColor = MaterialTheme.colorScheme.surfaceVariant
+    // 玻璃卡面（示例 BottomSheet.kt 同配方）：材质画在卡片自己身上，底为 App 主题面
+    val colors = MaterialTheme.colorScheme
+    val glassStyle = remember(hazeState, colors) {
+        GlassStyle.regular then GlassStyle {
+            backgroundColor(colors.surface)
+            tint(colors.surface.copy(alpha = 0.14f))
+            shape(FormSheetShape)
+        }
+    }
 
     // materialize 入场：从隐藏态（下沉+缩小+透明）弹簧展开
     LaunchedEffect(state) { state.show() }
@@ -211,8 +229,17 @@ fun IosFormSheet(
                         }
                         .onSizeChanged { state.sheetHeightPx = it.height.toFloat() }
                         .shadow(24.dp, FormSheetShape, spotColor = Color.Black.copy(alpha = 0.30f))
+                        .then(
+                            if (hazeState != null) {
+                                Modifier.hazeGlass(
+                                    input = HazeInput.Backdrop(hazeState),
+                                    style = glassStyle
+                                )
+                            } else {
+                                Modifier.background(containerColor)
+                            }
+                        )
                         .clip(FormSheetShape)
-                        .background(containerColor)
                     ) {
                         FormSheetGrabber(
                             state = state,

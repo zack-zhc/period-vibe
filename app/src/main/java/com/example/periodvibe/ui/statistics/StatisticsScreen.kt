@@ -40,7 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,7 +84,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.NavBarRoundButton
+import com.example.periodvibe.ui.components.NavBarGlassButton
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
@@ -106,6 +106,8 @@ import kotlin.math.roundToInt
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.extendedColors
 import com.example.periodvibe.utils.AppDateFormats
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 // ============================================================================
 // 分析页（Apple 风格重设计，design-preview/statistics-apple-preview.html）：
@@ -150,6 +152,8 @@ fun StatisticsScreen(
     val scrollState = rememberScrollState()
     // iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
+    // 玻璃返回钮的采样源：本页滚动体（见两个内容分支的 hazeSource）
+    val hazeState = rememberHazeState()
 
     Scaffold(modifier = modifier) { paddingValues ->
         // 顶部 inset 不再在外层裁掉：材质层与模糊带上延覆盖状态栏区，
@@ -202,7 +206,11 @@ fun StatisticsScreen(
                             // edge-to-edge：底部 inset 进滚动体 padding，内容可滑到屏幕底边
                             contentBottomInset = paddingValues.calculateBottomPadding(),
                             metrics = metrics,
-                            modifier = Modifier.fillMaxSize()
+                            // 玻璃返回钮采样源：源节点自带实心底色，静止时采样层不透明
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(hazeState)
+                                .background(MaterialTheme.colorScheme.surface)
                         )
                     } else {
                         StatisticsEmptyState(
@@ -212,7 +220,10 @@ fun StatisticsScreen(
                             contentTopInset = topInset,
                             contentBottomInset = paddingValues.calculateBottomPadding(),
                             metrics = metrics,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(hazeState)
+                                .background(MaterialTheme.colorScheme.surface)
                         )
                     }
                 }
@@ -229,12 +240,13 @@ fun StatisticsScreen(
                     }
                 },
                 topInset = topInset,
+                hazeState = hazeState,
                 rubberBand = drivingBand,
                 leading = {
-                    NavBarRoundButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBackIos,
-                        iconSize = 20.dp,
+                    NavBarGlassButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.stat_back),
+                        hazeState = hazeState,
                         onClick = onNavigateBack
                     )
                 },

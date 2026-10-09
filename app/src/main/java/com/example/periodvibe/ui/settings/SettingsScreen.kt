@@ -1,5 +1,6 @@
 package com.example.periodvibe.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,6 +74,8 @@ import com.example.periodvibe.ui.settings.components.sysTeal
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 // ============================================================================
 // 设置主页（design-preview/settings-adaptive-preview.html）：iOS 分组列表——
@@ -136,6 +139,8 @@ private fun SettingsContent(
     val bottomInset = contentPadding.calculateBottomPadding()
     // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
+    // 顶栏进度模糊的采样源：本页滚动体（见下方内容列与玻璃返回钮的共用 state）
+    val hazeState = rememberHazeState()
 
     // 大标题滚动收起（预览 large-title-wrap：视差上移 + 缩小 + 淡出）；
     // 宽屏根页大标题移入左列常驻，不参与滚动收缩（同 StatisticsScreen 处理）。
@@ -256,6 +261,9 @@ private fun SettingsContent(
                     .widthIn(max = metrics.rootMaxWidth)
                     // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
                     .fillMaxSize()
+                    // 顶栏进度模糊采样源：源节点自带实心底色，保证静止（内容未滚到）时采样层不透明
+                    .hazeSource(hazeState)
+                    .background(MaterialTheme.colorScheme.surface)
                     .iosRubberBandSource(rubberBand)
                     .verticalScroll(scrollState)
                     .padding(
@@ -305,6 +313,7 @@ private fun SettingsContent(
             scrollY = scrollState.value,
             topInset = topInset,
             title = title,
+            hazeState = hazeState,
             rubberBand = rubberBand,
             modifier = Modifier
                 .align(Alignment.TopCenter)

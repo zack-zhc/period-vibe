@@ -36,7 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +46,7 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.NavBarGlassButton
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -83,8 +84,11 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.extendedColors
-import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.components.rememberPressScale
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import com.example.periodvibe.ui.components.LocalPageHazeState
 
 // ============================================================================
 // iOS 设置组件库（design-preview/settings-apple-preview.html 同源）：
@@ -712,7 +716,7 @@ fun AppleGroupFootnote(
 
 // ----------------------------------------------------------------------------
 // 悬浮导航层（预览 .nav）：共享顶栏 FrostedTopBar 的设置页封装——
-// 不透明纯色材质随滚动渐显 + 底缘渐隐 + 返回圆钮 + 渐显居中标题。
+// 进度模糊材质随滚动渐显（无底缘渐隐线）+ 玻璃返回圆钮 + 渐显居中标题。
 // scrollY 为滚动体像素偏移；材质/标题渐显曲线由 FrostedTopBar 内置。
 // ----------------------------------------------------------------------------
 @Composable
@@ -720,6 +724,7 @@ fun AppleSettingsNav(
     scrollY: Int,
     topInset: Dp,
     title: String,
+    hazeState: HazeState,
     modifier: Modifier = Modifier,
     rubberBand: IosRubberBandState? = null,
     onBack: (() -> Unit)? = null
@@ -727,13 +732,12 @@ fun AppleSettingsNav(
     FrostedTopBar(
         scrollPx = { scrollY.toFloat() },
         topInset = topInset,
+        hazeState = hazeState,
         modifier = modifier,
         rubberBand = rubberBand,
-        // 设置页底缘渐隐沿用深色黑雾 / 浅色黑纱（预览 .nav-material::after）
-        fadeColor = if (isDarkTheme()) Color.Black.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.07f),
         leading = {
             if (onBack != null) {
-                AppleNavBackButton(onBack = onBack)
+                AppleNavBackButton(hazeState = hazeState, onBack = onBack)
             }
         },
         title = {
@@ -751,41 +755,20 @@ fun AppleSettingsNav(
     )
 }
 
-// 返回圆钮：36dp 圆形，主色 chevron，按压缩放 0.88 + tint-soft 底
+// 返回圆钮：玻璃材质（haze glass 共享组件），采样本页滚动体（hazeSource）
 @Composable
-private fun AppleNavBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale = rememberPressScale(interaction, 0.88f, true, tween(100))
-    val bgAlpha by animateFloatAsState(
-        targetValue = if (pressed) 0.10f else 0f,
-        animationSpec = tween(if (pressed) 0 else 150),
-        label = "navBackBg"
-    )
-    Box(
+private fun AppleNavBackButton(
+    hazeState: HazeState,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavBarGlassButton(
+        icon = Icons.AutoMirrored.Filled.ArrowBack,
+        contentDescription = stringResource(R.string.set_back),
+        hazeState = hazeState,
+        onClick = onBack,
         modifier = modifier
-            .size(36.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            // 导航动作色 = iOS systemBlue（色彩体系中的 secondary）
-            .background(MaterialTheme.colorScheme.secondary.copy(alpha = bgAlpha))
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClick = onBack
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowBackIos,
-            contentDescription = stringResource(R.string.set_back),
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(20.dp)
-        )
-    }
+    )
 }
 
 // ----------------------------------------------------------------------------
@@ -830,6 +813,8 @@ fun ApplePageBody(
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     // 悬浮顶栏渐显驱动 + iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
+    // 玻璃返回钮的采样源：本页滚动体（见 Column 的 hazeSource）
+    val hazeState = rememberHazeState()
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -848,13 +833,21 @@ fun ApplePageBody(
                 SettingsMetrics.forWindowSizeClass(subWindowClass)
             }
         }
-        CompositionLocalProvider(LocalSettingsMetrics provides metrics) {
+        // LocalPageHazeState：本页采样源借 CompositionLocal 下发给内容槽——
+        // 子页内打开的抽屉（如验证 PIN）是独立窗口，据此拿到同一源画玻璃面板
+        CompositionLocalProvider(
+            LocalSettingsMetrics provides metrics,
+            LocalPageHazeState provides hazeState
+        ) {
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .widthIn(max = metrics.subMaxWidth)
                     // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
                     .fillMaxSize()
+                    // 玻璃返回钮采样源：源节点自带实心底色，保证静止（内容未滚到）时采样层不透明
+                    .hazeSource(hazeState)
+                    .background(MaterialTheme.colorScheme.surface)
                     .iosRubberBandSource(rubberBand)
                     .verticalScroll(scrollState)
                     .padding(
@@ -890,6 +883,7 @@ fun ApplePageBody(
             scrollY = scrollState.value,
             topInset = topInset,
             title = title,
+            hazeState = hazeState,
             rubberBand = rubberBand,
             onBack = onBack
         )

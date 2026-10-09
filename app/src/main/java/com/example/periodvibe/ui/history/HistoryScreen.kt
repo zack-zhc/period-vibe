@@ -53,7 +53,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -64,6 +64,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.components.NavBarGlassButton
 import com.example.periodvibe.ui.components.NavBarRoundButton
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -153,6 +154,10 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.periodvibe.ui.components.LocalPageHazeState
 
 // 历史页卡片圆角 token：编辑行卡 20dp（预览 .erow-card）；周期卡圆角随 HistoryMetrics 机位变化
 private val HistoryCardShape = RoundedCornerShape(20.dp)
@@ -232,6 +237,8 @@ fun HistoryScreen(
     // 空状态滚动体：无数据时顶栏与橡皮筋仍接入（返回钮常在、页面可拖拽过滚回弹）
     val emptyScroll = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     val emptyBand = rememberIosRubberBand(emptyScroll)
+    // 玻璃返回钮的采样源：本页滚动体（见 HistoryContent / EmptyState 的 hazeSource）
+    val hazeState = rememberHazeState()
 
     // 错误 Snackbar 展示（共享副作用组件，收值不收流）
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
@@ -326,7 +333,11 @@ fun HistoryScreen(
                             metrics = metrics,
                             // edge-to-edge：底部 inset 进 LazyColumn contentPadding，列表可滑到屏幕底边
                             contentBottomInset = paddingValues.calculateBottomPadding(),
-                            modifier = Modifier.fillMaxSize()
+                            // 玻璃返回钮采样源：源节点自带实心底色，静止时采样层不透明
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(hazeState)
+                                .background(MaterialTheme.colorScheme.surface)
                         )
                     } else {
                         EmptyState(
@@ -337,7 +348,10 @@ fun HistoryScreen(
                             contentTopInset = paddingValues.calculateTopPadding(),
                             contentBottomInset = paddingValues.calculateBottomPadding(),
                             metrics = metrics,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(hazeState)
+                                .background(MaterialTheme.colorScheme.surface)
                         )
                     }
                 }
@@ -359,12 +373,13 @@ fun HistoryScreen(
                     }
                 },
                 topInset = paddingValues.calculateTopPadding(),
+                hazeState = hazeState,
                 rubberBand = if (hasData) rubberBand else emptyBand,
                 leading = {
-                    NavBarRoundButton(
-                        icon = Icons.AutoMirrored.Filled.ArrowBackIos,
-                        iconSize = 20.dp,
+                    NavBarGlassButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.history_back),
+                        hazeState = hazeState,
                         onClick = onNavigateBack
                     )
                 },
@@ -454,7 +469,8 @@ fun HistoryScreen(
     if (showEditDialog != null) {
         // 编辑记录抽屉（AdaptiveSheet 三形态统一外壳）：平板 = 居中 form sheet；
         // 宽屏 = 限宽 600 居中在 Rail 之外内容区；竖屏 = M3 底部抽屉。
-        // 档位与页面内容同一整窗 WSC
+        // 档位与页面内容同一整窗 WSC；页面采样源经 CompositionLocal 进抽屉窗口
+        CompositionLocalProvider(LocalPageHazeState provides hazeState) {
         AdaptiveSheet(
             onDismissRequest = { viewModel.hideEditDialog() },
             metrics = metrics,
@@ -479,6 +495,7 @@ fun HistoryScreen(
                     }
                 }
             )
+        }
         }
     }
     }

@@ -76,20 +76,15 @@ import com.example.periodvibe.ui.components.rememberPressScale
 // 间隔环：背景色 gap 2dp + 主色环（今天 1.5dp / 选中 2dp / 今天且选中 2.5dp）
 private val RING_GAP = 2.dp
 
-// 月份头部高度（悬浮材质层；预览 .cal-header 内容区）与底缘渐隐高度（::after 12px）
+// 月份头部高度（悬浮材质层；预览 .cal-header 内容区）
+// 与模糊带下探高度（原底缘渐隐带高度，预览 ::after 12px）：渐隐并入进度模糊带
 val CALENDAR_HEADER_HEIGHT = 52.dp
-val CALENDAR_HEADER_FADE_HEIGHT = 12.dp
+val CALENDAR_HEADER_BLUR_EXTENSION = 12.dp
 
-// 头部材质：完全不透明纯色（内容从其下滚过但不可透见；无磨砂模糊）
+// 头部材质：进度模糊（FrostedTopBar 同配方；内容从其下滚过透出模糊影子）
 @Composable
 fun calendarHeaderBackground(): Color =
     MaterialTheme.colorScheme.surfaceContainer
-
-// 头部底缘渐隐（与 FrostedTopBar 同源的 7% 雾边，替代分割线；
-// 深色曾按预览稿用 45% 白，压在深色内容上亮成一条白带，收敛为全站同值）
-@Composable
-fun calendarHeaderFadeColor(): Color =
-    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
 
 // ==================== 月份头部 ====================
 

@@ -6,13 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 // ============================================================================
 // 悬浮顶栏 + iOS 橡皮筋过滚 的组合脚手架（FrostedTopBar × IosRubberBand）：
@@ -40,6 +45,8 @@ fun FrostedScrollScaffold(
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
     rubberBand: IosRubberBandState = rememberIosRubberBand(scrollState),
+    // 顶栏进度模糊的采样源随内容列一起建立；调用方若还要用玻璃圆钮，传自己的 state 进来
+    hazeState: HazeState = rememberHazeState(),
     contentTopPadding: Dp = topInset + 56.dp,
     contentBottomPadding: Dp = 34.dp,
     columnModifier: Modifier = Modifier,
@@ -52,6 +59,9 @@ fun FrostedScrollScaffold(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // 顶栏进度模糊采样源：源节点自带实心底色，保证静止（内容未滚到）时采样层不透明
+                .hazeSource(hazeState)
+                .background(MaterialTheme.colorScheme.surface)
                 // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（见文件头 inset 归属规则；
                 // 有 Rail 时 Start 侧只让开深于 Rail 的部分，避免与 Rail 双计露灰缝）
                 .horizontalCutoutInsets()
@@ -64,6 +74,7 @@ fun FrostedScrollScaffold(
         FrostedTopBar(
             scrollState = scrollState,
             topInset = topInset,
+            hazeState = hazeState,
             rubberBand = rubberBand,
             modifier = Modifier.align(Alignment.TopCenter),
             leading = leading,

@@ -16,9 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.NavBarRoundButton
+import com.example.periodvibe.ui.components.NavBarGlassButton
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -42,6 +42,8 @@ import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 @Composable
 fun DeveloperOptionsScreen(
@@ -56,6 +58,8 @@ fun DeveloperOptionsScreen(
     // 悬浮顶栏 + iOS 橡皮筋过滚（与其余子页同源）
     val devScroll = rememberScrollState()
     val devBand = rememberIosRubberBand(devScroll)
+    // 玻璃返回钮的采样源：本页滚动体（见下方 Column 的 hazeSource）
+    val hazeState = rememberHazeState()
     // 无 Scaffold：状态栏 inset 自行消费（材质自屏幕顶边起）
     val statusInset = contentTopInset +
         with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -72,6 +76,9 @@ fun DeveloperOptionsScreen(
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 560.dp)
+            // 玻璃返回钮采样源：源节点自带实心底色，静止时采样层不透明
+            .hazeSource(hazeState)
+            .background(MaterialTheme.colorScheme.surface)
             .iosRubberBandSource(devBand)
             .verticalScroll(devScroll)
             .padding(
@@ -174,14 +181,15 @@ fun DeveloperOptionsScreen(
         FrostedTopBar(
             scrollState = devScroll,
             topInset = statusInset,
+            hazeState = hazeState,
             rubberBand = devBand,
             modifier = Modifier.align(Alignment.TopCenter),
             leading = {
-                NavBarRoundButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBackIos,
+                NavBarGlassButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.set_back),
+                    hazeState = hazeState,
                     onClick = onNavigateBack,
-                    iconSize = 20.dp
                 )
             },
             title = {

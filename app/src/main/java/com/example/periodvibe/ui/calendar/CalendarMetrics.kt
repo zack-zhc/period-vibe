@@ -91,8 +91,8 @@ class CalendarMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
         AppFormFactor.Portrait -> CALENDAR_HEADER_HEIGHT
     }
 
-    /** 头部底缘渐隐高：横屏 8 / 其余 12（现状） */
-    val headerFadeHeight: Dp = if (isCompactHeight) 8.dp else CALENDAR_HEADER_FADE_HEIGHT
+    /** 头部模糊带下探高（原底缘渐隐带高）：横屏 8 / 其余 12（现状） */
+    val headerBlurExtension: Dp = if (isCompactHeight) 8.dp else CALENDAR_HEADER_BLUR_EXTENSION
 
     val monthTitleFontSize: TextUnit = when (factor) {
         AppFormFactor.Tablet -> 26.sp
