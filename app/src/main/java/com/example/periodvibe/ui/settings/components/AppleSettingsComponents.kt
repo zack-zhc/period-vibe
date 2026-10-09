@@ -211,7 +211,8 @@ fun AppleRowDivider(insetStart: Dp = 14.dp, modifier: Modifier = Modifier) {
 }
 
 // ----------------------------------------------------------------------------
-// 行按压高亮：pointer-down 帧出现（tween 0）、松手 250ms 淡出（预览 .pressing）
+// 行按压高亮：pointer-down 帧出现（tween 0）、松手 220ms 淡出。
+// 与预览 .pressing 一致：列表行按压只做底色高亮，不做缩放/位移（行不位移下沉）。
 // ----------------------------------------------------------------------------
 @Composable
 private fun Modifier.rowPressHighlight(pressed: Boolean): Modifier {
@@ -220,17 +221,7 @@ private fun Modifier.rowPressHighlight(pressed: Boolean): Modifier {
         animationSpec = tween(if (pressed) 0 else 220),
         label = "rowPressAlpha"
     )
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.98f else 1f,
-        animationSpec = tween(if (pressed) 60 else 180),
-        label = "rowPressScale"
-    )
-    return this
-        .graphicsLayer {
-            scaleX = pressScale
-            scaleY = pressScale
-        }
-        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = pressAlpha))
+    return this.background(MaterialTheme.colorScheme.onSurface.copy(alpha = pressAlpha))
 }
 
 // ----------------------------------------------------------------------------
