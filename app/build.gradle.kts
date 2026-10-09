@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.example.periodvibe"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.periodvibe"
@@ -76,6 +76,11 @@ dependencies {
     implementation(libs.gson)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
+    implementation(libs.haze.blur.materials)
+    implementation(libs.haze.glass)
+    implementation(libs.haze.glass.material3)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
