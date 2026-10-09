@@ -206,12 +206,12 @@ private fun AdaptiveSheetHazePanel(
             // 与容器态 M3 的 modalWindowInsets 观感一致（顶部 inset 对非满高抽屉不适用）
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
     ) {
-        // 拖拽条：面板是普通 Column（起始对齐），自绘胶囊需显式居中
-        //（M3 默认拖拽条自带整宽居中，两个分支视觉一致）
+        // 拖拽条：面板是普通 Column（起始对齐），两个分支都要显式居中——
+        // 自绘胶囊是包裹宽度；M3 默认拖拽条同样是包裹宽度的 Surface（平台侧把它包在居中容器里）
         if (customDragHandle) {
             AdaptiveSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
         } else {
-            BottomSheetDefaults.DragHandle()
+            BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
         }
         content()
     }
