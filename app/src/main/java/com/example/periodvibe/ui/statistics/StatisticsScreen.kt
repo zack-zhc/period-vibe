@@ -86,6 +86,7 @@ import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.NavBarGlassButton
 import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -155,7 +156,12 @@ fun StatisticsScreen(
     // 玻璃返回钮的采样源：本页滚动体（见两个内容分支的 hazeSource）
     val hazeState = rememberHazeState()
 
-    Scaffold(modifier = modifier) { paddingValues ->
+    Scaffold(
+        modifier = modifier,
+        // 悬浮底栏占位并进内容 inset：滚动体 padding 自动让位，
+        // 内容从玻璃下滚过、滚到末尾不被胶囊永久遮挡
+        contentWindowInsets = bottomBarContentWindowInsets()
+    ) { paddingValues ->
         // 顶部 inset 不再在外层裁掉：材质层与模糊带上延覆盖状态栏区，
         // 屏幕顶部与导航行成为同一条连续材质（消除两段底色之间的接缝）
         val topInset = paddingValues.calculateTopPadding()

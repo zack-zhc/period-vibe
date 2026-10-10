@@ -57,6 +57,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
 
+
 // ============================================================================
 // iPad 式居中 form sheet（design-preview/home-adaptive-preview.html 平板机位 .sheet）：
 // 大屏上的模态任务从底部抽屉升级为居中限宽卡 —— 四角圆角 28dp、遮罩渐暗、
@@ -143,10 +144,12 @@ fun IosFormSheet(
     val scrimColor = MaterialTheme.colorScheme.scrim
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val grabberColor = MaterialTheme.colorScheme.surfaceVariant
-    // 玻璃卡面（示例 BottomSheet.kt 同配方）：材质画在卡片自己身上，底为 App 主题面
+    // 玻璃卡面（示例 BottomSheet.kt 同配方）：材质画在卡片自己身上，底为 App 主题面。
+    // 基材随「设置 → 外观 · 玻璃效果」在 regular / clear 之间切换
     val colors = MaterialTheme.colorScheme
-    val glassStyle = remember(hazeState, colors) {
-        GlassStyle.regular then GlassStyle {
+    val glassBase = appGlassBase()
+    val glassStyle = remember(hazeState, colors, glassBase) {
+        glassBase then GlassStyle {
             backgroundColor(colors.surface)
             tint(colors.surface.copy(alpha = 0.14f))
             shape(FormSheetShape)

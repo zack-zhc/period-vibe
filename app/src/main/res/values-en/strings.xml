@@ -345,6 +345,11 @@
     <string name="set_group_personalize">Personalize</string>
     <string name="set_group_data">Data &amp; privacy</string>
     <string name="set_group_general">General</string>
+    <string name="set_group_appearance">Appearance</string>
+    <string name="set_glass_effect">Glass effect</string>
+    <string name="set_glass_effect_description">Regular softens the backdrop; Clear keeps it sharp</string>
+    <string name="set_glass_regular">Regular</string>
+    <string name="set_glass_clear">Clear</string>
     <string name="set_group_period">Period</string>
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>

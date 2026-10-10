@@ -56,6 +56,8 @@ import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material3.AlertDialog
@@ -64,8 +66,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.NavBarGlassButton
-import com.example.periodvibe.ui.components.NavBarRoundButton
+import com.example.periodvibe.ui.components.NavBarGlassGroup
+import com.example.periodvibe.ui.components.NavGlassIconAction
+import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
@@ -270,10 +275,15 @@ fun HistoryScreen(
                 visible = isEditMode,
                 selectedCount = selectedCycles.size,
                 onDeleteClick = { viewModel.showDeleteSelectedDialog() },
-                metrics = metrics
+                metrics = metrics,
+                // 悬浮底栏不再裁剪页面视口：编辑条抬到玻璃胶囊之上（否则被底栏盖住）
+                modifier = Modifier.padding(bottom = LocalBottomBarInset.current)
             )
         },
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        // 悬浮底栏占位并进内容 inset：列表 contentPadding 与 Snackbar 自动让位，
+        // 内容从玻璃下滚过、滚到末尾不被胶囊永久遮挡
+        contentWindowInsets = bottomBarContentWindowInsets()
     ) { paddingValues ->
         Box(
             // edge-to-edge：底部 inset 交给 LazyColumn contentPadding；
@@ -384,21 +394,21 @@ fun HistoryScreen(
                     )
                 },
                 trailing = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
+                    // 相邻的图标/文字动作合并进同一枚玻璃胶囊（示例 GlassPlaygroundSampleContent
+                    // 的分组容器）：导航层只画一块玻璃，而不是每颗动作各画一圈
+                    NavBarGlassGroup(hazeState = hazeState) {
                         if (!isEditMode) {
-                            NavBarRoundButton(
+                            NavGlassIconAction(
                                 icon = Icons.Rounded.BarChart,
                                 contentDescription = stringResource(R.string.stat_title),
                                 onClick = onNavigateToStatistics
                             )
                         }
-                        // 编辑/取消：iOS 导航栏文字动作（主色无底胶囊）；空状态无内容可编辑，隐藏
+                        // 编辑/取消：同一枚图标动作随编辑态换形（铅笔 ↔ 叉）；空状态无内容可编辑，隐藏
                         if (hasData) {
-                            NavTextPill(
-                                text = stringResource(
+                            NavGlassIconAction(
+                                icon = if (isEditMode) Icons.Rounded.Close else Icons.Rounded.Edit,
+                                contentDescription = stringResource(
                                     if (isEditMode) R.string.history_cancel else R.string.history_edit
                                 ),
                                 onClick = { viewModel.toggleEditMode() }
@@ -498,42 +508,6 @@ fun HistoryScreen(
         }
         }
     }
-    }
-}
-
-// 导航文字胶囊（编辑/取消）：主色文字，按压缩放 0.92 + tint 底（预览 .nav-pill）
-@Composable
-private fun NavTextPill(text: String, onClick: () -> Unit) {
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale = rememberPressScale(interaction, 0.92f, true, tween(100))
-    Box(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(PillShape)
-            .background(
-                if (pressed) {
-                    // 导航动作色 = iOS systemBlue（色彩体系中的 secondary）
-                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
-                } else {
-                    Color.Transparent
-                }
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontSize = 15.5.sp,
-                letterSpacing = (-0.15).sp
-            ),
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.secondary
-        )
     }
 }
 

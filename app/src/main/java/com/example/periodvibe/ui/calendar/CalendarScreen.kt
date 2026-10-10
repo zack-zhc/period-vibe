@@ -60,6 +60,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.ui.components.IosRubberBandState
+import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -311,7 +312,8 @@ fun CalendarScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp)
+                // 悬浮底栏不裁剪页面视口：Snackbar 抬到玻璃胶囊之上
+                .padding(bottom = 24.dp + LocalBottomBarInset.current)
         )
     }
 
@@ -625,6 +627,8 @@ private fun FloatingMonthHeader(
                 onTodayClick = onTodayClick,
                 onHistoryClick = onHistoryClick,
                 metrics = metrics,
+                // 头部玻璃钮（翻月/今天/历史）与模糊带共用页面采样源
+                hazeState = hazeState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset(y = topInset)

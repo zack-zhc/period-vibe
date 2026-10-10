@@ -585,6 +585,8 @@ fun AboutDialog(
         dismissText = closeText,
         onDismiss = onDismiss,
         width = 300.dp,
+        // 关于页保留"macOS 关于本机"式居中头（与居中简介同轴）；其余警示框走左对齐新样式
+        headerAlignment = Alignment.CenterHorizontally,
         headerIcon = {
             Image(
                 bitmap = appIcon,

@@ -41,6 +41,7 @@ import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
 import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -85,7 +86,8 @@ fun DeveloperOptionsScreen(
                 start = 20.dp,
                 top = AppSpacing.lg + statusInset + 46.dp,
                 end = 20.dp,
-                bottom = AppSpacing.lg + contentBottomInset
+                // 本页无 Scaffold：悬浮底栏占位直接取 CompositionLocal（内容从玻璃下滚过）
+                bottom = AppSpacing.lg + contentBottomInset + LocalBottomBarInset.current
             )
     ) {
         // 页题（与其余子页同款 24sp + 共享收缩公式收进磨砂顶栏）

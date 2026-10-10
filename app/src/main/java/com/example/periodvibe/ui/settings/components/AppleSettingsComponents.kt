@@ -1,8 +1,8 @@
 package com.example.periodvibe.ui.settings.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -47,6 +47,7 @@ import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.NavBarGlassButton
+import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -58,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,10 +67,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -80,14 +87,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
+import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.extendedColors
 import com.example.periodvibe.ui.components.rememberPressScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import com.example.periodvibe.ui.components.LocalGlassAppearance
 import com.example.periodvibe.ui.components.LocalPageHazeState
 
 // ============================================================================
@@ -332,9 +342,53 @@ fun AppleNavRow(
 }
 
 // ----------------------------------------------------------------------------
-// iOS 开关：51×31，knob 27dp 白圆 + 阴影，弹簧驱动（≈ response 0.28），
-// 轨道色 200ms 交叉淡入；animateDpAsState 天然可中断，连拨从中途反向
+// iOS 开关（按 Figma 组件库「iOS 26 Toggle (Liquid Glass)」逐档实测重制）：
+//
+// 静止（Selected=假/真, State=Default）：轨道 68×30、旋钮 38×25、内缩 2.5，
+// 关位 2.5 / 开位 27.5 —— 折算到本工程沿用的 25dp 轨高即 **轨道 56×25、旋钮 32×21、
+// 内缩 2、关位 2 / 开位 22**（比例逐项对齐：轨宽高比 2.27、旋钮高占轨高 0.83、
+// 旋钮宽占轨宽 0.56）。旋钮本体是**不透明白**（文件里是 white→white 渐变填充）
+// 加一道 0.5px 偏移 / 1px 模糊 / 3% 黑的发丝投影；轨道纯色。
+//
+// 动态（Selected=真, State=Pressed + 松手帧）：旋钮**原地胀成放大镜玻璃片**——
+// 等比 1.56×（38×25 → 60×40，折算 32×21 → 50×33，比轨高还高、上下溢出轨道），
+// 填 10% 白→#00FF66 的玻璃 + 白色内辉 + 12%→8% 的暗收边；轨道保持原色，
+// 但在旋钮离开的那一侧多一道白色收边高光。松手后玻璃片**边收边滑**向目标侧，
+// 落位凝实回不透明白 —— 途中"宽而透"的一帧就是那张动态参考图。
+//
+// 取色：开态绿仍用本工程既有的 iOS 令牌 sysGreen(#34C759)（与静态参考图实测的
+// (52,199,89) 完全一致；文件那支自定义绿 #00CA48 不入令牌体系），关态轨道 = track 灰。
 // ----------------------------------------------------------------------------
+private val SwitchTrackWidth = 56.dp
+private val SwitchTrackHeight = 25.dp
+private val SwitchKnobWidth = 32.dp
+private val SwitchKnobHeight = 21.dp
+private val SwitchKnobInset = 2.dp
+
+/** 触控热区高：视觉轨道只有 25dp，点击区补到 44dp（= 行最小高，不撑高行） */
+private val SwitchTouchHeight = 44.dp
+
+/** 按下胀成玻璃片的等比放大（文件 38×25 → 60×40 = 1.56×） */
+private const val SWITCH_LENS_SCALE = 1.56f
+
+/** 玻璃片填充不透明度：静止 1（不透明白），满胀 0.42（轨道色透上来读作浅绿玻璃） */
+private const val SWITCH_LENS_ALPHA = 0.42f
+
+/** 开关形状（全圆胶囊；轨道与旋钮共用一份，避免逐帧构造 Shape） */
+private val SwitchShape = RoundedCornerShape(50)
+
+/** 拨动弹簧：damping 1.0 / stiffness 500（≈ 预览 makeSpring(response 0.28)） */
+private val SwitchSpring = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = 500f
+)
+
+/** 胀起弹簧：damping 0.72（到位带一点回弹，"液体"读感）/ stiffness 700 ≈ response 0.3 */
+private val SwitchLensSpring = spring<Float>(
+    dampingRatio = 0.72f,
+    stiffness = 700f
+)
+
 @Composable
 fun AppleSwitch(
     checked: Boolean,
@@ -347,39 +401,138 @@ fun AppleSwitch(
         animationSpec = tween(200),
         label = "appleSwitchTrack"
     )
-    val knobOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 2.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 500f
-        ),
-        label = "appleSwitchKnob"
-    )
+    // 按下胀起（玻璃片）：独立进度，松手后 rememberPressState 还会保持 120ms，
+    // 正好覆盖 Release → onClick 的间隙——玻璃片收束与旋钮换边同拍，不会先凝实再滑动
+    val interaction = remember { MutableInteractionSource() }
+    val pressed = rememberPressState(interaction)
+    val lensProgress = remember { Animatable(0f) }
+    LaunchedEffect(pressed) {
+        lensProgress.animateTo(
+            targetValue = if (pressed) 1f else 0f,
+            animationSpec = SwitchLensSpring,
+            initialVelocity = lensProgress.velocity
+        )
+    }
+    val lens = lensProgress.value
+
+    // 单一进度驱动（0 = 关 / 1 = 开）：位置与形变同源；换向时新动画继承当前速度
+    val progress = remember { Animatable(if (checked) 1f else 0f) }
+    LaunchedEffect(checked) {
+        progress.animateTo(
+            targetValue = if (checked) 1f else 0f,
+            animationSpec = SwitchSpring,
+            initialVelocity = progress.velocity
+        )
+    }
+    val p = progress.value
+    // 玻璃档位（设置 → 外观 · 玻璃效果）：激活态的玻璃片跟着全站同一档走——
+    // 普通（regular）= 磨砂柔化：填充乳白、内辉柔、收边一道暗线（参考稿 Pressed 变体原参数）；
+    // 通透（clear）= 清玻璃：填充更薄（轨道色透得更狠）、顶缘内辉更亮、收边换成白亮线
+    // （语义与 GlassAppearance.kt 里 clear 的「浅模糊 + 更亮的边缘与环光」一致）
+    val clearGlass = LocalGlassAppearance.current == Settings.GlassAppearance.CLEAR
+    val lensFillAlpha = if (clearGlass) 0.22f else SWITCH_LENS_ALPHA
+    val lensGlowAlpha = if (clearGlass) 0.55f else 0.35f
+    val lensRimBrush = if (clearGlass) {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.34f * lens),
+                Color.White.copy(alpha = 0.10f * lens)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color.Black.copy(alpha = 0.12f * lens),
+                Color.Black.copy(alpha = 0.08f * lens)
+            )
+        )
+    }
+    // 玻璃片：等比胀大（围绕旋钮中心，故左缘回退半个增量）+ 填充转半透明
+    val swell = SWITCH_LENS_SCALE - 1f
+    val knobWidth = SwitchKnobWidth * (1f + swell * lens)
+    val knobHeight = SwitchKnobHeight * (1f + swell * lens)
+    val knobAlpha = 1f - (1f - lensFillAlpha) * lens
+    val restLeft = lerp(SwitchKnobInset, SwitchTrackWidth - SwitchKnobInset - SwitchKnobWidth, p)
+    val knobLeft = restLeft - (knobWidth - SwitchKnobWidth) / 2
     Box(
         modifier = modifier
-            .size(width = 51.dp, height = 31.dp)
-            .clip(RoundedCornerShape(50))
-            .background(trackColor)
+            .size(width = SwitchTrackWidth, height = SwitchTouchHeight)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
                 role = Role.Switch,
                 onClick = { onCheckedChange(!checked) }
             ),
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = Alignment.Center
     ) {
+        // 轨道与旋钮是**并列的两层**，不是父子：轨道盒只有 25dp 高，若把旋钮放进去，
+        // 父约束会把胀起的玻璃片（33dp）夹回 25dp——层高由外层触控盒（44dp）给
         Box(
             modifier = Modifier
-                .offset(x = knobOffset)
-                .size(27.dp)
+                .size(width = SwitchTrackWidth, height = SwitchTrackHeight)
+                .background(trackColor, SwitchShape)
+                .drawWithContent {
+                    drawContent()
+                    // 按下时旋钮离开的那一侧闪过一道白色收边（参考稿 Pressed 变体：
+                    // 白→透明的 2.5px 描边），随胀起淡入淡出
+                    if (lens > 0.01f) {
+                        val w = size.width
+                        drawRoundRect(
+                            brush = if (checked) {
+                                Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.5f * lens), Color.Transparent), startX = 0f, endX = w * 0.4f)
+                            } else {
+                                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.5f * lens)), startX = w * 0.6f, endX = w)
+                            },
+                            style = Stroke(width = 1.dp.toPx()),
+                            cornerRadius = CornerRadius(size.height / 2f),
+                            topLeft = Offset(0.5f, 0.5f),
+                            size = Size(w - 1f, size.height - 1f)
+                        )
+                    }
+                }
+        )
+        Box(
+            modifier = Modifier
+                // align(CenterStart) 定死"左缘贴盒左、纵向居中"的基准，offset 才是从
+                // 轨道左缘起算的位移；外层触控盒是 Center，不给基准的话旋钮会先居中
+                // 再被 offset 推一次（开态会歪出去半个旋钮）
+                .align(Alignment.CenterStart)
+                .offset(x = knobLeft)
+                .size(width = knobWidth, height = knobHeight)
+                // 参考稿的旋钮投影是发丝的（0.5px 偏移 / 1px 模糊 / 3% 黑），
+                // 这里留一档极轻的投影，白底上仍能读出层次又不显脏
                 .shadow(
-                    elevation = 2.dp,
-                    shape = CircleShape,
-                    spotColor = Color.Black.copy(alpha = 0.22f),
-                    ambientColor = Color.Black.copy(alpha = 0.22f)
+                    elevation = 1.dp,
+                    shape = SwitchShape,
+                    spotColor = Color.Black.copy(alpha = 0.14f),
+                    ambientColor = Color.Black.copy(alpha = 0.14f)
                 )
-                .background(Color.White, CircleShape)
+                .background(Color.White.copy(alpha = knobAlpha), SwitchShape)
+                .drawWithContent {
+                    drawContent()
+                    // 玻璃片的白色内辉与收边（参考稿的 inset 0 1px 0 白 + 12%→8% 描边；
+                    // 通透档内辉更亮、收边换白亮线——见上面的档位参数）
+                    if (lens > 0.01f) {
+                        val topStop = size.height * 0.55f
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = lensGlowAlpha * lens),
+                                1f to Color.Transparent,
+                                startY = 0f,
+                                endY = topStop
+                            ),
+                            size = Size(size.width, topStop)
+                        )
+                        drawRoundRect(
+                            brush = lensRimBrush,
+                            style = Stroke(width = 1.dp.toPx()),
+                            cornerRadius = CornerRadius(size.height / 2f),
+                            topLeft = Offset(0.5f, 0.5f),
+                            size = Size(size.width - 1f, size.height - 1f)
+                        )
+                    }
+                }
         )
     }
 }
@@ -787,7 +940,10 @@ fun AppleSubPage(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
-        snackbarHost = { if (snackbarHostState != null) SnackbarHost(snackbarHostState) }
+        snackbarHost = { if (snackbarHostState != null) SnackbarHost(snackbarHostState) },
+        // 悬浮底栏占位并进内容 inset：滚动体 padding 与 Snackbar 自动让位，
+        // 内容从玻璃下滚过、滚到末尾不被胶囊永久遮挡
+        contentWindowInsets = bottomBarContentWindowInsets()
     ) { paddingValues ->
         ApplePageBody(
             title = title,

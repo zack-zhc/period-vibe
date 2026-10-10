@@ -8,12 +8,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -47,28 +48,41 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.launch
+import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.theme.isDarkTheme
 
 // ============================================================================
-// iOS 风格警示框（全站确认/信息弹窗统一入口，预览 .alert 同源）：
-// 暗 scrim 聚焦 + 居中 272dp 不透明卡（14dp 圆角），标题 17sp Bold / 正文 13sp 二级 /
-// 发丝分割的按钮行（取消常规蓝 | 确认加粗蓝 | 破坏性加粗红）；弹簧 0.86→1 缩放进、
-// 同路径缩放出（§7 空间一致：中心缩放，进出同路径）。
+// iOS 风格警示框（全站确认/信息弹窗统一入口）：
+// 暗 scrim 聚焦 + 居中**玻璃卡**（28dp 圆角，与 form sheet 同族；材质走全站玻璃配方
+// regular / clear，内缘一圈亮线），标题 17sp Bold / 正文 13sp 二级、**左对齐**；
+// 动作行 = 等宽**药丸按钮**（次 = 灰底 surfaceVariant / 主 = systemBlue / 破坏性 = error 红，
+// 白字 17sp SemiBold，间距 8dp、整行内缩 14dp），按压 0.97 缩放。
+// 弹簧 0.86→1 缩放进、同路径缩放出（§7 空间一致：中心缩放，进出同路径）。
+//
+// 玻璃采样源取 LocalPageHazeState（页面滚动体；抽屉/form sheet 同一条链路），
+// 页面没提供时（应用锁门这类整屏流程）落回不透明卡面——与 IosFormSheet 同一降级。
 // 取消/默认动作色 = iOS systemBlue（色彩体系中的 secondary），破坏性 = error 红。
 // ============================================================================
 
-/** 警示按钮语义角色：决定文字颜色与字重（对齐 iOS UIAlert 动作样式） */
+/** 警示按钮语义角色：决定底与字色（对齐 iOS UIAlert 动作样式） */
 enum class IosAlertRole {
-    /** 取消/关闭：常规字重、主题蓝 */
+    /** 取消/关闭：灰底（surfaceVariant）+ 主题墨字 */
     Cancel,
 
-    /** 默认/首选动作：加粗、主题蓝 */
+    /** 默认/首选动作：systemBlue 实底 + 白字 */
     Default,
 
-    /** 破坏性动作：加粗、危险红 */
+    /** 破坏性动作：error 红实底 + 白字 */
     Destructive
 }
+
+/** 动作药丸（全圆） */
+private val AlertPillShape = RoundedCornerShape(50)
 
 // 退场动画时长：缩放+淡出完成后才真正回调（状态移除 Dialog）
 private const val AlertExitMillis = 160
@@ -84,15 +98,18 @@ private val LocalIosAlertExit =
 /**
  * iOS 风格警示框外壳。
  *
- * @param title 居中标题（17sp Bold）
+ * @param title 标题（17sp Bold，默认左对齐）
  * @param onDismissRequest 返回键/点 scrim 取消
- * @param message 居中正文（13sp 二级色），可空
+ * @param message 正文（13sp 二级色），可空
  * @param width 卡片宽度（iOS 标准 270pt 上下，内容型弹窗可加宽）
- * @param headerIcon 标题上方的居中图标槽（如关于页应用图标），可空
+ * @param headerIcon 标题上方的图标槽（如关于页应用图标），可空
+ * @param headerAlignment 头部水平对齐：默认左对齐（参考稿 Alert 形态）；
+ *   关于页那种"macOS 关于本机"式居中头传 [Alignment.CenterHorizontally]
  * @param content 正文之下的自定义内容槽（左对齐，自带 16dp 水平内边距），可空
- * @param actions 动作按钮槽：槽内用 [IosAlertActionButton]（1 个通栏、2 个横向发丝分割、
- *   3 个及以上纵向发丝分割由槽内自行排布）；退场动画编排自动生效
+ * @param actions 动作按钮槽：槽内用 [IosAlertActionButton]（整行内缩 14dp 由本件统一给，
+ *   2 个并排用 [IosAlertActionsPair]，3 个及以上纵向自动 8dp 间隔）；退场动画编排自动生效
  */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun IosAlert(
     title: String,
@@ -101,10 +118,35 @@ fun IosAlert(
     message: String? = null,
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
+    headerAlignment: Alignment.Horizontal = Alignment.Start,
     content: (@Composable ColumnScope.() -> Unit)? = null,
     actions: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val isDark = isDarkTheme()
+
+    // 玻璃卡面：页面采样源经 LocalPageHazeState 送进 Dialog 窗口（抽屉/form sheet 同链路），
+    // 基材随「设置 → 外观 · 玻璃效果」在 regular / clear 之间切换
+    val hazeState = LocalPageHazeState.current
+    val colors = MaterialTheme.colorScheme
+    val glassBase = appGlassBase()
+    // 卡面圆角取**设备真实圆角**（与抽屉同口径：设备值本身，不上报时 28dp）
+    val alertRadius = floatingCardCornerRadius()
+    val alertShape = RoundedCornerShape(alertRadius)
+    // 卡面自身的填充也随档位走——只换基材在这个尺寸上读不出差别：backgroundColor 全不透明时
+    // haze 走"source opaque"分支（只上玻璃光学、不采样背后内容），两档卡面几乎同色。
+    // 普通档 = 不透明磨砂卡；通透档把填充标成半透明，让材质去采样背后内容——这里的 alpha
+    // 只是"要不要透出背后"的开关，具体透到什么程度由 clear 材质自己决定（实测 0.65 / 0.75
+    // 渲染逐像素相同，故取 0.7：与 GlassAppearance.kt 里 clear「内容几乎不被糊开」同义）
+    val clearGlass = LocalGlassAppearance.current == Settings.GlassAppearance.CLEAR
+    val glassStyle = remember(hazeState, colors, glassBase, clearGlass, alertShape) {
+        glassBase then GlassStyle {
+            backgroundColor(
+                if (clearGlass) colors.surface.copy(alpha = 0.7f) else colors.surface
+            )
+            tint(colors.surface.copy(alpha = if (clearGlass) 0.08f else 0.14f))
+            shape(alertShape)
+        }
+    }
 
     var visible by remember { mutableStateOf(false) }
     var exiting by remember { mutableStateOf(false) }
@@ -130,6 +172,12 @@ fun IosAlert(
         },
         label = "iosAlertProgress"
     )
+
+    val titleAlign = if (headerAlignment == Alignment.CenterHorizontally) {
+        TextAlign.Center
+    } else {
+        TextAlign.Start
+    }
 
     // 独立 Dialog 窗口：天然模态（拦截外部触摸、返回键走 onDismissRequest），
     // 去平台 dim 与窗口背景，scrim 由自绘层提供
@@ -171,10 +219,28 @@ fun IosAlert(
                             scaleY = 0.86f + 0.14f * progress
                             alpha = progress
                         }
-                        .clip(RoundedCornerShape(14.dp))
-                        // 完全不透明卡面：避免透出背后内容发灰，保证文字对比。
-                        // 接主题卡面令牌（浅纯白 / 深 #1C1C1E，Color.kt SurfaceContainerLowest* 同源）
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                        // 悬浮投影与抽屉/form sheet 同档（玻璃面靠投影与内容分离）
+                        .shadow(
+                            elevation = 24.dp,
+                            shape = alertShape,
+                            spotColor = Color.Black.copy(alpha = 0.30f),
+                            ambientColor = Color.Black.copy(alpha = 0.24f)
+                        )
+                        // 玻璃面：源 = 页面（页面没提供采样源时落回不透明卡面，
+                        // 保证应用锁门这类整屏流程下文字对比不掉）
+                        .then(
+                            if (hazeState != null) {
+                                Modifier.hazeGlass(
+                                    input = HazeInput.Backdrop(hazeState),
+                                    style = glassStyle
+                                )
+                            } else {
+                                Modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                            }
+                        )
+                        .clip(alertShape)
+                        // 内缘亮线（形状感知版）：圆角卡不能套药丸半径的收边，按卡面实际圆角描
+                        .glassRim(cornerRadius = alertRadius)
                         // 卡片自身消费点击，避免穿透到 scrim
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -187,12 +253,16 @@ fun IosAlert(
                             // 撑满卡宽：否则头部按最宽子项包裹，短文案弹窗会整体偏左
                             .fillMaxWidth()
                             .padding(
-                                start = 16.dp,
-                                end = 16.dp,
+                                start = 20.dp,
+                                end = 20.dp,
                                 top = 20.dp,
-                                bottom = if (content == null) 16.dp else 10.dp
+                                bottom = when {
+                                    content != null -> 10.dp
+                                    actions != null -> 20.dp
+                                    else -> 16.dp
+                                }
                             ),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = headerAlignment
                     ) {
                         headerIcon?.let { icon ->
                             icon()
@@ -206,7 +276,7 @@ fun IosAlert(
                             ),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center
+                            textAlign = titleAlign
                         )
                         if (message != null) {
                             Text(
@@ -217,7 +287,7 @@ fun IosAlert(
                                     letterSpacing = 0.sp
                                 ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
+                                textAlign = titleAlign,
                                 modifier = Modifier.padding(top = 5.dp)
                             )
                         }
@@ -232,12 +302,21 @@ fun IosAlert(
                         ) { body() }
                     }
                     actions?.let { slot ->
-                        IosAlertHairline()
-                        // 槽内按钮经退场编排：先播缩放/淡出，动画完结才回调真动作
+                        // 动作行：整行左右内缩 14dp / 下 16dp（参考稿药丸行的口径）；
+                        // 槽内按钮经退场编排——先播缩放/淡出，动画完结才回调真动作。
+                        // 纵向多按钮时自动 8dp 间隔（并排由 IosAlertActionsPair 自带间距）
                         CompositionLocalProvider(
                             LocalIosAlertExit provides { action -> requestExit(action) }
                         ) {
-                            slot()
+                            Column(
+                                modifier = Modifier.padding(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    top = 14.dp,
+                                    bottom = 16.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) { slot() }
                         }
                     }
                 }
@@ -294,6 +373,7 @@ fun IosInfoAlert(
     modifier: Modifier = Modifier,
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
+    headerAlignment: Alignment.Horizontal = Alignment.Start,
     content: (@Composable ColumnScope.() -> Unit)? = null,
     secondaryAction: (@Composable () -> Unit)? = null
 ) {
@@ -304,6 +384,7 @@ fun IosInfoAlert(
         message = message,
         width = width,
         headerIcon = headerIcon,
+        headerAlignment = headerAlignment,
         content = content,
         actions = if (secondaryAction != null) {
             {
@@ -335,8 +416,10 @@ fun IosAlertHairline(modifier: Modifier = Modifier) {
 }
 
 /**
- * 警示框动作按钮（actions 槽内专用）：经 [LocalIosAlertExit] 编排退场动画。
- * 1 个按钮时通栏；2 个按钮时用 [IosAlertActionsPair] 并排（发丝分割）；3+ 纵向排。
+ * 警示框动作按钮（actions 槽内专用）：等宽药丸（高 44dp、全圆），17sp SemiBold，
+ * 按压 0.97 缩放（与全站实底按钮同一档反馈）；底/字色按角色——取消 = surfaceVariant 灰底
+ * + 主题墨字、常规 = systemBlue 实底 + 白字、破坏性 = error 红实底 + 白字。
+ * 经 [LocalIosAlertExit] 编排退场动画。
  */
 @Composable
 fun IosAlertActionButton(
@@ -347,57 +430,62 @@ fun IosAlertActionButton(
 ) {
     val requestExit = LocalIosAlertExit.current
     val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
+    val pressScale = rememberPressScale(interaction, 0.97f, true, tween(100))
+    val container = when (role) {
+        IosAlertRole.Cancel -> MaterialTheme.colorScheme.surfaceVariant
+        IosAlertRole.Destructive -> MaterialTheme.colorScheme.error
+        IosAlertRole.Default -> MaterialTheme.colorScheme.secondary
+    }
+    // 灰底配主题墨字（浅色档是浅灰底，白字读不出来）；实底蓝/红一律白字
+    val label = if (role == IosAlertRole.Cancel) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        Color.White
+    }
     Box(
         modifier = modifier
-            // 撑满所在格：按钮自身不定宽时 Box 只包住文字，并排双按钮又被外层格子按
-            // TopStart 摆放，文字会贴着自己半格的左沿（实测 Cancel/Delete 各偏半格中心
-            // 约 39px），按压底色也只有文字宽。撑满后文字在格内居中、点击区覆盖整格
+            // 撑满所在格：并排双按钮各占半格，文字在格内居中、点击区覆盖整格
             .fillMaxWidth()
             .height(44.dp)
-            .background(
-                if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = { requestExit(onClick) }),
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(AlertPillShape)
+            .background(container)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = { requestExit(onClick) }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
-                fontSize = 16.5.sp,
-                letterSpacing = (-0.16).sp
+                fontSize = 17.sp,
+                letterSpacing = (-0.17).sp
             ),
-            fontWeight = if (role == IosAlertRole.Cancel) {
-                FontWeight.Normal
-            } else {
-                FontWeight.SemiBold
-            },
-            color = if (role == IosAlertRole.Destructive) {
-                MaterialTheme.colorScheme.error
-            } else {
-                // 取消/默认动作色 = iOS systemBlue（色彩体系中的 secondary）
-                MaterialTheme.colorScheme.secondary
-            },
+            fontWeight = FontWeight.SemiBold,
+            color = label,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp)
         )
     }
 }
 
-/** 双按钮并排布局：左右各半、中间竖向发丝分割（iOS 双动作警示框标准形态） */
+/** 双按钮并排：左右等宽药丸 + 8dp 间距（整行内缩由 [IosAlert] 统一给） */
 @Composable
 fun IosAlertActionsPair(
     first: @Composable () -> Unit,
     second: @Composable () -> Unit
 ) {
-    Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Box(modifier = Modifier.weight(1f)) { first() }
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDarkTheme()) 0.16f else 0.14f))
-        )
         Box(modifier = Modifier.weight(1f)) { second() }
     }
 }

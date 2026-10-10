@@ -58,6 +58,7 @@ import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.SheetActionHeader
 import com.example.periodvibe.ui.components.rememberPressScale
 
 // 经量选项：无(null) + 全档位，顶层常量避免组合期重建列表
@@ -98,49 +99,57 @@ fun RecordBottomSheetContent(
     val onAccent = MaterialTheme.colorScheme.onPrimary
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Spacer(modifier = Modifier.height(AppSpacing.sm))
-
-        // 标题：20sp Bold 居中（.sheet-title，负字距）
-        Text(
-            text = when {
-                existingRecord != null -> stringResource(R.string.record_edit_title)
-                !hasCurrentCycle -> stringResource(R.string.record_new_cycle_title)
-                else -> stringResource(R.string.record_today_title)
-            },
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 20.sp,
-                lineHeight = 26.sp,
-                letterSpacing = (-0.3).sp
-            ),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // 日期副标题：13sp 二级文字居中、只读（.sheet-sub）；
-        // 记录/编辑显示预览同款「9月22日 · 星期二」，开始新周期为固定说明文案
-        Text(
-            text = if (existingRecord == null && !hasCurrentCycle) {
-                stringResource(R.string.record_new_cycle_sub)
-            } else {
-                selectedDate.format(subtitleFormatter)
-            },
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 13.sp,
-                letterSpacing = 0.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+        // 顶部动作行（参考图 1）：左 ✕ 取消、居中标题、右 ✓ 保存。
+        // 头固定不滚动——两个动作始终在手边（原来贴在底部的保存挪到右上）
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp)
-        )
+                .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
+        ) {
+            Spacer(modifier = Modifier.height(AppSpacing.sm))
+
+            SheetActionHeader(
+                title = when {
+                    existingRecord != null -> stringResource(R.string.record_edit_title)
+                    !hasCurrentCycle -> stringResource(R.string.record_new_cycle_title)
+                    else -> stringResource(R.string.record_today_title)
+                },
+                onCancel = onDismiss,
+                // 备注输入已移除：编辑时保留原备注，新记录为 null
+                onConfirm = { onSave(selectedDate, flowLevel, symptoms, mood, existingRecord?.note) },
+                cancelContentDescription = stringResource(R.string.set_cancel),
+                confirmContentDescription = stringResource(R.string.record_save)
+            )
+
+            // 日期副标题：13sp 二级文字居中、只读（.sheet-sub）；
+            // 记录/编辑显示预览同款「9月22日 · 星期二」，开始新周期为固定说明文案
+            Text(
+                text = if (existingRecord == null && !hasCurrentCycle) {
+                    stringResource(R.string.record_new_cycle_sub)
+                } else {
+                    selectedDate.format(subtitleFormatter)
+                },
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 13.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp)
+            )
+        }
+
+        // 内容区：矮内容照旧包裹高度，超高在卡片内独立滚动（weight(fill=false) 与 form sheet 同一手法）
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp)
+        ) {
 
         // 经期经量：无/轻微/中等/较多 文本芯片（.chips/.chip）
         SheetSection(text = stringResource(R.string.record_flow_label))
@@ -204,40 +213,9 @@ fun RecordBottomSheetContent(
             }
         }
 
-        // 保存：全宽主色胶囊（.sheet-btn，50dp、按压缩放 0.97）
-        val saveHeight = 50.dp
-        val saveInteraction = remember { MutableInteractionSource() }
-        val savePressed = rememberPressState(saveInteraction)
-        val saveScale = rememberPressScale(saveInteraction, 0.97f, true, tween(100))
-        Button(
-            onClick = {
-                // 备注输入已移除：编辑时保留原备注，新记录为 null
-                onSave(selectedDate, flowLevel, symptoms, mood, existingRecord?.note)
-            },
-            interactionSource = saveInteraction,
-            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-            modifier = Modifier
-                .graphicsLayer {
-                    scaleX = saveScale
-                    scaleY = saveScale
-                }
-                .padding(top = 22.dp)
-                .fillMaxWidth()
-                .height(saveHeight),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accent,
-                contentColor = onAccent
-            ),
-            contentPadding = ButtonDefaults.contentPaddingFor(saveHeight)
-        ) {
-            Text(
-                text = stringResource(R.string.record_save),
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
+        // 保存动作已移至顶部动作行（右 ✓）；内容区到此收尾
         Spacer(modifier = Modifier.height(AppSpacing.xxl))
+        }
     }
 }
 

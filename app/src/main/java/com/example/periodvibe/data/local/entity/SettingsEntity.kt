@@ -87,6 +87,10 @@ data class SettingsEntity(
     @ColumnInfo(name = "fertile_start_notification_enabled")
     val fertileStartNotificationEnabled: Boolean,
 
+    // 玻璃效果档位：REGULAR（普通，默认）/ CLEAR（通透）
+    @ColumnInfo(name = "glass_appearance")
+    val glassAppearance: String,
+
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long
 )

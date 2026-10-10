@@ -121,6 +121,7 @@ import java.time.format.DateTimeFormatter
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.LocalPageHazeState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
@@ -245,7 +246,10 @@ fun HomeScreen(
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                // 悬浮底栏不裁剪页面视口：Snackbar 抬到玻璃胶囊之上
+                .padding(bottom = LocalBottomBarInset.current)
         )
 
         // 悬浮顶栏：滚动时渐显进度模糊材质（haze progressive blur），居中标题接替收缩的大标题

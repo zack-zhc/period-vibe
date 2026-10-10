@@ -1,5 +1,10 @@
 package com.example.periodvibe.ui.calendar
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,6 +32,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,8 +61,13 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
+import com.example.periodvibe.ui.components.NavBarGlassButton
+import com.example.periodvibe.ui.components.NavBarGlassGroup
+import com.example.periodvibe.ui.components.NavGlassIconAction
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.ui.theme.PillShape
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.rememberHazeState
 import java.time.DayOfWeek
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -98,9 +109,12 @@ fun CalendarMonthHeader(
     pageOffsetFraction: Float = 0f,
     showTodayButton: Boolean = false,
     onTodayClick: () -> Unit = {},
-    // 历史入口：顶栏移除后收纳到月头部右端（透明圆钮，与箭头同款按压反馈）
+    // 历史入口：顶栏移除后收纳到月头部右端（与"下一月/今天"同组，见下）
     onHistoryClick: (() -> Unit)? = null,
-    metrics: CalendarMetrics = CalendarMetrics.Default
+    metrics: CalendarMetrics = CalendarMetrics.Default,
+    // 玻璃导航件（翻月钮 / 今天 / 历史）的采样源：页面滚动体。缺省自建——
+    // 预览/单测里没有源节点，玻璃退化为纯材质（不着色采样）
+    hazeState: HazeState = rememberHazeState()
 ) {
     Row(
         modifier = modifier
@@ -109,11 +123,22 @@ fun CalendarMonthHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        HeaderChevron(
-            icon = Icons.Rounded.ChevronLeft,
-            contentDescription = stringResource(R.string.cal_prev_month),
-            onClick = onPreviousMonth
-        )
+        // 翻月：上/下月箭头是一对，合并进同一枚玻璃胶囊，留在月名左侧
+        // （示例 GlassPlaygroundSampleContent 的分组容器同款）
+        NavBarGlassGroup(hazeState = hazeState) {
+            NavGlassIconAction(
+                icon = Icons.Rounded.ChevronLeft,
+                contentDescription = stringResource(R.string.cal_prev_month),
+                onClick = onPreviousMonth,
+                iconSize = CalendarChevronIconSize
+            )
+            NavGlassIconAction(
+                icon = Icons.Rounded.ChevronRight,
+                contentDescription = stringResource(R.string.cal_next_month),
+                onClick = onNextMonth,
+                iconSize = CalendarChevronIconSize
+            )
+        }
 
         // 月名 + 年份基线行：24sp Bold 负字距 + 15sp SemiBold 浅色
         val fade = (1f - kotlin.math.abs(pageOffsetFraction) * 1.4f).coerceIn(0f, 1f)
@@ -154,115 +179,41 @@ fun CalendarMonthHeader(
             )
         }
 
-        HeaderChevron(
-            icon = Icons.Rounded.ChevronRight,
-            contentDescription = stringResource(R.string.cal_next_month),
-            onClick = onNextMonth
-        )
-
-        // 今天胶囊：离开当前月时出现；隐藏时保留占位（预览 .today-btn.hidden 仍占布局，箭头位置不跳）
-        val pillAlpha by animateFloatAsState(
-            targetValue = if (showTodayButton) 1f else 0f,
-            animationSpec = tween(180),
-            label = "todayPillAlpha"
-        )
-        val pillScale by animateFloatAsState(
-            targetValue = if (showTodayButton) 1f else 0.8f,
-            animationSpec = tween(180),
-            label = "todayPillScale"
-        )
-        Box(
-            modifier = Modifier.graphicsLayer {
-                alpha = pillAlpha
-                scaleX = pillScale
-                scaleY = pillScale
-            }
-        ) {
-            TodayPill(onClick = onTodayClick, enabled = showTodayButton)
-        }
-
-        if (onHistoryClick != null) {
-            HeaderChevron(
-                icon = Icons.Rounded.History,
-                contentDescription = stringResource(R.string.history_title),
-                onClick = onHistoryClick,
-                iconSize = 24.dp
-            )
-        }
-    }
-}
-
-// 透明圆形箭头钮：主色 chevron，按压缩放 0.86 + tint 底（预览 .chev）
-@Composable
-private fun HeaderChevron(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    iconSize: androidx.compose.ui.unit.Dp = 36.dp
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale = rememberPressScale(interaction, 0.86f, true, tween(100))
-    Box(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(
-                if (pressed) {
-                    // 导航动作色 = iOS systemBlue（色彩体系中的 secondary）
-                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
-                } else {
-                    Color.Transparent
+        // 动作组：今天 / 历史 合并进另一枚玻璃胶囊（月名右侧）。
+        // 两项都不可用时整组不出现（避免留一枚空玻璃壳）
+        if (showTodayButton || onHistoryClick != null) {
+            NavBarGlassGroup(hazeState = hazeState) {
+                // 今天：离开当前月时出现。组内不保留占位（预留空槽会在玻璃中央留一个洞），
+                // 改为横向展开/收拢；箭头在另一枚胶囊里，位置完全不受影响
+                AnimatedVisibility(
+                    visible = showTodayButton,
+                    enter = fadeIn(tween(180)) +
+                        expandHorizontally(tween(220), expandFrom = Alignment.Start),
+                    exit = fadeOut(tween(160)) +
+                        shrinkHorizontally(tween(200), shrinkTowards = Alignment.Start)
+                ) {
+                    NavGlassIconAction(
+                        icon = Icons.Rounded.Today,
+                        contentDescription = stringResource(R.string.cal_today),
+                        onClick = onTodayClick
+                    )
                 }
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.secondary,
-            // 预览 chevron 为 11x18 的自绘 path（glyph 撑满 viewBox）；Material chevron 的
-            // glyph 仅占 viewport 的 7.4x12（/24），故放大 viewport 到 36dp 使 glyph ≈ 11x18
-            modifier = Modifier.size(iconSize)
-        )
+
+                if (onHistoryClick != null) {
+                    NavGlassIconAction(
+                        icon = Icons.Rounded.History,
+                        contentDescription = stringResource(R.string.history_title),
+                        onClick = onHistoryClick
+                    )
+                }
+            }
+        }
     }
 }
 
-// 今天胶囊按钮：tint-soft 底 + 主色文字（预览 .today-btn）
-@Composable
-private fun TodayPill(onClick: () -> Unit, enabled: Boolean = true) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, 0.9f, enabled, tween(100))
-    val isDark = isDarkTheme()
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = interaction,
-        shape = PillShape,
-        // 导航动作色 = iOS systemBlue（色彩体系中的 secondary）
-        color = MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.16f else 0.10f),
-        contentColor = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-    ) {
-        Text(
-            text = stringResource(R.string.cal_today),
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 14.sp,
-                letterSpacing = 0.sp
-            ),
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp)
-        )
-    }
-}
+// 翻月 chevron 的绘制尺寸：Material chevron 的 glyph 只占 viewport 的 ~1/3，
+// 玻璃钮里用 28dp viewport 才得到 iOS 档的箭头大小（原自绘 path 为 11x18）
+private val CalendarChevronIconSize = 28.dp
 
 // ==================== 日历网格 ====================
 
