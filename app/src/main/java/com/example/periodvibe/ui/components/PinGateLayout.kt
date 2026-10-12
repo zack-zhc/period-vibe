@@ -23,6 +23,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.ui.theme.extendedColors
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
+import androidx.compose.foundation.layout.PaddingValues
 
 // ============================================================================
 // PIN 界面三件套的外层布局族（此前三屏各一份手抄）：
@@ -72,18 +77,17 @@ fun PinCancelPill(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(extendedColors.segTrack)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onCancel
-            )
-            .padding(vertical = 11.dp),
-        contentAlignment = Alignment.Center
+    // 取消胶囊 = 通用玻璃按钮的 Plain 主色档（seg 轨道色 wash、主色字）
+    GlassButton(
+        onClick = onCancel,
+        variant = GlassButtonVariant.Plain,
+        tone = GlassButtonTone.Accent,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        height = 44.dp,
+        wash = extendedColors.segTrack,
+        contentPadding = PaddingValues(0.dp),
+        pressScale = 0.97f
     ) {
         Text(
             text = text,
@@ -91,7 +95,7 @@ fun PinCancelPill(
                 fontSize = 15.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
             ),
-            color = MaterialTheme.colorScheme.primary,
+            color = LocalGlassButtonContentColor.current,
             textAlign = TextAlign.Center
         )
     }

@@ -23,7 +23,7 @@ import com.example.periodvibe.ui.components.windowSizeClassFor
 // 高 Compact → WideCompact 根页双列零滚动 + PIN 抽屉左文右键盘；
 // 宽 Medium → Wide 根页双列基础度量 + PIN 抽屉限宽 600；宽 Expanded → Tablet
 // 根页 760 限宽居中双列 + 居中 form sheet。本文件只保留页面专属度量。
-// 档位按整窗（含 Rail）计算，与预览帧视口口径一致；根页为顶级页宽屏有 Rail，
+// 档位按整窗计算，与预览帧视口口径一致；根页为顶级页，宽屏导航 chrome 在顶部，
 // 子页（detail 路由）沿用 640dp 限宽居中单列不重排（§16），仅度量随档压缩。
 // 例外：Tablet 档常规大屏下设置页走 list/detail 双栏（见 SettingsListDetailSceneStrategy），
 // 此时两侧面板按面板自身宽高取档（forPaneSize）。

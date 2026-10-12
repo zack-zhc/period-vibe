@@ -49,9 +49,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.history.HistoryMetrics
-import com.example.periodvibe.ui.theme.PillShape
+import com.example.periodvibe.ui.theme.PillShape
+
 import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
+import androidx.compose.foundation.layout.PaddingValues
 
 // 悬浮批量操作条（预览 .bottombar）：60dp 高 30dp 全圆角胶囊，
 // 半透明材质底 + 阴影；左计数 15sp SemiBold，右 destructive 删除胶囊（禁用 = track 底浅字）
@@ -137,43 +142,26 @@ fun EditModeBottomBar(
     }
 }
 
-// 删除胶囊（预览 .bb-del）：destructive 实底白字；禁用 = track 底 + 浅字；按压缩放 0.94
+// 删除胶囊（预览 .bb-del）：通用玻璃按钮的 Filled 破坏性档；禁用 = 组件整体压淡
 @Composable
 private fun DeletePill(enabled: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale = rememberPressScale(interaction, 0.94f, enabled, androidx.compose.animation.core.tween(100))
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val faint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-    Row(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(PillShape)
-            .background(if (enabled) MaterialTheme.colorScheme.error else track)
-            .then(
-                if (enabled) {
-                    Modifier.clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onClick
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .padding(horizontal = 20.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    GlassButton(
+        onClick = onClick,
+        variant = GlassButtonVariant.Filled,
+        tone = GlassButtonTone.Destructive,
+        enabled = enabled,
+        shape = PillShape,
+        height = 44.dp,
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        pressScale = 0.94f
     ) {
         Icon(
             imageVector = Icons.Rounded.Delete,
             contentDescription = null,
-            tint = if (enabled) Color.White else faint,
+            tint = LocalGlassButtonContentColor.current,
             modifier = Modifier.size(15.dp)
         )
+        Spacer(Modifier.width(7.dp))
         Text(
             text = stringResource(R.string.history_delete),
             style = MaterialTheme.typography.titleSmall.copy(
@@ -181,7 +169,7 @@ private fun DeletePill(enabled: Boolean, onClick: () -> Unit) {
                 letterSpacing = (-0.14).sp
             ),
             fontWeight = FontWeight.Bold,
-            color = if (enabled) Color.White else faint
+            color = LocalGlassButtonContentColor.current
         )
     }
 }

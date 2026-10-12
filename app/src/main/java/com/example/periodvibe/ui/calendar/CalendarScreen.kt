@@ -65,9 +65,10 @@ import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.components.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
+import com.example.periodvibe.ui.components.rememberTopBarBlurMaterial
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
-import com.example.periodvibe.ui.home.PeriodRailWidth
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -75,10 +76,8 @@ import java.time.LocalDate
 import java.time.YearMonth
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -200,7 +199,7 @@ fun CalendarScreen(
         // 机位度量按整窗 Material Window Size Class 取档（design-preview/calendar-adaptive-preview.html）：
         // 宽 Compact → 单栏；宽 Medium（Fold 档）→ 标准双栏（侧栏 260，日历列伸缩填满）；
         // 宽 Expanded → 924 限宽居中双栏 + 居中 form sheet；高 Compact → 压缩双栏一屏放尽。
-        // twoPane = 宽度档非 Compact = Rail 在场（与 MainActivity ≥600dp 门槛一致），
+        // twoPane = 宽度档非 Compact（与 MainActivity ≥600dp 门槛一致），
         // 旧内容区 700dp 下限废弃；记录抽屉与页面内容共用同一档位。
         // Activity 走系统默认销毁重建（manifest 无 configChanges），WSC 配置链路每次重建都新鲜
         val activity = LocalContext.current as android.app.Activity
@@ -271,7 +270,7 @@ fun CalendarScreen(
         }
 
         // 记录抽屉（AdaptiveSheet 三形态统一外壳）：平板 = iPad 式居中 form sheet
-        // （居中在 Rail 之外的内容区）；宽屏 = 限宽底部抽屉（Fold 520 / 横屏 600）；
+        // （整窗居中）；宽屏 = 限宽底部抽屉（Fold 520 / 横屏 600，横屏沉底）；
         // 竖屏 = M3 底部抽屉。档位与页面内容同一整窗 WSC
         if (showRecordSheet) {
             val hideRecordSheet = { showRecordSheet = false }
@@ -280,8 +279,8 @@ fun CalendarScreen(
             AdaptiveSheet(
                 onDismissRequest = hideRecordSheet,
                 metrics = metrics,
-                // 顶级页宽屏 Rail 在场：卡片居中在 Rail 之外的内容区（遮罩仍盖全窗）
-                contentStartInset = PeriodRailWidth
+                // 与首页/历史同一张记录抽屉：手柄走 Figma 稿（60×4 中性灰）
+                dragHandleStyle = SheetDragHandleStyle.Design
             ) { sheetScope ->
                 RecordBottomSheetContent(
                     initialDate = recordDate,
@@ -425,9 +424,9 @@ private fun CalendarContent(
                 }
                 Column(
                     // 双栏：撑满视口（空白区也可拖拽）；高度不足时可滚动兜底；内容从悬浮头部下起滚。
-                    // 横向留白挂在滚动体（而非外层 Column）：悬浮头部得以通栏贴齐 Rail/屏边，
+                    // 横向留白挂在滚动体（而非外层 Column）：悬浮头部得以通栏贴齐屏边，
                     // 留白只作用于网格与右栏（预览 html.wide .cal-header 通栏 / .cols 自带 padding）。
-                    // 横向挖孔归属见 horizontalCutoutInsets：有 Rail 时 Start 侧只让开深于 Rail 的部分
+                    // 横向挖孔归属见 horizontalCutoutInsets：大屏导航 chrome 在顶部，横向双侧消费
                     modifier = Modifier
                         .fillMaxSize()
                         // 头部进度模糊采样源：源节点自带实心底色，保证静止时采样层不透明
@@ -509,7 +508,7 @@ private fun CalendarContent(
         } else {
             // 手机单栏：滚动视口铺满（含空白区，任意位置可拖拽/橡皮筋），
             // 内容从头部下滚过（头部为进度模糊材质，滚过的内容透出模糊影子）。
-            // 无 Rail 时横向挖孔为永久遮挡，在滚动体上消费（头部行在屏顶不与挖孔相交）
+            // 横向挖孔为永久遮挡，在滚动体上消费（头部行在屏顶不与挖孔相交）
             val phoneScroll = rememberScrollState()
             val phoneBand = rememberIosRubberBand(phoneScroll)
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -594,14 +593,9 @@ private fun FloatingMonthHeader(
     rubberBand: IosRubberBandState? = null,
     modifier: Modifier = Modifier
 ) {
-    // 进度模糊材质（与 FrostedTopBar 同配方）：模糊自顶边最强、向下渐隐到无；
-    // HazeMaterials.regular 为 @Composable（读主题），不能在 remember 块内调用
-    val blurMaterial = HazeMaterials.regular(calendarHeaderBackground())
-    val blurStyle = remember(blurMaterial) {
-        blurMaterial.then {
-            progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
-        }
-    }
+    // 头部材质（与 FrostedTopBar 同一条清玻璃配方）：进度模糊（无实底色），
+    // 也没有常在的提亮收边——页面底色在头部区原样平铺，头部只在内容滚到它下面时显形
+    val blurStyle = rememberTopBarBlurMaterial()
     Column(modifier = modifier) {
         // 材质带自屏幕顶边起（含状态栏区 + 头部行 + 下探段），与 FrostedTopBar 同构；
         // 无底缘渐隐/分割线——模糊自身的渐隐就是收边

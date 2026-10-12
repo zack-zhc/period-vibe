@@ -87,7 +87,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.FilledGlassWashAlpha
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import androidx.compose.foundation.layout.PaddingValues
 
 // ============================================================================
 // 引导页（design-preview/onboarding-apple-preview.html 同源重设计）
@@ -131,7 +134,7 @@ fun OnboardingScreen(
     Box(modifier = modifier.fillMaxSize()) {
         // 三机位度量按整窗 Material Window Size Class 取档（design-preview/onboarding-adaptive-preview.html）：
         // 宽 Compact → 纵向构图；宽 Medium → 页内横排双列；宽 Expanded → 900 限宽居中 + 放大构图；
-        // 高 Compact → 横排双列压缩度量 + 底栏合并一行。引导页无 Rail/底栏，整窗即内容区。
+        // 高 Compact → 横排双列压缩度量 + 底栏合并一行。引导页无顶栏/底栏，整窗即内容区。
         // Activity 走系统默认销毁重建（manifest 无 configChanges），WSC 配置链路每次重建都新鲜
         val onboardingWindowClass =
             calculateWindowSizeClass(LocalContext.current as android.app.Activity)
@@ -578,11 +581,13 @@ private fun OnboardingCta(
 ) {
     val pink = MaterialTheme.colorScheme.primary
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interactionSource)
-    val scale = rememberPressScale(interactionSource, 0.968f, true, spring(dampingRatio = 1f, stiffness = 700f))
     val swap = ((pos - (pageCount - 2)) * 1.15f).coerceIn(0f, 1f)
+    val ctaShape = RoundedCornerShape(metrics.ctaHeight / 2)
 
-    Box(
+    // CTA = 通用玻璃按钮的 Filled 主色档（+ 主色光晕；按压/玻璃光学由组件给）
+    GlassButton(
+        onClick = { if (pos.roundToInt() < pageCount - 1) onNext() else onComplete() },
+        variant = GlassButtonVariant.Filled,
         modifier = Modifier
             .then(
                 // 矮高度：固定宽居右（拇指热区）；宽屏/平板限宽居中；竖屏全宽（现状）
@@ -591,26 +596,18 @@ private fun OnboardingCta(
                 // 内层 max 反向夹回全宽，限宽失效（预览 Tablet 档 CTA 限宽 420 居中）
                 else Modifier.widthIn(max = metrics.ctaMaxWidth).fillMaxWidth()
             )
-            .height(metrics.ctaHeight)
             .shadow(
                 elevation = 12.dp,
-                shape = RoundedCornerShape(metrics.ctaHeight / 2),
+                shape = ctaShape,
                 ambientColor = pink.copy(alpha = 0.35f),
                 spotColor = pink.copy(alpha = 0.35f)
-            )
-            .clip(RoundedCornerShape(metrics.ctaHeight / 2))
-            .background(pink)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null
-            ) {
-                if (pos.roundToInt() < pageCount - 1) onNext() else onComplete()
-            },
-        contentAlignment = Alignment.Center
+            ),
+        shape = ctaShape,
+        height = metrics.ctaHeight,
+        wash = pink.copy(alpha = FilledGlassWashAlpha),
+        contentPadding = PaddingValues(0.dp),
+        pressScale = 0.968f,
+        interactionSource = interactionSource
     ) {
         Text(
             text = stringResource(R.string.onb_next),

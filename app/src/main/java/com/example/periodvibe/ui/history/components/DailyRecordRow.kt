@@ -39,10 +39,12 @@ import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
 import com.example.periodvibe.ui.theme.PillShape
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.util.Locale
+
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
-import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.GlassIconButton
 
 // ============================================================================
 // 每日记录行（预览 .rec-row）：8dp 经量点（透明度=经量；非经期为 ghost 占位）+
@@ -185,34 +187,17 @@ private fun RecordIconButton(
     background: Color,
     onClick: () -> Unit
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    val scale = rememberPressScale(interaction, 0.86f, true, androidx.compose.animation.core.tween(100))
-    Box(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .size(32.dp)
-            .clip(CircleShape)
-            .background(background)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                onClickLabel = contentDescription,
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(15.dp)
-        )
-    }
+    // 行内动作圆钮 = 通用玻璃按钮的图标圆钮（wash 传调用方的角色底色）
+    GlassIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        variant = GlassButtonVariant.Plain,
+        diameter = 32.dp,
+        iconSize = 15.dp,
+        wash = background,
+        contentColor = tint
+    )
 }
 
 // 症状 chip 展示上限：宽屏（>=600dp，Material compact 分界以上）2 个，窄屏 1 个

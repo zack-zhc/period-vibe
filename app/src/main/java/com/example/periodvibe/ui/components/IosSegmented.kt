@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -43,7 +45,16 @@ import com.example.periodvibe.ui.theme.extendedColors
 // 按压缩放文案。三处独立实现（设置 AppleSegmented、统计 RangeSegmentedControl、
 // 导入模式 IosTwoChoiceSegmented）收敛至此：切档速度曲线以统计页真机调校版为
 // 准（Animatable 继承当前速度，飞行途中可重定目标反向，§3/§5）；
-// 御览差异（轨道/滑块圆角、高、字号、内边距）经参数表达，不再复制实现。
+// 预览差异（轨道/滑块圆角、高、字号、内边距、档间距、未选中文案色/字重）
+// 经参数表达，不再复制实现。
+//
+// 配色 token 与 Apple Figma「Segmented Controls」（iOS & iPadOS 27 Community
+// 文件，node 507:24683 / 组件 10460:145）同源：
+//   轨道 = Fills/Tertiary rgba(118,118,128,0.12)（深色档 0.24）→ extendedColors.segTrack
+//   滑块 = Miscellaneous/Segmented Control - Selected Fill = 浅色纯白 / 深色 #48484A
+//     → extendedColors.segPill
+// 该组件把"小号"档的参数（轨道 32 / 滑块 28 / 内边距 2 / 档间距 4 / 全圆 /
+// 13.33px / 未选中 Medium 且同为 labels/primary 文案色）记在 AppleSegmented 上。
 // ============================================================================
 
 /** 滑块弹簧：response ≈ 0.32s → stiffness = (2π/0.32)² ≈ 385；无过冲 */
@@ -62,11 +73,16 @@ fun IosSegmented(
     hPadding: Dp = 0.dp,
     trackShape: RoundedCornerShape = RoundedCornerShape(14.dp),
     pillShape: RoundedCornerShape = RoundedCornerShape(11.dp),
+    // 档间距（Figma 的 Segments gap，小号 4dp）；0 = 各档紧邻（旧预览口径）
+    segGap: Dp = 0.dp,
+    // 未选中文案色：Figma 的未选中档用 labels/primary（不弱化），靠字重拉开层级；
+    // 旧预览口径是弱化灰字，故做成参数、按族给值
+    unselectedColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedFontWeight: FontWeight = FontWeight.SemiBold,
     labelStyle: TextStyle = MaterialTheme.typography.titleSmall
 ) {
     val colors = extendedColors
     val selectedColor = MaterialTheme.colorScheme.onSurface
-    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     // 弹簧滑块（以档位索引为单位）：切档时从当前位置/速度出发（可中断，§3）
     val pillPosition = remember { Animatable(selectedIndex.toFloat()) }
@@ -87,9 +103,10 @@ fun IosSegmented(
             .padding(contentPadding)
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val pillWidth = maxWidth / options.size
+            // 档宽 = (内宽 - 各档间距) / 档数；位移按"档宽 + 间距"推进
+            val pillWidth = (maxWidth - segGap * (options.size - 1)) / options.size
             val density = LocalDensity.current
-            val pillWidthPx = with(density) { pillWidth.toPx() }
+            val pillWidthPx = with(density) { (pillWidth + segGap).toPx() }
 
             // 实底滑块：浅色纯白 / 深色 #48484A + 轻阴影（预览 .seg-pill）
             Box(
@@ -108,6 +125,7 @@ fun IosSegmented(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height),
+                horizontalArrangement = Arrangement.spacedBy(segGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 options.forEachIndexed { index, option ->
@@ -138,7 +156,11 @@ fun IosSegmented(
                                 fontSize = fontSize,
                                 letterSpacing = 0.14.sp
                             ),
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (index == selectedIndex) {
+                                FontWeight.SemiBold
+                            } else {
+                                unselectedFontWeight
+                            },
                             color = labelColor,
                             modifier = Modifier.graphicsLayer {
                                 scaleX = labelScale
@@ -180,8 +202,11 @@ fun IosTwoChoiceSegmented(
 }
 
 // ----------------------------------------------------------------------------
-// 外观族 B：Apple 设置分段（轨道 12dp 圆角、滑块 10dp、高 36、14sp、内边距 2dp）
-// （原 AppleSettingsComponents 实现，收敛至此）
+// 外观族 B：Apple 设置分段（设置页「玻璃效果」/「自动锁定」用）——
+// 按 Figma「Segmented Controls」小号档（组件 10460:145 的 Size=Small）重制：
+//   轨道高 32（= 档高 28 + 内边距 2×2）、档间距 4、轨道与滑块**全圆**（radius 100，
+//   不再是 12/10 的圆角矩形）、文案 13.5sp、未选中档 Medium 且用 labels/primary 色
+//   （不弱化，靠字重与白色滑块拉开层级）。
 // ----------------------------------------------------------------------------
 @Composable
 fun AppleSegmented(
@@ -197,11 +222,14 @@ fun AppleSegmented(
         onSelect = onSelect,
         modifier = modifier,
         enabled = enabled,
-        height = 36.dp,
-        fontSize = 14.sp,
+        height = 28.dp,
+        fontSize = 13.5.sp,
         contentPadding = 2.dp,
-        trackShape = RoundedCornerShape(12.dp),
-        pillShape = RoundedCornerShape(10.dp),
+        segGap = 4.dp,
+        trackShape = RoundedCornerShape(50),
+        pillShape = RoundedCornerShape(50),
+        unselectedColor = MaterialTheme.colorScheme.onSurface,
+        unselectedFontWeight = FontWeight.Medium,
         labelStyle = MaterialTheme.typography.labelLarge
     )
 }

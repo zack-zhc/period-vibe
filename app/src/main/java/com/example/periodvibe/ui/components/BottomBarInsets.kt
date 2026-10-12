@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 // 永久压在玻璃胶囊下（首页 CTA / 日历末行实测如此）。底栏自身的导航条 inset
 // 由 PeriodBottomNavigation 内部的 windowInsetsPadding 消费，页面侧不重复计。
 //
-// 0.dp = 无底栏：宽屏 Rail 档，以及加载/引导/初始设置/应用锁等全屏流程页
+// 0.dp = 无底栏：大屏顶栏档，以及加载/引导/初始设置/应用锁等全屏流程页
 // （ChromeHiddenScreens），与改造前逐像素一致。
 // ============================================================================
 
@@ -41,16 +41,29 @@ import androidx.compose.ui.unit.dp
 val LocalBottomBarInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 
 /**
- * 页面 Scaffold 的 contentWindowInsets：系统栏（含宿主已消费后的余量）∪ 悬浮底栏占位，
- * 底边取两者较大者；其余三边与 [ScaffoldDefaults.contentWindowInsets] 完全一致。
- * 无底栏时等价于默认值（现状）。
+ * 大屏宿主顶栏（PeriodTopTabBar）的占位高度（状态栏 inset + 悬浮间隙 + 胶囊）；
+ * 无顶栏时 0.dp（手机档 / 全屏流程页 / 侧栏展开档）。
+ *
+ * 与 [LocalBottomBarInset] 同一套机制、方向相反：顶栏同样悬浮在页面之上，
+ * 页面内容从玻璃下滚过，只是末尾内容要避开的是**顶部**的胶囊。
+ */
+val LocalTopBarInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
+
+/**
+ * 页面 Scaffold 的 contentWindowInsets：系统栏（含宿主已消费后的余量）∪ 悬浮底栏占位
+ * ∪ 大屏顶栏占位，各边取较大者；其余三边与 [ScaffoldDefaults.contentWindowInsets] 一致。
+ * 两个占位都为 0 时等价于默认值（现状）。
  */
 @Composable
 fun bottomBarContentWindowInsets(): WindowInsets {
     val bottomBarInset = LocalBottomBarInset.current
-    return if (bottomBarInset > 0.dp) {
-        ScaffoldDefaults.contentWindowInsets.union(WindowInsets(bottom = bottomBarInset))
-    } else {
-        ScaffoldDefaults.contentWindowInsets
+    val topBarInset = LocalTopBarInset.current
+    var insets = ScaffoldDefaults.contentWindowInsets
+    if (bottomBarInset > 0.dp) {
+        insets = insets.union(WindowInsets(bottom = bottomBarInset))
     }
+    if (topBarInset > 0.dp) {
+        insets = insets.union(WindowInsets(top = topBarInset))
+    }
+    return insets
 }

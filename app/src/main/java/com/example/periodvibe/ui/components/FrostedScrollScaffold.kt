@@ -63,7 +63,7 @@ fun FrostedScrollScaffold(
                 .hazeSource(hazeState)
                 .background(MaterialTheme.colorScheme.surface)
                 // 横向挖孔在内容列消费：顶栏材质通栏贴齐屏边（见文件头 inset 归属规则；
-                // 有 Rail 时 Start 侧只让开深于 Rail 的部分，避免与 Rail 双计露灰缝）
+                // 双侧消费；大屏导航 chrome 是顶部悬浮胶囊，横向无常驻栏要扣）
                 .horizontalCutoutInsets()
                 .iosRubberBandSource(rubberBand)
                 .verticalScroll(scrollState)

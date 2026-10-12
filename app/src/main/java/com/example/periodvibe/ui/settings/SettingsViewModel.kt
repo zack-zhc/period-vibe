@@ -134,7 +134,6 @@ class SettingsViewModel @Inject constructor(
                         notificationDaysBefore = settings.notificationDaysBefore,
                         notificationTime = settings.notificationTime,
                         themeMode = settings.themeMode,
-                        glassAppearance = settings.glassAppearance,
                         appLockEnabled = settings.appLockEnabled,
                         appLockDelayMinutes = settings.appLockDelayMinutes,
                         appLockBiometricEnabled = settings.appLockBiometricEnabled,
@@ -658,16 +657,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** 玻璃效果档位（普通 regular / 通透 clear）：落库后经设置流下发全站玻璃面 */
-    fun setGlassAppearance(appearance: com.example.periodvibe.domain.model.Settings.GlassAppearance) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                settingsRepository.updateSettings(it.copy(glassAppearance = appearance))
-            }
-        }
-    }
-
     fun toggleAppLock(enabled: Boolean) {
         viewModelScope.launch {
             if (enabled && !securityRepository.hasPin()) {
@@ -907,7 +896,6 @@ sealed class SettingsUiState {
         val notificationDaysBefore: Int,
         val notificationTime: LocalTime,
         val themeMode: com.example.periodvibe.domain.model.Settings.ThemeMode,
-        val glassAppearance: com.example.periodvibe.domain.model.Settings.GlassAppearance,
         val appLockEnabled: Boolean,
         val appLockDelayMinutes: Int,
         val appLockBiometricEnabled: Boolean,

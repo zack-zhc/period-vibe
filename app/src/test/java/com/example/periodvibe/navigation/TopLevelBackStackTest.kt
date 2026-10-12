@@ -171,4 +171,49 @@ class TopLevelBackStackTest {
         state.navigateToDetail(Screen.History)
         assertEquals(Screen.History, state.currentDestination)
     }
+
+    @Test
+    fun `navigateToTopLevelRoot 回到目标栈根部并保留其它栈`() {
+        val state = createState()
+        state.replaceWith(Screen.Home)
+        // 首页栈与日历栈各自钻到二级页
+        state.navigateToDetail(Screen.History)
+        state.navigateToDetail(Screen.Statistics)
+        assertEquals(
+            listOf(Screen.Home, Screen.History, Screen.Statistics),
+            state.backStack
+        )
+        state.navigateToTopLevel(Screen.Calendar)
+        state.navigateToDetail(Screen.History)
+
+        // 记录动作：从日历栈回首页**根部**——抽屉挂在首页条目上，
+        // 停在二级页会弹不出来
+        state.navigateToTopLevelRoot(Screen.Home)
+        assertEquals(Screen.Home, state.topLevelKey)
+        assertEquals(Screen.Home, state.currentDestination)
+        assertEquals(listOf(Screen.Home), state.backStack)
+
+        // 与 resetTo（清空所有栈）的区别：日历栈的历史保留，切回去仍在二级页
+        state.navigateToTopLevel(Screen.Calendar)
+        assertEquals(
+            listOf(Screen.Home, Screen.Calendar, Screen.History),
+            state.backStack
+        )
+    }
+
+    @Test
+    fun `navigateToTopLevelRoot 在目标栈被清空过时仍能渲染根部`() {
+        val state = createState()
+        state.replaceWith(Screen.Home)
+        state.navigateToTopLevel(Screen.Calendar)
+
+        // replaceWith / restoreCurrentStack 会清空其它栈（如应用锁往返），目标栈此时为空
+        state.replaceWith(Screen.AppLock)
+        state.restoreCurrentStack(listOf(Screen.Home))
+
+        state.navigateToTopLevelRoot(Screen.Calendar)
+        assertEquals(Screen.Calendar, state.topLevelKey)
+        assertEquals(Screen.Calendar, state.currentDestination)
+        assertEquals(listOf(Screen.Home, Screen.Calendar), state.backStack)
+    }
 }

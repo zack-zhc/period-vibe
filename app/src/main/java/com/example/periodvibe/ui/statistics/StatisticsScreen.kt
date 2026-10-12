@@ -84,12 +84,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.NavBarGlassButton
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.components.GlassIconButton
+import com.example.periodvibe.ui.components.NavGlassActionIconSize
+import com.example.periodvibe.ui.components.NavGlassActionSize
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.GlassButtonTone
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import com.example.periodvibe.ui.theme.PillShape
@@ -249,11 +253,14 @@ fun StatisticsScreen(
                 hazeState = hazeState,
                 rubberBand = drivingBand,
                 leading = {
-                    NavBarGlassButton(
+                    GlassIconButton(
+                        variant = GlassButtonVariant.Plain,
+                        tone = GlassButtonTone.Neutral,
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.stat_back),
-                        hazeState = hazeState,
-                        onClick = onNavigateBack
+                        onClick = onNavigateBack,
+                        diameter = NavGlassActionSize,
+                        iconSize = NavGlassActionIconSize
                     )
                 },
                 title = {

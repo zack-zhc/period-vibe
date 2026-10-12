@@ -46,7 +46,6 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.IosRubberBandState
-import com.example.periodvibe.ui.components.NavBarGlassButton
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
@@ -90,15 +89,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
-import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.extendedColors
-import com.example.periodvibe.ui.components.rememberPressScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import com.example.periodvibe.ui.components.LocalGlassAppearance
 import com.example.periodvibe.ui.components.LocalPageHazeState
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
+import com.example.periodvibe.ui.components.CirclePressAnimationSpec
+import com.example.periodvibe.ui.components.CirclePressScale
+import com.example.periodvibe.ui.components.GlassIconButton
+import com.example.periodvibe.ui.components.NavGlassActionIconSize
+import com.example.periodvibe.ui.components.NavGlassActionSize
+import androidx.compose.foundation.layout.PaddingValues
 
 // ============================================================================
 // iOS 设置组件库（design-preview/settings-apple-preview.html 同源）：
@@ -425,28 +431,17 @@ fun AppleSwitch(
         )
     }
     val p = progress.value
-    // 玻璃档位（设置 → 外观 · 玻璃效果）：激活态的玻璃片跟着全站同一档走——
-    // 普通（regular）= 磨砂柔化：填充乳白、内辉柔、收边一道暗线（参考稿 Pressed 变体原参数）；
-    // 通透（clear）= 清玻璃：填充更薄（轨道色透得更狠）、顶缘内辉更亮、收边换成白亮线
-    // （语义与 GlassAppearance.kt 里 clear 的「浅模糊 + 更亮的边缘与环光」一致）
-    val clearGlass = LocalGlassAppearance.current == Settings.GlassAppearance.CLEAR
-    val lensFillAlpha = if (clearGlass) 0.22f else SWITCH_LENS_ALPHA
-    val lensGlowAlpha = if (clearGlass) 0.55f else 0.35f
-    val lensRimBrush = if (clearGlass) {
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.34f * lens),
-                Color.White.copy(alpha = 0.10f * lens)
-            )
+    // 玻璃片参数（参考稿 Pressed 变体原参数：磨砂柔化——填充乳白、内辉柔、收边一道暗线）。
+    // 此前跟随「设置 → 外观 · 玻璃效果」在 regular / clear 间切换，该设置项已取消
+    // （全站单一玻璃基材，见 ui/components/GlassAppearance.kt），这里固定用 regular 档参数
+    val lensFillAlpha = SWITCH_LENS_ALPHA
+    val lensGlowAlpha = 0.35f
+    val lensRimBrush = Brush.linearGradient(
+        listOf(
+            Color.Black.copy(alpha = 0.12f * lens),
+            Color.Black.copy(alpha = 0.08f * lens)
         )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                Color.Black.copy(alpha = 0.12f * lens),
-                Color.Black.copy(alpha = 0.08f * lens)
-            )
-        )
-    }
+    )
     // 玻璃片：等比胀大（围绕旋钮中心，故左缘回退半个增量）+ 填充转半透明
     val swell = SWITCH_LENS_SCALE - 1f
     val knobWidth = SwitchKnobWidth * (1f + swell * lens)
@@ -633,25 +628,18 @@ fun AppleStepper(
 
 @Composable
 private fun AppleStepButton(glyph: String, enabled: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, 0.86f, enabled, tween(100))
-    Box(
-        modifier = Modifier
-            .size(29.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.4f
-            }
-            .clip(CircleShape)
-            .background(segTrackColor())
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
+    // 步进器圆钮 = 通用玻璃按钮的 Plain 主色档（29dp 圆片，字用主色）
+    GlassButton(
+        onClick = onClick,
+        variant = GlassButtonVariant.Plain,
+        tone = GlassButtonTone.Accent,
+        enabled = enabled,
+        shape = RoundedCornerShape(50),
+        height = 29.dp,
+        width = 29.dp,
+        contentPadding = PaddingValues(0.dp),
+        pressScale = CirclePressScale,
+        pressAnimationSpec = CirclePressAnimationSpec
     ) {
         Text(
             text = glyph,
@@ -659,7 +647,7 @@ private fun AppleStepButton(glyph: String, enabled: Boolean, onClick: () -> Unit
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold
             ),
-            color = MaterialTheme.colorScheme.primary
+            color = LocalGlassButtonContentColor.current
         )
     }
 }
@@ -915,13 +903,20 @@ private fun AppleNavBackButton(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    NavBarGlassButton(
-        icon = Icons.AutoMirrored.Filled.ArrowBack,
-        contentDescription = stringResource(R.string.set_back),
-        hazeState = hazeState,
-        onClick = onBack,
-        modifier = modifier
-    )
+    // 圆形玻璃返回钮（通用 GlassButton 的 Plain 中性档）；本脚手架独立于 FrostedTopBar，
+    // 采样源显式下发（组件只读 LocalPageHazeState）
+    CompositionLocalProvider(LocalPageHazeState provides hazeState) {
+        GlassIconButton(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.set_back),
+            variant = GlassButtonVariant.Plain,
+            tone = GlassButtonTone.Neutral,
+            onClick = onBack,
+            modifier = modifier,
+            diameter = NavGlassActionSize,
+            iconSize = NavGlassActionIconSize
+        )
+    }
 }
 
 // ----------------------------------------------------------------------------

@@ -86,11 +86,10 @@ import com.example.periodvibe.ui.components.IosTwoChoiceSegmented
 import com.example.periodvibe.ui.components.PinCancelPill
 import com.example.periodvibe.ui.components.PinGateLayout
 import com.example.periodvibe.ui.components.IosAlert
-import com.example.periodvibe.ui.components.railContentStartInset
-import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.IosAlertActionButton
 import com.example.periodvibe.ui.components.IosAlertActionsPair
 import com.example.periodvibe.ui.components.IosAlertHairline
+import com.example.periodvibe.ui.components.IosAlertInnerRadius
 import com.example.periodvibe.ui.components.IosAlertRole
 import com.example.periodvibe.ui.components.IosConfirmAlert
 import com.example.periodvibe.ui.components.IosInfoAlert
@@ -438,7 +437,7 @@ private fun ExportFormatOption(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(IosAlertInnerRadius),
         // 警示卡为白/深灰卡面，选项行用高一级表面色形成 inset 分组观感
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
@@ -613,11 +612,12 @@ fun AboutDialog(
                         .padding(bottom = 14.dp)
                 )
                 // 能力清单 = iOS inset 分组列表：系统色瓷贴图标 + 文本对齐发丝分隔
+                // （圆角用警示框内嵌件口径，跟着设计稿那档更圆的值走）
                 val isDark = isDarkTheme()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(IosAlertInnerRadius))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
                     AboutFeatureItem(
@@ -711,7 +711,6 @@ fun VerifyPinSheet(
     AdaptiveSheet(
         onDismissRequest = onDismiss,
         metrics = metrics,
-        contentStartInset = railContentStartInset()
     ) { sheetScope ->
         VerifyPinContent(
             metrics = metrics,

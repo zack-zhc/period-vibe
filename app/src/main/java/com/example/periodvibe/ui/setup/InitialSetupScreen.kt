@@ -79,6 +79,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.FilledGlassWashAlpha
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import androidx.compose.foundation.layout.PaddingValues
 
 // ============================================================================
 // 初始设置（design-preview/setup-adaptive-preview.html 同源重设计）
@@ -131,7 +135,7 @@ fun InitialSetupScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // 机位度量（design-preview/setup-adaptive-preview.html 三机位方案）：
-        // 设置页是进入主导航前的全屏流程，宽屏无 Rail，内容区宽 = 窗口宽扣横向挖孔 inset
+        // 设置页是进入主导航前的全屏流程，宽屏无顶栏，内容区宽 = 窗口宽扣横向挖孔 inset
         val insetsDensity = LocalDensity.current
         val insetsLayoutDir = LocalLayoutDirection.current
         val hInsetLeft = WindowInsets.safeDrawing.getLeft(insetsDensity, insetsLayoutDir)
@@ -770,31 +774,24 @@ private fun SliderCell(
 @Composable
 private fun SetupCta(metrics: SetupMetrics, onClick: () -> Unit) {
     val pink = MaterialTheme.colorScheme.primary
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interactionSource)
-    val scale = rememberPressScale(interactionSource, 0.968f, true, spring(dampingRatio = 1f, stiffness = 700f))
-    Box(
+    val ctaShape = RoundedCornerShape(28.dp)
+    // CTA = 通用玻璃按钮的 Filled 主色档（+ 主色光晕）
+    GlassButton(
+        onClick = onClick,
+        variant = GlassButtonVariant.Filled,
         modifier = Modifier
             .fillMaxWidth()
-            .height(metrics.ctaHeight)
             .shadow(
                 elevation = 12.dp,
-                shape = RoundedCornerShape(28.dp),
+                shape = ctaShape,
                 ambientColor = pink.copy(alpha = 0.35f),
                 spotColor = pink.copy(alpha = 0.35f)
-            )
-            .clip(RoundedCornerShape(28.dp))
-            .background(pink)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
             ),
-        contentAlignment = Alignment.Center
+        shape = ctaShape,
+        height = metrics.ctaHeight,
+        wash = pink.copy(alpha = FilledGlassWashAlpha),
+        contentPadding = PaddingValues(0.dp),
+        pressScale = 0.968f
     ) {
         Text(
             text = stringResource(R.string.setup_done),

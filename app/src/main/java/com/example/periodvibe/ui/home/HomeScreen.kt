@@ -14,7 +14,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.IosConfirmAlert
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +37,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
@@ -66,11 +67,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.IosRubberBandState
 import androidx.compose.ui.unit.Density
 import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.components.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.components.SheetGlassCloseButton
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.example.periodvibe.ui.components.IosNoRipple
@@ -120,9 +124,17 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
-import com.example.periodvibe.ui.components.rememberPressScale
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.LocalPageHazeState
+import com.example.periodvibe.ui.components.FilledGlassWashAlpha
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.NavGlassActionIconSize
+import com.example.periodvibe.ui.components.NavGlassActionSize
+import com.example.periodvibe.ui.components.GlassIconButton
+import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
+import androidx.compose.foundation.layout.PaddingValues
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -131,6 +143,9 @@ fun HomeScreen(
     onHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
     showRecordSheetOnStart: Boolean = false,
+    // 一次性请求已兑现的回执：宿主（NavHost）据此清掉"待弹出记录抽屉"标志。
+    // 不清的话，下次组合（切回首页 / 从二级页弹回）会把它当成新请求再弹一次
+    onRecordSheetRequestHandled: () -> Unit = {},
     darkTheme: Boolean = isDarkTheme(),
     // edge-to-edge：顶部/底部系统 inset 交给滚动体 padding，横屏无底栏时内容可滑到手势条后方
     contentTopInset: Dp = 0.dp,
@@ -168,7 +183,8 @@ fun HomeScreen(
         onConsumed = { viewModel.consumeError() }
     )
 
-    // 如果需要在启动时显示记录弹窗
+    // 宿主投来的一次性记录请求（底栏/顶栏的记录动作、历史·统计空态的"去记录"）：
+    // 按当前有无周期决定弹记录抽屉还是新周期抽屉，兑现后回执让宿主清掉请求
     LaunchedEffect(showRecordSheetOnStart) {
         if (showRecordSheetOnStart) {
             if (hasCurrentCycle) {
@@ -176,6 +192,7 @@ fun HomeScreen(
             } else {
                 viewModel.showNewCycleSheet()
             }
+            onRecordSheetRequestHandled()
         }
     }
 
@@ -185,7 +202,7 @@ fun HomeScreen(
     // 共用同一档位，不再有内容区/整窗两套分档。
     BoxWithConstraints(
         // edge-to-edge：横向挖孔 inset 下移到各内容分支消费（horizontalCutoutInsets），
-        // 顶栏材质层得以通栏贴齐 Rail/屏边；纵向 inset 交给滚动体
+        // 顶栏材质层得以通栏贴齐屏边；纵向 inset 交给滚动体
         modifier = modifier
             .fillMaxSize()
     ) {
@@ -225,13 +242,6 @@ fun HomeScreen(
                     ovulationDate = state.ovulationDate,
                     overdueDays = state.overdueDays,
                     onPhaseClick = { showPhaseDetail = true },
-                    onRecordClick = {
-                        if (hasCurrentCycle) {
-                            viewModel.showRecordSheet()
-                        } else {
-                            viewModel.showNewCycleSheet()
-                        }
-                    },
                     contentTopInset = contentTopInset,
                     contentBottomInset = contentBottomInset,
                     metrics = metrics,
@@ -269,6 +279,32 @@ fun HomeScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+            },
+            // 顶栏右端的主操作（记录动作的家，原先挂在底栏/大屏顶栏的胶囊上）：
+            // 无数据 = "+"（记录第一条 / 开始新周期），有数据 = 铅笔（编辑今天的记录）。
+            // 两档都是同一枚玻璃图标钮（Plain 中性档），与顶栏材质同一采样源
+            trailing = {
+                GlassIconButton(
+                    icon = if (hasCurrentCycle) Icons.Rounded.Edit else Icons.Rounded.Add,
+                    contentDescription = stringResource(
+                        if (hasCurrentCycle) {
+                            R.string.cal_edit_record
+                        } else {
+                            R.string.home_fab_record
+                        }
+                    ),
+                    variant = GlassButtonVariant.Plain,
+                    tone = GlassButtonTone.Neutral,
+                    onClick = {
+                        if (hasCurrentCycle) {
+                            viewModel.showRecordSheet()
+                        } else {
+                            viewModel.showNewCycleSheet()
+                        }
+                    },
+                    diameter = NavGlassActionSize,
+                    iconSize = NavGlassActionIconSize
+                )
             }
         )
 
@@ -284,7 +320,8 @@ fun HomeScreen(
                 AdaptiveSheet(
                     onDismissRequest = hideSheetState,
                     metrics = metrics,
-                    useBottomSheetDragHandle = true
+                    // 手柄走 Figma 稿（60×4 中性灰、贴卡顶 6dp）
+                    dragHandleStyle = SheetDragHandleStyle.Design
                 ) { sheetScope ->
                     RecordBottomSheetContent(
                         initialDate = selectedDate,
@@ -344,7 +381,6 @@ private fun HomeContent(
     ovulationDate: LocalDate?,
     overdueDays: Int? = null,
     onPhaseClick: () -> Unit = {},
-    onRecordClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
@@ -427,7 +463,7 @@ private fun HomeContent(
                 // .content padding 32 在 .cols max-width 920 之外）
                 .widthIn(max = if (metrics.isWide) Dp.Unspecified else metrics.contentMaxWidth)
                 .fillMaxWidth()
-                // 横向挖孔在滚动体消费：顶栏材质通栏（有 Rail 时只让开深于 Rail 的部分）
+                // 横向挖孔在滚动体消费：顶栏材质通栏（大屏导航 chrome 在顶部，横向无需让位）
                 .horizontalCutoutInsets()
                 .iosRubberBandSource(band)
                 .verticalScroll(scrollState)
@@ -505,12 +541,6 @@ private fun HomeContent(
                                 onPhaseClick = onPhaseClick,
                                 metrics = metrics
                             )
-                            Spacer(modifier = Modifier.weight(1f))
-                            RecordCta(
-                                hasCurrentCycle = hasCurrentCycle,
-                                onRecordClick = onRecordClick,
-                                metrics = metrics
-                            )
                         }
                     }
                 }
@@ -567,14 +597,6 @@ private fun HomeContent(
                     overdueDays = overdueDays,
                     ovulationDate = ovulationDate,
                     onPhaseClick = onPhaseClick,
-                    metrics = metrics
-                )
-
-                Spacer(modifier = Modifier.height(AppSpacing.lg))
-
-                RecordCta(
-                    hasCurrentCycle = hasCurrentCycle,
-                    onRecordClick = onRecordClick,
                     metrics = metrics
                 )
             }
@@ -1114,57 +1136,10 @@ private fun TodayOverviewCard(
 }
 
 // ---------------------------------------------------------------------------
-// CTA：全宽主色胶囊（iOS 按下缩放 0.97）
+// 记录入口：已迁进宿主 chrome（底栏胶囊右端的记录圆钮 / 大屏顶栏的纯图标记录动作，
+// 见 ui/home/PeriodBottomNavigation.kt 与 navigation/PeriodVibeNavHost.kt）——
+// 页面里不再放记录 CTA。空状态欢迎卡内的"开始"按钮是首次引导的一部分，保留。
 // ---------------------------------------------------------------------------
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun RecordCta(
-    hasCurrentCycle: Boolean,
-    onRecordClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    metrics: HomeMetrics = HomeMetrics.Default
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, 0.97f, true, tween(100))
-    val buttonHeight = metrics.ctaHeight
-    // 涟漪关掉：反馈由缩放的按压态承担（与全站 indication = null 一致）；
-    // heightIn（而非 height）：系统字号放大时按钮随文案长高，不裁字（§15 Dynamic Type）
-    IosNoRipple {
-        Button(
-            onClick = onRecordClick,
-            interactionSource = interaction,
-            shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-            modifier = modifier
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .fillMaxWidth()
-                .heightIn(min = buttonHeight),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.WaterDrop,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(
-                    if (hasCurrentCycle) R.string.home_cta_record else R.string.home_fab_start
-                ),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-        }
-    }
-}
 
 @Composable
 private fun LoadingState(modifier: Modifier = Modifier) {
@@ -1297,7 +1272,7 @@ private fun NoDataState(
     Column(
         modifier = modifier
             .fillMaxSize()
-            // 横向挖孔在滚动体消费：顶栏材质通栏（有 Rail 时只让开深于 Rail 的部分）
+            // 横向挖孔在滚动体消费：顶栏材质通栏（大屏导航 chrome 在顶部，横向无需让位）
             .horizontalCutoutInsets()
             // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)
@@ -1502,38 +1477,36 @@ private fun EmptyHaloHero(
                 .widthIn(max = metrics.emptyMsgMaxWidth)
         )
 
-        // 开始按钮：主题色全宽胶囊 CTA，与有数据页同规格（无涟漪 + heightIn 同上）
-        val buttonHeight = metrics.ctaHeight
-        IosNoRipple {
-            Button(
-                onClick = onStartClick,
-                shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                modifier = Modifier
-                    .padding(top = AppSpacing.lg + AppSpacing.xxs)
-                    .fillMaxWidth()
-                    .heightIn(min = buttonHeight)
-                    .graphicsLayer {
-                        scaleX = buttonScale.value
-                        scaleY = buttonScale.value
-                    },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.home_fab_start),
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+        // 开始按钮：主题色全宽胶囊 CTA（通用玻璃按钮 Filled 主色档）；入场缩放叠在组件之外
+        GlassButton(
+            onClick = onStartClick,
+            variant = GlassButtonVariant.Filled,
+            modifier = Modifier
+                .padding(top = AppSpacing.lg + AppSpacing.xxs)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = buttonScale.value
+                    scaleY = buttonScale.value
+                },
+            shape = PillShape,
+            height = metrics.ctaHeight,
+            wash = MaterialTheme.colorScheme.primary.copy(alpha = FilledGlassWashAlpha),
+            contentPadding = PaddingValues(0.dp),
+            pressScale = 0.968f
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                tint = LocalGlassButtonContentColor.current,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.home_fab_start),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
+                fontWeight = FontWeight.SemiBold,
+                color = LocalGlassButtonContentColor.current
+            )
         }
     }
 }
@@ -1586,29 +1559,48 @@ private fun PhaseDetailSheet(
     val phaseAccent = phaseData(phase).accentText
     val tips = stringArrayResource(getTodayTipResArray(phase))
 
-    // 面板内容（预览 phaseSheetHTML 的扁平结构）：标题/描述/贴士小节/按钮直接铺在面板上
+    // 面板内容（预览 phaseSheetHTML 的扁平结构）：左上玻璃关闭钮 + 居中标题 + 描述 + 贴士。
+    // 只读说明类抽屉，不设确认动作——关闭走左上 ✕（底部那颗 Got it 已删）
     val detailContent = @Composable { hideThenDismiss: () -> Unit ->
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
-                .padding(bottom = AppSpacing.xxl + AppSpacing.sm)
         ) {
-            // 标题：20sp Bold 相位色居中（.sheet-title，负字距）
-            Text(
-                text = stringResource(phase.displayNameRes()),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    lineHeight = 26.sp,
-                    letterSpacing = (-0.3).sp
-                ),
-                fontWeight = FontWeight.Bold,
-                color = phaseAccent,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+            // 顶部：左 ✕ 玻璃钮 + 居中标题（右侧留等宽空位，标题保持居中）
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SheetGlassCloseButton(
+                    onClick = hideThenDismiss,
+                    contentDescription = stringResource(R.string.set_close)
+                )
+                // 标题：20sp Bold 相位色居中（.sheet-title，负字距）
+                Text(
+                    text = stringResource(phase.displayNameRes()),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        lineHeight = 26.sp,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = phaseAccent,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
+                )
+                Spacer(modifier = Modifier.width(40.dp))
+            }
 
+            // 正文：矮内容包裹高度，超高在卡内滚动
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = AppSpacing.xxl + AppSpacing.sm)
+            ) {
             // 描述：14sp 二级文字居中，行高 1.6（.sheet-desc）
             Text(
                 text = stringResource(phaseDescriptionRes(phase)),
@@ -1664,35 +1656,6 @@ private fun PhaseDetailSheet(
                 }
             }
 
-            // 底部：全宽主色胶囊按钮（.sheet-btn，按压缩放 0.97、无涟漪、heightIn 适配大字号）
-            val closeButtonHeight = 50.dp
-            val interaction = remember { MutableInteractionSource() }
-            val buttonScale = rememberPressScale(interaction, 0.97f, true, tween(100))
-            IosNoRipple {
-                Button(
-                    onClick = hideThenDismiss,
-                    interactionSource = interaction,
-                    shapes = ButtonDefaults.shapes(shape = PillShape, pressedShape = PillShape),
-                    modifier = Modifier
-                        .graphicsLayer {
-                            scaleX = buttonScale
-                            scaleY = buttonScale
-                        }
-                        .padding(top = 22.dp)
-                        .fillMaxWidth()
-                        .heightIn(min = closeButtonHeight),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    contentPadding = ButtonDefaults.contentPaddingFor(closeButtonHeight)
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_phase_dialog_ok),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp),
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
             }
         }
     }
@@ -1702,7 +1665,7 @@ private fun PhaseDetailSheet(
     AdaptiveSheet(
         onDismissRequest = onDismiss,
         metrics = sheetMetrics,
-        useBottomSheetDragHandle = true
+        dragHandleStyle = SheetDragHandleStyle.Design
     ) { sheetScope ->
         detailContent { sheetScope.dismissAfterAnimation { onDismiss() } }
     }

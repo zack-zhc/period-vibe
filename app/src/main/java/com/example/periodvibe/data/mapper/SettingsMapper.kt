@@ -2,7 +2,6 @@ package com.example.periodvibe.data.mapper
 
 import com.example.periodvibe.data.local.entity.SettingsEntity
 import com.example.periodvibe.domain.model.Settings
-import com.example.periodvibe.domain.model.Settings.GlassAppearance
 import com.example.periodvibe.domain.model.Settings.ThemeMode
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -14,6 +13,13 @@ class SettingsMapper @Inject constructor() {
 
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
+    private companion object {
+        /**
+         * 玻璃档位列的历史默认值。玻璃效果设置项已取消（全站单一基材，
+         * 见 ui/components/GlassAppearance.kt），列本身留着以免动 Room 迁移。
+         */
+        const val LEGACY_GLASS_APPEARANCE = "REGULAR"
+    }
     fun toDomain(entity: SettingsEntity): Settings {
         return Settings(
             autoCalculateCycle = entity.autoCalculateCycle,
@@ -28,9 +34,6 @@ class SettingsMapper @Inject constructor() {
             // 旧版本可能存过已移除的枚举值（如 DYNAMIC 动态取色），未知值回退系统主题
             themeMode = ThemeMode.entries.firstOrNull { it.name == entity.themeMode }
                 ?: ThemeMode.SYSTEM,
-            // 玻璃效果未知值同样回退默认（普通）
-            glassAppearance = GlassAppearance.entries.firstOrNull { it.name == entity.glassAppearance }
-                ?: GlassAppearance.REGULAR,
             appLockEnabled = entity.appLockEnabled,
             appLockDelayMinutes = entity.appLockDelayMinutes,
             appLockBiometricEnabled = entity.appLockBiometricEnabled,
@@ -63,7 +66,8 @@ class SettingsMapper @Inject constructor() {
             notificationDaysBefore = domain.notificationDaysBefore,
             notificationTime = domain.notificationTime.format(timeFormatter),
             themeMode = domain.themeMode.name,
-            glassAppearance = domain.glassAppearance.name,
+            // 旧列（玻璃档位设置已取消）：满足 NOT NULL，恒写默认值
+            glassAppearance = LEGACY_GLASS_APPEARANCE,
             appLockEnabled = domain.appLockEnabled,
             appLockDelayMinutes = domain.appLockDelayMinutes,
             appLockBiometricEnabled = domain.appLockBiometricEnabled,

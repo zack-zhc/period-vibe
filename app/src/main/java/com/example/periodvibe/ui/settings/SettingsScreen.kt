@@ -117,8 +117,6 @@ fun SettingsScreen(
                 onNavigateToPrivacy = onNavigateToPrivacy,
                 onNavigateToDataManagement = onNavigateToDataManagement,
                 onNavigateToAbout = onNavigateToAbout,
-                glassAppearance = state.glassAppearance,
-                onSelectGlassAppearance = viewModel::setGlassAppearance,
                 contentPadding = contentPadding,
                 modifier = modifier
             )
@@ -134,8 +132,6 @@ private fun SettingsContent(
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
-    glassAppearance: Settings.GlassAppearance = Settings.GlassAppearance.REGULAR,
-    onSelectGlassAppearance: (Settings.GlassAppearance) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
 ) {
@@ -225,45 +221,6 @@ private fun SettingsContent(
                 text = stringResource(R.string.set_local_data_privacy)
             )
         }
-        // 外观组：玻璃效果（普通 regular / 通透 clear），卡内标签 + 分段（同"自动锁定时机"）
-        val appearanceGroup = @Composable {
-            AppleGroup(header = stringResource(R.string.set_group_appearance)) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(R.string.set_glass_effect),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = (-0.24).sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.set_glass_effect_description),
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 14.dp, top = 2.dp, end = 14.dp)
-                    )
-                    AppleSegmentedBlock(
-                        options = listOf(
-                            stringResource(R.string.set_glass_regular),
-                            stringResource(R.string.set_glass_clear)
-                        ),
-                        selectedIndex = if (glassAppearance == Settings.GlassAppearance.CLEAR) 1 else 0,
-                        onSelect = { index ->
-                            onSelectGlassAppearance(
-                                if (index == 1) {
-                                    Settings.GlassAppearance.CLEAR
-                                } else {
-                                    Settings.GlassAppearance.REGULAR
-                                }
-                            )
-                        }
-                    )
-                }
-            }
-        }
         // iOS 大标题 + 副标题（预览 .large-title 34px/700 负字距）
         val largeTitle = @Composable {
             Column(
@@ -338,7 +295,6 @@ private fun SettingsContent(
                         ) {
                             dataGroup()
                             generalGroup()
-                            appearanceGroup()
                             privacyFootnote()
                         }
                     }
@@ -348,7 +304,6 @@ private fun SettingsContent(
                     cycleGroup()
                     dataGroup()
                     generalGroup()
-                    appearanceGroup()
                     privacyFootnote()
                 }
             }

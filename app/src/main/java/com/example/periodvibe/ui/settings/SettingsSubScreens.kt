@@ -1190,7 +1190,6 @@ private fun previewState(
     notificationDaysBefore = 2,
     notificationTime = LocalTime.of(9, 0),
     themeMode = themeMode,
-    glassAppearance = com.example.periodvibe.domain.model.Settings.GlassAppearance.REGULAR,
     appLockEnabled = appLockEnabled,
     appLockDelayMinutes = 0,
     appLockBiometricEnabled = false,

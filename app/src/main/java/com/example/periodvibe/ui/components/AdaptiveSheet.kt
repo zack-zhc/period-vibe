@@ -32,35 +32,37 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.periodvibe.ui.components.rememberPressScale
-import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.semantics.Role
 
 // ============================================================================
 // 自适应抽屉外壳（三形态统一入口）：平板 = iPad 式居中 form sheet（IosFormSheet）；
-// 宽屏 = 限宽 600 居中在内容区（补偿 Rail）的 M3 底部抽屉；竖屏 = 通栏底部抽屉。
+// 宽屏 = 限宽 600 居中的 M3 底部抽屉（手机横屏档沉到屏底）；竖屏 = 通栏底部抽屉。
 // 首页记录/相位、日历记录、历史编辑、设置验证 PIN、设置 PIN 抽屉此前各自手抄
-// 同一套 if/else + Rail 补偿 + hide-then-callback 样板，统一收敛至此。
+// 同一套 if/else + hide-then-callback 样板，统一收敛至此。
 //（初始设置日期 sheet 竖屏为自绘弹簧抽屉手势族，不走本外壳，仅复用 IosFormSheet。）
 //
 // 职责边界：
-// - 形态选择与几何（何时 form sheet / 限宽偏移 / contentStartInset）→ 本外壳
+// - 形态选择与几何（何时 form sheet / 是否限宽 / 是否沉底）→ 本外壳
 // - 面板内容与"确认后做什么"→ 调用方经 onDismissRequest / 内容槽助手提供
 //
 // 回调时序约定（与原 8 处行为一致）：确认类动作先播收起动画、播完（isClosed）
@@ -99,16 +101,25 @@ class AdaptiveSheetContentScope internal constructor(
 }
 
 /**
+ * 竖屏底部抽屉顶部拖拽条的档位。
+ * 两档都不影响手势：M3 面板**整面可拖**，拖拽条只是"可拖"的视觉提示。
+ */
+enum class SheetDragHandleStyle {
+    /** Figma 稿手柄：60×4 中性灰胶囊、条上 6dp 贴卡顶（自绘头抽屉用它） */
+    Design,
+
+    /** M3 默认拖拽条（32×4，自带上下 22dp 留白）——设置/验证 PIN 这类 M3 形态抽屉沿用 */
+    Material
+}
+
+/**
  * 自适应抽屉外壳。
  *
  * @param metrics 调用方机位度量（AppFormFactorMetrics：useCenteredFormSheet /
  *   bottomSheetMaxWidth / isWide 决定形态与几何）。盖满全窗的模态抽屉应按整窗
  *   Window Size Class 取档（各页 calculateWindowSizeClass），页面内容区度量不适用。
- * @param contentStartInset form sheet 居中区起点内缩（Rail 在场 = PeriodRailWidth）；
- *   缺省自动取 railContentStartInset()。无 Rail 的页面（设置子页/初始设置）传 0.dp
  * @param sheetMaxWidthOverride 限宽覆盖（缺省取 metrics.bottomSheetMaxWidth）
- * @param useBottomSheetDragHandle 竖屏底部抽屉是否带自绘拖拽条（记录抽屉族：
- *   36×5 灰胶囊 + 28dp 顶圆角；false = M3 默认拖拽条与面板形态）
+ * @param dragHandleStyle 竖屏底部抽屉顶部的拖拽条档位（见 [SheetDragHandleStyle]）
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,9 +127,8 @@ fun AdaptiveSheet(
     onDismissRequest: () -> Unit,
     metrics: AppFormFactorMetrics,
     modifier: Modifier = Modifier,
-    contentStartInset: Dp? = null,
     sheetMaxWidthOverride: Dp? = null,
-    useBottomSheetDragHandle: Boolean = false,
+    dragHandleStyle: SheetDragHandleStyle = SheetDragHandleStyle.Material,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable (AdaptiveSheetContentScope) -> Unit
 ) {
@@ -131,18 +141,25 @@ fun AdaptiveSheet(
             modifier = modifier,
             // 大屏 form sheet 同样吃页面采样源：面板玻璃材质（同 haze 配方）
             hazeState = LocalPageHazeState.current,
-            // Rail 常驻后居中基准 = 内容区（Rail 之外），遮罩仍盖满全窗
-            contentStartInset = contentStartInset ?: railContentStartInset()
         ) {
             content(AdaptiveSheetContentScope(formState, null, scope))
         }
     } else {
         val scope = rememberCoroutineScope()
+        // 手机横屏（WideCompact）：抽屉**沉浸到屏底**——去掉下缘两个圆角、底部不再留边距，
+        // 卡片玻璃一直画到屏幕最下沿，系统手势条浮在卡缘之上（edge-to-edge）。
+        // 竖屏仍保持"浮起卡片"（四角同径 + 三边 6dp 边距），与 iOS inset sheet 同款。
+        val dockedBottom = metrics.isCompactHeight
         // 卡片形状：四角取**设备真实圆角**（同径档，两条弧与屏幕圆角平行），
         // 设备未上报时回落到 28dp。同心档（设备值 − 边距）会让卡角比设备圆角小一档，
         // 看上去"对不上"，故默认不用
         val cardRadius = floatingCardCornerRadius(inset = AdaptiveSheetMargin)
-        val sheetShape = RoundedCornerShape(cardRadius)
+        val sheetShape = if (dockedBottom) {
+            // 只有上方两角：下缘贴屏底，左下 / 右下不再是圆角
+            RoundedCornerShape(topStart = cardRadius, topEnd = cardRadius)
+        } else {
+            RoundedCornerShape(cardRadius)
+        }
         // 有页面采样源 → 面板玻璃材质；无源 → 面板不透明卡（同一套几何，两分支观感一致）
         val panelHazeState = LocalPageHazeState.current
         ModalBottomSheet(
@@ -150,7 +167,7 @@ fun AdaptiveSheet(
             sheetState = sheetState,
             sheetMaxWidth = sheetMaxWidthOverride ?: metrics.bottomSheetMaxWidth,
             modifier = modifier.then(
-                if (metrics.isWide) Modifier.railSheetCenterOffset() else Modifier
+                Modifier
             ),
             // 容器恒透明：材质与不透明底都由面板自己画，容器只负责锚定与拖拽手势，
             // 这样卡片四周才能露出遮罩（与屏幕边缘留边距）
@@ -164,36 +181,65 @@ fun AdaptiveSheet(
             AdaptiveSheetPanel(
                 hazeState = panelHazeState,
                 shape = sheetShape,
-                customDragHandle = useBottomSheetDragHandle,
+                handleStyle = dragHandleStyle,
+                dockedBottom = dockedBottom,
                 content = { content(AdaptiveSheetContentScope(null, sheetState, scope)) }
             )
         }
     }
 }
 
-// 卡片到屏幕边缘的边距：左右与底部同一档（圆角据此与屏幕圆角对齐）
-private val AdaptiveSheetMargin = 12.dp
+// 卡片到屏幕边缘的边距：左右与底部同一档（圆角据此与屏幕圆角对齐）。
+// 6dp = 原 12dp 的一半：卡片几乎贴满屏，只留一条细缝露出遮罩
+private val AdaptiveSheetMargin = 6.dp
 
-/** 顶部动作圆钮：40dp 圈 + 20dp 图标（参考稿实测 40pt） */
-private val HeaderButtonSize = 40.dp
-private val HeaderButtonIconSize = 20.dp
+/**
+ * 顶部动作圆钮：**44dp 圈 + 图标 28dp 盒**。
+ *
+ * 按 sheet 稿（Figma iOS and iPadOS 27 Community 的 sheet 组件）实测复核：
+ * 帧宽 882px，用同帧标题墨高 30px 反推比例尺（17pt 字号 → 墨高 12.8pt）得 2.352 px/pt，
+ * 于是 圆钮 **43.4pt ≈ 44**（本档不变 ✓）、✕ 字形实画 **16.2pt**（笔画宽 3pt）、
+ * 标题 17pt、拖拽条 57.4×3.8pt（本档 60×4 同档 ✓）。
+ *
+ * 图标为什么要 28dp 而不是 16-18：Material 字形只画盒的 ≈0.55（✕ 在 18dp 盒里实测
+ * 9.8dp），要落到稿的 16pt 就得 28dp 盒（实画 ≈15-16dp）——与工具栏图标同一口径
+ * （见 FrostedTopBar 的 NavGlassActionIconSize）。
+ */
+private val HeaderButtonSize = 44.dp
+private val HeaderButtonIconSize = 28.dp
+private val HeaderCloseIconSize = 28.dp
+
+/**
+ * 拖拽条（Figma 稿）：60×4 中性灰胶囊，条上 6dp 贴卡顶。
+ * 颜色用半透灰而不是写死 #CCCCCC——落在卡面玻璃上 ≈ #CCCCCC（设计稿值），
+ * 深色档也读得出来（比卡面亮一档）。
+ */
+private val DragHandleWidth = 60.dp
+private val DragHandleHeight = 4.dp
+private val DragHandleTop = 6.dp
+private val DragHandleColor = Color(0x59787880) // rgba(120,120,128,0.35) ≈ #CCCCCC 落在卡面上
+
+// 动作圆钮的配色/投影全部由 [GlassButton] 的 Plain / Filled 档给出（见 GlassButton.kt）：
+// ✕ = Plain（浅玻璃片 + 浅灰环 + 柔影）、✓ = Filled（饱和主色）。
 
 // ----------------------------------------------------------------------------
 // 抽屉面板（参考图 2 的浮起卡片）：四角取设备真实圆角（同径），
 // 左右与底部各留 AdaptiveSheetMargin（三边等宽）。
 // 材质由面板自己画——有页面采样源走玻璃（regular / clear 随设置），无源落回不透明卡面。
-// 手势条 / 键盘安全区在卡片内部消费：卡片玻璃贴到距屏底 12dp，系统手势条浮在卡缘之上。
+// 手势条 / 键盘安全区在卡片内部消费：卡片玻璃贴到距屏底 6dp，系统手势条浮在卡缘之上。
 // ----------------------------------------------------------------------------
 @OptIn(ExperimentalHazeApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun AdaptiveSheetPanel(
     hazeState: HazeState?,
     shape: RoundedCornerShape,
-    customDragHandle: Boolean,
+    handleStyle: SheetDragHandleStyle,
+    /** 手机横屏：下缘贴屏底（不留底部边距，玻璃画到屏幕最下沿） */
+    dockedBottom: Boolean,
     content: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    // 基材随「设置 → 外观 · 玻璃效果」在 regular / clear 之间切换
+    // 基材 = 全站单一玻璃基材（见 ui/components/GlassAppearance.kt）
     val glassBase = appGlassBase()
     val style = remember(colors, shape, glassBase) {
         glassBase then GlassStyle {
@@ -202,11 +248,20 @@ private fun AdaptiveSheetPanel(
             shape(shape)
         }
     }
+    // 面板内控件的采样源 = **面板自己**：玻璃叠玻璃时，内层玻璃片要采样它真正的背后（面板面），
+    // 而不是面板背后的页面——否则半透明按钮会把页面文字透上来，读成"在卡片上挖了个洞"。
+    // （haze 的 HazeSourceSelection.Behind：取"最近祖先源"，所以这里把面板登记成源即可）
+    val panelSourceState = remember { HazeState() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            // 卡片边距：左右与底部同一档，卡片嵌进屏幕圆角里（下方两角据此与屏幕同心）
-            .padding(start = AdaptiveSheetMargin, end = AdaptiveSheetMargin, bottom = AdaptiveSheetMargin)
+            // 卡片边距：竖屏三边同档（卡片嵌进屏幕圆角里，下方两角据此与屏幕同心）；
+            // 手机横屏底部不留（沉浸到屏底，左右仍留一档细缝露出遮罩）
+            .padding(
+                start = AdaptiveSheetMargin,
+                end = AdaptiveSheetMargin,
+                bottom = if (dockedBottom) 0.dp else AdaptiveSheetMargin
+            )
             .then(
                 if (hazeState != null) {
                     Modifier.hazeGlass(input = HazeInput.Backdrop(hazeState), style = style)
@@ -216,27 +271,31 @@ private fun AdaptiveSheetPanel(
             )
             // 圆角收边：面板子项（拖拽条 / 内容）同样被裁在卡片形状内
             .clip(shape)
-            // 手势条（键盘同）安全区在**卡片内部**消费：玻璃边贴到距屏底 12dp，
+            // 面板登记为源：内部玻璃控件（tab 芯片 / 动作圆钮 / CTA）采样面板而不是页面
+            .hazeSource(panelSourceState)
+            // 手势条（键盘同）安全区在**卡片内部**消费：玻璃边贴到距屏底 6dp，
             // 系统手势条浮在卡片下缘之上（iOS inset sheet 同款）——内容仍让开，
             // 但卡片的下缘与左右边距等宽，下方两角才真的与屏幕圆角同心
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
     ) {
         // 拖拽条：面板是普通 Column（起始对齐），两个分支都要显式居中——
         // 自绘胶囊是包裹宽度；M3 默认拖拽条同样是包裹宽度的 Surface（平台侧把它包在居中容器里）
-        if (customDragHandle) {
-            AdaptiveSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
-        } else {
-            BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+        when (handleStyle) {
+            SheetDragHandleStyle.Design ->
+                AdaptiveSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
+
+            SheetDragHandleStyle.Material ->
+                BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
         }
-        content()
+        CompositionLocalProvider(LocalPageHazeState provides panelSourceState) { content() }
     }
 }
 
 // ----------------------------------------------------------------------------
 // 抽屉顶部动作行（参考图 1）：左 ✕ 圆钮（取消）+ 居中标题 + 右 ✓ 圆钮（确认）。
-// 两枚圆钮 40dp（参考稿实测 40pt，导航玻璃圆钮同配方）：**玻璃材质**，随
-// 「设置 → 外观 · 玻璃效果」在 regular / clear 间切换；✕ = 中性灰玻璃 + 主题墨字、
-// ✓ = systemBlue 蓝玻璃 + 白字。
+// 两枚圆钮 44dp（Figma 稿实测 44pt）：**haze 玻璃片**，材质随「设置 → 外观 · 玻璃效果」
+// 在 regular / clear 间切换；✕ = 白玻璃片 + 主题墨字、✓ = 饱和 systemBlue + 白字，
+// 都靠一层柔和投影 + 一道极浅暗边读出浮起（见 [CloseButtonWashLight]）。
 // 注：把操作从底部挪到顶部后，标题行成为固定头，内容在下方独立滚动。
 // ----------------------------------------------------------------------------
 @Composable
@@ -252,12 +311,15 @@ fun SheetActionHeader(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SheetHeaderCircleButton(
+        // ✕ = Plain 中性档（浅玻璃片 + 浅灰环 + 柔影），44dp 圆钮
+        GlassIconButton(
             icon = Icons.Rounded.Close,
             contentDescription = cancelContentDescription,
-            wash = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            onClick = onCancel
+            variant = GlassButtonVariant.Plain,
+            tone = GlassButtonTone.Neutral,
+            onClick = onCancel,
+            diameter = HeaderButtonSize,
+            iconSize = HeaderCloseIconSize
         )
         Text(
             text = title,
@@ -273,74 +335,50 @@ fun SheetActionHeader(
             textAlign = TextAlign.Center,
             maxLines = 1
         )
-        SheetHeaderCircleButton(
+        // ✓ = Filled 主色档（饱和 systemBlue + 白勾）
+        GlassIconButton(
             icon = Icons.Rounded.Check,
             contentDescription = confirmContentDescription,
-            // 蓝玻璃：留 12% 让背后内容透上来，读作液态玻璃而不是实心按钮
-            wash = MaterialTheme.colorScheme.secondary.copy(alpha = 0.88f),
-            contentColor = Color.White,
-            onClick = onConfirm
+            variant = GlassButtonVariant.Filled,
+            tone = GlassButtonTone.Accent,
+            onClick = onConfirm,
+            diameter = HeaderButtonSize,
+            iconSize = HeaderButtonIconSize
         )
     }
 }
 
+/**
+ * 抽屉左上角的玻璃关闭圆钮（动作行 ✕ 同款）——只读类抽屉（相位详情等）
+ * 没有确认动作，只挂它一枚；就是 [GlassIconButton] 的 Plain 中性档。
+ */
 @Composable
-private fun SheetHeaderCircleButton(
-    icon: ImageVector,
+fun SheetGlassCloseButton(
+    onClick: () -> Unit,
     contentDescription: String,
-    wash: Color,
-    contentColor: Color,
-    onClick: () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    // 玻璃圆钮（导航返回钮同配方）：材质随「设置 → 外观 · 玻璃效果」在 regular / clear 切换；
-    // 底色 wash 画在材质之下——✕ = 中性灰玻璃、✓ = systemBlue 蓝玻璃
-    val hazeState = LocalPageHazeState.current
-    if (hazeState != null) {
-        NavBarGlassButton(
-            icon = icon,
-            contentDescription = contentDescription,
-            hazeState = hazeState,
-            onClick = onClick,
-            iconSize = HeaderButtonIconSize,
-            size = HeaderButtonSize,
-            wash = wash,
-            iconTint = contentColor
-        )
-    } else {
-        // 兜底（拿不到页面采样源）：实底圆钮，几何与图标一致
-        val interaction = remember { MutableInteractionSource() }
-        val scale = rememberPressScale(interaction, 0.97f, true, tween(100))
-        Box(
-            modifier = Modifier
-                .size(HeaderButtonSize)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(RoundedCornerShape(50))
-                .background(wash)
-                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = contentColor,
-                modifier = Modifier.size(HeaderButtonIconSize)
-            )
-        }
-    }
+    GlassIconButton(
+        icon = Icons.Rounded.Close,
+        contentDescription = contentDescription,
+        variant = GlassButtonVariant.Plain,
+        tone = GlassButtonTone.Neutral,
+        onClick = onClick,
+        modifier = modifier,
+        diameter = HeaderButtonSize,
+        iconSize = HeaderCloseIconSize
+    )
 }
 
-// M3 拖拽条（原 HomeScreen.SheetDragHandle：36×5 半透明灰胶囊居中）
+// M3 拖拽条（原 HomeScreen.SheetDragHandle）：Figma 稿 60×4 中性灰胶囊居中
 @Composable
 private fun AdaptiveSheetDragHandle(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .padding(top = AppSpacing.md, bottom = AppSpacing.sm)
-            .width(36.dp)
-            .height(5.dp)
+            .padding(top = DragHandleTop)
+            .width(DragHandleWidth)
+            .height(DragHandleHeight)
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(DragHandleColor)
     )
 }

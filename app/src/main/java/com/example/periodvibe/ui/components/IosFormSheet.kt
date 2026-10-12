@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +57,7 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
+import dev.chrisbanes.haze.hazeSource
 
 
 // ============================================================================
@@ -125,8 +127,8 @@ fun rememberIosFormSheetState(): IosFormSheetState {
  * @param width 卡片宽度（预览平板 480dp）
  * @param hazeState 页面级采样源（LocalPageHazeState）：非空时卡片画玻璃材质（与抽屉同一配方），
  *   空则回退现状不透明卡面。Dialog 是独立窗口，采样靠 CompositionLocal 把源送进来
- * @param contentStartInset 卡片居中区起点的横向内缩（宽屏左侧 Rail 宽度）：
- *   遮罩仍盖满全窗，卡片居中在内容区而非全窗中心（预览 §12 层级：Rail 为结构分隔层）
+ * @param contentStartInset 卡片居中区起点的横向内缩：
+ *   遮罩盖满全窗，卡片可居中在内容区而非全窗中心（大屏导航 chrome 已在顶部，缺省 0）
  * @param content 面板内容（ColumnScope；顶部拖拽条由外壳提供）
  */
 @OptIn(ExperimentalHazeApi::class)
@@ -195,6 +197,8 @@ fun IosFormSheet(
                 // 封顶屏高 - 64dp：抽屉窗口盖满全窗，maxHeight 即整窗高；
                 // Dialog 窗口自身的 LocalConfiguration 是 wrap 初期尺寸（很小）不可用
                 val maxHeightCap = maxHeight - 64.dp
+                // 卡内控件的采样源 = 卡面自己（同抽屉面板）：玻璃叠玻璃时内层采样真正的背后
+                val formSourceState = remember { HazeState() }
                 Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -209,7 +213,7 @@ fun IosFormSheet(
                 contentAlignment = Alignment.Center
             ) {
                 // 居中卡片：下沉 + 缩小 + 淡出（materialize 的逆过程）；
-                // 横向内缩 Rail 宽使卡片居中在内容区；过高封顶卡内滚动
+                // 横向内缩使卡片居中在内容区；过高封顶卡内滚动
                 val layoutDirection = LocalLayoutDirection.current
                 Column(
                     modifier = Modifier
@@ -243,19 +247,23 @@ fun IosFormSheet(
                             }
                         )
                         .clip(FormSheetShape)
+                        // 卡面登记为源：卡内玻璃件（芯片 / 动作圆钮 / CTA）采样卡面而不是背后的页面
+                        .hazeSource(formSourceState)
                     ) {
-                        FormSheetGrabber(
-                            state = state,
-                            grabberColor = grabberColor,
-                            onDismissed = { dismissNow() }
-                        )
-                        // weight(fill=false)：内容矮时卡片包裹高度，内容高超顶后在卡内滚动
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false)
-                        ) {
-                            content()
+                        CompositionLocalProvider(LocalPageHazeState provides formSourceState) {
+                            FormSheetGrabber(
+                                state = state,
+                                grabberColor = grabberColor,
+                                onDismissed = { dismissNow() }
+                            )
+                            // weight(fill=false)：内容矮时卡片包裹高度，内容高超顶后在卡内滚动
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false)
+                            ) {
+                                content()
+                            }
                         }
                     }
             }

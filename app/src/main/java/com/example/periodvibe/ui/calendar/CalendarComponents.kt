@@ -1,6 +1,5 @@
 package com.example.periodvibe.ui.calendar
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,9 +60,6 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
-import com.example.periodvibe.ui.components.NavBarGlassButton
-import com.example.periodvibe.ui.components.NavBarGlassGroup
-import com.example.periodvibe.ui.components.NavGlassIconAction
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.ui.theme.PillShape
 import dev.chrisbanes.haze.HazeState
@@ -75,6 +71,8 @@ import java.util.Locale
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.GlassAction
+import com.example.periodvibe.ui.components.GlassActionGroup
 
 // ============================================================================
 // iOS 日历语汇（design-preview/calendar-apple-preview.html）：
@@ -92,10 +90,8 @@ private val RING_GAP = 2.dp
 val CALENDAR_HEADER_HEIGHT = 52.dp
 val CALENDAR_HEADER_BLUR_EXTENSION = 12.dp
 
-// 头部材质：进度模糊（FrostedTopBar 同配方；内容从其下滚过透出模糊影子）
-@Composable
-fun calendarHeaderBackground(): Color =
-    MaterialTheme.colorScheme.surfaceContainer
+// 头部材质 = FrostedTopBar.rememberTopBarBlurMaterial 的清玻璃条（无实底色），
+// 见 CalendarScreen.FloatingMonthHeader
 
 // ==================== 月份头部 ====================
 
@@ -123,22 +119,23 @@ fun CalendarMonthHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // 翻月：上/下月箭头是一对，合并进同一枚玻璃胶囊，留在月名左侧
-        // （示例 GlassPlaygroundSampleContent 的分组容器同款）
-        NavBarGlassGroup(hazeState = hazeState) {
-            NavGlassIconAction(
-                icon = Icons.Rounded.ChevronLeft,
-                contentDescription = stringResource(R.string.cal_prev_month),
-                onClick = onPreviousMonth,
-                iconSize = CalendarChevronIconSize
+        // 翻月：上/下月箭头是一对，合并进同一枚玻璃胶囊（GlassActionGroup），留在月名左侧
+        GlassActionGroup(
+            hazeState = hazeState,
+            iconSize = CalendarChevronIconSize,
+            actions = listOf(
+                GlassAction(
+                    icon = Icons.Rounded.ChevronLeft,
+                    contentDescription = stringResource(R.string.cal_prev_month),
+                    onClick = onPreviousMonth
+                ),
+                GlassAction(
+                    icon = Icons.Rounded.ChevronRight,
+                    contentDescription = stringResource(R.string.cal_next_month),
+                    onClick = onNextMonth
+                )
             )
-            NavGlassIconAction(
-                icon = Icons.Rounded.ChevronRight,
-                contentDescription = stringResource(R.string.cal_next_month),
-                onClick = onNextMonth,
-                iconSize = CalendarChevronIconSize
-            )
-        }
+        )
 
         // 月名 + 年份基线行：24sp Bold 负字距 + 15sp SemiBold 浅色
         val fade = (1f - kotlin.math.abs(pageOffsetFraction) * 1.4f).coerceIn(0f, 1f)
@@ -182,31 +179,26 @@ fun CalendarMonthHeader(
         // 动作组：今天 / 历史 合并进另一枚玻璃胶囊（月名右侧）。
         // 两项都不可用时整组不出现（避免留一枚空玻璃壳）
         if (showTodayButton || onHistoryClick != null) {
-            NavBarGlassGroup(hazeState = hazeState) {
-                // 今天：离开当前月时出现。组内不保留占位（预留空槽会在玻璃中央留一个洞），
-                // 改为横向展开/收拢；箭头在另一枚胶囊里，位置完全不受影响
-                AnimatedVisibility(
-                    visible = showTodayButton,
-                    enter = fadeIn(tween(180)) +
-                        expandHorizontally(tween(220), expandFrom = Alignment.Start),
-                    exit = fadeOut(tween(160)) +
-                        shrinkHorizontally(tween(200), shrinkTowards = Alignment.Start)
-                ) {
-                    NavGlassIconAction(
+            GlassActionGroup(
+                hazeState = hazeState,
+                actions = listOfNotNull(
+                    // 今天：离开当前月时出现。组内不保留占位（预留空槽会在玻璃中央留一个洞），
+                    // 由组统一做横向展开/收拢；箭头在另一枚胶囊里，位置完全不受影响
+                    GlassAction(
                         icon = Icons.Rounded.Today,
                         contentDescription = stringResource(R.string.cal_today),
-                        onClick = onTodayClick
-                    )
-                }
-
-                if (onHistoryClick != null) {
-                    NavGlassIconAction(
-                        icon = Icons.Rounded.History,
-                        contentDescription = stringResource(R.string.history_title),
-                        onClick = onHistoryClick
-                    )
-                }
-            }
+                        onClick = onTodayClick,
+                        visible = showTodayButton
+                    ),
+                    onHistoryClick?.let { onClick ->
+                        GlassAction(
+                            icon = Icons.Rounded.History,
+                            contentDescription = stringResource(R.string.history_title),
+                            onClick = onClick
+                        )
+                    }
+                )
+            )
         }
     }
 }

@@ -2,8 +2,14 @@ package com.example.periodvibe.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,17 +27,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,27 +57,72 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+
 import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import dev.chrisbanes.haze.glass.GlassDefaults
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.GlassTransformTarget
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.material3.material3
+import dev.chrisbanes.haze.glass.OpticalSizeValue
 
 // ============================================================================
-// iOS 悬浮顶栏（design-preview 各页预览稿 .nav / .nav-material 的通用实现）
+// iOS 悬浮顶栏（iOS 26 顶栏 / 滚动边缘效果）
 //
-// 材质自屏幕顶边起（含状态栏区）；透明度由滚动量驱动（barHeight 内渐显），
-// 静止在顶部时整条全透明。显示时为完全不透明纯色：无磨砂模糊，
-// 滚动内容从栏下经过但不可透见。
+// 材质自屏幕顶边起（含状态栏区）只有一层，且没有实底色：
+//   进度模糊 [rememberTopBarBlurMaterial]（跟手）：自顶边最强、向下渐隐到无，
+//   内容从栏下滚过时透出模糊影子，强度按滚动量在 barHeight 内渐显（下拉过滚不计入）。
+// 没有实色带、没有底缘分割线——模糊自身的渐隐就是收边。
+//
+// **也没有"常在的提亮收边"**：页面底色（浅色 (242,241,246) / 深色纯黑）在顶栏区原样平铺，
+// 顶栏只在内容滚到它下面时才显形。此前那条常在的 scrim（浅色 +5、深色 +25）会在整片
+// 平色背景的顶部压出一条渐隐亮带——背景就不"纯色"了；按参考实机（深色档顶栏区与页面
+// 同色）撤掉。
 // ============================================================================
+
+/**
+ * 顶栏材质（清玻璃条）：haze 进度模糊 + 向页面底色"溶解"的着色，**没有实底色**。
+ *
+ * 关键：**不写 backgroundColor**。haze 的背景色不参与 progressive 遮罩
+ * （先铺满整条带、模糊再叠其上），会读成一条等宽实带、底缘留下一道硬边；
+ * iOS 顶栏没有这条带。
+ *
+ * 着色走 colorEffects（它随 progressive 一起被遮罩）：滚到栏下的内容一边被糊开、
+ * 一边向页面底色淡去——iOS 的滚动边缘效果是"溶解进背景"，只模糊不淡出会留下一片
+ * 可读的灰影子（对着参考图实测：淡出后残影 ≈ #E4E4E9）。
+ */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+fun rememberTopBarBlurMaterial(): HazeBlurStyle {
+    val page = MaterialTheme.colorScheme.surface
+    return remember(page) {
+        HazeBlurStyle {
+            blurRadius(TopBarBlurRadius)
+            colorEffects(
+                listOf(HazeColorEffect.tint(page.copy(alpha = TopBarDissolveAlpha)))
+            )
+            progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
+        }
+    }
+}
+
+/** 顶栏模糊半径：内容滚过时糊开的程度（iOS 顶栏按屏宽比例约 24dp） */
+private val TopBarBlurRadius = 24.dp
+
+/** 栏下内容向页面底色溶解的强度（随 progressive 渐隐，栏顶最强） */
+private const val TopBarDissolveAlpha = 0.5f
 
 /** 滚动偏移 → 材质不透明度（barHeight 内 0→1） */
 private fun materialAlpha(scrollPx: Float, barHeightPx: Float): Float =
@@ -81,9 +138,8 @@ private fun barTitleAlpha(scrollPx: Float, density: androidx.compose.ui.unit.Den
 /**
  * 悬浮顶栏。[topInset] 为状态栏 inset（材质自屏幕顶边起）；
  * [leading]/[title]/[trailing] 为导航槽位，title 居中并随滚动淡入。
- * 材质为 haze 进度模糊（progressive blur）：模糊自顶边最强、向下渐隐到无，
- * 带高 = 状态栏 + 导航行 + [blurExtension]；强度随滚动渐显（静止在顶部时整条全透明）。
- * 无底缘渐隐/分割线（模糊自身的渐隐就是收边）。[hazeState] 由页面持有，
+ * 材质为清玻璃条两层（见文件头）：常在的淡色收边 + 随滚动渐显的进度模糊，
+ * 带高 = 状态栏 + 导航行 + [blurExtension]。无底缘渐隐/分割线。[hazeState] 由页面持有，
  * 其滚动体需挂 `Modifier.hazeSource(hazeState)` 供本栏采样。
  */
 @OptIn(ExperimentalHazeApi::class)
@@ -97,8 +153,6 @@ fun FrostedTopBar(
     // 模糊带下探高度：模糊区 = 状态栏 + 导航行 + 本值（渐进模糊有足够的过渡高度，
     // 不再贴着导航行下沿急收）；只影响材质带、不参与任何页面布局留白
     blurExtension: Dp = 28.dp,
-    materialColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    materialOpacity: Float = 1f,
     rubberBand: IosRubberBandState? = null,
     leading: @Composable () -> Unit = {},
     title: @Composable () -> Unit = {},
@@ -111,16 +165,8 @@ fun FrostedTopBar(
     val y = scrollPx() + (rubberBand?.bottomOverPx ?: 0f)
     val alpha = materialAlpha(y, barHeightPx)
     val titleAlpha = barTitleAlpha(y, density)
-    // 进度模糊材质（示例 ScaffoldSample Progressive 档）：材质外观一次录制，
-    // 只有逐帧变化的渐显 alpha 走 graphicsLayer，不重建 Style。
-    // HazeMaterials.regular 为 @Composable（读主题），不能在 remember 块内调用
-    val blurMaterial = HazeMaterials.regular(materialColor)
-    val blurStyle = remember(blurMaterial, materialOpacity) {
-        blurMaterial.then {
-            alpha(materialOpacity)
-            progressive(HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f))
-        }
-    }
+    // 清玻璃材质（无实底色）；材质外观一次录制，只有逐帧变化的渐显 alpha 走 graphicsLayer
+    val blurStyle = rememberTopBarBlurMaterial()
 
     Box(modifier = modifier.fillMaxWidth()) {
         // 1. 进度模糊材质底（屏幕顶部与导航行同一条材质，向下多探 blurExtension）
@@ -134,7 +180,7 @@ fun FrostedTopBar(
                     style = blurStyle
                 )
         )
-        // 3. 居中小标题（叠在槽位行下层，互不遮挡）
+        // 2. 居中小标题（叠在槽位行下层，互不遮挡）
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -145,7 +191,7 @@ fun FrostedTopBar(
         ) {
             title()
         }
-        // 5. 导航槽位行
+        // 3. 导航槽位行
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,10 +199,19 @@ fun FrostedTopBar(
                 .offset(y = topInset)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            // 左槽位在起端、右槽位钉在末端（中间一段弹性空白），而不是依赖 SpaceBetween：
+            // 只传 trailing、不传 leading 的页面（首页那条"记录/编辑"动作）在 SpaceBetween 下
+            // 只有一个子项，会被摆到**起端**（左侧），与"右槽位"的语义不符
+            horizontalArrangement = Arrangement.Start
         ) {
-            leading()
-            trailing()
+            // 槽位里的玻璃件（返回圆钮 / 动作组）统一按本栏的采样源取背后内容——
+            // 顶栏是浮在页面之上的独立层，GlassIconButton 这类只读 LocalPageHazeState 的组件
+            // 在这里拿不到页面的源，就会退化成实底
+            CompositionLocalProvider(LocalPageHazeState provides hazeState) {
+                leading()
+                Spacer(modifier = Modifier.weight(1f))
+                trailing()
+            }
         }
     }
 }
@@ -170,8 +225,6 @@ fun FrostedTopBar(
     modifier: Modifier = Modifier,
     barHeight: Dp = 46.dp,
     blurExtension: Dp = 28.dp,
-    materialColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    materialOpacity: Float = 1f,
     rubberBand: IosRubberBandState? = null,
     leading: @Composable () -> Unit = {},
     title: @Composable () -> Unit = {},
@@ -183,8 +236,6 @@ fun FrostedTopBar(
     modifier = modifier,
     barHeight = barHeight,
     blurExtension = blurExtension,
-    materialColor = materialColor,
-    materialOpacity = materialOpacity,
     rubberBand = rubberBand,
     leading = leading,
     title = title,
@@ -200,8 +251,6 @@ fun FrostedTopBar(
     modifier: Modifier = Modifier,
     barHeight: Dp = 46.dp,
     blurExtension: Dp = 28.dp,
-    materialColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    materialOpacity: Float = 1f,
     rubberBand: IosRubberBandState? = null,
     leading: @Composable () -> Unit = {},
     title: @Composable () -> Unit = {},
@@ -220,15 +269,13 @@ fun FrostedTopBar(
     modifier = modifier,
     barHeight = barHeight,
     blurExtension = blurExtension,
-    materialColor = materialColor,
-    materialOpacity = materialOpacity,
     rubberBand = rubberBand,
     leading = leading,
     title = title,
     trailing = trailing
 )
 
-// 导航透明圆钮已废弃：导航层按钮一律用玻璃件（NavBarGlassButton / NavBarGlassGroup），
+// 导航透明圆钮已废弃：导航层按钮一律用玻璃件（GlassButton / GlassIconButton / NavBarGlassGroup），
 // 原来的透明圆钮（NavBarRoundButton）在 commit 迁移后不再有调用点。
 
 // ----------------------------------------------------------------------------
@@ -239,27 +286,88 @@ fun FrostedTopBar(
 //   selectedStyle.style.material3().then { shape(...); lightPosition(...) }
 //       .then(playgroundInteractionStyle())
 //
-// - `selectedStyle.style` = 内建 GlassStyle.regular / clear（示例 GlassPlaygroundStyle
-//   的映射），本组件按「设置 → 外观 · 玻璃效果」在两者间取一
+// - `selectedStyle.style` = 内建 GlassStyle.regular（示例 GlassPlaygroundStyle 的映射）。
+//   本应用已取消「设置 → 外观 · 玻璃效果」两档，全站单一基材（见 GlassAppearance.kt）
 // - `.material3()` = 只写 backgroundColor(colorScheme.surface)（tint 默认 null 不写），
 //   材质其余参数一律用内建值——之前为救"浅色平底上的观感"加的白化/增艳/镜面/边缘暗线/
 //   尺寸响应式模糊全部撤掉，一切以示例参数为准
 // - `.then { shape(shape) }` = 本组件的形状（圆钮取圆、动作组/胶囊取全圆）
 // - `.then(playgroundInteractionStyle())` = 示例的交互响应参数（见下）
 //
-// 本应用浅色平底上两档的已知表现（实测量化）：
-//   普通 regular → 玻璃 248 / 底色 242；通透 clear → 255（内建 clear 的 ambient 0.42 +
-//   宽镜面 + whitePoint 0.17 在浅底上顶到纯白，选中透镜 255 会被吃掉）。
-//   这是示例参数在本应用内容环境下的直接结果，若要压下来得回到手调（见 git 历史）。
+// **surface 实底是"实心玻璃件"的配方，不是"透明玻璃"的配方**：`backgroundColor` 不透明时，
+// 采样层被这层底色填满——玻璃件读到的是 colorScheme.surface 本身，而不是它背后的内容
+// （实测量化：同一块玻璃在蓝色底上，不垫实底 = (120,220,249)〔蓝底透上来〕、
+// 垫 surface 实底 = (245,245,248)〔只剩 surface 色〕）。圆钮/动作组这类"要能一直看清"
+// 的控件靠它保底；**悬浮底栏不能垫**——底栏是"内容从玻璃下滚过"的那块玻璃，垫上实底就
+// 等于把底栏刷成一条与页面同色的实心条，玻璃感（模糊 + 提亮 + 折射）全没了
+// （见 [rememberNavGlassStyle] 的 surfaceBacking 参数）。
 // ----------------------------------------------------------------------------
 
 /** 导航玻璃件形状：全圆（圆钮 = 方边取半，动作组/胶囊 = 半高） */
 val NavGlassShape: RoundedCornerShape = RoundedCornerShape(50)
 
-/** 动作组内单元的最小边长（组高 = 本值 + 上下 3dp 内边距） */
-val NavGlassActionSize = 40.dp
+/**
+ * 选中透镜的规格（按 iOS 26 参考实机截图逐项实测）：
+ *
+ * - **更糊**：模糊半径比胶囊（尺寸响应式 20–25dp）厚一档（[LensBlurRadius]）——实机里
+ *   选中格背后的内容被糊成一片柔和明暗，未选中的格子还认得出背后的字/图形。
+ * - **更实**：透镜靠 tint 压色（不是 backgroundColor——haze 的 backgroundColor 只在
+ *   完全不透明时才顶替采样内容，半透明等于画在被采样内容**背后**、根本看不见，
+ *   实测垫 40% 灰与不垫逐像素相同）。浅色档 tint 黑 5% → 页面底 (242,241,246) 落到
+ *   (230,229,234)，与实机透镜 (230,228,235) 同档。
+ * - **少增白**：whitePoint 压到 0——实机蓝卡底上量到胶囊 +31(R)、透镜几乎不动，
+ *   透镜的"亮"是靠糊把周围亮内容混进来，不是把整格洗白。
+ * - **深色档同一条规则**：实机深色档底栏胶囊 (31,31,31) / 选中格 (10,10,10)，
+ *   透镜同样是"比胶囊暗一档"的那一格，故深色档只 tint 白 4%（纯黑页面上抬到 ≈10）。
+ */
+private val LensBlurRadius = 40.dp
+private const val LensTintAlphaLight = 0.05f
+private const val LensTintAlphaDark = 0.04f
+private const val LensWhitePointLight = 0f
+private const val LensWhitePointDark = 0.04f
 
-private val NavGlassGroupPadding = 4.dp
+/**
+ * 深色档的暗玻璃底（压在纯黑页面上即该色的 alpha 倍）：参考实机深色档底栏胶囊实测
+ * (31,31,31)，即 rgba(56,56,56,0.55) —— 早先取的 rgba(38,38,42,0.55) 落到 (21,21,23)，
+ * 比实机暗一档（且偏蓝 3 级）。
+ */
+private val NavGlassDarkBase = Color(0xFF383838)
+
+/**
+ * 工具栏圆形按钮直径 = **44dp**。
+ *
+ * 稿「Toolbar - Top - iPhone」（Figma iOS and iPadOS 27 Community，node 507-25993）
+ * 实测：圆钮 72px、分组胶囊高 72px、图标占位框 33px；该帧宽 721px = 440pt
+ * （iPhone 16 Pro Max 档，1.639 px/pt），折算 圆钮 **44pt** / 图标 **20pt**，
+ * 且同帧的居中标题墨高 13.4pt（≈17pt 字号）、大标题墨高 25.0pt（≈34pt 字号）——
+ * 三个值同时落在 iOS 标准文本样式上，可确认这个比例尺。
+ * 44pt 也正是 HIG 的最小可点尺寸。
+ */
+val NavGlassActionSize = 44.dp
+
+/**
+ * 工具栏图标盒 = **28dp**（稿里图标 20pt）。
+ *
+ * Material 图标的字形画幅明显小于自己的盒（实测：`Add` 在 20dp 盒里只画 11.9dp、
+ * `Close` 在 18dp 盒里只画 ≈10dp，即 0.55–0.72），而 SF Symbol 的 20pt 图标实画
+ * ≈18–20pt。取 28dp 盒 → 实画 ≈17–20dp，与稿的图标视觉重量对齐
+ * （与底栏标签图标 28dp 同一档，见 PeriodBottomNavigation 的 BottomTabIconSize）。
+ */
+val NavGlassActionIconSize = 28.dp
+
+/** 按住时图标压到多浅（配合高光读出"按的是这一格"） */
+private const val PressedIconAlpha = 0.55f
+
+/** 动作组按下放大：整枚胶囊轻微胀一下（组比圆钮大，比例取得更小） */
+private const val GroupPressScale = 1.05f
+
+/**
+ * 分组胶囊的端部内边距 / 槽位间隙（稿：胶囊 262px 内 3 个图标框，节距 91.5px = 56pt、
+ * 端部到首个图标框 23px = 14pt）——即**槽 44 + 间隙 12 + 端部 12**，
+ * 与圆钮同高的 44pt 胶囊。
+ */
+private val NavGlassGroupPadding = 12.dp
+private val NavGlassGroupGap = 12.dp
 
 /**
  * 交互响应（示例 playgroundInteractionStyle 同款参数）：hover 轻亮、press 全亮 + 折射上浮 +
@@ -289,19 +397,40 @@ fun rememberNavGlassStyle(
     // 额外着色（做"带色的玻璃件"：警示框顶部 ✕ 灰 / ✓ 蓝走这条）。
     // 关键：必须进材质自己的 tint——画在材质**底下**的背景会被采样的背后内容整个盖掉。
     // 深色档与暗玻璃底**合成**（compositeOver）而不是互相覆盖，浅色档直接用原色
-    extraTint: Color? = null
+    extraTint: Color? = null,
+    /**
+     * 是否给玻璃垫一层 colorScheme.surface 实底（`.material3()`）。
+     *
+     * 垫了 = "实心玻璃件"：采样层被 surface 填满，玻璃读到的是 surface 本身而不是背后的
+     * 内容——圆钮 / 动作组这类"永远要看得清"的小控件要这层保底（浅色平底上也读得出边界）。
+     * 不垫 = "真玻璃"：材质直接采样并糊化背后内容，**悬浮底栏必须走这档**——
+     * 底栏是"内容从玻璃下滚过"的那块玻璃，垫上实底就等于把它刷成一条与页面同色的实心条
+     * （实测量化：蓝底上不垫 =(120,220,249)〔蓝透上来〕/ 垫 =(245,245,248)〔只剩 surface〕）。
+     */
+    surfaceBacking: Boolean = true,
+    /**
+     * 基材增白覆盖（缺省 = 内建 0.55 那一档）。
+     *
+     * 大屏顶栏走的是稿件里那种**清玻璃**：填充只比底色抬一档（Figma「Tab Bar - iPad」
+     * 实测：画布灰 128 → 栏内 156，即抬 22% 余量），边界靠一圈发丝描边读出来，
+     * 而不是靠"更白的填充"。底栏那档（0.55）在浅底上等于把栏刷成近白实心条，
+     * 放到顶栏就跟稿件差得很明显，故这里单独给一档。
+     */
+    whitePointOverride: Float? = null
 ): GlassStyle {
-    // material3() 是 @Composable，须在 remember 之外取；基材随玻璃效果设置在 regular / clear 间切换
-    val themed = appGlassBase().material3()
+    // material3() 是 @Composable，须在 remember 之外取；基材 = 全站单一玻璃基材
+    val base = appGlassBase()
+    val themed = if (surfaceBacking) base.material3() else base
     val isDark = isDarkTheme()
-    return remember(themed, shape, isDark, extraTint) {
+    return remember(themed, shape, isDark, extraTint, whitePointOverride) {
         themed
             .then { shape(shape) }
             .then {
-                val darkBase = if (isDark) Color(0xFF26262A).copy(alpha = 0.55f) else null
-                // 深色档的暗玻璃底 = 参考深色档的 rgba(38,38,42,0.55)（压在纯黑页面上即
-                // (21,21,23)）：内建深色档只做"压暗"，纯黑页面上没有可压的像素，
-                // 不加这层材质会整个消失、只剩内缘亮线
+                if (whitePointOverride != null) whitePoint(whitePointOverride)
+                val darkBase = if (isDark) NavGlassDarkBase.copy(alpha = 0.55f) else null
+                // 深色档的暗玻璃底 = 参考深色档的 rgba(56,56,62,0.55)（压在纯黑页面上即
+                // (31,31,31)，与实机深色档底栏胶囊同档）：内建深色档只做"压暗"，纯黑页面上
+                // 没有可压的像素，不加这层材质会整个消失、只剩内缘亮线
                 val tintColor = when {
                     darkBase != null && extraTint != null -> extraTint.compositeOver(darkBase)
                     darkBase != null -> darkBase
@@ -310,6 +439,50 @@ fun rememberNavGlassStyle(
                 if (tintColor != null) tint(tintColor)
             }
             .then(NavGlassInteractionStyle)
+    }
+}
+
+/**
+ * 选中透镜的玻璃：与胶囊**同源、不同规格**——真实设备上选中格不是一块纯色实底，
+ * 而是"更不透明 + 更糊"的一格玻璃（iOS 健康底栏实机截图逐档核对）：
+ *
+ * - **更糊**：模糊半径比胶囊厚一档（[LensBlurRadius]）。实机里选中格背后的内容被糊成
+ *   一片柔和的明暗过渡，而未选中的两格还认得出背后的字/图形——差别主要就在这一档糊。
+ * - **更实**：透镜靠 tint 压色（不是 backgroundColor——haze 的 backgroundColor 只在
+ *   完全不透明时才顶替采样内容，半透明等于画在被采样内容**背后**、根本看不见，
+ *   实测垫 40% 灰与不垫逐像素相同）。浅色档 tint 黑 5% → 页面底 (242,241,246) 落到
+ *   (230,229,234)，与参考实机透镜 (230,228,235) 同档。
+ * - **少增白**：whitePoint 压到 0——实机蓝卡底上量到胶囊 +31(R)、透镜几乎不动，
+ *   透镜的"亮"是靠糊把周围亮内容混进来，不是把整格洗白。
+ * - **深色档同一条规则**：实机深色档底栏胶囊 (31,31,31) / 选中格 (10,10,10)，
+ *   透镜同样是"比胶囊暗一档"的那一格，故深色档只 tint 白 4%（纯黑页面上抬到 ≈10）。
+ */
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+fun rememberNavLensGlassStyle(
+    shape: RoundedCornerShape = NavGlassShape,
+    blurRadius: Dp = LensBlurRadius
+): GlassStyle {
+    val base = appGlassBase()
+    val isDark = isDarkTheme()
+    // 压色统一走 tint（见上方说明）：浅色档 tint 黑 → 比页面底暗一档；
+    // 深色档 tint 白 4% → 比叠了暗玻璃底的胶囊暗一档（深色档胶囊 ≈ (31,31,31)）
+    val pressTint = if (isDark) {
+        Color.White.copy(alpha = LensTintAlphaDark)
+    } else {
+        Color.Black.copy(alpha = LensTintAlphaLight)
+    }
+    return remember(base, shape, isDark, pressTint, blurRadius) {
+        base.then {
+            shape(shape)
+            optics(
+                GlassDefaults.optics.copy(
+                    blurRadius = OpticalSizeValue.Fixed(blurRadius)
+                )
+            )
+            whitePoint(if (isDark) LensWhitePointDark else LensWhitePointLight)
+            tint(pressTint)
+        }
     }
 }
 
@@ -358,117 +531,253 @@ fun Modifier.glassRim(cornerRadius: Dp = Dp.Unspecified): Modifier {
 fun Modifier.navGlassRim(): Modifier = glassRim()
 
 // ----------------------------------------------------------------------------
-// 导航玻璃圆钮（haze glass，示例 sample/components/GlassButton.kt 同款）：
-// 圆形液态玻璃 + 内联图标（56dp 圈 ← 示例 scaffold 顶栏的 56dp 玻璃返回钮）。
-//
-// 采样同窗口内更早绘制的 hazeSource 节点——调用方 rememberHazeState() 并把
-// Modifier.hazeSource(state) 挂到页面滚动体上（确保被采样层不透明：源节点自带底色）。
-// 按压光效/折射/缩放由玻璃材质自身的交互响应播放（interactionSource 传入）。
-// Android 12（API 31/32）无 AGSL 运行时着色器，自动降级为着色 + 边缘光（无模糊/折射）。
+// 玻璃按钮面（haze）：把**按钮自己的容器**变成一块液态玻璃——全站按钮的玻璃效果走这里，
+// 不再各按钮手绘渐变/叠层假玻璃。做法与导航玻璃圆钮同配方：
+//   1) 底色 wash 经 rememberNavGlassStyle 进材质 **tint**（画在材质底下会被采样内容盖掉）；
+//   2) 材质采样页面滚动体（LocalPageHazeState，与抽屉 / 警示框同一条链路）；
+//   3) glassRim 内缘一圈亮线收边（圆钮 / 胶囊这类小尺寸下镜面高光读不出玻璃厚度）；
+//   4) 按压光效 / 折射 / 缩放由材质自身的交互响应播放（传按钮自己的 interactionSource）。
+// 拿不到采样源（应用锁这类整屏流程）落回 wash 实底 + 同一圈收边，几何与内容不变。
 // ----------------------------------------------------------------------------
+/**
+ * 实底 / 着色类玻璃按钮的 wash 透光度：留一成多让背后内容透上来——
+ * 纯不透明会读成实心按钮（玻璃的光学全靠这一点点透光）。
+ */
+const val FilledGlassWashAlpha = 0.85f
+
 @OptIn(ExperimentalHazeApi::class)
 @Composable
-fun NavBarGlassButton(
-    icon: ImageVector,
-    contentDescription: String,
-    hazeState: HazeState,
-    onClick: () -> Unit,
+fun Modifier.hazeGlassButton(
+    shape: RoundedCornerShape,
+    wash: Color,
+    interactionSource: MutableInteractionSource,
+    // 圆角卡以外的药丸件不传半径（收边按半高走）
+    cornerRadius: Dp = Dp.Unspecified,
+    // 浅色玻璃片的收边：白片落在白卡上，内缘亮线看不见，得靠一道极浅的暗边读出边界
+    // （设计稿的浅灰环）；着色/实底按钮不传
+    edge: Color? = null
+): Modifier {
+    val hazeState = LocalPageHazeState.current
+    if (hazeState == null) {
+        return this
+            .clip(shape)
+            .background(wash)
+            .glassRim(cornerRadius = cornerRadius)
+            .then(if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+    }
+    val style = rememberNavGlassStyle(shape = shape, extraTint = wash)
+    return this
+        // 无 AGSL 的降级路径（API 31/32）下材质只剩着色，底色要自己垫一层
+        .background(wash, shape)
+        .hazeGlass(
+            input = HazeInput.Sources(hazeState),
+            style = style,
+            interactionSource = interactionSource,
+            interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+            interactionReducedMotionPolicy = GlassReducedMotionPolicy.System
+        )
+        .clip(shape)
+        .glassRim(cornerRadius = cornerRadius)
+        .then(if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+}
+
+// ----------------------------------------------------------------------------
+// 工具栏动作组（Figma「Toolbar - Top - iPhone」）：导航层"相邻动作 = 一个物件"的统一入口。
+// 设计稿里**单个动作是一枚浅色圆钮、相邻多个动作合并成一枚玻璃胶囊**——两种形态都由本件收口，
+// 页面只声明动作列表，不必各页手抄"玻璃容器 + 按压单元 + 进出场动画"。
+//
+// - 单个动作 → **圆形玻璃钮**（[GlassIconButton] 的 Plain 中性档：浅玻璃片 + 浅灰环 + 柔影，
+//   按压放大 1.2×），与返回钮是同一种物件；
+// - 两个及以上 → **一枚玻璃胶囊**，槽位是圆形按压单元（同一个胶囊里叠 10% 同色底），
+//   不再每颗动作各画一圈玻璃（那会读成一排按钮，而不是一条工具栏）。
+// - 动作进出场（如"今天"随离开当前月出现）由本件统一做横向展开 / 收拢。
+// ----------------------------------------------------------------------------
+
+/** 工具栏动作项；进出场由 [GlassActionGroup] 统一做 */
+data class GlassAction(
+    val icon: ImageVector,
+    val contentDescription: String,
+    val onClick: () -> Unit,
+    /** 是否在场；隐藏时组内做横向收拢（不是直接消失） */
+    val visible: Boolean = true,
+    /** 图标色 / 按压底色；默认墨色（设计稿工具栏是中性墨色，主色只留给"显眼动作"） */
+    val tint: Color? = null
+)
+
+@OptIn(ExperimentalHazeApi::class)
+@Composable
+fun GlassActionGroup(
+    actions: List<GlassAction>,
     modifier: Modifier = Modifier,
-    iconSize: Dp = 24.dp,
-    size: Dp = 48.dp,
-    // 玻璃底下的着色（做"带色的玻璃圆钮"：警告框顶部的 ✕ 灰 / ✓ 蓝走这条）；
-    // 画在材质**之下**，所以玻璃的模糊/光学响应照旧，只是底子带了色
-    wash: Color? = null,
-    iconTint: Color? = null
+    hazeState: HazeState? = LocalPageHazeState.current,
+    iconSize: Dp = NavGlassActionIconSize,
+    actionSize: Dp = NavGlassActionSize
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val colors = MaterialTheme.colorScheme
-    // 外观一次性录制（haze 的 Style 为不可变录制序列，值变化需重建）；
-    // wash 同时进材质 tint（主）与底层背景（无 AGSL 的降级路径下仍可见）
-    val style = rememberNavGlassStyle(extraTint = wash)
-    Box(
+    val visible = actions.filter { it.visible }
+    if (visible.isEmpty()) return
+    val ink = MaterialTheme.colorScheme.onSurface
+
+    // 只有一个动作在场 = 一枚圆形玻璃钮（与返回钮同一物件，含 1.2× 按压放大）——
+    // 判定看**在场**动作数而不是声明数：把"今天/历史"这种组在只剩一个动作时也读作圆钮，
+    // 否则它按压缩小、返回钮按压放大，同一条工具栏上手感对不上
+    if (visible.size == 1) {
+        val action = visible.first()
+        GlassIconButton(
+            icon = action.icon,
+            contentDescription = action.contentDescription,
+            onClick = action.onClick,
+            variant = GlassButtonVariant.Plain,
+            tone = GlassButtonTone.Neutral,
+            modifier = modifier,
+            diameter = actionSize,
+            iconSize = iconSize,
+            contentColor = action.tint ?: ink
+        )
+        return
+    }
+
+    // 相邻多个 = 一枚玻璃胶囊（设计稿的合并容器）。
+    // 按压反馈 = **整组**轻微放大：组内不叠灰底（会读成"某个槽位被选中"），
+    // 也不各自缩放——按在胶囊任意处，整枚玻璃片一起胀一下再回弹。
+    val style = rememberNavGlassStyle()
+    var pressed by remember { mutableStateOf(false) }
+    val groupScale by animateFloatAsState(
+        targetValue = if (pressed) GroupPressScale else 1f,
+        animationSpec = CirclePressAnimationSpec,
+        label = "glassGroupPressScale"
+    )
+    Row(
         modifier = modifier
-            .size(size)
-            .then(if (wash != null) Modifier.background(wash, NavGlassShape) else Modifier)
-            .hazeGlass(
-                input = HazeInput.Sources(hazeState),
-                style = style,
-                interactionSource = interaction,
-                interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
-                interactionReducedMotionPolicy = GlassReducedMotionPolicy.System
+            .graphicsLayer {
+                scaleX = groupScale
+                scaleY = groupScale
+            }
+            .pointerInput(Unit) {
+                // Initial pass 只读不消费：槽位自己的 clickable 照常拿到事件
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        pressed = true
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            pressed = event.changes.any { it.pressed }
+                        } while (event.changes.any { it.pressed })
+                        pressed = false
+                    }
+                }
+            }
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeGlass(input = HazeInput.Sources(hazeState), style = style)
+                } else {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                }
             )
             .clip(NavGlassShape)
             .navGlassRim()
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
+            // 端部 12dp 内边距 + 槽间 12dp 间隙：槽 44 → 节距 56（稿实测 55.8）
+            .padding(horizontal = NavGlassGroupPadding),
+        horizontalArrangement = Arrangement.spacedBy(NavGlassGroupGap),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = iconTint ?: colors.onSurface,
-            modifier = Modifier.size(iconSize)
-        )
+        actions.forEach { action ->
+            AnimatedVisibility(
+                visible = action.visible,
+                enter = fadeIn(tween(180)) +
+                    expandHorizontally(tween(220), expandFrom = Alignment.Start),
+                exit = fadeOut(tween(160)) +
+                    shrinkHorizontally(tween(200), shrinkTowards = Alignment.Start)
+            ) {
+                NavGlassIconAction(
+                    icon = action.icon,
+                    contentDescription = action.contentDescription,
+                    onClick = action.onClick,
+                    iconSize = iconSize,
+                    minSize = actionSize,
+                    tint = action.tint ?: ink
+                )
+            }
+        }
     }
 }
 
-// ----------------------------------------------------------------------------
-// 导航玻璃动作组（示例 GlassPlaygroundSampleContent 的分组容器同款）：
-// 相邻的多个导航动作合并进同一枚玻璃胶囊，而不是每个动作各画一圈玻璃——
-// 材质上它们是"一块玻璃"，读起来是一个物件（与底栏悬浮胶囊同构）。
-// 组内单元自带按压缩放 + 10% 主色底（玻璃上叠一层，与示例选中项的白色胶囊同构）。
-// ----------------------------------------------------------------------------
-@OptIn(ExperimentalHazeApi::class)
+/**
+ * 组内图标动作：**墨色**图标（Figma「Toolbar - Top - iPhone」：工具栏动作是中性墨色，
+ * 主色只留给"显眼动作"——那档走 [GlassIconButton] 的 Filled 主色圆钮）。
+ *
+ * 按压反馈分两层：**整组**轻微放大（见 [GlassActionGroup]，读作"这一块玻璃被按下"）+
+ * **本格高光**（这一格的玻璃亮起一片白并微微浮起、图标同时变浅，读作"按住的是这一格"）——
+ * 不在组内叠灰底：灰底会读成"某个槽位被选中"，而这里要的是"手指正压在这里"。
+ *
+ * @param tint 图标色；默认墨色，破坏性这类角色色由调用方传
+ */
 @Composable
-fun NavBarGlassGroup(
-    hazeState: HazeState,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit
-) {
-    val style = rememberNavGlassStyle()
-    Row(
-        modifier = modifier
-            .hazeGlass(input = HazeInput.Sources(hazeState), style = style)
-            .clip(NavGlassShape)
-            .navGlassRim()
-            .padding(horizontal = NavGlassGroupPadding, vertical = NavGlassGroupPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content
-    )
-}
-
-/** 组内图标动作：主色（导航动作色 = secondary）图标，按压 0.9 缩放 + 10% 主色圆底 */
-@Composable
-fun NavGlassIconAction(
+private fun NavGlassIconAction(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
-    minSize: Dp = NavGlassActionSize
+    minSize: Dp = NavGlassActionSize,
+    tint: Color = MaterialTheme.colorScheme.onSurface
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interaction)
-    val scale = rememberPressScale(interaction, 0.9f, true, tween(100))
+    val highlight by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = tween(120),
+        label = "glassActionHighlight"
+    )
+    val iconAlpha by animateFloatAsState(
+        targetValue = if (pressed) PressedIconAlpha else 1f,
+        animationSpec = tween(120),
+        label = "glassActionIconAlpha"
+    )
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .defaultMinSize(minWidth = minSize, minHeight = minSize)
             .clip(NavGlassShape)
-            .background(
-                if (pressed) {
-                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)
-                } else {
-                    Color.Transparent
-                }
-            )
+            // 这一格的高光 = **玻璃面上的反光**（不是一圈白底）：
+            // 一条柔边的斜向反光带（光从左上来）+ 顶缘一道镜面亮线 + 整格极淡的提亮，
+            // 全部由渐变生成、裁在格子的圆角里；不带投影——反光是光，不是"浮起来"
+            .drawBehind {
+                if (highlight <= 0f) return@drawBehind
+                val radius = CornerRadius(size.height / 2f)
+                // 整格极淡提亮：让"被光打到的这一格"整体亮一档
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.14f * highlight),
+                    cornerRadius = radius
+                )
+                // 斜向反光带：白 55% 从左上方渐隐到 85% 高度处消失（柔边，读作反射而不是涂白）
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.55f * highlight),
+                            Color.White.copy(alpha = 0.10f * highlight),
+                            Color.Transparent
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width * 0.35f, size.height * 0.9f)
+                    ),
+                    cornerRadius = radius
+                )
+                // 顶缘镜面亮线：玻璃受光的那道收边
+                val strokeWidth = 1.25.dp.toPx()
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.85f * highlight),
+                            Color.Transparent
+                        ),
+                        startY = strokeWidth,
+                        endY = size.height * 0.42f
+                    ),
+                    topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
+                    size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                    cornerRadius = CornerRadius((size.height - strokeWidth) / 2f),
+                    style = Stroke(width = strokeWidth)
+                )
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -480,7 +789,8 @@ fun NavGlassIconAction(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.secondary,
+            // 按住时图标变浅一档（配合高光一起指出"按的是这一格"）
+            tint = tint.copy(alpha = tint.alpha * iconAlpha),
             modifier = Modifier.size(iconSize)
         )
     }

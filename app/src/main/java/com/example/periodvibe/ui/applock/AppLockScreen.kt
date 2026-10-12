@@ -169,8 +169,8 @@ fun AppLockScreen(
             BackHandler { }
 
             // 外层不透明铺满全窗（含挖孔带）；内层消费横向安全 inset——门在
-            // ChromeHiddenScreens 中无 Rail 兜底挖孔区（LocalRailVisible=false），
-            // 横屏左侧挖孔会压住左列文案，必须让开（horizontalCutoutInsets 无 Rail 双侧消费）
+            // ChromeHiddenScreens 里没有任何常驻栏兜底挖孔区，
+            // 横屏左侧挖孔会压住左列文案，必须让开（horizontalCutoutInsets 双侧消费）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -183,7 +183,7 @@ fun AppLockScreen(
             ) {
                 // 锁门三机位排布复用 SettingsMetrics 四档，按整窗 WSC 取档
                 //（design-preview/applock-adaptive-preview.html：竖屏纵向居中 / 横屏左文右键盘 /
-                // 平板限宽 360 居中 + 光学留白）；门在 ChromeHiddenScreens 中无 Rail，整窗即内容区
+                // 平板限宽 360 居中 + 光学留白）；门在 ChromeHiddenScreens 中无常驻栏，整窗即内容区
                 val lockWindowClass =
                     calculateWindowSizeClass(LocalContext.current as android.app.Activity)
                 val metrics = remember(lockWindowClass) {

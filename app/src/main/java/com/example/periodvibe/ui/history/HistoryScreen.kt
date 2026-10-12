@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.components.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.StatTile
 import com.example.periodvibe.ui.components.IosConfirmAlert
@@ -67,16 +68,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
 import com.example.periodvibe.ui.components.LocalBottomBarInset
-import com.example.periodvibe.ui.components.NavBarGlassButton
-import com.example.periodvibe.ui.components.NavBarGlassGroup
-import com.example.periodvibe.ui.components.NavGlassIconAction
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
-import com.example.periodvibe.ui.components.railContentStartInset
-import com.example.periodvibe.ui.components.railSheetCenterOffset
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.theme.BloomLoadingIndicator
 import androidx.compose.material3.IconButton
@@ -108,7 +104,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
@@ -158,11 +153,19 @@ import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.utils.AppDateFormats
-import com.example.periodvibe.ui.components.rememberPressScale
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.periodvibe.ui.components.LocalPageHazeState
+import com.example.periodvibe.ui.components.FilledGlassWashAlpha
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.GlassIconButton
+import com.example.periodvibe.ui.components.NavGlassActionIconSize
+import com.example.periodvibe.ui.components.NavGlassActionSize
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.GlassAction
+import com.example.periodvibe.ui.components.GlassActionGroup
 
 // 历史页卡片圆角 token：编辑行卡 20dp（预览 .erow-card）；周期卡圆角随 HistoryMetrics 机位变化
 private val HistoryCardShape = RoundedCornerShape(20.dp)
@@ -386,35 +389,39 @@ fun HistoryScreen(
                 hazeState = hazeState,
                 rubberBand = if (hasData) rubberBand else emptyBand,
                 leading = {
-                    NavBarGlassButton(
+                    GlassIconButton(
+                        variant = GlassButtonVariant.Plain,
+                        tone = GlassButtonTone.Neutral,
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.history_back),
-                        hazeState = hazeState,
-                        onClick = onNavigateBack
+                        onClick = onNavigateBack,
+                        diameter = NavGlassActionSize,
+                        iconSize = NavGlassActionIconSize
                     )
                 },
                 trailing = {
-                    // 相邻的图标/文字动作合并进同一枚玻璃胶囊（示例 GlassPlaygroundSampleContent
-                    // 的分组容器）：导航层只画一块玻璃，而不是每颗动作各画一圈
-                    NavBarGlassGroup(hazeState = hazeState) {
-                        if (!isEditMode) {
-                            NavGlassIconAction(
+                    // 相邻动作合并进同一枚玻璃胶囊（GlassActionGroup）：导航层只画一块玻璃，
+                    // 而不是每颗动作各画一圈；进场/退场由组统一做横向展开/收拢
+                    GlassActionGroup(
+                        hazeState = hazeState,
+                        actions = listOf(
+                            GlassAction(
                                 icon = Icons.Rounded.BarChart,
                                 contentDescription = stringResource(R.string.stat_title),
-                                onClick = onNavigateToStatistics
-                            )
-                        }
-                        // 编辑/取消：同一枚图标动作随编辑态换形（铅笔 ↔ 叉）；空状态无内容可编辑，隐藏
-                        if (hasData) {
-                            NavGlassIconAction(
+                                onClick = onNavigateToStatistics,
+                                visible = !isEditMode
+                            ),
+                            // 编辑/取消：同一枚图标动作随编辑态换形（铅笔 ↔ 叉）；空状态无内容可编辑，隐藏
+                            GlassAction(
                                 icon = if (isEditMode) Icons.Rounded.Close else Icons.Rounded.Edit,
                                 contentDescription = stringResource(
                                     if (isEditMode) R.string.history_cancel else R.string.history_edit
                                 ),
-                                onClick = { viewModel.toggleEditMode() }
+                                onClick = { viewModel.toggleEditMode() },
+                                visible = hasData
                             )
-                        }
-                    }
+                        )
+                    )
                 },
                 title = {
                     Text(
@@ -478,13 +485,14 @@ fun HistoryScreen(
 
     if (showEditDialog != null) {
         // 编辑记录抽屉（AdaptiveSheet 三形态统一外壳）：平板 = 居中 form sheet；
-        // 宽屏 = 限宽 600 居中在 Rail 之外内容区；竖屏 = M3 底部抽屉。
+        // 宽屏 = 限宽 600 居中；竖屏 = M3 底部抽屉。
         // 档位与页面内容同一整窗 WSC；页面采样源经 CompositionLocal 进抽屉窗口
         CompositionLocalProvider(LocalPageHazeState provides hazeState) {
         AdaptiveSheet(
             onDismissRequest = { viewModel.hideEditDialog() },
             metrics = metrics,
-            contentStartInset = railContentStartInset()
+            // 与首页/日历同一张记录抽屉：手柄走 Figma 稿（60×4 中性灰）
+            dragHandleStyle = SheetDragHandleStyle.Design
         ) { sheetScope ->
             RecordBottomSheetContent(
                 initialDate = showEditDialog!!.date,
@@ -1154,18 +1162,15 @@ private fun EmptyInfoBlock(
             animationSpec = tween(100),
             label = "emptyCtaScale"
         )
-        Button(
+        GlassButton(
             onClick = onNavigateHomeToRecord,
-            interactionSource = ctaInteraction,
+            variant = GlassButtonVariant.Filled,
             shape = PillShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 0.dp,
-                pressedElevation = 0.dp
-            ),
+            height = metrics.emptyCtaHeight,
+            wash = MaterialTheme.colorScheme.primary.copy(alpha = FilledGlassWashAlpha),
+            contentPadding = PaddingValues(0.dp),
+            pressScale = 0.96f,
+            interactionSource = ctaInteraction,
             modifier = Modifier
                 .width(metrics.emptyCtaWidth)
                 .graphicsLayer {
@@ -1179,7 +1184,6 @@ private fun EmptyInfoBlock(
                     spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
                     clip = false
                 )
-                .height(metrics.emptyCtaHeight)
                 .alpha(ctaRise)
                 .offset(y = 16.dp * (1f - ctaRise))
         ) {

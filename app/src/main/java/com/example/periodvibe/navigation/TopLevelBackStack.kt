@@ -116,6 +116,22 @@ class TopLevelBackStack<T : NavKey>(
     }
 
     /**
+     * 切换到指定的顶部级路由，并回到该栈的**根部**（清掉它的二级页面）。
+     *
+     * 供"必须立刻看到该栈根页"的动作使用：底栏/顶栏的记录动作、历史与统计空态的
+     * "去记录"——记录抽屉挂在首页条目上，首页栈里若还停着二级页（如从首页进的
+     * 历史页），只切 [navigateToTopLevel] 会停在二级页、抽屉弹不上来。
+     * 与 [resetTo] 的区别：其它栈的历史保留（用户切回来还在原处），只有目标栈被弹到根。
+     */
+    fun navigateToTopLevelRoot(key: T) {
+        navigateToTopLevel(key)
+        val stack = backStacks[key] ?: return
+        while (stack.size > 1) {
+            stack.removeLastOrNull()
+        }
+    }
+
+    /**
      * 导航到子页面（添加到当前顶部级路由的返回栈）
      */
     fun navigateToDetail(key: T) {

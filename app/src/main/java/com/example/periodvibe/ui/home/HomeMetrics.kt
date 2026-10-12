@@ -24,7 +24,7 @@ import com.example.periodvibe.ui.theme.HomeListShape
 // 机位枚举统一在 ui/components/AppFormFactor.kt；WSC → 形态的映射见
 // appFormFactorFor(WindowSizeClass)（宽 Compact → Portrait；高 Compact → WideCompact；
 // 宽 Medium → Wide；宽 Expanded → Tablet），本文件只保留页面专属的视觉度量。
-// 档位按整窗（含 Rail）计算，与预览帧视口口径一致；折叠展开 851×882 与平板
+// 档位按整窗计算，与预览帧视口口径一致；折叠展开 851×882 与平板
 // 1180×820 同入 Tablet 档（限宽 920 在前者不生效，差异仅放大度量与留白比例）。
 // Activity 走系统默认销毁重建（manifest 不声明 configChanges），
 // calculateWindowSizeClass() 的配置链路每次重建都是新鲜值。

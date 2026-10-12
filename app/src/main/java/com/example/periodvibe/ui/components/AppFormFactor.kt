@@ -21,11 +21,11 @@ import androidx.compose.ui.unit.dp
 // - Tablet       平板/大屏：双列放大、限宽居中、居中 form sheet
 //
 // 取档链路有两条：
-// 1) 首页 / 日历 —— Material Window Size Class（整窗，含 Rail）：
+// 1) 首页 / 日历 —— Material Window Size Class（整窗）：
 //    appFormFactorFor(WindowSizeClass)，映射 design-preview 各自适应预览
 //    （宽 Compact <600dp ≤ Medium <840dp ≤ Expanded；高 Compact <480dp ≤ Medium
-//    <900dp ≤ Expanded）。断点与 MainActivity 对齐（窗口宽 ≥600dp 切 Rail）。
-// 2) 其余页面 —— 内容区（Rail 之外）dp 断点：appFormFactorFor(width, height)。
+//    <900dp ≤ Expanded）。断点与 MainActivity 对齐（窗口宽 ≥600dp 切大屏 chrome）。
+// 2) 其余页面 —— 整窗 dp 断点：appFormFactorFor(width, height)。
 // ============================================================================
 
 enum class AppFormFactor { Portrait, Wide, WideCompact, Tablet }
@@ -33,10 +33,10 @@ enum class AppFormFactor { Portrait, Wide, WideCompact, Tablet }
 /**
  * 按 Material Window Size Class 判定机位形态（首页/日历，design-preview 各自适应
  * 预览 WSC 驱动方案同源；日历预览的 Fold 档即本映射的 Wide）。档位基于整窗宽高
- * （含 Rail），与预览帧视口口径一致：
+ * （整窗），与预览帧视口口径一致：
  * - 宽 Compact（<600dp）                    → Portrait：单列 + 半透明底栏
- * - 宽 ≥ Medium × 高 Compact（<480dp）      → WideCompact：Rail + 双列，纵向度量全压缩
- * - 宽 Medium（<840dp）× 高 ≥ Medium        → Wide：Rail + 双列基础度量
+ * - 宽 ≥ Medium × 高 Compact（<480dp）      → WideCompact：底栏紧凑档 + 双列，纵向度量全压缩
+ * - 宽 Medium（<840dp）× 高 ≥ Medium        → Wide：顶部胶囊 + 双列基础度量
  * - 宽 Expanded（≥840dp）× 高 ≥ Medium      → Tablet：放大度量 + 限宽居中 + 居中 form sheet
  */
 fun appFormFactorFor(windowSizeClass: WindowSizeClass): AppFormFactor = when {
@@ -57,7 +57,7 @@ fun windowSizeClassFor(windowSize: DpSize): WindowSizeClass =
     WindowSizeClass.calculateFromSize(windowSize)
 
 /**
- * 按内容区（Rail 之外）宽高判定机位形态（历史/设置/统计/引导等页仍走 dp 断点链路；
+ * 按整窗宽高判定机位形态（历史/设置/统计/引导等页走 dp 断点链路；
  * 首页/日历已切整窗 WSC 取档）。
  */
 fun appFormFactorFor(width: Dp, height: Dp): AppFormFactor = when {

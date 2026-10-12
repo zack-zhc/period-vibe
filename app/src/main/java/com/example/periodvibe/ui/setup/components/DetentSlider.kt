@@ -3,6 +3,7 @@ package com.example.periodvibe.ui.setup.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.setup.SetupMetrics
+import com.example.periodvibe.ui.theme.isDarkTheme
 import kotlin.math.abs
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -51,7 +54,27 @@ import kotlin.math.roundToInt
 // onDetent（触觉脉冲 + 数值弹跳）；松手按释放速度做动量投射（§6）再以弹簧
 // 归位并继承速度（§5），甩动 dampingRatio 0.7、轻放临界阻尼；拇指按下放大、
 // 松手回落；动画从当前值出发全程可打断（§3）。
+//
+// 外观（轨道 / 刻度 / 拇指几何与按压形态）按 Apple Figma「Sliders」
+// （iOS & iPadOS 27 Community 文件，node 507:24685 / 组件 7:53847）重制：
+//   轨道 6 高、半径 3 全圆、Fills/Primary（浅 rgba(120,120,120,0.20) /
+//     深 rgba(120,120,128,0.36)）；
+//   刻度 = 4dp 圆点、中心在轨道中心下方 9dp、Labels/Quaternary
+//     （浅 #3C3C43@18% / 深 #EBEBF5@16%）；
+//   拇指 = 白药丸 38×24（阴影 0 0.5px 4 rgba(0,0,0,.12) + 0 6px 13 rgba(0,0,0,.12)）、
+//     行程两端各内缩 16dp（拇指不捅出轨道端头，只按轨道圆角外露 3dp）；
+//     按下胀成更大的半透明玻璃胶囊（实测 ≈1.5×1.65，带 0.5px 描边）。
+// 保留的 App 口径：已选段仍用品牌渐变（强调色身份同相位环/CTA，Figma 用 systemBlue）；
+// 刻度位置仍是**真实触点**（首/中/末，短区间逐天）而不是 Figma 的
+// 0/25/50/75/100% 等分标尺——离散天数滑杆的语义；刻度下保留数值标签
+// （Figma 用端点符号）。
 // ============================================================================
+
+// Figma「Sliders」配色 token（轨道 = Fills/Primary，刻度 = Labels/Quaternary）
+private val SliderTrackLight = Color(0x33787878)
+private val SliderTrackDark = Color(0x5C787880)
+private val SliderTickLight = Color(0x2E3C3C43)
+private val SliderTickDark = Color(0x29EBEBF5)
 
 private const val DECEL_RATE = 0.99f      // 滑杆投射减速率（比滚动更跟手）
 private const val PROJECT_GAIN = 0.08f    // 投射增益：滑杆落点只轻微超前手指
@@ -74,13 +97,21 @@ fun DetentSlider(
     // 轨道中线、刻度、拇指偏移按高度比等比换算，手势判定区不变
     val heightRatio = metrics.sliderHeight / 48.dp
     val trackTop = 18.dp * heightRatio
-    val tickTop = 30.dp * heightRatio
+    // 刻度圆点：4dp 圆，中心落在轨道中心（trackTop + 3）下方 9dp
+    val tickDot = 4.dp * heightRatio
+    val tickTop = 30.dp * heightRatio - tickDot / 2
     val tickLabelTop = 36.dp * heightRatio
-    val thumbSize = if (metrics.isCompactHeight) 26.dp else 30.dp
+    // 拇指：Figma 的白药丸 38×24；行程两端各内缩 16dp。压缩档按高比等比缩
+    val knobWidth = 38.dp * heightRatio
+    val knobHeight = 24.dp * heightRatio
+    val knobInset = 16.dp * heightRatio
+    val trackColor = if (isDarkTheme()) SliderTrackDark else SliderTrackLight
+    val tickColor = if (isDarkTheme()) SliderTickDark else SliderTickLight
 
     val span = (valueRange.last - valueRange.first).toFloat()
     val posAnim = remember { Animatable(value.toFloat()) }
-    val scaleAnim = remember { Animatable(1f) }
+    // 按压进度 0→1：拇指由白药丸胀成半透明玻璃胶囊（Figma 的 Pressed 档）
+    val pressAnim = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
@@ -96,7 +127,15 @@ fun DetentSlider(
     }
 
     val frac = ((posAnim.value - valueRange.first) / span).coerceIn(0f, 1f)
+    // 已选段：从轨道起点画到拇指中心（0 = 空）。拇指中心按 Figma 的行程算——
+    // 两端各内缩 knobInset；已选段仍按轨道全宽取 frac，两端与拇指中心最多差 16dp，
+    // 但拇指本身宽 38dp，差量始终落在拇指体内（视觉上连线不断），
+    // 且 0% 时不会留下一截 16dp 的"残根"
     val fillWidthDp = with(density) { (trackWidthPx * frac).toDp() }
+    val insetPx = with(density) { knobInset.toPx() }
+    val knobCenterDp = with(density) {
+        (insetPx + frac * (trackWidthPx - insetPx * 2).coerceAtLeast(0f)).toDp()
+    }
 
     // 刻度：短区间逐天、长区间只标两端与中点
     val everyTick = valueRange.last - valueRange.first <= 8
@@ -116,7 +155,7 @@ fun DetentSlider(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         settleJob?.cancel()
                         dragging = true
-                        scope.launch { scaleAnim.animateTo(1.22f, spring(0.8f, 420f)) }
+                        scope.launch { pressAnim.animateTo(1f, spring(0.8f, 420f)) }
 
                         var lastTick = posAnim.value.roundToInt()
                         val history = ArrayDeque<Pair<Long, Float>>()
@@ -160,7 +199,7 @@ fun DetentSlider(
                             }
                         }
                         dragging = false
-                        scope.launch { scaleAnim.animateTo(1f, spring(0.8f, 420f)) }
+                        scope.launch { pressAnim.animateTo(0f, spring(0.8f, 420f)) }
                         val projected =
                             posAnim.value + vVal / 1000f * DECEL_RATE / (1f - DECEL_RATE) * PROJECT_GAIN
                         val target = round(projected).toInt().coerceIn(valueRange.first, valueRange.last)
@@ -188,9 +227,9 @@ fun DetentSlider(
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp))
-                .background(cs.onSurface.copy(alpha = 0.16f))
+                .background(trackColor)
         )
-        // 已选段：品牌渐变
+        // 已选段：品牌渐变（App 强调色；Figma 用 systemBlue）
         Box(
             Modifier
                 .align(Alignment.TopStart)
@@ -208,11 +247,10 @@ fun DetentSlider(
                 Modifier
                     .align(Alignment.TopStart)
                     .padding(top = tickTop)
-                    .offset(x = xDp - 1.dp)
-                    .width(2.dp)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(cs.onSurface.copy(alpha = 0.20f))
+                    .offset(x = xDp - tickDot / 2)
+                    .size(tickDot)
+                    .clip(CircleShape)
+                    .background(tickColor)
             )
             if (v in labeled) {
                 Text(
@@ -230,31 +268,42 @@ fun DetentSlider(
                 )
             }
         }
-        // 拇指：白瓷 + 品牌圆芯，按下放大
+        // 拇指：Figma 的白药丸（38×24 全圆 + 双层软投影）；按下沿同一形状胀到
+        // ≈1.5×1.65 并转半透明 + 0.5px 描边，读作"手指把这块玻璃捏起来"
+        val press = pressAnim.value
         Box(
             Modifier
                 .align(Alignment.TopStart)
-                .offset(x = fillWidthDp - thumbSize / 2, y = trackTop + 3.dp - thumbSize / 2)
-                .size(thumbSize)
+                .offset(
+                    x = knobCenterDp - knobWidth / 2,
+                    y = trackTop + 3.dp - knobHeight / 2
+                )
+                .size(knobWidth, knobHeight)
                 .graphicsLayer {
-                    scaleX = scaleAnim.value
-                    scaleY = scaleAnim.value
+                    scaleX = 1f + 0.5f * press
+                    scaleY = 1f + 0.65f * press
                 }
-                .shadow(4.dp, CircleShape)
-                .background(Color.White, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .graphicsLayer {
-                        val s = if (dragging) 1.25f else 1f
-                        scaleX = s
-                        scaleY = s
-                    }
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(cs.inversePrimary, cs.primary)))
-            )
-        }
+                .shadow(
+                    // Figma 的两层投影（0 0.5px 4px 12% + 0 6px 13px 12%）在 Compose 里
+                    // 只能合成一层：Compose 会把 alpha 摊在很宽的软影上，照搬 12% 实测
+                    // 只剩一团糊光（白色药丸在白卡上失去轮廓），故取 4dp + 0.62 收成
+                    // 「一眼看出是枚浮起的白药丸」的紧致软影
+                    elevation = 4.dp,
+                    shape = SliderKnobShape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.62f),
+                    spotColor = Color.Black.copy(alpha = 0.62f)
+                )
+                .clip(SliderKnobShape)
+                .background(lerp(Color.White, Color.White.copy(alpha = 0.55f), press))
+                .border(
+                    width = 0.5.dp,
+                    color = Color(0xFFCCCCCC).copy(alpha = 0.60f * press),
+                    shape = SliderKnobShape
+                )
+        )
     }
 }
+
+/** 拇指形状：全圆药丸（Figma rounded-[100px]） */
+private val SliderKnobShape = RoundedCornerShape(50)

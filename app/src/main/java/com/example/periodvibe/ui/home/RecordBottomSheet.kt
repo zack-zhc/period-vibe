@@ -5,7 +5,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
 import com.example.periodvibe.ui.components.rememberPressState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,7 +62,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.SheetActionHeader
-import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.components.FilledGlassWashAlpha
+import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonVariant
 
 // 经量选项：无(null) + 全档位，顶层常量避免组合期重建列表
 private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entries
@@ -108,7 +113,9 @@ fun RecordBottomSheetContent(
                 .fillMaxWidth()
                 .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
         ) {
-            Spacer(modifier = Modifier.height(AppSpacing.sm))
+            // 动作行到卡顶的留白：稿里 拖拽条 6pt + 条高 3.8pt + **5.1pt** 到圆钮上沿
+            // （sheet 稿实测：卡顶 → 圆钮上沿 15.3pt）→ 取 5dp
+            Spacer(modifier = Modifier.height(5.dp))
 
             SheetActionHeader(
                 title = when {
@@ -263,7 +270,8 @@ private fun RecordChip(
     contentDescription: String? = null
 ) {
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) accent else MaterialTheme.colorScheme.surfaceVariant,
+        // 选中 = 主色**玻璃**（留 15% 透光，材质光学才透得出来）、未选 = 中性灰玻璃
+        targetValue = if (isSelected) accent.copy(alpha = FilledGlassWashAlpha) else MaterialTheme.colorScheme.surfaceVariant,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -279,25 +287,25 @@ private fun RecordChip(
         label = "chipContent"
     )
     val interaction = remember { MutableInteractionSource() }
-    val scale = rememberPressScale(interaction, 0.92f, true, tween(100))
-    Surface(
+    // 芯片 = 通用玻璃按钮的 Plain 片：wash 与字色直接吃选中态弹簧动画值，
+    // 小尺寸不给投影（一排贴在手边的片，投影会把间距糊成灰）
+    GlassButton(
         onClick = onClick,
-        interactionSource = interaction,
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+        variant = GlassButtonVariant.Plain,
+        modifier = modifier.semantics {
+            selected = isSelected
+            this.role = role
+            if (contentDescription != null) {
+                this.contentDescription = contentDescription
             }
-            .semantics {
-                selected = isSelected
-                this.role = role
-                if (contentDescription != null) {
-                    this.contentDescription = contentDescription
-                }
-            },
-        shape = PillShape,
-        color = containerColor,
-        contentColor = contentColor
+        },
+        height = if (emoji) 36.dp else 34.dp,
+        wash = containerColor,
+        contentColor = contentColor,
+        elevation = 0.dp,
+        contentPadding = PaddingValues(horizontal = if (emoji) 13.dp else 16.dp),
+        pressScale = 0.92f,
+        interactionSource = interaction
     ) {
         Text(
             text = text,
@@ -305,10 +313,8 @@ private fun RecordChip(
                 fontSize = if (emoji) 18.sp else 14.sp
             ),
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(
-                horizontal = if (emoji) 13.dp else 16.dp,
-                vertical = if (emoji) 8.dp else 9.dp
-            )
+            color = contentColor,
+            maxLines = 1
         )
     }
 }

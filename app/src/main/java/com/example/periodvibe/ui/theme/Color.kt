@@ -96,10 +96,11 @@ val OnErrorLight = Color(0xFFFFFFFF)
 val ErrorContainerLight = Color(0xFFFFD9D5)
 val OnErrorContainerLight = Color(0xFF8A0F06)
 
-// 背景与表面：分组底 #F2F2F7，卡面纯白
-val BackgroundLight = Color(0xFFF2F2F7)
+// 背景与表面：分组底 #F2F1F6（iOS 26 系统分组底的取值，按参考实机截图实测
+// (242,241,246)：比 Material 默认的 #F2F2F7 更偏冷紫一点点），卡面纯白
+val BackgroundLight = Color(0xFFF2F1F6)
 val OnBackgroundLight = Color(0xFF000000)
-val SurfaceLight = Color(0xFFF2F2F7)
+val SurfaceLight = Color(0xFFF2F1F6)
 val OnSurfaceLight = Color(0xFF000000)
 val SurfaceVariantLight = TrackLight
 val OnSurfaceVariantLight = TextSubLight

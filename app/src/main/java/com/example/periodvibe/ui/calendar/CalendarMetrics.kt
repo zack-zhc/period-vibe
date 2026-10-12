@@ -18,13 +18,13 @@ import com.example.periodvibe.ui.theme.HomeListShape
 // 日历页自适应度量（design-preview/calendar-adaptive-preview.html WSC 驱动方案）：
 // 同一套内容、同一个手势引擎，只按 Material Window Size Class 重排（§16 顺序不变）。
 // 机位枚举统一在 ui/components/AppFormFactor.kt；WSC → 形态映射见
-// appFormFactorFor(WindowSizeClass)，档位按整窗（含 Rail）计算，与预览帧视口口径一致：
+// appFormFactorFor(WindowSizeClass)，档位按整窗计算，与预览帧视口口径一致：
 // - 宽 Compact               → Portrait：单列瀑布流 + 半透明底栏
-// - 高 Compact（宽 ≥ Medium）→ WideCompact：Rail + 压缩双栏，一屏放尽零滚动
-// - 宽 Medium                → Wide（预览 Fold 档）：Rail + 标准双栏
+// - 高 Compact（宽 ≥ Medium）→ WideCompact：底栏紧凑档 + 压缩双栏，一屏放尽零滚动
+// - 宽 Medium                → Wide（预览 Fold 档）：顶栏 + 标准双栏
 //   （侧栏 260 / 栏距 16 / 页边距 16 / 气泡 36，日历列伸缩填满不限宽）
 // - 宽 Expanded              → Tablet：924 限宽居中双栏 + 居中 form sheet
-// twoPane = 宽度档非 Compact（整窗 ≥600dp，与 MainActivity Rail 门槛一致）；
+// twoPane = 宽度档非 Compact（整窗 ≥600dp，与 MainActivity 大屏门槛一致）；
 // 旧内容区 700dp 下限废弃——折叠内屏（673dp = Medium）从"回退单栏巨型格子"
 // 升级为标准双栏，600~700dp 不再有空档。
 // 页面内容与盖满全窗的模态记录抽屉共用同一档位（整窗口径天然覆盖抽屉，
@@ -35,7 +35,7 @@ import com.example.periodvibe.ui.theme.HomeListShape
 @Immutable
 class CalendarMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
 
-    /** 双栏布局开关 = 宽度档非 Compact（Rail 在场即双栏） */
+    /** 双栏布局开关 = 宽度档非 Compact（宽屏即双栏） */
     val twoPane: Boolean get() = isWide
 
     // ---- 页面框架 ----

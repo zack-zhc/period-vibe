@@ -68,7 +68,8 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.roundToInt
+
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.rememberPressScale
 
@@ -121,7 +122,7 @@ fun SetupDateSheet(
             IosFormSheet(
                 state = formState,
                 onDismissRequest = onDismiss,
-                // 设置页宽屏无 Rail，卡片直接居中全窗
+                // 设置页宽屏无顶栏，卡片直接居中全窗
                 contentStartInset = 0.dp
             ) {
                 SetupDateSheetContent(

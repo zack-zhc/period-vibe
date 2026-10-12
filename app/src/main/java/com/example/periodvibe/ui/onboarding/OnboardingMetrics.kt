@@ -20,7 +20,7 @@ import com.example.periodvibe.ui.components.windowSizeClassFor
 // appFormFactorFor(WindowSizeClass)：宽 Compact → Portrait 纵向构图；高 Compact →
 // WideCompact 页内横排双列 + 底栏合并一行；宽 Medium → Wide 横排双列基础度量；
 // 宽 Expanded → Tablet 900 限宽居中 + 放大构图 + CTA 限宽 420。本文件只保留页面专属度量。
-// 引导页是全屏流程页（不属于主导航），宽屏各档无 Rail / 底栏，整窗即内容区。
+// 引导页是全屏流程页（不属于主导航），宽屏各档无顶栏 / 底栏，整窗即内容区。
 // ============================================================================
 
 /** 一套机位的全部布局度量（值取自预览稿三机位 CSS） */

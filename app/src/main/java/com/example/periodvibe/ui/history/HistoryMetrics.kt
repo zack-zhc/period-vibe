@@ -22,8 +22,8 @@ import com.example.periodvibe.ui.components.windowSizeClassFor
 // appFormFactorFor(WindowSizeClass)：宽 Compact → Portrait 单列；高 Compact →
 // WideCompact 压缩双列；宽 Medium → Wide 双列基础度量；宽 Expanded → Tablet
 // 924 限宽居中 + 居中 form sheet。本文件只保留页面专属度量。
-// 档位按整窗（含 Rail）计算，与预览帧视口口径一致；历史页宽屏 Rail 在场
-// （导航栏常驻），双列布局落在 Rail 之外的内容区。
+// 档位按整窗计算，与预览帧视口口径一致；历史页宽屏导航栏常驻（顶部胶囊），
+// 双列布局落在整窗内容区。
 // 页面内容与盖满全窗的模态编辑抽屉共用同一档位（整窗口径天然覆盖抽屉，
 // 不再需要单独的 sheetMetrics 链路）。
 // ============================================================================

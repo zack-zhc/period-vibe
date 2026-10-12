@@ -16,7 +16,7 @@ import com.example.periodvibe.ui.components.appFormFactorFor
 // 初始设置页自适应度量（design-preview/setup-adaptive-preview.html 三机位方案）：
 // 同一套表单、同一套手感引擎，只按可用空间重排（§16 顺序不变）。
 // 机位枚举与断点判定统一在 ui/components/AppFormFactor.kt，本文件只保留页面专属度量。
-// 初始设置是进入主导航前的全屏流程，宽屏下没有 Rail / 底栏，
+// 初始设置是进入主导航前的全屏流程，宽屏下没有顶栏 / 底栏，
 // 断点直接按窗口（内容区）宽高判定。
 // ============================================================================
 

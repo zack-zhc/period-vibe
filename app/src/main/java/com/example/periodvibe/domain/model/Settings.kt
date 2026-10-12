@@ -14,9 +14,6 @@ data class Settings(
     val notificationDaysBefore: Int = 3,
     val notificationTime: LocalTime = LocalTime.of(9, 0),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    // 玻璃效果：普通（regular，磨砂柔化）/ 通透（clear，浅模糊、内容更清晰）。
-    // 全站玻璃面共用（导航玻璃件 / 悬浮底栏 / 抽屉面板 / form sheet）
-    val glassAppearance: GlassAppearance = GlassAppearance.REGULAR,
     val appLockEnabled: Boolean = false,
     // 应用锁自动锁定时机（分钟）：0=立即，1=1分钟后，5=5分钟后
     val appLockDelayMinutes: Int = 0,
@@ -38,11 +35,6 @@ data class Settings(
 ) {
     enum class ThemeMode {
         LIGHT, DARK, SYSTEM
-    }
-
-    /** 玻璃效果档位（对应 haze 内建 regular / clear 两种材质） */
-    enum class GlassAppearance {
-        REGULAR, CLEAR
     }
 
     fun updateNotificationSettings(
