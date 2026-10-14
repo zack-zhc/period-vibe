@@ -83,7 +83,8 @@ import com.example.periodvibe.ui.applock.pinDotShake
 import com.example.periodvibe.ui.applock.rememberPinDotShake
 import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.IosTwoChoiceSegmented
-import com.example.periodvibe.ui.components.PinCancelPill
+import com.example.periodvibe.ui.components.SheetDragHandleStyle
+import com.example.periodvibe.ui.components.SheetGlassCloseButton
 import com.example.periodvibe.ui.components.PinGateLayout
 import com.example.periodvibe.ui.components.IosAlert
 import com.example.periodvibe.ui.components.IosAlertActionButton
@@ -711,6 +712,8 @@ fun VerifyPinSheet(
     AdaptiveSheet(
         onDismissRequest = onDismiss,
         metrics = metrics,
+        // 手柄走记录弹窗同档（60×4 中性灰、贴卡顶 6dp）
+        dragHandleStyle = SheetDragHandleStyle.Design
     ) { sheetScope ->
         VerifyPinContent(
             metrics = metrics,
@@ -741,18 +744,46 @@ private fun VerifyPinContent(
     // 与 PinSetupScreen 同结构：横屏左文右键盘一行放尽，竖屏/平板纵向堆叠
     val pinHead = @Composable { horizontal: Boolean ->
         Column(
+            modifier = if (horizontal) Modifier else Modifier.fillMaxWidth(),
             horizontalAlignment = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(R.string.set_verify_pin_title),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
-            )
+            // 标题：竖屏 = 与左上角玻璃关闭钮同排、标题居中（记录弹窗同款抬头）；
+            // 横屏 = 表头在左列竖排居中的窄列里，✕ 不跟着居中，由外层钉在抽屉左上角（见下）
+            if (horizontal) {
+                Text(
+                    text = stringResource(R.string.set_verify_pin_title),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Start
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SheetGlassCloseButton(
+                        onClick = onCancel,
+                        contentDescription = stringResource(R.string.set_cancel)
+                    )
+                    Text(
+                        text = stringResource(R.string.set_verify_pin_title),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    // 右侧同宽占位：标题才是真居中
+                    Spacer(modifier = Modifier.size(44.dp))
+                }
+            }
             Spacer(modifier = Modifier.height(2.dp))
             // 副题行 = 解释位兼错误位：错码时就地转红顶替（200ms 交叉淡入），不新增占位行
             val subColor by animateColorAsState(
@@ -781,7 +812,6 @@ private fun VerifyPinContent(
         PinKeyboard(
             keySizeCap = metrics.pinKeySize,
             keySpacing = metrics.pinKeySpacing,
-            bareKeys = true,
             onNumberClick = { digit ->
                 // 重新输入第一位：红 tips 恢复灰副题
                 if (error != null && pin.isEmpty()) error = null
@@ -807,14 +837,21 @@ private fun VerifyPinContent(
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 8.dp)
     ) {
-        // 横排/竖排容器 + 取消胶囊统一为共享组件
+        // 横屏（矮高度）：关闭钮钉在抽屉左上角——表头在左列竖排居中，
+        // ✕ 跟着表头会浮在中间，读不出"角上的关闭钮"
+        if (metrics.pinHorizontalLayout) {
+            SheetGlassCloseButton(
+                onClick = onCancel,
+                contentDescription = stringResource(R.string.set_cancel)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+        // 横排/竖排容器（共享组件）
         PinGateLayout(
             horizontal = metrics.pinHorizontalLayout,
             head = pinHead,
             keyboard = keyboard
         )
-        Spacer(modifier = Modifier.height(18.dp))
-        PinCancelPill(text = stringResource(R.string.set_cancel), onCancel = onCancel)
     }
 }
 

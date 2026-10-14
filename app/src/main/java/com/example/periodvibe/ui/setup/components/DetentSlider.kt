@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,22 +58,20 @@ import kotlin.math.roundToInt
 // （iOS & iPadOS 27 Community 文件，node 507:24685 / 组件 7:53847）重制：
 //   轨道 6 高、半径 3 全圆、Fills/Primary（浅 rgba(120,120,120,0.20) /
 //     深 rgba(120,120,128,0.36)）；
-//   刻度 = 4dp 圆点、中心在轨道中心下方 9dp、Labels/Quaternary
-//     （浅 #3C3C43@18% / 深 #EBEBF5@16%）；
+//   刻度 = 每个刻度值一枚数值标签（Labels/Quaternary 同色：墨 40%）；
+//     原稿的 4dp 刻度圆点已去掉（数值就在下方，圆点冗余）；
 //   拇指 = 白药丸 38×24（阴影 0 0.5px 4 rgba(0,0,0,.12) + 0 6px 13 rgba(0,0,0,.12)）、
 //     行程两端各内缩 16dp（拇指不捅出轨道端头，只按轨道圆角外露 3dp）；
 //     按下胀成更大的半透明玻璃胶囊（实测 ≈1.5×1.65，带 0.5px 描边）。
 // 保留的 App 口径：已选段仍用品牌渐变（强调色身份同相位环/CTA，Figma 用 systemBlue）；
-// 刻度位置仍是**真实触点**（首/中/末，短区间逐天）而不是 Figma 的
-// 0/25/50/75/100% 等分标尺——离散天数滑杆的语义；刻度下保留数值标签
-// （Figma 用端点符号）。
+// 刻度位置仍是**真实触点**（短区间逐天全标，长区间首/中/末）而不是 Figma 的
+// 0/25/50/75/100% 等分标尺——离散天数滑杆的语义；每枚刻度都带数值标签
+// （Figma 只在两端用端点符号）。
 // ============================================================================
 
-// Figma「Sliders」配色 token（轨道 = Fills/Primary，刻度 = Labels/Quaternary）
+// Figma「Sliders」配色 token（轨道 = Fills/Primary）
 private val SliderTrackLight = Color(0x33787878)
 private val SliderTrackDark = Color(0x5C787880)
-private val SliderTickLight = Color(0x2E3C3C43)
-private val SliderTickDark = Color(0x29EBEBF5)
 
 private const val DECEL_RATE = 0.99f      // 滑杆投射减速率（比滚动更跟手）
 private const val PROJECT_GAIN = 0.08f    // 投射增益：滑杆落点只轻微超前手指
@@ -97,16 +94,18 @@ fun DetentSlider(
     // 轨道中线、刻度、拇指偏移按高度比等比换算，手势判定区不变
     val heightRatio = metrics.sliderHeight / 48.dp
     val trackTop = 18.dp * heightRatio
-    // 刻度圆点：4dp 圆，中心落在轨道中心（trackTop + 3）下方 9dp
-    val tickDot = 4.dp * heightRatio
-    val tickTop = 30.dp * heightRatio - tickDot / 2
+    // 数值标签位置（原刻度圆点位置 30dp 下方；圆点已去掉，标签位置不动）
     val tickLabelTop = 36.dp * heightRatio
+    // 标签字级 / 行高：只传 fontSize 会留下默认正文样式的行高（24sp），行盒 24dp 塞进
+    // 槽内可用的 12dp（sliderHeight − tickLabelTop）后字形被居中裁掉大半，读出来就是一条"横杠"。
+    // 这里按字级给紧行高，整行落在槽内。
+    val tickLabelSize = if (metrics.isCompactHeight) 9.sp else 10.sp
+    val tickLabelLineHeight = (tickLabelSize.value * 1.2f).sp
     // 拇指：Figma 的白药丸 38×24；行程两端各内缩 16dp。压缩档按高比等比缩
     val knobWidth = 38.dp * heightRatio
     val knobHeight = 24.dp * heightRatio
     val knobInset = 16.dp * heightRatio
     val trackColor = if (isDarkTheme()) SliderTrackDark else SliderTrackLight
-    val tickColor = if (isDarkTheme()) SliderTickDark else SliderTickLight
 
     val span = (valueRange.last - valueRange.first).toFloat()
     val posAnim = remember { Animatable(value.toFloat()) }
@@ -137,11 +136,11 @@ fun DetentSlider(
         (insetPx + frac * (trackWidthPx - insetPx * 2).coerceAtLeast(0f)).toDp()
     }
 
-    // 刻度：短区间逐天、长区间只标两端与中点
+    // 刻度值：短区间逐天（3/4/5/6/7 全标），长区间只标两端与中点（21/28/35）——
+    // 每个刻度都带数值标签，所以不再另画刻度圆点（数值就在下方，圆点是冗余的）
     val everyTick = valueRange.last - valueRange.first <= 8
     val mid = (valueRange.first + valueRange.last) / 2
     val marks: List<Int> = if (everyTick) valueRange.toList() else listOf(valueRange.first, mid, valueRange.last)
-    val labeled = setOf(valueRange.first, mid, valueRange.last)
 
     Box(
         modifier = modifier
@@ -239,34 +238,24 @@ fun DetentSlider(
                 .clip(RoundedCornerShape(3.dp))
                 .background(Brush.horizontalGradient(listOf(cs.inversePrimary, cs.primary)))
         )
-        // 刻度与端点标签
+        // 刻度数值标签（每个刻度一枚；宽 16dp 的盒子以刻度为中心）
         marks.forEach { v ->
             val markFrac = (v - valueRange.first) / span
             val xDp = with(density) { (trackWidthPx * markFrac).toDp() }
-            Box(
-                Modifier
+            Text(
+                text = v.toString(),
+                fontSize = tickLabelSize,
+                lineHeight = tickLabelLineHeight,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface.copy(alpha = 0.40f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = tickTop)
-                    .offset(x = xDp - tickDot / 2)
-                    .size(tickDot)
-                    .clip(CircleShape)
-                    .background(tickColor)
+                    .padding(top = tickLabelTop)
+                    .graphicsLayer { translationX = with(density) { xDp.toPx() } }
+                    .offset(x = (-8).dp)
+                    .width(16.dp)
             )
-            if (v in labeled) {
-                Text(
-                    text = v.toString(),
-                    fontSize = if (metrics.isCompactHeight) 9.sp else 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.onSurface.copy(alpha = 0.40f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = tickLabelTop)
-                        .graphicsLayer { translationX = with(density) { xDp.toPx() } }
-                        .offset(x = (-8).dp)
-                        .width(16.dp)
-                )
-            }
         }
         // 拇指：Figma 的白药丸（38×24 全圆 + 双层软投影）；按下沿同一形状胀到
         // ≈1.5×1.65 并转半透明 + 0.5px 描边，读作"手指把这块玻璃捏起来"

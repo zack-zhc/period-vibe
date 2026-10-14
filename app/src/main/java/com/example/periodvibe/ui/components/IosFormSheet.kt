@@ -53,10 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 
 
@@ -86,7 +83,8 @@ private const val HIDDEN_SCALE = 0.94f
 private const val SCRIM_PEAK_ALPHA = 0.35f
 
 // 卡片四角圆角（预览平板 .sheet border-radius 28px）
-private val FormSheetShape = RoundedCornerShape(28.dp)
+private val FormSheetCornerRadius = 28.dp
+private val FormSheetShape = RoundedCornerShape(FormSheetCornerRadius)
 
 /**
  * form sheet 收起进度状态：1 = 完全隐藏、0 = 完全展开（与预览 sheetY 同语义）。
@@ -125,8 +123,6 @@ fun rememberIosFormSheetState(): IosFormSheetState {
  * @param state 收起进度状态（rememberIosFormSheetState 创建）
  * @param onDismissRequest 收起动画播完后回调（返回键 / 点遮罩 / 拖拽条甩下）
  * @param width 卡片宽度（预览平板 480dp）
- * @param hazeState 页面级采样源（LocalPageHazeState）：非空时卡片画玻璃材质（与抽屉同一配方），
- *   空则回退现状不透明卡面。Dialog 是独立窗口，采样靠 CompositionLocal 把源送进来
  * @param contentStartInset 卡片居中区起点的横向内缩：
  *   遮罩盖满全窗，卡片可居中在内容区而非全窗中心（大屏导航 chrome 已在顶部，缺省 0）
  * @param content 面板内容（ColumnScope；顶部拖拽条由外壳提供）
@@ -138,25 +134,12 @@ fun IosFormSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 480.dp,
-    hazeState: HazeState? = null,
     contentStartInset: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val scrimColor = MaterialTheme.colorScheme.scrim
-    val containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val grabberColor = MaterialTheme.colorScheme.surfaceVariant
-    // 玻璃卡面（示例 BottomSheet.kt 同配方）：材质画在卡片自己身上，底为 App 主题面。
-    // 基材随「设置 → 外观 · 玻璃效果」在 regular / clear 之间切换
-    val colors = MaterialTheme.colorScheme
-    val glassBase = appGlassBase()
-    val glassStyle = remember(hazeState, colors, glassBase) {
-        glassBase then GlassStyle {
-            backgroundColor(colors.surface)
-            tint(colors.surface.copy(alpha = 0.14f))
-            shape(FormSheetShape)
-        }
-    }
 
     // materialize 入场：从隐藏态（下沉+缩小+透明）弹簧展开
     LaunchedEffect(state) { state.show() }
@@ -236,16 +219,9 @@ fun IosFormSheet(
                         }
                         .onSizeChanged { state.sheetHeightPx = it.height.toFloat() }
                         .shadow(24.dp, FormSheetShape, spotColor = Color.Black.copy(alpha = 0.30f))
-                        .then(
-                            if (hazeState != null) {
-                                Modifier.hazeGlass(
-                                    input = HazeInput.Backdrop(hazeState),
-                                    style = glassStyle
-                                )
-                            } else {
-                                Modifier.background(containerColor)
-                            }
-                        )
+                        // 卡面 = 全站面板表面配方（ui/components/GlassAppearance.kt）：
+                        // 不透明容器色 + 内缘收边，背后一律不透
+                        .panelGlass(shape = FormSheetShape, cornerRadius = FormSheetCornerRadius)
                         .clip(FormSheetShape)
                         // 卡面登记为源：卡内玻璃件（芯片 / 动作圆钮 / CTA）采样卡面而不是背后的页面
                         .hazeSource(formSourceState)

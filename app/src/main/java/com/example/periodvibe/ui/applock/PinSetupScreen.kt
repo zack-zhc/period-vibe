@@ -45,10 +45,11 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.settings.components.sysGreen
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.launch
+
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.extendedColors
-import com.example.periodvibe.ui.components.PinCancelPill
+import com.example.periodvibe.ui.components.SheetGlassCloseButton
 import com.example.periodvibe.ui.components.PinGateLayout
 
 /** PIN 设置模式：SETUP=首次设置，CHANGE=修改（先验证当前 PIN） */
@@ -122,7 +123,6 @@ fun PinSetupScreen(
         PinKeyboard(
             keySizeCap = metrics.pinKeySize,
             keySpacing = metrics.pinKeySpacing,
-            bareKeys = true,
             onNumberClick = { digit ->
                 // 重新输入第一位：红 tips 恢复为当前阶段的灰副题
                 if (subErrorRes != null) {
@@ -184,18 +184,46 @@ fun PinSetupScreen(
     // 竖屏 / 平板 form sheet：纵向堆叠包裹高度（预览竖屏 .sheet）
     val pinHead = @Composable { horizontal: Boolean ->
         Column(
+            modifier = if (horizontal) Modifier else Modifier.fillMaxWidth(),
             horizontalAlignment = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stageTitle,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
-            )
+            // 标题：竖屏 = 与左上角玻璃关闭钮同排、标题居中（记录弹窗同款抬头）；
+            // 横屏 = 表头在左列竖排居中的窄列里，✕ 不跟着居中，由外层钉在抽屉左上角（见下）
+            if (horizontal) {
+                Text(
+                    text = stageTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Start
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SheetGlassCloseButton(
+                        onClick = onCancel,
+                        contentDescription = stringResource(R.string.set_cancel)
+                    )
+                    Text(
+                        text = stageTitle,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.3).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    // 右侧同宽占位：标题才是真居中
+                    Spacer(modifier = Modifier.size(44.dp))
+                }
+            }
             Spacer(modifier = Modifier.height(2.dp))
             // 副题行 = 解释位兼错误位：错码时就地转红顶替（200ms 交叉淡入），不新增占位行
             val subErrorText = subErrorRes?.let { stringResource(it) }
@@ -272,16 +300,21 @@ fun PinSetupScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp)
             ) {
-                // 横排/竖排容器 + 取消胶囊统一为共享组件
+                // 横屏（矮高度）：关闭钮钉在抽屉左上角——表头在左列竖排居中，
+                // ✕ 跟着表头会浮在中间，读不出"角上的关闭钮"
+                if (metrics.pinHorizontalLayout) {
+                    SheetGlassCloseButton(
+                        onClick = onCancel,
+                        contentDescription = stringResource(R.string.set_cancel)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                // 横排/竖排容器（共享组件）
                 PinGateLayout(
                     horizontal = metrics.pinHorizontalLayout,
                     head = pinHead,
                     keyboard = keyboard
                 )
-            // 取消 = 放弃设置（预览 .pin-cancel：seg 轨道底胶囊）；
-            // NavHost 收起抽屉并回退应用锁开关
-            Spacer(modifier = Modifier.height(18.dp))
-            PinCancelPill(text = stringResource(R.string.set_cancel), onCancel = onCancel)
             }
         }
     }

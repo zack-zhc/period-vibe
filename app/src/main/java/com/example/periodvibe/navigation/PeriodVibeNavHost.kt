@@ -71,6 +71,7 @@ import com.example.periodvibe.ui.applock.PinSetupViewModel
 import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.LocalPageHazeState
+import com.example.periodvibe.ui.components.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.supportsListDetailPanes
@@ -762,7 +763,9 @@ fun PeriodVibeNavHost(
                 }
                 AdaptiveSheet(
                     onDismissRequest = dismissSheet,
-                    metrics = pinMetrics
+                    metrics = pinMetrics,
+                    // 手柄走记录弹窗同档（60×4 中性灰、贴卡顶 6dp）
+                    dragHandleStyle = SheetDragHandleStyle.Design
                 ) { sheetScope ->
                 PinSetupScreen(
                     onPinSet = {

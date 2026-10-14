@@ -12,7 +12,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.CirclePressAnimationSpec
+import com.example.periodvibe.ui.components.CirclePressScale
+import com.example.periodvibe.ui.components.GlassButton
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -48,7 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.sin
+import kotlin.math.sin
+
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.components.rememberPressScale
 
@@ -69,9 +78,7 @@ fun PinKeyboard(
     enabled: Boolean = true,
     /** 按键尺寸上限：null = 随可用宽自适应（现状）；横屏/平板抽屉传入压缩档 */
     keySizeCap: Dp? = null,
-    keySpacing: Dp = KeySpacing,
-    /** 裸键形态（抽屉内）：静止无底色、按压显灰底（预览 .key:active）；默认灰瓷贴（锁屏页） */
-    bareKeys: Boolean = false
+    keySpacing: Dp = KeySpacing
 ) {
     BoxWithConstraints(
         // 键径封顶档（抽屉/横屏门）：包裹内容宽，避免键块两侧隐形空白破坏居中；
@@ -87,7 +94,7 @@ fun PinKeyboard(
         // 键尺寸被压缩档封顶时行宽 < 可用宽：包裹内容居中，不拉伸留白
         val fillWidth = keySizeCap == null
         val rowModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier
-        // 按压灰底 = 预览 --track（浅 16% / 深 32% onSurface）
+        // 退格键按压灰底 = 预览 --track（浅 16% / 深 32% onSurface）；数字键走玻璃按钮自带按压
         val pressTint = MaterialTheme.colorScheme.onSurface.copy(
             alpha = if (isDarkTheme()) 0.32f else 0.16f
         )
@@ -100,25 +107,25 @@ fun PinKeyboard(
                 modifier = rowModifier,
                 horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
-                PinKey(size = keySize, number = 1, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(1) })
-                PinKey(size = keySize, number = 2, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(2) })
-                PinKey(size = keySize, number = 3, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(3) })
+                PinKey(size = keySize, number = 1, enabled = enabled, onClick = { onNumberClick(1) })
+                PinKey(size = keySize, number = 2, enabled = enabled, onClick = { onNumberClick(2) })
+                PinKey(size = keySize, number = 3, enabled = enabled, onClick = { onNumberClick(3) })
             }
             Row(
                 modifier = rowModifier,
                 horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
-                PinKey(size = keySize, number = 4, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(4) })
-                PinKey(size = keySize, number = 5, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(5) })
-                PinKey(size = keySize, number = 6, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(6) })
+                PinKey(size = keySize, number = 4, enabled = enabled, onClick = { onNumberClick(4) })
+                PinKey(size = keySize, number = 5, enabled = enabled, onClick = { onNumberClick(5) })
+                PinKey(size = keySize, number = 6, enabled = enabled, onClick = { onNumberClick(6) })
             }
             Row(
                 modifier = rowModifier,
                 horizontalArrangement = Arrangement.spacedBy(keySpacing)
             ) {
-                PinKey(size = keySize, number = 7, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(7) })
-                PinKey(size = keySize, number = 8, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(8) })
-                PinKey(size = keySize, number = 9, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(9) })
+                PinKey(size = keySize, number = 7, enabled = enabled, onClick = { onNumberClick(7) })
+                PinKey(size = keySize, number = 8, enabled = enabled, onClick = { onNumberClick(8) })
+                PinKey(size = keySize, number = 9, enabled = enabled, onClick = { onNumberClick(9) })
             }
             Row(
                 modifier = rowModifier,
@@ -126,29 +133,24 @@ fun PinKeyboard(
             ) {
                 // 空白占位，让 0 居中于 8 下方
                 Spacer(modifier = Modifier.size(keySize))
-                PinKey(size = keySize, number = 0, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = { onNumberClick(0) })
-                BackspaceKey(size = keySize, enabled = enabled, bare = bareKeys, pressTint = pressTint, onClick = onBackspaceClick)
+                PinKey(size = keySize, number = 0, enabled = enabled, onClick = { onNumberClick(0) })
+                BackspaceKey(size = keySize, enabled = enabled, pressTint = pressTint, onClick = onBackspaceClick)
             }
         }
     }
 }
 
+/**
+ * 数字键 = 通用玻璃按钮的 Plain 档（浅玻璃片 + 内缘收边 + 柔影 + 按压缩放）。
+ * 四处键盘（应用锁解锁 / 设置 / 更改 / 取消 PIN）共用这一档——「裸键」（静止无底色）
+ * 那套形态已取消，锁屏与抽屉不再分形。
+ * 数字色仍走主色（与点阵同色），不跟随 Plain 档默认的中性墨色。
+ */
 @Composable
-private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, pressTint: Color, onClick: () -> Unit) {
+private fun PinKey(size: Dp, number: Int, enabled: Boolean, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interactionSource)
-    // 裸键：静止透明底、按压灰底（预览 .key / .key:active）；瓷贴键：常驻灰圆底
-    val restColor = if (bare) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
-    // 按压动画对齐预览 .key：缩放 0.93 / 100ms；灰底 150ms 淡入淡出
-    val scale = rememberPressScale(interactionSource, 0.93f, enabled, tween(100))
-    val bgColor by animateColorAsState(
-        targetValue = if (pressed && enabled) pressTint else restColor,
-        animationSpec = tween(150),
-        label = "pinKeyBg"
-    )
-    // clickable 以 onClick lambda 为 pointerInput key：输入数字引发重组时新 lambda 会重启
-    // 手势、丢失当次 Release，按压态永久卡住——用稳定 lambda + updatedState 保住释放事件
+    // clickable 以 onClick lambda 为 key 会重启手势、丢当次 Release（老问题）：
+    // 玻璃按钮同样吃 onClick，这里用稳定 lambda + updatedState 保住释放事件
     val currentOnClick by rememberUpdatedState(onClick)
     val stableOnClick = remember(haptic) {
         {
@@ -157,19 +159,20 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, press
         }
     }
 
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(bgColor)
-            .scale(scale)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = stableOnClick
-            ),
-        contentAlignment = Alignment.Center
+    GlassButton(
+        onClick = stableOnClick,
+        variant = GlassButtonVariant.Plain,
+        tone = GlassButtonTone.Neutral,
+        enabled = enabled,
+        shape = RoundedCornerShape(50),
+        height = size,
+        width = size,
+        contentColor = MaterialTheme.colorScheme.primary,
+        contentPadding = PaddingValues(0.dp),
+        // 圆钮按压 = **放大**（全站圆钮同一档：玻璃片被手指顶起来，带一点回弹），
+        // 不是文字/胶囊钮那档缩小——旧键盘沿用的 0.93 缩小档在此不适用
+        pressScale = CirclePressScale,
+        pressAnimationSpec = CirclePressAnimationSpec
     ) {
         Text(
             text = number.toString(),
@@ -178,13 +181,13 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, bare: Boolean, press
                 fontSize = (size.value * 0.44f).sp,
                 fontWeight = FontWeight.SemiBold
             ),
-            color = MaterialTheme.colorScheme.primary
+            color = LocalGlassButtonContentColor.current
         )
     }
 }
 
 @Composable
-private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, pressTint: Color, onClick: () -> Unit) {
+private fun BackspaceKey(size: Dp, enabled: Boolean, pressTint: Color, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = rememberPressState(interactionSource)
     val scale = rememberPressScale(interactionSource, 0.93f, enabled, tween(100))
@@ -214,7 +217,8 @@ private fun BackspaceKey(size: Dp, enabled: Boolean, bare: Boolean, pressTint: C
             imageVector = Icons.AutoMirrored.Outlined.Backspace,
             contentDescription = stringResource(com.example.periodvibe.R.string.pin_backspace),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(if (bare) size * 0.42f else 28.dp)
+            // 图标按键径等比（0.42×键径），与数字同尺度
+            modifier = Modifier.size(size * 0.42f)
         )
     }
 }

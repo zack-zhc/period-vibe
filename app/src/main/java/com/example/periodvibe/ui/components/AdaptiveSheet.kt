@@ -41,10 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
@@ -139,8 +136,6 @@ fun AdaptiveSheet(
             state = formState,
             onDismissRequest = onDismissRequest,
             modifier = modifier,
-            // 大屏 form sheet 同样吃页面采样源：面板玻璃材质（同 haze 配方）
-            hazeState = LocalPageHazeState.current,
         ) {
             content(AdaptiveSheetContentScope(formState, null, scope))
         }
@@ -160,8 +155,6 @@ fun AdaptiveSheet(
         } else {
             RoundedCornerShape(cardRadius)
         }
-        // 有页面采样源 → 面板玻璃材质；无源 → 面板不透明卡（同一套几何，两分支观感一致）
-        val panelHazeState = LocalPageHazeState.current
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
@@ -179,8 +172,8 @@ fun AdaptiveSheet(
             dragHandle = null
         ) {
             AdaptiveSheetPanel(
-                hazeState = panelHazeState,
                 shape = sheetShape,
+                cornerRadius = cardRadius,
                 handleStyle = dragHandleStyle,
                 dockedBottom = dockedBottom,
                 content = { content(AdaptiveSheetContentScope(null, sheetState, scope)) }
@@ -231,23 +224,14 @@ private val DragHandleColor = Color(0x59787880) // rgba(120,120,128,0.35) ≈ #C
 @OptIn(ExperimentalHazeApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun AdaptiveSheetPanel(
-    hazeState: HazeState?,
     shape: RoundedCornerShape,
+    cornerRadius: Dp,
     handleStyle: SheetDragHandleStyle,
     /** 手机横屏：下缘贴屏底（不留底部边距，玻璃画到屏幕最下沿） */
     dockedBottom: Boolean,
     content: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    // 基材 = 全站单一玻璃基材（见 ui/components/GlassAppearance.kt）
-    val glassBase = appGlassBase()
-    val style = remember(colors, shape, glassBase) {
-        glassBase then GlassStyle {
-            backgroundColor(colors.surface)
-            tint(colors.surface.copy(alpha = 0.14f))
-            shape(shape)
-        }
-    }
     // 面板内控件的采样源 = **面板自己**：玻璃叠玻璃时，内层玻璃片要采样它真正的背后（面板面），
     // 而不是面板背后的页面——否则半透明按钮会把页面文字透上来，读成"在卡片上挖了个洞"。
     // （haze 的 HazeSourceSelection.Behind：取"最近祖先源"，所以这里把面板登记成源即可）
@@ -262,13 +246,9 @@ private fun AdaptiveSheetPanel(
                 end = AdaptiveSheetMargin,
                 bottom = if (dockedBottom) 0.dp else AdaptiveSheetMargin
             )
-            .then(
-                if (hazeState != null) {
-                    Modifier.hazeGlass(input = HazeInput.Backdrop(hazeState), style = style)
-                } else {
-                    Modifier.background(colors.surfaceContainerLowest, shape)
-                }
-            )
+            // 面板表面 = 全站配方（ui/components/GlassAppearance.kt）：
+            // 不透明容器色 + 内缘收边，背后一律不透；下缘贴屏底的沉浸档不画收边
+            .panelGlass(shape = shape, cornerRadius = cornerRadius, rim = !dockedBottom)
             // 圆角收边：面板子项（拖拽条 / 内容）同样被裁在卡片形状内
             .clip(shape)
             // 面板登记为源：内部玻璃控件（tab 芯片 / 动作圆钮 / CTA）采样面板而不是页面

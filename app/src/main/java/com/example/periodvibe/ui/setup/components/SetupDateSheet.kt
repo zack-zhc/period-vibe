@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +54,14 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.components.IosFormSheet
+import com.example.periodvibe.ui.components.GlassButtonSize
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.GlassIconButton
+import com.example.periodvibe.ui.components.GlassTextButton
+import com.example.periodvibe.ui.components.NavGlassActionIconSize
+import com.example.periodvibe.ui.components.NavGlassActionSize
+import com.example.periodvibe.ui.components.panelGlass
 import com.example.periodvibe.ui.components.rememberIosFormSheetState
 import com.example.periodvibe.ui.components.rememberPressState
 import com.example.periodvibe.ui.setup.SetupMetrics
@@ -84,6 +91,9 @@ import com.example.periodvibe.ui.components.rememberPressScale
 // ============================================================================
 
 private const val SHEET_SPRING_STIFFNESS = 300f
+
+/** 抽屉顶圆角（面板表面与内缘收边共用） */
+private val SetupSheetCornerRadius = 26.dp
 
 /** 选中短驻留：让选择被看见再收起（与应用首页记录抽屉同节奏） */
 private const val SELECT_DWELL_MS = 160L
@@ -181,6 +191,8 @@ fun SetupDateSheet(
     // 不留节点才能避免全屏遮罩吞掉下层触摸
     if (!visible && pos >= 0.999f) return
 
+    val sheetShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+
     Box(modifier = modifier.fillMaxSize()) {
         // 遮罩：随 pos 连续淡入淡出
         Box(
@@ -204,8 +216,10 @@ fun SetupDateSheet(
                 )
                 .onSizeChanged { sheetHeightPx = it.height.toFloat().coerceAtLeast(1f) }
                 .graphicsLayer { translationY = pos * sheetHeightPx * 1.05f }
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                .background(cs.surfaceContainerLow)
+                // 面板表面先画、再 clip 子内容（顺序与 AdaptiveSheetPanel 一致）
+                // 抽屉面板 = 不透明容器色 + 内缘收边：背后页面（光斑 / CTA 主色光晕）一律不透
+                .panelGlass(shape = sheetShape, cornerRadius = SetupSheetCornerRadius)
+                .clip(sheetShape)
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -324,15 +338,17 @@ private fun SetupDateSheetContent(
                 letterSpacing = (-0.015).em,
                 color = cs.onSurface
             )
-            Text(
+            // 清除 = 设计稿按钮族的 Plain 档文字胶囊（浅玻璃片 + 色调字）：
+            // 高度与同一张卡上的圆钮同档（NavGlassActionSize 44dp）——稿里文字胶囊与圆形钮
+            // 是一对、同一行里等高；内边距走 Large 档（22dp），文字比 Medium 档大一档
+            GlassTextButton(
                 text = stringResource(R.string.setup_sheet_clear),
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = cs.secondary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onClear() }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                onClick = onClear,
+                variant = GlassButtonVariant.Plain,
+                tone = GlassButtonTone.Accent,
+                size = GlassButtonSize.Large,
+                height = NavGlassActionSize,
+                fontSize = 16.sp
             )
         }
 
@@ -417,6 +433,12 @@ private fun SetupDateSheetContent(
     }
 }
 
+/**
+ * 翻月钮：Plain 档玻璃圆钮（Accent 蓝字）——与记录弹窗头部 ✕ / ✓ 同一物件、同一口径：
+ * 圆钮 [NavGlassActionSize] 44dp + 图标盒 [NavGlassActionIconSize] 28dp
+ * （Material 字形只画盒的 ≈0.55，要落到稿里 ≈16dp 的实画就得 28dp 盒，见 AdaptiveSheet 的实测）。
+ * 禁用档（下月到达当月）由组件的 enabled 给：压到 0.4 且不吃点击，不必再手写 alpha。
+ */
 @Composable
 private fun MonthArrow(
     icon: ImageVector,
@@ -424,17 +446,16 @@ private fun MonthArrow(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val cs = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .size(32.dp)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.25f }
-            .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(imageVector = icon, contentDescription = desc, tint = cs.secondary, modifier = Modifier.size(18.dp))
-    }
+    GlassIconButton(
+        icon = icon,
+        contentDescription = desc,
+        onClick = onClick,
+        variant = GlassButtonVariant.Plain,
+        tone = GlassButtonTone.Accent,
+        enabled = enabled,
+        diameter = NavGlassActionSize,
+        iconSize = NavGlassActionIconSize
+    )
 }
 
 @Composable

@@ -81,7 +81,11 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.components.rememberPressScale
 import com.example.periodvibe.ui.components.FilledGlassWashAlpha
 import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.components.NavGlassActionSize
+import com.example.periodvibe.ui.components.GlassButtonSize
 import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.GlassTextButton
 import androidx.compose.foundation.layout.PaddingValues
 
 // ============================================================================
@@ -157,7 +161,8 @@ fun InitialSetupScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 val insets = WindowInsets.safeDrawing.asPaddingValues()
 
-                // 顶栏：跳过（右）
+                // 顶栏：跳过（右）—— 导航层玻璃件（Plain 档，与引导页 / 各页返回钮同一物件；
+                // 采样源由 NavHost 的整页视口下发）
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -167,15 +172,15 @@ fun InitialSetupScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Text(
+                    GlassTextButton(
                         text = stringResource(R.string.setup_skip),
-                        color = cs.secondary,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { viewModel.skip() }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                        onClick = { viewModel.skip() },
+                        variant = GlassButtonVariant.Plain,
+                        tone = GlassButtonTone.Accent,
+                        // 与引导页 Skip / 日期 sheet 的 Clear 同档：44dp 文字胶囊 + Large 内边距 + 16sp
+                        size = GlassButtonSize.Large,
+                        height = NavGlassActionSize,
+                        fontSize = 16.sp
                     )
                 }
 
@@ -245,23 +250,25 @@ fun InitialSetupScreen(
                     }
                 }
             }
-
-            SetupDateSheet(
-                visible = showSheet,
-                selected = setupData.lastPeriodStartDate,
-                metrics = metrics,
-                onSelect = { date ->
-                    viewModel.updateLastPeriodStartDate(date)
-                    popDate(3.6f)
-                    scope.launch {
-                        delay(160)   // 选中短驻留，让选择被看见再收起
-                        showSheet = false
-                    }
-                },
-                onClear = { viewModel.clearLastPeriodStartDate() },
-                onDismiss = { showSheet = false }
-            )
         }
+
+        // 日期 sheet 与页面同级：面板是不透明容器色（不透背后），
+        // 平板 form sheet 形态是独立窗口，两者都不需要页面采样源
+        SetupDateSheet(
+            visible = showSheet,
+            selected = setupData.lastPeriodStartDate,
+            metrics = metrics,
+            onSelect = { date ->
+                viewModel.updateLastPeriodStartDate(date)
+                popDate(3.6f)
+                scope.launch {
+                    delay(160)   // 选中短驻留，让选择被看见再收起
+                    showSheet = false
+                }
+            },
+            onClear = { viewModel.clearLastPeriodStartDate() },
+            onDismiss = { showSheet = false }
+        )
     }
 }
 

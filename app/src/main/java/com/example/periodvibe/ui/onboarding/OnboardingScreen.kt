@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,8 +39,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
@@ -58,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,7 +88,13 @@ import kotlin.math.sin
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.components.FilledGlassWashAlpha
 import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.components.GlassButtonSize
+import com.example.periodvibe.ui.components.GlassButtonTone
 import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.components.GlassIconButton
+import com.example.periodvibe.ui.components.GlassTextButton
+import com.example.periodvibe.ui.components.NavGlassActionIconSize
+import com.example.periodvibe.ui.components.NavGlassActionSize
 import androidx.compose.foundation.layout.PaddingValues
 
 // ============================================================================
@@ -98,7 +103,7 @@ import androidx.compose.foundation.layout.PaddingValues
 // 手势物理（apple-design skill）：拖拽 1:1 跟手；首尾边界橡皮筋渐进阻尼（§9）；
 // 松手按指数衰减曲线做动量投射选落点（§6），弹簧继承释放速度（§5）；
 // 甩动才带弹性（阻尼比 0.8），程序化翻页临界阻尼；动画全程可打断（§3）。
-// 所有视觉（页视差、指示药丸、顶栏出入场、CTA 文案交叉淡入、光斑色相）
+// 所有视觉（页视差、指示点阵、顶栏出入场、CTA 文案交叉淡入、光斑色相）
 // 由连续 pos 每帧驱动——反馈跟手而非离散跳变。无自动播放。
 // ============================================================================
 
@@ -181,8 +186,6 @@ internal fun OnboardingContent(
     }
 
     val density = LocalDensity.current
-    val sysBlue = MaterialTheme.colorScheme.secondary
-    val pink = MaterialTheme.colorScheme.primary
     val dark = isDarkTheme()
 
     Box(
@@ -200,7 +203,10 @@ internal fun OnboardingContent(
                 .asPaddingValues()
             val layoutDirection = LocalLayoutDirection.current
 
-            // 顶栏：返回（pos>0 渐显）/ 跳过（末页渐隐），出入场由 pos 连续驱动
+            // 顶栏：返回（pos>0 渐显）/ 跳过（末页渐隐），出入场仍由 pos 连续驱动。
+            // 两件都是导航层玻璃件（Plain 档，与各页返回钮同一物件；采样源由 NavHost 下发）。
+            // 注意 enabled 保持 true：玻璃件的禁用档会自己压到 0.4 透明（DisabledAlpha），
+            // 与这里的连续淡入叠加会读成"先亮四成再跳亮"，故可见度判定放进 onClick
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -213,49 +219,41 @@ internal fun OnboardingContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val backVis = (pos * 2.2f).coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .graphicsLayer {
-                            alpha = backVis
-                            scaleX = 0.6f + 0.4f * backVis
-                            scaleY = 0.6f + 0.4f * backVis
-                        }
-                        .clickable(enabled = backVis > 0.5f) {
-                            settleTo(pos.roundToInt() - 1, velocity = -1.2f, bounce = true)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = null,
-                        tint = sysBlue,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                GlassIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.onb_previous),
+                    onClick = {
+                        if (backVis > 0.5f) settleTo(pos.roundToInt() - 1, velocity = -1.2f, bounce = true)
+                    },
+                    variant = GlassButtonVariant.Plain,
+                    tone = GlassButtonTone.Neutral,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = backVis
+                        scaleX = 0.6f + 0.4f * backVis
+                        scaleY = 0.6f + 0.4f * backVis
+                    },
+                    diameter = NavGlassActionSize,
+                    iconSize = NavGlassActionIconSize
+                )
                 Spacer(modifier = Modifier.weight(1f))
                 val skipVis = ((pageCount - 1 - pos) * 2.2f).coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .height(36.dp)
-                        .graphicsLayer {
-                            alpha = skipVis
-                            scaleX = 0.6f + 0.4f * skipVis
-                            scaleY = 0.6f + 0.4f * skipVis
-                        }
-                        .clickable(enabled = skipVis > 0.5f) {
-                            settleTo(pageCount - 1, velocity = 0f, stiffness = 180f)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.onb_skip),
-                        color = sysBlue,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 10.dp)
-                    )
-                }
+                GlassTextButton(
+                    text = stringResource(R.string.onb_skip),
+                    onClick = {
+                        if (skipVis > 0.5f) settleTo(pageCount - 1, velocity = 0f, stiffness = 180f)
+                    },
+                    variant = GlassButtonVariant.Plain,
+                    tone = GlassButtonTone.Accent,
+                    // 与日期 sheet 的 Clear / 各圆钮同档：44dp 文字胶囊 + Large 内边距 + 16sp
+                    size = GlassButtonSize.Large,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = skipVis
+                        scaleX = 0.6f + 0.4f * skipVis
+                        scaleY = 0.6f + 0.4f * skipVis
+                    },
+                    height = NavGlassActionSize,
+                    fontSize = 16.sp
+                )
             }
 
             // 分页视口：手势 1:1 驱动 pos；页面整体平移 + 页内视差
@@ -322,11 +320,9 @@ internal fun OnboardingContent(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val indicator: @Composable () -> Unit = {
-                    PagePillIndicator(
+                    PageStepIndicator(
                         pos = pos,
                         pageCount = pageCount,
-                        activeColor = pink,
-                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dark) 0.34f else 0.20f),
                         modifier = Modifier.padding(bottom = metrics.indicatorBottomPadding)
                     )
                 }
@@ -537,36 +533,46 @@ private fun OnboardingPageContent(
     }
 }
 
-/* ---------------- 连续页指示药丸 ---------------- */
+/* ---------------- 步骤指示器：胶囊轨道 + 圆点（iOS 27 UI Kit 的 Page Controls 规格） ----------------
+ * Kit 里 2~8 点七档实例同构，实测比（px）：点 8 / 点距 16.6 / 轨道高 20 / 左右内边距 12；
+ * 点距取 16dp 对齐像素（4 点时整体 80dp，与原药丸指示器同占位）。
+ * 活动点 = 标签色实心，非活动点 = 标签色 26%（两者只差透明度，深浅色自动反相）；
+ * 轨道 = 标签色 12% 的半透明胶囊（底色透过，与玻璃底栏同源）。
+ * 当前点仍由连续 pos 淡入淡出（平滑步进），拖拽时能量在相邻两点间传递，全程跟手可打断。
+ */
 @Composable
-private fun PagePillIndicator(
+private fun PageStepIndicator(
     pos: Float,
     pageCount: Int,
-    activeColor: Color,
-    trackColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
-    // 点 8dp / 点距 20dp / 药丸 20dp 居中于当前点：两侧恒留 6dp 呼吸间距；
-    // 画布 80dp 容纳药丸全程行程，避免 pos=0/末页时边缘被裁
-    Canvas(modifier = modifier.size(width = 80.dp, height = 8.dp)) {
-        val step = with(density) { 20.dp.toPx() }
-        val dot = with(density) { 8.dp.toPx() }
-        val pill = with(density) { 20.dp.toPx() }
-        repeat(pageCount) { i ->
-            drawRoundRect(
-                color = trackColor,
-                topLeft = Offset(6f * density.density + i * step, 0f),
-                size = androidx.compose.ui.geometry.Size(dot, dot),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(dot / 2f)
+    val label = MaterialTheme.colorScheme.onSurface
+    val trackColor = label.copy(alpha = 0.12f)
+    val inactiveAlpha = 0.26f
+    val dotSize = 8.dp
+    val pitch = 16.dp
+    val padX = 12.dp
+    val trackHeight = 20.dp
+    val trackWidth = padX * 2 + pitch * (pageCount - 1) + dotSize
+
+    Canvas(modifier = modifier.size(width = trackWidth, height = trackHeight)) {
+        val radius = dotSize.toPx() / 2f
+        val centerY = size.height / 2f
+        drawRoundRect(
+            color = trackColor,
+            cornerRadius = CornerRadius(size.height / 2f)
+        )
+        val firstX = padX.toPx() + radius
+        val step = pitch.toPx()
+        repeat(pageCount) { index ->
+            val t = (1f - abs(pos - index)).coerceIn(0f, 1f)
+            val fill = t * t * (3f - 2f * t)   // smoothstep：常态干脆、切换过程连续
+            drawCircle(
+                color = label.copy(alpha = inactiveAlpha + (1f - inactiveAlpha) * fill),
+                radius = radius,
+                center = Offset(firstX + step * index, centerY)
             )
         }
-        drawRoundRect(
-            color = activeColor,
-            topLeft = Offset(pos * step, 0f),
-            size = androidx.compose.ui.geometry.Size(pill, dot),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(dot / 2f)
-        )
     }
 }
 
@@ -609,30 +615,34 @@ private fun OnboardingCta(
         pressScale = 0.968f,
         interactionSource = interactionSource
     ) {
-        Text(
-            text = stringResource(R.string.onb_next),
-            color = Color.White,
-            fontSize = metrics.ctaFontSize,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.01).em,
-            modifier = Modifier.graphicsLayer {
-                alpha = 1f - swap
-                scaleX = 1f - 0.18f * swap
-                scaleY = 1f - 0.18f * swap
-            }
-        )
-        Text(
-            text = stringResource(R.string.onb_start),
-            color = Color.White,
-            fontSize = metrics.ctaFontSize,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = (-0.01).em,
-            modifier = Modifier.graphicsLayer {
-                alpha = swap
-                scaleX = 0.82f + 0.18f * swap
-                scaleY = 0.82f + 0.18f * swap
-            }
-        )
+        // 两段文案叠在同一格里交叉淡入：并排排（Row）时隐藏的那段仍占宽度，
+        // 可见文案会被挤到中心一侧——叠放才能各自居中
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = stringResource(R.string.onb_next),
+                color = Color.White,
+                fontSize = metrics.ctaFontSize,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.01).em,
+                modifier = Modifier.graphicsLayer {
+                    alpha = 1f - swap
+                    scaleX = 1f - 0.18f * swap
+                    scaleY = 1f - 0.18f * swap
+                }
+            )
+            Text(
+                text = stringResource(R.string.onb_start),
+                color = Color.White,
+                fontSize = metrics.ctaFontSize,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.01).em,
+                modifier = Modifier.graphicsLayer {
+                    alpha = swap
+                    scaleX = 0.82f + 0.18f * swap
+                    scaleY = 0.82f + 0.18f * swap
+                }
+            )
+        }
     }
 }
 
