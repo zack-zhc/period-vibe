@@ -362,12 +362,20 @@ private const val PressedIconAlpha = 0.55f
 private const val GroupPressScale = 1.05f
 
 /**
- * 分组胶囊的端部内边距 / 槽位间隙（稿：胶囊 262px 内 3 个图标框，节距 91.5px = 56pt、
- * 端部到首个图标框 23px = 14pt）——即**槽 44 + 间隙 12 + 端部 12**，
- * 与圆钮同高的 44pt 胶囊。
+ * 分组胶囊的端部内边距 / 槽位间隙。
+ *
+ * 稿「Toolbar - Top - iPhone」实测（1.639 px/pt）：胶囊 262px = 160pt、节距 91.5px = 56pt、
+ * 端部到首个**图标框** 23px = 14pt、图标框 33px = 20pt。反解胶囊组成（槽 = 圆钮 44pt）：
+ * 3×44 + 2×间隙 + 2×端部 = 160 → 端部 2pt、间隙 12pt；那 14pt 是"端部 + 图标在槽内
+ * 居中的偏移"（2 + (44−20)/2 = 14 ✓），不是端部内边距。
+ *
+ * **实际取值比稿更紧（两次实机试版后的定档）**：稿的组很"透风"（图标框之间 35.7pt），
+ * 端部 12 太宽（2 槽 124dp）、端部 0 + 间隙 0 又太裹（88dp），取**端部 2 + 间隙 6**——
+ * 2 槽组 **98dp**（组总宽 = 端部×2 + 槽×n + 间隙×(n−1)）。
+ * 下限是 88dp：两个槽 44dp 是 HIG 最小可点尺寸，再窄就只能缩触摸目标了。
  */
-private val NavGlassGroupPadding = 12.dp
-private val NavGlassGroupGap = 12.dp
+private val NavGlassGroupPadding = 2.dp
+private val NavGlassGroupGap = 6.dp
 
 /**
  * 交互响应（示例 playgroundInteractionStyle 同款参数）：hover 轻亮、press 全亮 + 折射上浮 +
@@ -601,7 +609,15 @@ data class GlassAction(
     /** 是否在场；隐藏时组内做横向收拢（不是直接消失） */
     val visible: Boolean = true,
     /** 图标色 / 按压底色；默认墨色（设计稿工具栏是中性墨色，主色只留给"显眼动作"） */
-    val tint: Color? = null
+    val tint: Color? = null,
+    /**
+     * 本动作自己的图标盒（缺省 = 组档 [NavGlassActionIconSize]）。
+     *
+     * 给字形画幅小的动作做单枚光学补偿：Material 各图标的留白比例差得很大
+     * （实测同一 28dp 盒里 Edit 画 20.5dp、Stop 只画 13.9dp），组里并排时
+     * 小画幅的那枚会明显显小——传大一号的盒让两枚字形等重。
+     */
+    val iconSize: Dp? = null
 )
 
 @OptIn(ExperimentalHazeApi::class)
@@ -630,7 +646,7 @@ fun GlassActionGroup(
             tone = GlassButtonTone.Neutral,
             modifier = modifier,
             diameter = actionSize,
-            iconSize = iconSize,
+            iconSize = action.iconSize ?: iconSize,
             contentColor = action.tint ?: ink
         )
         return
@@ -675,7 +691,8 @@ fun GlassActionGroup(
             )
             .clip(NavGlassShape)
             .navGlassRim()
-            // 端部 12dp 内边距 + 槽间 12dp 间隙：槽 44 → 节距 56（稿实测 55.8）
+            // 端部 2dp + 槽间 6dp（定档见 NavGlassGroupPadding 说明）：
+            // 两组动作 = 2+44+6+44+2 = 98dp
             .padding(horizontal = NavGlassGroupPadding),
         horizontalArrangement = Arrangement.spacedBy(NavGlassGroupGap),
         verticalAlignment = Alignment.CenterVertically
@@ -692,7 +709,7 @@ fun GlassActionGroup(
                     icon = action.icon,
                     contentDescription = action.contentDescription,
                     onClick = action.onClick,
-                    iconSize = iconSize,
+                    iconSize = action.iconSize ?: iconSize,
                     minSize = actionSize,
                     tint = action.tint ?: ink
                 )

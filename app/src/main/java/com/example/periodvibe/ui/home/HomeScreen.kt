@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -127,6 +128,8 @@ import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.LocalPageHazeState
 import com.example.periodvibe.ui.components.FilledGlassWashAlpha
+import com.example.periodvibe.ui.components.GlassAction
+import com.example.periodvibe.ui.components.GlassActionGroup
 import com.example.periodvibe.ui.components.GlassButton
 import com.example.periodvibe.ui.components.GlassButtonTone
 import com.example.periodvibe.ui.components.GlassButtonVariant
@@ -281,30 +284,42 @@ fun HomeScreen(
                 )
             },
             // 顶栏右端的主操作（记录动作的家，原先挂在底栏/大屏顶栏的胶囊上）：
-            // 无数据 = "+"（记录第一条 / 开始新周期），有数据 = 铅笔（编辑今天的记录）。
-            // 两档都是同一枚玻璃图标钮（Plain 中性档），与顶栏材质同一采样源
+            // 无数据 = "+"（记录第一条 / 开始新周期）；有数据 = 铅笔（编辑今天的记录）+
+            // ■ 结束周期——两个相邻动作合并成一枚玻璃胶囊（GlassActionGroup，与日历页
+            // 翻月钮同构；单动作档它就是原来那枚圆钮）。结束图标取"停止方块"：
+            // 与空态 CTA 的 ▶ 开始同一套媒体语汇；✕ 在本应用是"关闭/取消"，
+            // 放右上角会被读成关页面
             trailing = {
-                GlassIconButton(
-                    icon = if (hasCurrentCycle) Icons.Rounded.Edit else Icons.Rounded.Add,
-                    contentDescription = stringResource(
-                        if (hasCurrentCycle) {
-                            R.string.cal_edit_record
-                        } else {
-                            R.string.home_fab_record
-                        }
-                    ),
-                    variant = GlassButtonVariant.Plain,
-                    tone = GlassButtonTone.Neutral,
-                    onClick = {
-                        if (hasCurrentCycle) {
-                            viewModel.showRecordSheet()
-                        } else {
-                            viewModel.showNewCycleSheet()
-                        }
-                    },
-                    diameter = NavGlassActionSize,
-                    iconSize = NavGlassActionIconSize
-                )
+                if (hasCurrentCycle) {
+                    GlassActionGroup(
+                        hazeState = hazeState,
+                        actions = listOf(
+                            GlassAction(
+                                icon = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.cal_edit_record),
+                                onClick = { viewModel.showRecordSheet() }
+                            ),
+                            GlassAction(
+                                icon = Icons.Rounded.Stop,
+                                contentDescription = stringResource(R.string.cal_end_cycle),
+                                onClick = { viewModel.showEndCycleMenu() },
+                                // 停止方块的字形画幅只有盒的 0.5（28dp 盒实画 13.9dp），
+                                // 跟铅笔（20.5dp）并排会明显小一号——单枚补到 36dp 盒
+                                iconSize = 36.dp
+                            )
+                        )
+                    )
+                } else {
+                    GlassIconButton(
+                        icon = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.home_fab_record),
+                        variant = GlassButtonVariant.Plain,
+                        tone = GlassButtonTone.Neutral,
+                        onClick = { viewModel.showNewCycleSheet() },
+                        diameter = NavGlassActionSize,
+                        iconSize = NavGlassActionIconSize
+                    )
+                }
             }
         )
 
