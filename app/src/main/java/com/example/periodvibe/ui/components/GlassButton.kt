@@ -80,6 +80,13 @@ private val PlainButtonElevation = 8.dp
 private val PlainWashLight = Color(0xB8FFFFFF)
 private val PlainWashDark = Color(0x24FFFFFF)
 
+/**
+ * Plain 片当前档位的底色。调用方要自己接管按压变色（如警示框动作按钮）时取它当"未按下"
+ * 那一端的色值——和组件内部算出来的是同一支，传回去等于没传。
+ */
+@Composable
+fun plainGlassWash(): Color = if (isDarkTheme()) PlainWashDark else PlainWashLight
+
 /** 圆钮按下放大到 1.2 倍（玻璃片被"顶起来"；文字/胶囊档仍是按下缩小） */
 const val CirclePressScale = 1.2f
 
@@ -130,6 +137,13 @@ fun GlassButton(
     pressScale: Float = 0.96f,
     /** 按压动画曲线（圆钮用带一点回弹的弹簧，放大才有"弹"出来的手感） */
     pressAnimationSpec: FiniteAnimationSpec<Float> = tween(100),
+    /**
+     * 材质要不要跟着按压动（亮起 / 折射 / 轻微缩放）。
+     *
+     * false = 玻璃本体完全不动，按压反馈只剩 [wash] 自己的变色——警示框动作按钮走这条
+     * （按下只变底色，不变形、玻璃也不亮）。
+     */
+    pressResponse: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -179,6 +193,7 @@ fun GlassButton(
                 shape = shape,
                 wash = resolvedWash,
                 interactionSource = source,
+                pressResponse = pressResponse,
                 edge = if (variant == GlassButtonVariant.Plain) {
                     colors.onSurface.copy(alpha = 0.06f)
                 } else {

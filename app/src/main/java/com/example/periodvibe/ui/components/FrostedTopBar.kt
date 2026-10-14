@@ -563,7 +563,14 @@ fun Modifier.hazeGlassButton(
     cornerRadius: Dp = Dp.Unspecified,
     // 浅色玻璃片的收边：白片落在白卡上，内缘亮线看不见，得靠一道极浅的暗边读出边界
     // （设计稿的浅灰环）；着色/实底按钮不传
-    edge: Color? = null
+    edge: Color? = null,
+    /**
+     * 材质要不要响应按压（亮起 / 折射 / 轻微缩放）。
+     *
+     * false = 材质完全不动，按压反馈只剩调用方自己算的 wash 变色——警示框动作按钮走这条
+     * （按下只变底色，不缩放、玻璃也不亮）。
+     */
+    pressResponse: Boolean = true
 ): Modifier {
     val hazeState = LocalPageHazeState.current
     if (hazeState == null) {
@@ -580,7 +587,8 @@ fun Modifier.hazeGlassButton(
         .hazeGlass(
             input = HazeInput.Sources(hazeState),
             style = style,
-            interactionSource = interactionSource,
+            // null 源 = 材质不参与交互响应（haze 会把整个 interactionSource 换掉）
+            interactionSource = if (pressResponse) interactionSource else null,
             interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
             interactionReducedMotionPolicy = GlassReducedMotionPolicy.System
         )

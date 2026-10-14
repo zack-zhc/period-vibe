@@ -1,5 +1,6 @@
 package com.example.periodvibe.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,10 +65,10 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 // 「iOS and iPadOS 27 (Community) → Alerts」的 Alert 组件逐项实测：
 //   卡面 **圆角 32dp**（设计值，不跟设备）；标题 17sp Bold 与正文 17sp/22sp **同用墨色**
 //   （设计稿里只有字重差，没有二级灰）、左对齐；
-//   动作行 = 等宽**药丸按钮**（高 **48dp**、整行内缩 14dp、间距 8dp、离卡底 14dp）：
-//   只有「主/首选动作」是实底 systemBlue + 白字；取消与破坏性**共用同一档灰底**
-//   （surfaceVariant），靠字色区分——取消 = 墨字、破坏性 = error 红字（不是红实底）；
-//   字 17sp SemiBold，按压 0.97 缩放。
+//   动作行 = 等宽**药丸按钮**（高 **48dp**、整行内缩 14dp、间距 8dp、离卡底 14dp）；
+//   动作分三档：首选 = 实底 systemBlue + 白字、取消 = 浅玻璃片 + 墨字、
+//   破坏性 = 实底 systemRed + 白字（设计稿的"浅片红字"已由产品决定改掉，见
+//   IosAlertActionButton）；字 17sp SemiBold，**按压只变色不缩放**。
 //
 // 「圆角的安全距离」——卡面圆角**取设计定值 32dp，不再跟随设备圆角**：
 // 设备上报值在这类机型上可达 ~50dp，而卡角弧的水平跨度就是圆角本身，
@@ -84,13 +86,13 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 
 /** 警示按钮语义角色：决定底与字色（对齐设计稿的 Alert 动作样式） */
 enum class IosAlertRole {
-    /** 取消/关闭：灰底（surfaceVariant）+ 主题墨字 */
+    /** 取消/关闭：浅玻璃片（Plain 中性档）+ 主题墨字 */
     Cancel,
 
-    /** 默认/首选动作：systemBlue 实底 + 白字（唯一实底的那个） */
+    /** 默认/首选动作：systemBlue 实底 + 白字 */
     Default,
 
-    /** 破坏性动作：同灰底（surfaceVariant）+ error 红字——设计稿只换字色，不换底 */
+    /** 破坏性动作：error 实底 + 白字（与首选同为实底档，靠颜色分轻重） */
     Destructive
 }
 
@@ -361,7 +363,7 @@ fun IosAlert(
     }
 }
 
-/** 双按钮确认警示框：取消（常规蓝）| 确认（加粗蓝，destructive 时加粗红） */
+/** 双按钮确认警示框：取消（浅片墨字）| 确认（实底蓝 + 白字，destructive 时实底红 + 白字） */
 @Composable
 fun IosConfirmAlert(
     title: String,
@@ -452,10 +454,19 @@ fun IosAlertHairline(modifier: Modifier = Modifier) {
 }
 
 /**
- * 警示框动作按钮（actions 槽内专用）：设计稿的动作样式直接落在 [GlassButton] 的两档上——
+ * 警示框动作按钮（actions 槽内专用）：动作样式直接落在 [GlassButton] 的两档上——
  * 主/首选 = **Filled 主色档**（饱和蓝 + 白字）、取消 = **Plain 中性档**（浅玻璃片 + 墨字）、
- * 破坏性 = **Plain 破坏性档**（同一片浅玻璃 + error 红字；设计稿里破坏性不换底、只换字色）。
- * 等宽药丸 48dp（设计稿实测），17sp SemiBold，经 [LocalIosAlertExit] 编排退场动画。
+ * 破坏性 = **Filled 破坏性档**（饱和红 + 白字）。等宽药丸 48dp（设计稿实测），
+ * 17sp SemiBold，经 [LocalIosAlertExit] 编排退场动画。
+ *
+ * 破坏性档与设计稿不同：稿里它是"浅片红字"（只换字色不换底），本应用按产品决定改成
+ * **实底红 + 白字**——对话框里它是唯一不可逆的那个动作，红底把强度拉满，
+ * 与首选动作的蓝底同一档（一眼看出组里两个动作的轻重不同）。
+ *
+ * **按压反馈只有颜色**（`pressScale = 1f` + `pressResponse = false`）：按下不变形、玻璃也不亮，
+ * 只把底色换一档——取消片转灰底（[PressedCancelWashAlpha] 的墨色 wash，与设置行按下的
+ * 12% 底色同一支），蓝/红实底按 [pressedDeepen] 各减一档。iOS 警示框就是这种"只暗一下"的
+ * 反馈：动作按钮是弹窗里最短命的目标，缩放会让靠近边缘的手指读成"按钮在躲"。
  */
 @Composable
 fun IosAlertActionButton(
@@ -465,12 +476,40 @@ fun IosAlertActionButton(
     modifier: Modifier = Modifier
 ) {
     val requestExit = LocalIosAlertExit.current
+    val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+
+    // 底色：未按下 = 组件默认那一支（Plain 白片 / 实底 blue·red 85%），
+    // 按下 = 灰片 / 实底各深一档
+    val baseTone = when (role) {
+        IosAlertRole.Destructive -> colors.error
+        IosAlertRole.Default -> colors.secondary
+        IosAlertRole.Cancel -> colors.onSurface
+    }
+    val idleWash = if (role == IosAlertRole.Cancel) {
+        plainGlassWash()
+    } else {
+        baseTone.copy(alpha = FilledGlassWashAlpha)
+    }
+    val pressedWash = if (role == IosAlertRole.Cancel) {
+        colors.onSurface.copy(alpha = PressedCancelWashAlpha)
+    } else {
+        baseTone.pressedDeepen().copy(alpha = FilledGlassWashAlpha)
+    }
+    val wash by animateColorAsState(
+        targetValue = if (pressed) pressedWash else idleWash,
+        animationSpec = tween(120),
+        label = "alertActionWash"
+    )
+
     GlassButton(
         onClick = { requestExit(onClick) },
-        variant = if (role == IosAlertRole.Default) {
-            GlassButtonVariant.Filled
-        } else {
+        // 取消 = 浅玻璃片；首选 / 破坏性 = 实底（蓝 / 红）+ 白字
+        variant = if (role == IosAlertRole.Cancel) {
             GlassButtonVariant.Plain
+        } else {
+            GlassButtonVariant.Filled
         },
         modifier = modifier.fillMaxWidth(),
         tone = when (role) {
@@ -480,6 +519,11 @@ fun IosAlertActionButton(
         },
         shape = AlertPillShape,
         height = AlertButtonHeight,
+        wash = wash,
+        // 按下不缩放：外层不缩（1f），材质那层也不响应（玻璃不亮不缩）
+        pressScale = 1f,
+        pressResponse = false,
+        interactionSource = source,
         contentPadding = PaddingValues(horizontal = 12.dp)
     ) {
         Text(
@@ -495,6 +539,16 @@ fun IosAlertActionButton(
         )
     }
 }
+
+/** 取消片按下的灰底强度：与设置行按压底色（12% 墨色）同一支 */
+private const val PressedCancelWashAlpha = 0.12f
+
+/**
+ * 实底档按下的加深：RGB 各乘一档（≈15%），透明度不变——蓝/红按钮按下"颜色变深一点"，
+ * 而不是换一支色（换色会读出"另一个按钮"，同一支色加深才是"这一个被按住了"）。
+ */
+private fun Color.pressedDeepen(factor: Float = 0.85f): Color =
+    Color(red * factor, green * factor, blue * factor, alpha)
 
 /** 双按钮并排：左右等宽药丸 + 8dp 间距（整行内缩由 [IosAlert] 统一给） */
 @Composable
