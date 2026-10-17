@@ -4,46 +4,51 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import com.example.periodvibe.domain.model.Settings
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.glass.GlassStyle
 
 // ============================================================================
-// 全站玻璃基材（单一档）
+// 全站玻璃基材（两档，设置里可切，切换后立即生效）
 //
-// 应用内所有玻璃面共用一份基材：导航玻璃件（返回钮 / 动作组）、宿主悬浮底栏、
-// 抽屉面板（AdaptiveSheet）与 form sheet 卡片都在它之上再叠自己的形状与着色。
+// 「设置 → 通用 · 玻璃效果」两档直接映射到 haze 的两套**内建材质**：
+// - REGULAR（普通，缺省）= GlassStyle.regular：内建 regularLight / regularDark，
+//   浅色档 whitePoint 0.55 提亮 + chromaMultiplier 1.5 保住色相（"洗不掉色"的那一档）；
+// - CLEAR（通透）= GlassStyle.clear：看得见背后内容的那一档——折射更细、模糊更浅、
+//   whitePoint 更低。它与 regular 是两套光学响应，不是同一套的强弱档。
 //
-// 「设置 → 外观 · 玻璃效果（普通 / 通透）」已取消（设置项、持久化列、CompositionLocal
-// 一并撤掉；数据库旧列 glass_appearance 留着不动 Room 迁移，见 SettingsMapper）。
-// 留下的这一档 = **haze 内建 regular 原参数**（浅色 regularLight / 深色 regularDark，
-// 内建材质自己按系统明暗重放参数，调用方不必再判明暗）：
-//
-// - whitePoint 0.55（浅色）+ chromaMultiplier 1.5 是"提亮 + 保住色相"的那一档：
-//   按参考实机（iOS 健康 App 底栏，蓝卡底 (119,223,254)）实测，玻璃把底下的近黑块
-//   (14,14,18) 抬到 ≈(147,147,150)，与实机把黑鸟抬到 ≈(148,172,175) 同档。
-// - 曾经把浅色档 whitePoint 压到 0.32 想"少洗一点底色"，实测量化后是走反了方向：
-//   whitePoint 越低，暗部越抬不起来（0.32 只能把 (14,14,18) 抬到 (92,92,94)），
-//   整块玻璃读起来就是"几乎没有材质"的通透玻璃——正是实机里**另一档**（clear）的样子。
-//   故这里回到内建值，不再逐面手调。
+// 注入点在 MainActivity（按设置值提供 [LocalGlassBase]），
+// 取值出口只有 [appGlassBase] 一个：底栏 / 抽屉 / 动作组 / 玻璃按钮 / 警示框全部经它取基材。
 // ============================================================================
 
-/** 应用玻璃基材：haze 内建 regular（浅色档提亮、深色档压暗，均取内建参数） */
+/** 当前玻璃基材。缺省 = 普通档（设置还没读出来时按普通渲染，不会闪一帧通透）。 */
+val LocalGlassBase: ProvidableCompositionLocal<GlassStyle> = staticCompositionLocalOf {
+    GlassStyle.regular
+}
+
+/** 应用玻璃基材（全站唯一出口）：随设置档位在 regular / clear 之间切换 */
 @OptIn(ExperimentalHazeApi::class)
-fun appGlassBase(): GlassStyle = GlassStyle.regular
+@Composable
+fun appGlassBase(): GlassStyle = LocalGlassBase.current
+
+/** 设置里的档位 → 具体基材（MainActivity 注入时用） */
+@OptIn(ExperimentalHazeApi::class)
+fun glassBaseFor(effect: Settings.GlassEffect): GlassStyle = when (effect) {
+    Settings.GlassEffect.REGULAR -> GlassStyle.regular
+    Settings.GlassEffect.CLEAR -> GlassStyle.clear
+}
 
 // ----------------------------------------------------------------------------
-// 面板表面（抽屉面板 / form sheet 卡片 / 自绘抽屉共用的一处配方）：不透明容器色 + 玻璃内缘收边
+// 面板表面（form sheet 卡片 / 自绘抽屉共用的一处配方）：不透明容器色 + 玻璃内缘收边
 //
-// 面板**不走 haze 材质**——同一份配方在两种承载下表现不一致：
-// - ModalBottomSheet（独立窗口）：跨窗口采样不支持，材质只画出容器色（符合预期）；
-// - 页内覆盖层（设置页日期 sheet）：采得到页面，材质把背后内容照画上来，面板照样透；
-//   而 haze 的 backgroundColor 画在采样内容**背后**、盖不住它（见 FrostedTopBar 的实测记录）。
-//
-// 模态面要的是"稳定盖住背后"（sheet 背后常有主色光晕 / CTA，透上来就是"没盖住"），
-// 故取确定性做法：不透明容器色 + 内缘亮线收边——与圆钮 / 动作组那类"实心玻璃件"同档。
-// 容器色 = colorScheme.surfaceContainerLowest（浅色纯白 / 深色 #1C1C1E，iOS 弹窗卡色）。
+// 底部抽屉（AdaptiveSheet）已改成 haze 玻璃（Backdrop + GlassStyle），不走这里；
+// 这一档留给**页内覆盖层**的面板：它们要"稳定盖住背后"，而 haze 的 backgroundColor
+// 画在采样内容背后、盖不住它，故取确定性做法：不透明容器色 + 内缘亮线收边。
+// 容器色 = colorScheme.surfaceContainerLowest（浅色 (246,245,250) / 深色 #1F1F1F）。
 // ----------------------------------------------------------------------------
 
 /**

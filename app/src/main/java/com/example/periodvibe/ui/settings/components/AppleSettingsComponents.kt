@@ -967,9 +967,11 @@ fun ApplePageBody(
     // 玻璃返回钮的采样源：本页滚动体（见 Column 的 hazeSource）
     val hazeState = rememberHazeState()
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .horizontalCutoutInsets()
+        // **横向挖孔不在这里消费**：这个 Box 里同时装着顶栏材质（AppleSettingsNav 的模糊带）。
+        // 在外层消费会把顶栏一起推内缩，屏幕侧边留下一道没糊的缝——实测横屏可见。
+        // 挖孔让位下放到内容列（见下方 Column），顶栏的模糊照旧通栏，
+        // 顶栏里的按钮/标题由 FrostedTopBar 自己的 inset 让开。
+        modifier = modifier.fillMaxSize()
     ) {
         // 子页不重排（§16）：沿用应用现状 640dp 限宽居中单列，横屏/平板只压缩或放大度量。
         // 度量档位：单栏按整窗 WSC 取档（与根页/抽屉同源同档）；list/detail 双栏时
@@ -1001,6 +1003,8 @@ fun ApplePageBody(
                     .background(MaterialTheme.colorScheme.surface)
                     .iosRubberBandSource(rubberBand)
                     .verticalScroll(scrollState)
+                    // 内容让开横向挖孔（顶栏材质不受影响）
+                    .horizontalCutoutInsets()
                     .padding(
                         start = 20.dp,
                         // 静止时页题避开状态栏 + 46dp 导航带（预览 .content padding-top 100）

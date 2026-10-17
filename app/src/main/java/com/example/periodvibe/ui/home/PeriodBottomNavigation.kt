@@ -68,25 +68,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.navigation.Screen
-import com.example.periodvibe.ui.components.navGlassRim
-import com.example.periodvibe.ui.components.rememberNavGlassStyle
-import com.example.periodvibe.ui.components.rememberNavLensGlassStyle
+import com.example.periodvibe.ui.components.appGlassBase
 import com.example.periodvibe.ui.components.rememberPressState
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.GlassTransformPivot
+import dev.chrisbanes.haze.glass.GlassTransformTarget
+import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.launch
 
 // ============================================================================
 // 宿主底栏（手机）= 悬浮液态玻璃胶囊：
 // 材质的组装方式照 haze 示例 GlassPlaygroundSampleContent（内建 regular / clear +
 // material3() + shape + 交互响应，见 ui/components/FrostedTopBar.kt）；
-// 几何、选中层与配色按 Apple 官方 Figma「Tab Bar - iPhone」组件（iOS & iPadOS 27
-// Community 文件，node 10508:1290 / 组件 3:70967）逐项对齐，数值记在下面各常量上。
+// 几何、选中层与配色按 Apple 官方 Figma「Tab Bar - iPhone」组件集（iOS & iPadOS 27
+// Community 文件，node 507-24689）逐项对齐，数值记在下面各常量上。
 //
 // - 胶囊悬浮在内容之上（距底一档间隙 BottomCapsuleGap，导航条 inset 归底栏自己消费），内容从玻璃
 //   下滚过——采样源是宿主 NavDisplay 整片页面（见 PeriodVibeNavHost 的 hazeSource），
@@ -100,30 +100,29 @@ import kotlinx.coroutines.launch
 //
 // 两档形态（同一条底栏、同一套选中语义，只换内部排布；由 MainActivity 按窗形选档）：
 // - Portrait 竖屏常规档（现状）：图标在上、文案在下，胶囊**吃满栏宽**（左右各留
-//   21dp），三个标签等宽（flex-1）——Figma 组件里胶囊就是 flex-1，标签等宽平分，
-//   选中透镜按格宽贴合。
+//   21dp，另受 [BottomCapsuleMaxWidth] 封顶），三个标签等宽（flex-1）——Figma 组件里
+//   胶囊按标签数增长，三个标签时实测 270pt，与本档封顶后的 275dp 同档；
+//   标签等宽平分，选中透镜按格宽贴合。
 // - Compact 紧凑档（手机横屏 / 矮窗，= WideCompact 档）：照 Apple 横屏紧凑 TabBar
 //   效果图——图标与文案横排成行、标签按内容宽度相邻（该档没有 Figma 组件，沿用
 //   横屏效果图实测），纵向只占 46dp；选中透镜在滑动的同时随目标项的实测宽张开/收拢
 //   （透镜是"跟着项走的形变体"，而不是每项各自的静态底色）。矮窗里纵向预算本来就紧，
 //   紧凑档把高度砍掉四分之一。
 //
-// 胶囊右端另起一枚**记录圆钮**（Figma 组件里"Search"那枚的位置与形制）：与胶囊同高、
-// 同材质、同投影、同内缘收边，中间留一档间隙（Figma：16px 布局间隙 - 两侧各 4px 出血
-// = 8px 玻璃间隙）——它是"另起一枚的玻璃圆盘"，不是塞进胶囊的第五个标签（塞进去会被
-// 读成又一个目的地）。首页的主操作（记录 / 开始新周期）就从页面 CTA 迁到这枚圆钮上，
-// 两档共用（几何见各档常量）。
+// 胶囊右端此前另起过一枚**记录圆钮**（Figma 组件里"Search"那枚的位置与形制）：记录动作
+// 已迁到**首页顶栏**（见 HomeScreen 的顶栏动作组），底栏至此只剩一枚胶囊——圆钮那套几何
+// （与胶囊同高、中间一档间隙）随之撤掉。
 //
 // 底部占位（导航条 inset + 悬浮间隙 + 胶囊实测高度）由宿主 Scaffold 底栏槽量出，
 // 经 LocalBottomBarInset 下发给页面（见 ui/components/BottomBarInsets.kt）。
 // ============================================================================
 
 /**
- * 标签尺寸与胶囊几何（Apple Figma「Tab Bar - iPhone」10508:1290 实测）。
+ * 标签尺寸与胶囊几何（Apple Figma「Tab Bar - iPhone」node 507-24689 实测）。
  *
- * Figma 的玻璃部件分两层算：内容框（标签格 / 搜索格的盒子）+ 玻璃相对内容框
+ * Figma 的玻璃部件分两层算：内容框（标签格的盒子）+ 玻璃相对内容框
  * **四周各出血 4px**（BG 层 inset -4px）。据此：
- * - 标签格高 54 → 玻璃高 54 + 2×4 = **62**（胶囊与圆钮同为 62，等高）；
+ * - 标签格高 54 → 玻璃高 54 + 2×4 = **62**（= 本应用胶囊高度；实机复核实测 ≈63.5pt）；
  * - 标签格内边距：上 6 / 下 7 / 左右 8，图标↔文案 gap 0.5，图标 24（SF Symbol 字号 18
  *   实测绘制盒 24×24）、文案 10pt/行高 12 → 我们保留 10.5sp 中文字号与主题行高，
  *   栅格只取 Figma 的"图标 24 + 视觉间距 ~6 + 文案行"三段；
@@ -197,9 +196,11 @@ private val BottomTabIconLabelGap = 0.dp
  */
 private val BottomLensOverhang = 2.dp
 
-/** 胶囊悬浮投影（主档 0 12px 34px、深色档更重）——透镜不投影：Figma 的 Selection 层
- *  是一层平铺填充（inset 0 -2px / rounded 100），没有阴影；给它投影会读成"又一颗胶囊
- *  压在玻璃上"，而不是玻璃内部的一块选中底 */
+/** 胶囊悬浮投影的**扩散半径**（16dp）；透明度由调用点给（浅 8% / 深 12%）——
+ *  参考截图里栏下的暗影几乎为零（栏下 (242,242,244) vs 页面 (242,241,246)），
+ *  这层只留一档"离开页面"的暗示，不再承担"把栏与内容分开"的职责（那由收边亮线 +
+ *  选中格的暗差承担）。透镜不投影：Figma 的 Selection 层是一层平铺填充，
+ *  给它投影会读成"又一颗胶囊压在玻璃上" */
 private val BottomCapsuleElevation = 16.dp
 
 /** 胶囊与透镜均为全圆（半径取高度一半；胶囊实测高 62dp → 半径 31dp） */
@@ -237,21 +238,34 @@ fun PeriodBottomNavigation(
     val selectedIndex = BottomNavItems.indexOfFirst { it.screen == currentTopLevel }
         .coerceAtLeast(0)
 
-    // 玻璃材质：与顶栏玻璃件共用一份配方（ui/components/FrostedTopBar.kt 的
-    // rememberNavGlassStyle：内建 regular + shape + 交互响应，模糊按尺寸响应，
-    // 62dp 短边的胶囊 ≈ 28dp ≈ 参考的 blur(28px)；紧凑档短边 46dp，
-    // 模糊随之薄一档，读作同一块玻璃的薄规格）。
+    // 玻璃材质：**照 haze 官方 sample（ScaffoldSample 的 GlassScaffoldSurface）的配方**——
+    // 一个 GlassStyle 里只写四件事：backgroundColor（垫在采样内容之后）+ tint（加在折射内容上）
+    // + shape + optics；折射 / 镜面 / 边影 / 明暗全部由材质自己算，外面**不再叠**手绘填充层、
+    // 竖向渐变或自绘收边（前几轮那些层叠上去之后，栏体被压成一片平的淡色）。
     //
-    // surfaceBacking = false：底栏**不垫 surface 实底**——垫了玻璃读到的就是
-    // colorScheme.surface 自己，胶囊变成"与页面同色的一条实心条"、背后的内容整块看不见
-    // （实测量化：蓝底上垫 =(245,245,248) / 不垫 =(120,220,249)）。底栏是"内容从玻璃下
-    // 滚过"的那块玻璃，必须真采样 + 糊化背后内容，与参考实机底栏一致
-    val style = rememberNavGlassStyle(BottomCapsuleShape, surfaceBacking = false)
+    // sample 里写的是 `GlassOptics.regular`；本工程用的 haze 2.0.1 没有这个符号，
+    // 等价物是 GlassDefaults.optics（也正是 GlassStyle.regular 自带的那一套），故直接用 regular。
+    //
+    // backgroundColor 取 colorScheme.surface、tint 取 surface@16%（与 sample 同值）。
+    //
+    // **深色档两条都要改**（sample 是叠在照片网格上，底下的内容替它提供了亮度；本应用页面底
+    // 是纯黑，照抄会让整条栏消失——实测栏体 (0,0,0)）：
+    // 1) backgroundColor 半透明时**画在被采样内容背后、根本看不见**（只在不透明时才顶替内容），
+    //    压在纯黑页面上等于没有底，故保持 surface 即可；
+    // 2) 真正能把黑页抬起来的是 **tint**（加在折射内容上）：白色 12% 压在纯黑上 ≈ (31,31,31)，
+    //    正是参考截图深色档底栏的读数；(surface@16% 在深色档是"黑上加黑"，反而更沉)。
+    val surface = MaterialTheme.colorScheme.surface
+    val base = appGlassBase()
 
-    // 选中透镜 = 同一块玻璃的**厚规格**（更糊 + 更不透明），不是一块纯色实底：
-    // 实机里选中格背后的内容被糊成柔和明暗、而未选中的格子还认得出背后内容
-    // （见 ui/components/FrostedTopBar.kt 的 rememberNavLensGlassStyle）
-    val lensStyle = rememberNavLensGlassStyle(BottomCapsuleShape)
+    val glassStyle = remember(base, surface, isDark) {
+        base.then {
+            shape(BottomCapsuleShape)
+            backgroundColor(surface)
+            tint(
+                if (isDark) Color.White.copy(alpha = 0.12f) else surface.copy(alpha = 0.16f)
+            )
+        }
+    }
 
     // 透镜目标：任一项按下即出发（§1），松手前取消落回当前选中项。
     // 点击紧随 Release 到达并由导航状态接棒，两段目标一致、无跳变
@@ -314,23 +328,27 @@ fun PeriodBottomNavigation(
                         Modifier.widthIn(max = BottomCapsuleMaxWidth).fillMaxWidth()
                     }
                 )
-                // 悬浮投影：与内容分离（而不是靠分割线）。Compose 的 shadow 会把
-                // 给定 alpha 摊在一圈很宽的软阴影上，实测 0.16 在浅底上只压暗 2~3 级，
-                // 与参考"12px 偏移 34px 模糊 16%"的分离感差一档，故提高 alpha 顶上来
+                // 悬浮投影：**只剩一档极淡的**（见 BottomCapsuleElevation 的说明）。
+                // 栏体与页面只差 3~7 级，投影一重就会读成"一条压在页面上的白条"；
+                // 参考截图里栏下的暗影几乎为零（栏下 (242,242,244) vs 页面 (242,241,246)）
                 .shadow(
                     elevation = BottomCapsuleElevation,
                     shape = BottomCapsuleShape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.65f else 0.40f),
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.65f else 0.40f)
+                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.12f else 0.08f),
+                    spotColor = Color.Black.copy(alpha = if (isDark) 0.12f else 0.08f)
                 )
-                // 采样页面内容画玻璃：内容从胶囊下滚过（源 = 宿主 NavDisplay）
-                .hazeGlass(input = HazeInput.Sources(hazeState), style = style)
+                // 采样页面内容画玻璃——**sample 同款调用**：材质自带 shape，所以 clip 放在它
+                // 之后（裁的是内容，不是材质；sample 也是这个顺序）。
+                // 按压变换同时作用在材质与内容上、以指针为轴心（sample 的
+                // interactionTransformTarget / Pivot 同值）
+                .hazeGlass(
+                    input = HazeInput.Sources(hazeState),
+                    style = glassStyle,
+                    interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+                    interactionTransformPivot = GlassTransformPivot.Pointer
+                )
                 .clip(BottomCapsuleShape)
-                // 内缘亮线（共用件）：顶缘最亮、向下渐隐，底缘一线微光 = 参考
-                // 顶缘 1px 高光 + 底缘微光；haze 的镜面高光在这个尺寸读不出"玻璃厚度"，
-                // 这圈内缘描边才是液态玻璃的锐利收边
-                .navGlassRim()
         ) {
             Box(
                 modifier = Modifier
@@ -343,8 +361,6 @@ fun PeriodBottomNavigation(
                     CompactTabRow(
                         selectedIndex = selectedIndex,
                         lensIndex = lensIndex,
-                        lensStyle = lensStyle,
-                        hazeState = hazeState,
                         isDark = isDark,
                         onNavigate = onNavigate,
                         onPressChanged = onTabPressChanged
@@ -353,8 +369,6 @@ fun PeriodBottomNavigation(
                     PortraitTabRow(
                         selectedIndex = selectedIndex,
                         lensIndex = lensIndex,
-                        lensStyle = lensStyle,
-                        hazeState = hazeState,
                         isDark = isDark,
                         onNavigate = onNavigate,
                         onPressChanged = onTabPressChanged
@@ -373,8 +387,6 @@ fun PeriodBottomNavigation(
 private fun PortraitTabRow(
     selectedIndex: Int,
     lensIndex: Int,
-    lensStyle: GlassStyle,
-    hazeState: HazeState,
     isDark: Boolean,
     onNavigate: (Screen) -> Unit,
     onPressChanged: (Int, Boolean) -> Unit
@@ -395,40 +407,20 @@ private fun PortraitTabRow(
         val overhangPx = with(LocalDensity.current) { overhang.toPx() }
 
         Box {
-            // 选中透镜（叠在标签下层）：一格**更糊 + 更不透明**的玻璃在胶囊内部滑动
-            // （不是纯色实底，见 rememberNavLensGlassStyle）。
-            // 形状 = 与胶囊同形的**内嵌胶囊**（RoundedCornerShape(50)）：顶/底边与胶囊平行、
-            // 两端是与胶囊同心的大圆头 —— 实机那枚选中格量出来就是这个形体（顶边中段直、
-            // 端部半圆，逐点拟合残差 ≤2px）。此前读起来"上下是平的、不像椭圆"的根因是
-            // 胶囊吃满栏宽把格子拉宽了 20%（见 BottomCapsuleMaxWidth），不是形状本身。
+            // 选中透镜（叠在标签下层）：**一枚纯色内嵌胶囊**在栏内滑动。
+            // 与 sample 的 NavigationBarItem indicator 同一个角色（sample 用
+            // indicatorColor = surface@50%，这里换成能读出选中态的灰：栏体在浅底上落在
+            // ≈245、选中格 229，约暗 7%，与真机截图的关系一致）。
+            // 形状 = 与胶囊同形的内嵌胶囊：顶/底边与胶囊平行、两端与胶囊同心的大圆头。
             // 几何照 Figma：高 = 标签格高（54，四周让开玻璃 4dp 出血）、
             // 宽 = 格宽 + 左右各 2dp（Selection 层 inset 0 -2px），
             // 所以位移要把这 2dp 外扩减掉，透镜才是"以格子为中心"的那一圈。
-            // 材质自己采样页面（与胶囊同一个源），所以透镜滑到哪一格、
-            // 透出来的就是那一格背后的内容
             Box(
                 modifier = Modifier
                     .graphicsLayer { translationX = lensPosition.value * cellWidthPx - overhangPx }
                     .width(cellWidth + overhang * 2)
                     .height(BottomTabHeight)
-                    // 裁剪在玻璃之前（材质由 hazeGlass 绘制，写在它后面的 clip 裁不到材质）
-                    .clip(BottomCapsuleShape)
-                    .hazeGlass(input = HazeInput.Sources(hazeState), style = lensStyle)
-                    .drawWithContent {
-                        drawContent()
-                        if (isDark) {
-                            val lineHeight = 1.5.dp.toPx()
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    0f to Color.White.copy(alpha = 0.22f),
-                                    1f to Color.Transparent,
-                                    startY = 0f,
-                                    endY = lineHeight
-                                ),
-                                size = Size(size.width, lineHeight)
-                            )
-                        }
-                    }
+                    .background(lensFill(isDark), BottomCapsuleShape)
             )
             Row {
                 BottomNavItems.forEachIndexed { index, item ->
@@ -464,8 +456,6 @@ private fun PortraitTabRow(
 private fun CompactTabRow(
     selectedIndex: Int,
     lensIndex: Int,
-    lensStyle: GlassStyle,
-    hazeState: HazeState,
     isDark: Boolean,
     onNavigate: (Screen) -> Unit,
     onPressChanged: (Int, Boolean) -> Unit
@@ -505,9 +495,8 @@ private fun CompactTabRow(
     }
 
     Box {
-        // 选中透镜：与竖屏档同一块"厚规格玻璃"（更糊 + 更不透明 + 深色档顶缘内高光），
-        // 形状同为与胶囊同形的内嵌胶囊；宽高都跟着目标项走——换项 = 滑过去的同时张开/收拢。
-        // 与主档同口径的外扩 2dp（Figma Selection inset 0 -2px）：透镜左右各比格子宽 2dp
+        // 选中透镜：与竖屏档同一枚纯色内嵌胶囊；宽高都跟着目标项走——
+        // 换项 = 滑过去的同时张开/收拢。与主档同口径的外扩 2dp（Figma Selection inset 0 -2px）
         Box(
             modifier = Modifier
                 .graphicsLayer {
@@ -516,24 +505,7 @@ private fun CompactTabRow(
                 }
                 .width(with(density) { lensWidth.value.toDp() } + BottomLensOverhang * 2)
                 .height(CompactTabHeight)
-                // 裁剪在玻璃之前（同竖屏档说明）
-                .clip(BottomCapsuleShape)
-                .hazeGlass(input = HazeInput.Sources(hazeState), style = lensStyle)
-                .drawWithContent {
-                    drawContent()
-                    if (isDark) {
-                        val lineHeight = 1.5.dp.toPx()
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.22f),
-                                1f to Color.Transparent,
-                                startY = 0f,
-                                endY = lineHeight
-                            ),
-                            size = Size(size.width, lineHeight)
-                        )
-                    }
-                }
+                .background(lensFill(isDark), BottomCapsuleShape)
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             BottomNavItems.forEachIndexed { index, item ->
@@ -669,6 +641,17 @@ private fun CompactNavigationTab(
         )
     }
 }
+
+/**
+ * 选中格的填充色：一枚**比栏体暗一档**的灰。
+ *
+ * 参考 iPhone 截图（小米互传，iOS 27）实测：选中格 (228,227,232)、同一水平线栏体
+ * (245,244,249) → 只暗约 7%；设计稿「Tab Bar - iPhone」同向（136 对 154，约暗 12%）。
+ * 栏体（sample 配方：surface + surface@16% tint）在浅底上落在 ≈245，故取 245×0.93 ≈ 228；
+ * 深色档栏体 31、选中格 9（实机截图同为 31 / 10）。
+ */
+private fun lensFill(isDark: Boolean): Color =
+    if (isDark) Color(0xFF050505).copy(alpha = 0.85f) else Color(0xFFDFDFDF).copy(alpha = 0.80f)
 
 /** 标签按压反馈：按下即缩到 0.9（§1），两档共用 */
 @Composable

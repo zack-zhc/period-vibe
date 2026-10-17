@@ -143,7 +143,7 @@ fun CalendarDetailCard(
             )
             DetailActionRow(
                 icon = Icons.Outlined.Add,
-                iconTint = actionInk,
+                iconTint = MaterialTheme.colorScheme.primary,
                 title = stringResource(R.string.cal_start_cycle),
                 titleColor = actionInk,
                 titleBold = true,
@@ -167,7 +167,7 @@ fun CalendarDetailCard(
             // 周期外且无记录：开始周期
             DetailActionRow(
                 icon = Icons.Outlined.Add,
-                iconTint = actionInk,
+                iconTint = MaterialTheme.colorScheme.primary,
                 title = stringResource(R.string.cal_start_cycle),
                 titleColor = actionInk,
                 titleBold = true,
@@ -178,7 +178,7 @@ fun CalendarDetailCard(
             // 记录 / 编辑行
             DetailActionRow(
                 icon = Icons.Rounded.WaterDrop,
-                iconTint = actionInk,
+                iconTint = MaterialTheme.colorScheme.primary,
                 title = stringResource(
                     if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
                 ),
@@ -395,18 +395,21 @@ private fun DetailActionRow(
         horizontalArrangement = Arrangement.spacedBy(metrics.rowSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // 图标瓦片：**实底系统色 + 白色图标**（与首页分组行 / 设置页 AppleIconTile 同一档）。
+        // 此前是"12% tint 底 + 同色图标"——粉底粉图那层淡色双重叠，落在白卡上既没有色块的
+        // 分量，也读作模板感。
         Box(
             modifier = Modifier
                 .size(metrics.rowIconTileSize)
                 .clip(RoundedCornerShape(9.dp))
-                .background(iconTint.copy(alpha = 0.12f)),
+                .background(iconTint),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(16.dp)
+                tint = Color.White,
+                modifier = Modifier.size(17.dp)
             )
         }
         Text(

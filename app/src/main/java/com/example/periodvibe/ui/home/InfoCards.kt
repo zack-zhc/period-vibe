@@ -67,7 +67,7 @@ fun getTodayTipResArray(phase: CyclePhase): Int {
 // 行间发丝分隔线；可点击行按压整行缩放 0.98 + track 底。
 // ============================================================================
 
-// 分组列表卡容器：白底（surfaceContainerLowest）+ HomeListShape 圆角
+// 分组列表卡容器：卡面（surfaceContainerLowest）+ HomeListShape 圆角 + 发丝描边
 @Composable
 fun GroupedListCard(
     modifier: Modifier = Modifier,
@@ -96,11 +96,12 @@ fun GroupedRowDivider(modifier: Modifier = Modifier) {
     )
 }
 
-// 分组列表行：30dp 圆角瓦片图标 + 15sp 标题 + 15sp 二级值（+ 披露箭头 / 点击按压反馈）。
+// 分组列表行：圆角瓦片图标 + 15sp 标题 + 15sp 二级值（+ 披露箭头 / 点击按压反馈）。
 // 横屏矮高度机位可传入压缩度量（行高 44 / 字 14sp / 瓦片 28），默认值即竖屏现状
 @Composable
 fun GroupedRow(
     icon: ImageVector,
+    /** 瓦片的**实底色**（系统相位色 / 主色）；图标一律白色——与设置页 AppleIconTile 同一档 */
     iconTint: Color,
     title: String,
     value: String? = null,
@@ -150,19 +151,21 @@ fun GroupedRow(
         horizontalArrangement = Arrangement.spacedBy(contentSpacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 图标瓦片：方块 9dp 圆角，相位色 12% tint 底 + 相位色图标
+        // 图标瓦片：**实底系统色 + 白色图标**（iOS 分组列表行的一贯做法，与设置页
+        // AppleIconTile 同一档）。此前是"12% tint 底 + 同色图标"——粉底粉图 / 紫底紫图
+        // 那种淡色双层，落在浅卡上既没有色块的分量，也读作"模板感"。
         Box(
             modifier = Modifier
                 .size(iconTileSize)
                 .clip(RoundedCornerShape(9.dp))
-                .background(iconTint.copy(alpha = 0.12f)),
+                .background(iconTint),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(16.dp)
+                tint = Color.White,
+                modifier = Modifier.size(17.dp)
             )
         }
         Text(
@@ -219,9 +222,10 @@ fun FeaturePreviewCard(
     modifier: Modifier = Modifier,
     metrics: HomeMetrics = HomeMetrics.Default
 ) {
-    // 图标压在 12% tint 底上：浅色模式用文字安全变体（primary / 阶段色原色当图形只有 2.1–2.8:1）
-    val primaryIcon = primaryInk()
-    val tipsAccent = phaseData(CyclePhase.OVULATION).accentText
+    // 实底瓦片用**饱和系统色**（不是文字安全变体）：白图标压在色块上，
+    // 对比由白字自己保证，不必再压暗一档（那是 12% tint 底时代的要求）
+    val primaryIcon = MaterialTheme.colorScheme.primary
+    val tipsAccent = phaseData(CyclePhase.OVULATION).accent
 
     Column(
         modifier = modifier.fillMaxWidth(),

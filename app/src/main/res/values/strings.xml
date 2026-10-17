@@ -345,6 +345,11 @@
     <string name="set_group_personalize">个性化</string>
     <string name="set_group_data">数据与隐私</string>
     <string name="set_group_general">通用</string>
+    <string name="set_group_appearance">外观</string>
+    <string name="set_glass_effect">玻璃效果</string>
+    <string name="set_glass_effect_regular">普通</string>
+    <string name="set_glass_effect_clear">通透</string>
+    <string name="set_glass_effect_description">普通：内建提亮与镜面；通透：看得见背后内容</string>
     <string name="set_group_period">经期</string>
     <string name="set_group_fertility">排卵与易孕</string>
     <string name="set_title">设置</string>

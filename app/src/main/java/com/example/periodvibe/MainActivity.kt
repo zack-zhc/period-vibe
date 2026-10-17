@@ -10,13 +10,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.navigation.PeriodVibeNavHost
+import com.example.periodvibe.ui.components.LocalGlassBase
+import com.example.periodvibe.ui.components.glassBaseFor
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.viewmodel.MainViewModel
 import com.example.periodvibe.utils.NotificationScheduler
@@ -63,9 +71,14 @@ class MainActivity : FragmentActivity() {
         setContent {
             val mainViewModel: MainViewModel = hiltViewModel()
 
+            // 玻璃基材档位（设置 → 通用 · 玻璃效果）：collect 到新值就重注入 LocalGlassBase，
+            // 整棵树的玻璃件（底栏 / 抽屉 / 动作组 / 按钮 / 警示框）立即换基材，无需重启
+            var glassEffect by remember { mutableStateOf(Settings.GlassEffect.REGULAR) }
+
             LaunchedEffect(Unit) {
                 mainViewModel.getSettings().collect { settings ->
                     settings?.let {
+                        glassEffect = it.glassEffect
                         // 隐私门双触发：应用锁或隐私模式任一开启即禁截屏/recents 缩略图
                         if (it.appLockEnabled || it.privacyModeEnabled) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -83,6 +96,7 @@ class MainActivity : FragmentActivity() {
                 Configuration.UI_MODE_NIGHT_YES
 
             PeriodVibeTheme(darkTheme = darkTheme) {
+                CompositionLocalProvider(LocalGlassBase provides glassBaseFor(glassEffect)) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     // ==================== 导航铬按窗形分档 ====================
                     // 门限与各页 Material WSC 取档同一套（见 ui/components/AppFormFactor.kt）：
@@ -101,6 +115,7 @@ class MainActivity : FragmentActivity() {
                         compactBottomBar = wideWindow && shortWindow,
                         modifier = Modifier.fillMaxSize()
                     )
+                }
                 }
             }
         }

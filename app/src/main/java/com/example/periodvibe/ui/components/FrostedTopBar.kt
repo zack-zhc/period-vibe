@@ -13,6 +13,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -73,6 +78,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.glass.GlassDefaults
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.GlassTransformPivot
 import dev.chrisbanes.haze.glass.GlassTransformTarget
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.material3.material3
@@ -180,12 +186,17 @@ fun FrostedTopBar(
                     style = blurStyle
                 )
         )
+        // 横向挖孔/侧边系统栏：**只让内容让开，材质照旧通栏**
+        // （模糊带可以铺到挖孔下面，但按钮压进挖孔区就点不到了；
+        //  竖屏这一档 inset 为 0，行为不变）
+        val cutoutInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         // 2. 居中小标题（叠在槽位行下层，互不遮挡）
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeight)
                 .offset(y = topInset)
+                .windowInsetsPadding(cutoutInsets)
                 .graphicsLayer { this.alpha = titleAlpha },
             contentAlignment = Alignment.Center
         ) {
@@ -197,6 +208,7 @@ fun FrostedTopBar(
                 .fillMaxWidth()
                 .height(barHeight)
                 .offset(y = topInset)
+                .windowInsetsPadding(cutoutInsets)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             // 左槽位在起端、右槽位钉在末端（中间一段弹性空白），而不是依赖 SpaceBetween：
@@ -539,13 +551,16 @@ fun Modifier.glassRim(cornerRadius: Dp = Dp.Unspecified): Modifier {
 fun Modifier.navGlassRim(): Modifier = glassRim()
 
 // ----------------------------------------------------------------------------
-// 玻璃按钮面（haze）：把**按钮自己的容器**变成一块液态玻璃——全站按钮的玻璃效果走这里，
-// 不再各按钮手绘渐变/叠层假玻璃。做法与导航玻璃圆钮同配方：
-//   1) 底色 wash 经 rememberNavGlassStyle 进材质 **tint**（画在材质底下会被采样内容盖掉）；
-//   2) 材质采样页面滚动体（LocalPageHazeState，与抽屉 / 警示框同一条链路）；
-//   3) glassRim 内缘一圈亮线收边（圆钮 / 胶囊这类小尺寸下镜面高光读不出玻璃厚度）；
-//   4) 按压光效 / 折射 / 缩放由材质自身的交互响应播放（传按钮自己的 interactionSource）。
-// 拿不到采样源（应用锁这类整屏流程）落回 wash 实底 + 同一圈收边，几何与内容不变。
+// 玻璃按钮面（haze）：把**按钮自己的容器**变成一块液态玻璃——全站按钮的玻璃效果走这里。
+//
+// 材质 = **haze 官方 sample（ScaffoldSample 的 GlassScaffoldSurface，也就是那枚返回圆钮）
+// 的配方**：一个 GlassStyle 里只写 backgroundColor / tint / shape，折射、镜面、边影全部由
+// 基材自己算（appGlassBase()，随设置的普通/通透档）——**外面不再叠内缘亮线、也不再垫 wash 实底**
+// （这两层此前会把按钮的色和边缘都盖成一片平的浅色）。
+//
+// 按钮自己的 wash 仍走 **tint**（加在折射内容上）：按钮的色调（主色 / 中性 / 破坏性、
+// 实底 / 浅片）就是它的身份，不能交给材质默认值；backgroundColor 给 surface，
+// 与底栏、抽屉、动作组同一套。
 // ----------------------------------------------------------------------------
 /**
  * 实底 / 着色类玻璃按钮的 wash 透光度：留一成多让背后内容透上来——
@@ -559,11 +574,15 @@ fun Modifier.hazeGlassButton(
     shape: RoundedCornerShape,
     wash: Color,
     interactionSource: MutableInteractionSource,
-    // 圆角卡以外的药丸件不传半径（收边按半高走）
-    cornerRadius: Dp = Dp.Unspecified,
-    // 浅色玻璃片的收边：白片落在白卡上，内缘亮线看不见，得靠一道极浅的暗边读出边界
-    // （设计稿的浅灰环）；着色/实底按钮不传
-    edge: Color? = null,
+    /**
+     * 浅色玻璃片的**浅灰环**（设计稿「Buttons」里的那道细边）。
+     *
+     * 严格照 sample 时按钮上是没有任何描边的——sample 的返回钮压在照片上，边界天然可见；
+     * 本应用的按钮多数落在**近白卡面 / 玻璃面板**上（实测面板 249、按钮 240），
+     * 去掉环之后整枚片只剩一个图标，读不出"这里有个按钮"。故按设计稿把这一道保留，
+     * 它属于设计层，不是材质层。
+     */
+    ring: Color? = null,
     /**
      * 材质要不要响应按压（亮起 / 折射 / 轻微缩放）。
      *
@@ -573,16 +592,28 @@ fun Modifier.hazeGlassButton(
     pressResponse: Boolean = true
 ): Modifier {
     val hazeState = LocalPageHazeState.current
+    val surface = MaterialTheme.colorScheme.surface
+    val base = appGlassBase()
+
+    val style = remember(base, shape, wash, surface) {
+        base.then {
+            shape(shape)
+            backgroundColor(surface)
+            tint(wash)
+        }
+    }
     if (hazeState == null) {
+        // 拿不到采样源（应用锁这类整屏流程）：落回 wash 实底，几何与内容不变
         return this
             .clip(shape)
             .background(wash)
-            .glassRim(cornerRadius = cornerRadius)
-            .then(if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+            .then(if (ring != null) Modifier.border(1.dp, ring, shape) else Modifier)
     }
-    val style = rememberNavGlassStyle(shape = shape, extraTint = wash)
     return this
-        // 无 AGSL 的降级路径（API 31/32）下材质只剩着色，底色要自己垫一层
+        // wash 实底垫在材质**之下**：玻璃片自身的色（浅白片 / 实底主色）由它给——
+        // 只靠 tint 时，近白面板上的浅片会被材质的增白点洗成一圈淡灰，
+        // 圆键（PIN 键盘那种 3×4 大圆）几乎读不出边界。
+        // 降级路径（API 31/32 无 AGSL）也靠这一层。
         .background(wash, shape)
         .hazeGlass(
             input = HazeInput.Sources(hazeState),
@@ -590,11 +621,11 @@ fun Modifier.hazeGlassButton(
             // null 源 = 材质不参与交互响应（haze 会把整个 interactionSource 换掉）
             interactionSource = if (pressResponse) interactionSource else null,
             interactionTransformTarget = GlassTransformTarget.MaterialAndContent,
+            interactionTransformPivot = GlassTransformPivot.Pointer,
             interactionReducedMotionPolicy = GlassReducedMotionPolicy.System
         )
         .clip(shape)
-        .glassRim(cornerRadius = cornerRadius)
-        .then(if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+        .then(if (ring != null) Modifier.border(1.dp, ring, shape) else Modifier)
 }
 
 // ----------------------------------------------------------------------------
@@ -663,7 +694,30 @@ fun GlassActionGroup(
     // 相邻多个 = 一枚玻璃胶囊（设计稿的合并容器）。
     // 按压反馈 = **整组**轻微放大：组内不叠灰底（会读成"某个槽位被选中"），
     // 也不各自缩放——按在胶囊任意处，整枚玻璃片一起胀一下再回弹。
-    val style = rememberNavGlassStyle()
+    //
+    // 材质 = **haze 官方 sample 的配方**：appGlassBase() { backgroundColor + tint + shape }，
+    // 折射 / 镜面 / 边影全部由材质自己算，外面**不再叠内缘亮线**。
+    // （sample 里用 HazeInput.Backdrop 是因为它画在独立窗口；本组就在页面窗口内，
+    // 直接用 Sources 采样页面）
+    // 深色档 tint 取白色 12%：sample 的 surface@16% 在深色档是"黑上加黑"，
+    // 压在纯黑页面上整枚玻璃会沉没（底栏/抽屉同一个坑，实测过）。
+    val surface = MaterialTheme.colorScheme.surface
+    val groupIsDark = isDarkTheme()
+    val base = appGlassBase()
+
+    val style = remember(base, surface, groupIsDark) {
+        base.then {
+            backgroundColor(surface)
+            tint(
+                if (groupIsDark) {
+                    Color.White.copy(alpha = 0.12f)
+                } else {
+                    surface.copy(alpha = 0.16f)
+                }
+            )
+            shape(NavGlassShape)
+        }
+    }
     var pressed by remember { mutableStateOf(false) }
     val groupScale by animateFloatAsState(
         targetValue = if (pressed) GroupPressScale else 1f,
@@ -698,7 +752,6 @@ fun GlassActionGroup(
                 }
             )
             .clip(NavGlassShape)
-            .navGlassRim()
             // 端部 2dp + 槽间 6dp（定档见 NavGlassGroupPadding 说明）：
             // 两组动作 = 2+44+6+44+2 = 98dp
             .padding(horizontal = NavGlassGroupPadding),

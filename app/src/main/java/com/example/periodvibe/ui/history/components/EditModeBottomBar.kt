@@ -5,8 +5,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.rememberPressState
@@ -42,7 +40,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,11 +64,6 @@ private val barSpring = spring<Float>(
     stiffness = Spring.StiffnessMediumLow
 )
 
-private val barSlideSpring = spring<IntOffset>(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow
-)
-
 @Composable
 fun EditModeBottomBar(
     visible: Boolean,
@@ -87,10 +79,10 @@ fun EditModeBottomBar(
     ) {
         AnimatedVisibility(
             visible = visible,
-            enter = slideInVertically(animationSpec = barSlideSpring, initialOffsetY = { it }) +
-                fadeIn(animationSpec = barSpring),
-            exit = slideOutVertically(animationSpec = barSlideSpring, targetOffsetY = { it }) +
-                fadeOut(animationSpec = barSpring)
+            // 进出都只做**淡入淡出**：不做位移——操作条是"就地显隐"的一块浮层，
+            // 上下滑会让人以为它从别处飞过来
+            enter = fadeIn(animationSpec = barSpring),
+            exit = fadeOut(animationSpec = barSpring)
         ) {
             Row(
                 modifier = Modifier

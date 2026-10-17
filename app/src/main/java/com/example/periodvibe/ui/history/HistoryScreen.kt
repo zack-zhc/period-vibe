@@ -67,7 +67,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -219,6 +218,8 @@ fun HistoryScreen(
     onNavigateBack: () -> Unit,
     onNavigateHomeToRecord: () -> Unit,
     onNavigateToStatistics: () -> Unit = {},
+    /** 多选编辑态变化上报：宿主据此把底栏下滑收起（编辑态改用底部删除条） */
+    onEditModeChange: (Boolean) -> Unit = {},
     darkTheme: Boolean = isDarkTheme(),
     modifier: Modifier = Modifier,
     viewModel: HistoryViewModel = hiltViewModel()
@@ -232,6 +233,9 @@ fun HistoryScreen(
     val selectedCycles by viewModel.selectedCycles.collectAsStateWithLifecycle()
     val showDeleteSelectedDialog by viewModel.showDeleteSelectedDialog.collectAsStateWithLifecycle()
     val isDark = darkTheme
+
+    // 多选编辑态：宿主底栏下滑让位，退出编辑后恢复
+    LaunchedEffect(isEditMode) { onEditModeChange(isEditMode) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     // 列表滚动状态：驱动悬浮导航的材质层/标题渐显与大标题视差（预览 chromeTick）
@@ -273,16 +277,10 @@ fun HistoryScreen(
     Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        bottomBar = {
-            EditModeBottomBar(
-                visible = isEditMode,
-                selectedCount = selectedCycles.size,
-                onDeleteClick = { viewModel.showDeleteSelectedDialog() },
-                metrics = metrics,
-                // 悬浮底栏不再裁剪页面视口：编辑条抬到玻璃胶囊之上（否则被底栏盖住）
-                modifier = Modifier.padding(bottom = LocalBottomBarInset.current)
-            )
-        },
+        // 编辑态操作条**不放在 Scaffold 的 bottomBar 槽**：那个槽会被宿主底栏占位
+        // （LocalBottomBarInset）顶着，而底栏淡出结束后占位瞬间归零，条身会被拽下去一截
+        // （实测读作从上面突然往下掉一下）。改为贴在窗口底部（见下方 Box 的 align），
+        // 位置与宿主底栏占位无关，显隐只剩淡入淡出
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         // 悬浮底栏占位并进内容 inset：列表 contentPadding 与 Snackbar 自动让位，
         // 内容从玻璃下滚过、滚到末尾不被胶囊永久遮挡
@@ -436,6 +434,17 @@ fun HistoryScreen(
                 }
             )
         }
+
+        // 编辑态操作条：贴在**窗口底部**（与宿主底栏占位无关），显隐只剩淡入淡出。
+        // 放进 Scaffold 的 bottomBar 槽会被 LocalBottomBarInset 顶着——底栏淡出结束、
+        // 占位瞬间归零时条身会被拽下去一截，读作"从上面突然往下掉一下"。
+        EditModeBottomBar(
+            visible = isEditMode,
+            selectedCount = selectedCycles.size,
+            onDeleteClick = { viewModel.showDeleteSelectedDialog() },
+            metrics = metrics,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 
 
@@ -1317,7 +1326,7 @@ private fun CycleCard(
                     )
                 }
             ),
-        // 预览 .cyc-card：白卡无描边无阴影
+        // 预览 .cyc-card：卡面无描边无阴影
         shape = metrics.cycleCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         tonalElevation = 0.dp,

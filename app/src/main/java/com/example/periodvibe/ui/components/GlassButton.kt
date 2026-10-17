@@ -188,13 +188,13 @@ fun GlassButton(
             )
             .then(if (width != null) Modifier.width(width) else Modifier)
             .height(height)
-            // 玻璃面（haze）；Plain 片另加一道极浅暗边（设计稿的浅灰环）
+            // 玻璃面（haze）：材质自带形状、镜面与边影；Plain 片另补一道浅灰环（设计稿的边界）
             .hazeGlassButton(
                 shape = shape,
                 wash = resolvedWash,
                 interactionSource = source,
                 pressResponse = pressResponse,
-                edge = if (variant == GlassButtonVariant.Plain) {
+                ring = if (variant == GlassButtonVariant.Plain) {
                     colors.onSurface.copy(alpha = 0.06f)
                 } else {
                     null

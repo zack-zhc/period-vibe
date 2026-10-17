@@ -107,14 +107,22 @@ val OnSurfaceVariantLight = TextSubLight
 val OutlineLight = SeparatorLight
 val OutlineVariantLight = SeparatorLight
 
-// 浅色表面层级（Lowest=卡面纯白 → 逐级下沉到分组底之下）
-val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
-val SurfaceContainerLowLight = Color(0xFFFFFFFF)
-val SurfaceContainerLight = Color(0xFFF9F9FB)
+// 浅色表面层级（Lowest=卡面 → 逐级下沉到分组底之下）
+//
+// 卡面 = **接近白的极浅冷白 (#FCFBFF)**，比分组底 (242,241,246) 亮 10 级：
+// - 曾按 iPhone 参考截图（小米互传，iOS 27）取 (246,245,250)，只差 4 级；
+//   而参考里卡片有发丝描边兜边界，本应用按需求撤掉了描边 → 4 级在灰度屏上糊成一片
+//   （实机看就是"卡片和背景分不开"）；
+// - 纯白 255 又硬一档（13 级，白卡贴在灰底上的观感）；
+// 取 10 级：不靠描边也读得出层级，又不会跳成一张白纸。
+// 色相仍跟分组底同族（B 比 R 高 3 级），不是中性白。
+val SurfaceContainerLowestLight = Color(0xFFFCFBFF)
+val SurfaceContainerLowLight = Color(0xFFFCFBFF)
+val SurfaceContainerLight = Color(0xFFF0EFF5)
 val SurfaceContainerHighLight = Color(0xFFEFEFF4)
 val SurfaceContainerHighestLight = Color(0xFFE7E7EC)
 val SurfaceDimLight = Color(0xFFDDDDE3)
-val SurfaceBrightLight = Color(0xFFFFFFFF)
+val SurfaceBrightLight = Color(0xFFFBFBFD)
 
 // 反色与 scrim
 val InverseSurfaceLight = Color(0xFF1C1C1E)
@@ -170,9 +178,10 @@ val OnSurfaceVariantDark = TextSubDark
 val OutlineDark = SeparatorDark
 val OutlineVariantDark = SeparatorDark
 
-// 深色表面层级（Lowest=卡面 #1C1C1E → 逐级提亮表示"浮起"）
-val SurfaceContainerLowestDark = Color(0xFF1C1C1E)
-val SurfaceContainerLowDark = Color(0xFF1C1C1E)
+// 深色表面层级（Lowest=卡面 #1F1F1F → 逐级提亮表示"浮起"）
+// 卡面按同一份参考截图实测 (31,31,31)（比原先的 #1C1C1E 亮 3 级）。
+val SurfaceContainerLowestDark = Color(0xFF1F1F1F)
+val SurfaceContainerLowDark = Color(0xFF1F1F1F)
 val SurfaceContainerDark = Color(0xFF2C2C2E)
 val SurfaceContainerHighDark = Color(0xFF3A3A3C)
 val SurfaceContainerHighestDark = Color(0xFF48484A)

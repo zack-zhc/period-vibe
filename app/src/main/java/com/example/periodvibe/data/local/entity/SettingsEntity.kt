@@ -87,8 +87,8 @@ data class SettingsEntity(
     @ColumnInfo(name = "fertile_start_notification_enabled")
     val fertileStartNotificationEnabled: Boolean,
 
-    // 旧列：玻璃档位设置已取消（全站单一基材），列本身留着以免动 Room 迁移，
-    // 映射时恒写默认值 'REGULAR'（见 SettingsMapper）
+    // 玻璃基材档位：'REGULAR'（普通）/ 'CLEAR'（通透），见 Settings.GlassEffect。
+    // 列原本就存在（设置项一度撤掉、列留着不动 Room 迁移），现在重新启用。
     @ColumnInfo(name = "glass_appearance")
     val glassAppearance: String,
 

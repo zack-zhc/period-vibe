@@ -61,7 +61,9 @@ import kotlinx.coroutines.launch
 
 // ============================================================================
 // 大屏顶栏（展开态折叠屏 / 平板 / 桌面）：按 iPad 稿件「Tab Bar - iPad」实现
-// （Figma：iOS and iPadOS 27 Community，node 507-24689）。
+// （Figma：iOS and iPadOS 27 Community，文件 8bpcOrEv9Q7Tywb4otZQDa 的「Tab Bars」页）。
+// 注：这里原先记的 node 507-24689，经渲染核对是同一页里的**手机档**「Tab Bar - iPhone」
+// 组件集（见 PeriodBottomNavigation 的头注）；iPad 档的 node 本文件没有记录。
 //
 // 与手机底栏**同源不同位**：同一条悬浮玻璃胶囊，位置从屏幕底部挪到**顶部**——
 // 状态栏之下留一档间隙、左右内缩同一档，页面内容从胶囊下滚过。栏内自左向右：

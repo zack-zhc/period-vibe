@@ -14,6 +14,9 @@ data class Settings(
     val notificationDaysBefore: Int = 3,
     val notificationTime: LocalTime = LocalTime.of(9, 0),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    // 玻璃基材档位：全站玻璃件（底栏 / 抽屉 / 动作组 / 按钮 / 警示框）统一读它，
+    // 对应 haze 的两套内建材质 GlassStyle.regular / GlassStyle.clear
+    val glassEffect: GlassEffect = GlassEffect.REGULAR,
     val appLockEnabled: Boolean = false,
     // 应用锁自动锁定时机（分钟）：0=立即，1=1分钟后，5=5分钟后
     val appLockDelayMinutes: Int = 0,
@@ -35,6 +38,16 @@ data class Settings(
 ) {
     enum class ThemeMode {
         LIGHT, DARK, SYSTEM
+    }
+
+    /**
+     * 玻璃基材：**普通**（regular，内建那套提亮 + 镜面）/ **通透**（clear，看得见背后内容）。
+     *
+     * 两档直接映射到 haze 的两套内建材质（`GlassStyle.regular` / `GlassStyle.clear`），
+     * 不是同一套的强弱档——clear 的折射更细、模糊更浅、whitePoint 更低。
+     */
+    enum class GlassEffect {
+        REGULAR, CLEAR
     }
 
     fun updateNotificationSettings(

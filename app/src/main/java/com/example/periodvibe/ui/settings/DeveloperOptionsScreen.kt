@@ -28,6 +28,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.periodvibe.domain.model.Settings
+import com.example.periodvibe.ui.components.AppleSegmentedBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +64,9 @@ fun DeveloperOptionsScreen(
     onResetOnboarding: () -> Unit,
     viewModel: DeveloperOptionsViewModel = hiltViewModel()
 ) {
+    // 玻璃效果档位：分段控件的选中态（改动经 ViewModel 落库，立即可见）
+    val glassEffect by viewModel.glassEffect.collectAsStateWithLifecycle()
+
     // 悬浮顶栏 + iOS 橡皮筋过滚（与其余子页同源）
     val devScroll = rememberScrollState()
     val devBand = rememberIosRubberBand(devScroll)
@@ -180,6 +187,40 @@ fun DeveloperOptionsScreen(
                 showChevron = false,
                 onClick = { viewModel.togglePrivacyMode(false) }
             )
+        }
+
+        // 外观：玻璃效果档位（普通 / 通透）——开发者选项里唯一的全局外观开关
+        AppleGroup(header = stringResource(R.string.set_group_appearance)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.set_glass_effect),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = (-0.24).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp)
+                )
+                AppleSegmentedBlock(
+                    options = listOf(
+                        stringResource(R.string.set_glass_effect_regular),
+                        stringResource(R.string.set_glass_effect_clear)
+                    ),
+                    selectedIndex = if (glassEffect == Settings.GlassEffect.CLEAR) 1 else 0,
+                    onSelect = { index ->
+                        viewModel.setGlassEffect(
+                            if (index == 1) Settings.GlassEffect.CLEAR else Settings.GlassEffect.REGULAR
+                        )
+                    }
+                )
+                Text(
+                    text = stringResource(R.string.set_glass_effect_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+                )
+            }
         }
     }
 

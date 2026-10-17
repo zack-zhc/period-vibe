@@ -1,6 +1,7 @@
 package com.example.periodvibe.navigation
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -216,6 +217,9 @@ fun PeriodVibeNavHost(
     val bottomBarHazeState = rememberHazeState()
 
     // 使用多返回栈导航状态
+    // 页面请求收起底栏（历史页多选编辑态）：底栏下滑让位，退出编辑后恢复
+    var bottomBarHidden by remember { mutableStateOf(false) }
+
     val navState = rememberPeriodVibeNavState()
     val navStateUpdated by androidx.compose.runtime.rememberUpdatedState(navState)
     val showOnboardingUpdated by androidx.compose.runtime.rememberUpdatedState(showOnboarding)
@@ -538,8 +542,12 @@ fun PeriodVibeNavHost(
                 // 空态 CTA"去记录"：与底栏记录圆钮走同一条请求路径（回首页 + 弹记录抽屉）
                 onNavigateHomeToRecord = requestRecordSheet,
                 onNavigateToStatistics = { navigateToDetail(Screen.Statistics) },
+                // 多选编辑态：宿主底栏下滑收起（编辑态底部换成删除条）
+                onEditModeChange = { bottomBarHidden = it },
                 darkTheme = darkTheme
             )
+            // 离开本条目时兜底复位，避免带着"已收起"回到其它页
+            DisposableEffect(Unit) { onDispose { bottomBarHidden = false } }
         }
 
         // 子页面 - 统计（带滑动动画）
@@ -656,13 +664,20 @@ fun PeriodVibeNavHost(
             contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             bottomBar = {
                 if (!largeScreenChrome && chromeVisible) {
-                    PeriodBottomNavigation(
-                        currentTopLevel = navState.topLevelKey,
-                        onNavigate = navigateToTopLevel,
-                        hazeState = bottomBarHazeState,
-                        // 手机横屏 / 矮窗 = 紧凑档（图标 + 文案横排的悬浮胶囊）
-                        compact = compactBottomBar
-                    )
+                    // 编辑态收起：只做**淡入淡出**（占位随动画归零，页面内容接管这块空间）
+                    AnimatedVisibility(
+                        visible = !bottomBarHidden,
+                        enter = fadeIn(animationSpec = tween(200)),
+                        exit = fadeOut(animationSpec = tween(200))
+                    ) {
+                        PeriodBottomNavigation(
+                            currentTopLevel = navState.topLevelKey,
+                            onNavigate = navigateToTopLevel,
+                            hazeState = bottomBarHazeState,
+                            // 手机横屏 / 矮窗 = 紧凑档（图标 + 文案横排的悬浮胶囊）
+                            compact = compactBottomBar
+                        )
+                    }
                 }
             }
         ) { bottomBarPadding ->

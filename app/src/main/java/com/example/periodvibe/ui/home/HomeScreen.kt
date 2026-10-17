@@ -1106,7 +1106,7 @@ private fun TodayOverviewCard(
             )
             GroupedRow(
                 icon = Icons.Rounded.WaterDrop,
-                iconTint = phaseData(CyclePhase.MENSTRATION).accentText,
+                iconTint = phaseData(CyclePhase.MENSTRATION).accent,
                 title = stringResource(R.string.home_next_period),
                 value = nextPeriodValue,
                 minHeight = metrics.rowMinHeight,
@@ -1120,7 +1120,7 @@ private fun TodayOverviewCard(
                 GroupedRowDivider()
                 GroupedRow(
                     icon = PhaseIcons.Ovulation,
-                    iconTint = phaseData(CyclePhase.OVULATION).accentText,
+                    iconTint = phaseData(CyclePhase.OVULATION).accent,
                     title = stringResource(R.string.home_ovulation_day),
                     value = ovulationDate.format(dateFormatter),
                     minHeight = metrics.rowMinHeight,
@@ -1133,8 +1133,10 @@ private fun TodayOverviewCard(
             }
             GroupedRowDivider()
             GroupedRow(
-                icon = phaseData(phase).icon,
-                iconTint = phaseData(phase).accentText,
+                // 环形（进度环），不再用相位字形：与「下次经期」的水滴区分开，
+                // 也与首页顶上的周期圆环同一语汇
+                icon = PhaseIcons.CurrentPhase,
+                iconTint = phaseData(phase).accent,
                 title = stringResource(R.string.home_current_phase),
                 value = phaseValue,
                 showChevron = true,

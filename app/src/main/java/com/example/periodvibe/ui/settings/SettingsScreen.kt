@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
-import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.components.AppleSegmentedBlock
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
@@ -149,9 +148,10 @@ private fun SettingsContent(
     // 公式在共享 iosLargeTitleCollapse 内（含底部过滚跟手），此处不再自持 px 换算
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .horizontalCutoutInsets()
+        // **横向挖孔不在这里消费**：这个 Box 里还装着顶栏材质（AppleSettingsNav 的模糊带）。
+        // 在外层消费会把顶栏一起推内缩，侧边留下一道没糊的缝；挖孔让位下放到内容列
+        // （见下方 Column），顶栏模糊照旧通栏，按钮/标题由 FrostedTopBar 自己让开。
+        modifier = modifier.fillMaxSize()
     ) {
         // 机位形态按整窗 Material Window Size Class 取档（design-preview/settings-adaptive-preview.html）：
         // 宽 Compact → 单列分组列表；宽 Medium → 根页双列基础度量；宽 Expanded → 760 限宽居中双列；
@@ -268,6 +268,8 @@ private fun SettingsContent(
                     .background(MaterialTheme.colorScheme.surface)
                     .iosRubberBandSource(rubberBand)
                     .verticalScroll(scrollState)
+                    // 内容让开横向挖孔（顶栏材质不受影响）
+                    .horizontalCutoutInsets()
                     .padding(
                         start = metrics.rootHPadding,
                         // edge-to-edge：顶 inset 让位悬浮导航（46dp 导航带），底 inset 随内容滚动

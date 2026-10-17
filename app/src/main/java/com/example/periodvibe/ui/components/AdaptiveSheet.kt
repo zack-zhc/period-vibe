@@ -41,7 +41,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
@@ -173,7 +176,6 @@ fun AdaptiveSheet(
         ) {
             AdaptiveSheetPanel(
                 shape = sheetShape,
-                cornerRadius = cardRadius,
                 handleStyle = dragHandleStyle,
                 dockedBottom = dockedBottom,
                 content = { content(AdaptiveSheetContentScope(null, sheetState, scope)) }
@@ -225,13 +227,41 @@ private val DragHandleColor = Color(0x59787880) // rgba(120,120,128,0.35) ≈ #C
 @Composable
 private fun AdaptiveSheetPanel(
     shape: RoundedCornerShape,
-    cornerRadius: Dp,
     handleStyle: SheetDragHandleStyle,
     /** 手机横屏：下缘贴屏底（不留底部边距，玻璃画到屏幕最下沿） */
     dockedBottom: Boolean,
     content: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    // 面板的玻璃要采样**页面**，而下面会把 LocalPageHazeState 换成面板源（供面板内的玻璃控件
+    // 采样面板自己），所以页面源先在这里取出来
+    val pageHazeState = LocalPageHazeState.current
+    // 面板材质 = **haze 官方 sample（BottomSheet 样例）的配方**：
+    //   HazeInput.Backdrop + appGlassBase() { backgroundColor + tint + shape }（基材随设置：普通/通透）
+    // 抽屉是独立窗口，普通 Sources 采不到窗口之外的内容，只有 Backdrop（原生 backdrop /
+    // Android 12+ 窗口级 blur-behind，已在 Application 里打开）能取到它背后的页面；
+    // pageHazeState 作为同窗口回退。实机验证：面板在圆环粉色弧线那一带读 (245,237,242)、
+    // 在平色页面那一带读 (248,247,251)——确实在跟随背后内容，只是被材质提亮压淡。
+    //
+    // 深色档 tint 换成白色 10%：sample 的 `tint = surface@14%` 在深色档是"黑上加黑"，
+    // 压在纯黑页面上整块面板会消失（实测栏内只剩 (10,10,10)）；白色 10% 落在 ≈26，
+    // 与 iOS 深色档抽屉同档。
+    val isDark = isDarkTheme()
+    val base = appGlassBase()
+
+    val sheetGlassStyle = remember(base, colors.surface, shape, isDark) {
+        base.then {
+            backgroundColor(colors.surface)
+            tint(
+                if (isDark) {
+                    Color.White.copy(alpha = 0.10f)
+                } else {
+                    colors.surface.copy(alpha = 0.14f)
+                }
+            )
+            shape(shape)
+        }
+    }
     // 面板内控件的采样源 = **面板自己**：玻璃叠玻璃时，内层玻璃片要采样它真正的背后（面板面），
     // 而不是面板背后的页面——否则半透明按钮会把页面文字透上来，读成"在卡片上挖了个洞"。
     // （haze 的 HazeSourceSelection.Behind：取"最近祖先源"，所以这里把面板登记成源即可）
@@ -246,9 +276,12 @@ private fun AdaptiveSheetPanel(
                 end = AdaptiveSheetMargin,
                 bottom = if (dockedBottom) 0.dp else AdaptiveSheetMargin
             )
-            // 面板表面 = 全站配方（ui/components/GlassAppearance.kt）：
-            // 不透明容器色 + 内缘收边，背后一律不透；下缘贴屏底的沉浸档不画收边
-            .panelGlass(shape = shape, cornerRadius = cornerRadius, rim = !dockedBottom)
+            // 面板表面：材质自带形状与收边（折射 / 镜面 / 边影都由材质算），
+            // 不再叠不透明容器色 + 手绘内缘亮线
+            .hazeGlass(
+                input = HazeInput.Backdrop(pageHazeState),
+                style = sheetGlassStyle
+            )
             // 圆角收边：面板子项（拖拽条 / 内容）同样被裁在卡片形状内
             .clip(shape)
             // 面板登记为源：内部玻璃控件（tab 芯片 / 动作圆钮 / CTA）采样面板而不是页面
