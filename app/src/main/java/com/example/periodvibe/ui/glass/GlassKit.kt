@@ -70,3 +70,13 @@
  * 的映射：换导航图、加 tab、改文案只动业务壳，玻璃与动画一行都不用碰。
  */
 package com.example.periodvibe.ui.glass
+
+/**
+ * 组件库的说明锚点。
+ *
+ * 这个 object 本身不承载逻辑，存在的理由是：上面那段包说明需要**一个文件内的声明**
+ * 作为落点——KSP2（2.3.x）在只有 `package` 行、没有任何声明的 Kotlin 文件上会给
+ * `KSFile.getFilePath` 抛 `KaInvalidLifetimeOwnerAccessException`（Hilt 关联生成文件时
+ * 必现，整包 `:app:kspDebugKotlin` 直接失败）。加一个空 object 即可绕开。
+ */
+object GlassKit
