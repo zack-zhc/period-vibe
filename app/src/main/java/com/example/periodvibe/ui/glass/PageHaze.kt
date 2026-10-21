@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.runtime.compositionLocalOf
 import dev.chrisbanes.haze.HazeState

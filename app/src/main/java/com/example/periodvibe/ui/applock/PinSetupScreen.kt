@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.extendedColors
-import com.example.periodvibe.ui.components.SheetGlassCloseButton
+import com.example.periodvibe.ui.glass.SheetGlassCloseButton
 import com.example.periodvibe.ui.components.PinGateLayout
 
 /** PIN 设置模式：SETUP=首次设置，CHANGE=修改（先验证当前 PIN） */

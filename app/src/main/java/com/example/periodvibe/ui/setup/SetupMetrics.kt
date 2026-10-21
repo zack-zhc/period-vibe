@@ -7,9 +7,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-import com.example.periodvibe.ui.components.AppFormFactor
-import com.example.periodvibe.ui.components.AppFormFactorMetrics
-import com.example.periodvibe.ui.components.appFormFactorFor
+import com.example.periodvibe.ui.glass.AppFormFactor
+import com.example.periodvibe.ui.glass.AppFormFactorMetrics
+import com.example.periodvibe.ui.glass.appFormFactorFor
 import com.example.periodvibe.ui.theme.CardContentInset
 import com.example.periodvibe.ui.theme.cardShapeFor
 
@@ -207,8 +207,7 @@ class SetupMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
 
     // ---- CTA ----
 
-    /** 竖屏 = 浮动覆盖层（滚动边缘渐隐）；宽屏 = 右列文档流钉底，渐隐退场 */
-    val ctaFloating: Boolean = !isWide
+    /** 竖屏与宽屏同构：CTA 恒为滚动内容最后一项（不钉屏底、不盖内容） */
     val ctaHeight: Dp = if (isCompactHeight) 46.dp else 56.dp
     val ctaFontSize: TextUnit = if (isCompactHeight) 15.5.sp else 17.sp
 

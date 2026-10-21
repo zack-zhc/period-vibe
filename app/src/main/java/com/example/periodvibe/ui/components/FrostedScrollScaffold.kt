@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import com.example.periodvibe.ui.glass.FrostedTopBar
 
 // ============================================================================
 // 悬浮顶栏 + iOS 橡皮筋过滚 的组合脚手架（FrostedTopBar × IosRubberBand）：

@@ -1,6 +1,7 @@
 package com.example.periodvibe.domain.model
 
 import java.time.LocalTime
+import com.example.periodvibe.ui.glass.LiquidLens
 
 data class Settings(
     val autoCalculateCycle: Boolean = true,

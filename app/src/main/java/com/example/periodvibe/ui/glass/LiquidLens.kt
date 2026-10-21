@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader

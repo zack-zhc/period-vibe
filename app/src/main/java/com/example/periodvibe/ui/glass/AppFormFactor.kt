@@ -1,6 +1,7 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
@@ -102,3 +103,22 @@ interface AppFormFactorMetrics {
     /** 宽屏底部抽屉限宽 600 居中（内容区拇指可及）；竖屏维持 M3 默认（640） */
     val bottomSheetMaxWidth: Dp get() = if (isWide) 600.dp else 640.dp
 }
+
+/**
+ * [AppFormFactorMetrics] 的最小实现：只给形态，其余派生属性走接口默认值。
+ *
+ * 组件库（[AdaptiveSheet] 等）要知道"这台设备怎么摆"，但不想强迫每个调用方都传一遍——
+ * App 根节点把真实形态 provide 到 [LocalAppFormFactorMetrics]，组件默认取它，
+ * 于是 `AdaptiveSheet(onDismissRequest = ...) { ... }` 这样一行就能用。
+ */
+class SimpleAppFormFactorMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
+
+/** 没有上层 provide 时的兜底（竖屏）：组件至少要能画出来，而不是崩 */
+val DefaultAppFormFactorMetrics: AppFormFactorMetrics =
+    SimpleAppFormFactorMetrics(AppFormFactor.Portrait)
+
+/**
+ * 当前窗口的形态度量。App 根节点（PeriodVibeNavHost）按真实 WindowSizeClass provide；
+ * 未 provide 时退回 [DefaultAppFormFactorMetrics]（竖屏形态）。
+ */
+val LocalAppFormFactorMetrics = staticCompositionLocalOf { DefaultAppFormFactorMetrics }

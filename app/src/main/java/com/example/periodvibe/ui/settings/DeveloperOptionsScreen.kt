@@ -17,7 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.glass.FrostedTopBar
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.domain.model.Settings
-import com.example.periodvibe.ui.components.AppleSegmentedBlock
+import com.example.periodvibe.ui.glass.AppleSegmentedBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,11 +47,11 @@ import com.example.periodvibe.ui.settings.components.AppleSwitchRow
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
-import com.example.periodvibe.ui.components.GlassIconButton
-import com.example.periodvibe.ui.components.NavGlassActionIconSize
-import com.example.periodvibe.ui.components.NavGlassActionSize
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassIconButton
+import com.example.periodvibe.ui.glass.NavGlassActionIconSize
+import com.example.periodvibe.ui.glass.NavGlassActionSize
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.GlassButtonTone
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 

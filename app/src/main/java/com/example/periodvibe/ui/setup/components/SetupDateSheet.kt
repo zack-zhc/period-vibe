@@ -53,17 +53,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.components.IosFormSheet
-import com.example.periodvibe.ui.components.GlassButtonSize
-import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.GlassIconButton
-import com.example.periodvibe.ui.components.GlassTextButton
-import com.example.periodvibe.ui.components.NavGlassActionIconSize
-import com.example.periodvibe.ui.components.NavGlassActionSize
-import com.example.periodvibe.ui.components.panelGlass
-import com.example.periodvibe.ui.components.rememberIosFormSheetState
-import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.glass.IosFormSheet
+import com.example.periodvibe.ui.glass.GlassButtonSize
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.GlassIconButton
+import com.example.periodvibe.ui.glass.GlassTextButton
+import com.example.periodvibe.ui.glass.NavGlassActionIconSize
+import com.example.periodvibe.ui.glass.NavGlassActionSize
+import com.example.periodvibe.ui.glass.panelGlass
+import com.example.periodvibe.ui.glass.rememberIosFormSheetState
+import com.example.periodvibe.ui.glass.rememberPressState
 import com.example.periodvibe.ui.setup.SetupMetrics
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -78,7 +78,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 import com.example.periodvibe.utils.AppDateFormats
-import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.glass.rememberPressScale
+import com.example.periodvibe.ui.glass.AdaptiveSheet
 
 // ============================================================================
 // 日期选择 sheet（design-preview/setup-adaptive-preview.html 三机位同源）：

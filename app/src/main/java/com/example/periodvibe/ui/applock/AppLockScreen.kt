@@ -50,7 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.components.IosConfirmAlert
+import com.example.periodvibe.ui.glass.IosConfirmAlert
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.utils.AppLockGuard

@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,7 +70,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.glass.rememberPressState
 import com.example.periodvibe.ui.setup.components.DetentSlider
 import com.example.periodvibe.ui.setup.components.PredictionHeroCard
 import com.example.periodvibe.ui.setup.components.SetupDateSheet
@@ -78,15 +79,18 @@ import com.example.periodvibe.ui.setup.components.rememberPopScale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.components.rememberPressScale
-import com.example.periodvibe.ui.components.FilledGlassWashAlpha
-import com.example.periodvibe.ui.components.GlassButton
-import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.NavGlassActionSize
-import com.example.periodvibe.ui.components.GlassButtonSize
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.GlassTextButton
+import com.example.periodvibe.ui.glass.rememberPressScale
+import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
+import com.example.periodvibe.ui.glass.GlassButton
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.NavGlassActionSize
+import com.example.periodvibe.ui.glass.GlassButtonSize
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.GlassTextButton
+import com.example.periodvibe.ui.glass.LocalPageHazeState
 import androidx.compose.foundation.layout.PaddingValues
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 // ============================================================================
 // 初始设置（design-preview/setup-adaptive-preview.html 同源重设计）
@@ -97,10 +101,16 @@ import androidx.compose.foundation.layout.PaddingValues
 // 关闭判据）。滑杆未触碰前只展示建议默认值、不写 VM，保留「不设置则按历史
 // 记录自动计算」语义。入场交错弹簧浮现；滚动过界橡皮筋复用全站组件。
 //
+// 骨架（与全站页面同构）：一个内容层当**采样源**（页面底色 + 光斑 + 表单），
+// 浮动导航层（跳过）与 CTA 浮在其上——玻璃件据此取背后材质（见下方 pageHaze）。
+// - 顶栏只有「跳过」一枚玻璃文字钮，浮动在内容之上：内容在它下方滚动，
+//   玻璃片把背后卡片糊开，不会出现内容压住按钮的读法。
+// - **CTA 永远是滚动内容的最后一项**（竖屏与宽屏同构）：不钉屏底、不盖内容。
+//
 // 横屏与大屏自适应（预览三机位方案，SetupMetrics 度量驱动）：
-// - 竖屏 <600dp：单列瀑布流 + 浮动 CTA（滚动边缘渐隐）+ 底部日期 sheet，现状不变
+// - 竖屏 <600dp：单列瀑布流（大标题 → 预测环 → 日期 → 滑杆 → 弱提示 → 完成）+ 底部日期 sheet
 // - 宽屏 ≥600dp：双列分工——左列大标题 + 预测环常驻（反馈主角不随表单滚动），
-//   右列表单独立滚动 + CTA 钉底（拇指热区）；横屏矮高度两滑杆同行并排一屏放尽
+//   右列表单独立滚动 + 完成收在表单末尾；横屏矮高度两滑杆同行并排一屏放尽
 // - 平板 ≥840dp 且高 ≥600dp：880dp 限宽居中双列、右列表单垂直安全居中，
 //   日期 sheet 升级为 iPad 式居中 form sheet
 // 重排不改内容顺序（§16 Familiarity）：标题永远先于预测环，CTA 永远是最后一步。
@@ -136,6 +146,14 @@ fun InitialSetupScreen(
 
     val scrollState = rememberScrollState()
     val band = rememberIosRubberBand(scrollState)
+    // 本页的玻璃采样源 = 内容层（页面底色 + 光斑 + 表单）。源必须与玻璃件**同级**：
+    // Haze 2 的 Behind 选择会排除「玻璃件的祖先源」，而 NavHost 下发的整页源
+    // （见 PeriodVibeNavHost 的 LocalPageHazeState）正是页内玻璃件的祖先——本页此前
+    // 取不到任何材质，浮动跳过因此渲染成一枚实底片（读不出玻璃）。
+    // 浮动跳过与源同级、浮在内容层之上：表单从它下方滚过时被糊开，正是玻璃的读法；
+    // 文档流里的「完成」（Filled 档、85% 实底）仍在源内部，走材质自身的降级档——
+    // 与首页空态 CTA 同档，实底按钮上看不出差别。
+    val pageHaze = rememberHazeState()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // 机位度量（design-preview/setup-adaptive-preview.html 三机位方案）：
@@ -150,47 +168,36 @@ fun InitialSetupScreen(
             width = maxWidth - hStart - hEnd,
             height = maxHeight
         )
+        val insets = WindowInsets.safeDrawing.asPaddingValues()
+        val insetsTop = insets.calculateTopPadding()
+        val insetsBottom = insets.calculateBottomPadding()
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(cs.surface)
-        ) {
-            SetupGlow()
-
-            Column(modifier = Modifier.fillMaxSize()) {
-                val insets = WindowInsets.safeDrawing.asPaddingValues()
-
-                // 顶栏：跳过（右）—— 导航层玻璃件（Plain 档，与引导页 / 各页返回钮同一物件；
-                // 采样源由 NavHost 的整页视口下发）
-                Row(
+        Box(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalPageHazeState provides pageHaze) {
+                // 背景层（采样源，zIndex = -1）：底色 + 光斑。单独成层是为了让**页内**的玻璃件
+                // （文档流里的「完成」）也有背后内容可采——Haze 2 的 Behind 选择取不到"玻璃件
+                // 自己的祖先源"，页内件只能取比内容层更靠后登记的层。
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = insets.calculateTopPadding())
-                        .padding(start = hStart + 14.dp, end = hEnd + 14.dp)
-                        .height(metrics.topBarHeight),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End
+                        .fillMaxSize()
+                        .hazeSource(pageHaze, zIndex = -1f)
+                        .background(cs.surface)
                 ) {
-                    GlassTextButton(
-                        text = stringResource(R.string.setup_skip),
-                        onClick = { viewModel.skip() },
-                        variant = GlassButtonVariant.Plain,
-                        tone = GlassButtonTone.Accent,
-                        // 与引导页 Skip / 日期 sheet 的 Clear 同档：44dp 文字胶囊 + Large 内边距 + 16sp
-                        size = GlassButtonSize.Large,
-                        height = NavGlassActionSize,
-                        fontSize = 16.sp
-                    )
+                    SetupGlow()
                 }
-
-                Box(modifier = Modifier.weight(1f)) {
+                // 内容层（采样源，zIndex = 0）：滚动的表单。浮动跳过在它之上，采它取形
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(pageHaze)
+                ) {
                     if (metrics.isWide) {
                         SetupWideContent(
                             metrics = metrics,
                             hStart = hStart,
                             hEnd = hEnd,
-                            insetsBottom = insets.calculateBottomPadding(),
+                            insetsTop = insetsTop,
+                            insetsBottom = insetsBottom,
                             scrollState = scrollState,
                             band = band,
                             lastPeriodStart = setupData.lastPeriodStartDate,
@@ -221,7 +228,8 @@ fun InitialSetupScreen(
                             metrics = metrics,
                             hStart = hStart,
                             hEnd = hEnd,
-                            insetsBottom = insets.calculateBottomPadding(),
+                            insetsTop = insetsTop,
+                            insetsBottom = insetsBottom,
                             scrollState = scrollState,
                             band = band,
                             lastPeriodStart = setupData.lastPeriodStartDate,
@@ -249,6 +257,29 @@ fun InitialSetupScreen(
                         )
                     }
                 }
+
+                // 浮动导航层：跳过——导航层玻璃件（Plain / Accent 档，与引导页 / 各页返回钮
+                // 同一物件）。浮在内容层之上、自己不属于任何滚动体：内容在它下方滚过，
+                // 玻璃把背后卡片糊开（不会出现内容压住按钮的读法），横向让开挖孔 inset
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = insetsTop)
+                        .padding(end = hEnd + 14.dp)
+                        .height(metrics.topBarHeight),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GlassTextButton(
+                        text = stringResource(R.string.setup_skip),
+                        onClick = { viewModel.skip() },
+                        variant = GlassButtonVariant.Plain,
+                        tone = GlassButtonTone.Accent,
+                        // 与引导页 Skip / 日期 sheet 的 Clear 同档：44dp 文字胶囊 + Large 内边距 + 16sp
+                        size = GlassButtonSize.Large,
+                        height = NavGlassActionSize,
+                        fontSize = 16.sp
+                    )
+                }
             }
         }
 
@@ -272,12 +303,13 @@ fun InitialSetupScreen(
     }
 }
 
-/* ---------------- 竖屏：单列瀑布流 + 浮动 CTA（滚动边缘渐隐） ---------------- */
+/* ---------------- 竖屏：单列瀑布流，CTA 收在文档流末尾 ---------------- */
 @Composable
 private fun SetupPortraitContent(
     metrics: SetupMetrics,
     hStart: androidx.compose.ui.unit.Dp,
     hEnd: androidx.compose.ui.unit.Dp,
+    insetsTop: androidx.compose.ui.unit.Dp,
     insetsBottom: androidx.compose.ui.unit.Dp,
     scrollState: androidx.compose.foundation.ScrollState,
     band: IosRubberBandState,
@@ -294,68 +326,53 @@ private fun SetupPortraitContent(
     onDetent: () -> Unit,
     onCompleteClick: () -> Unit
 ) {
-    val cs = MaterialTheme.colorScheme
-    Box(modifier = Modifier.fillMaxSize()) {
-        // 滚动内容：大标题 → 预测环 → 日期组 → 滑杆组 → 弱提示
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .iosRubberBandSource(band)
-                .verticalScroll(scrollState)
-                .padding(start = hStart + 20.dp, end = hEnd + 20.dp)
-                .padding(bottom = 170.dp)
-        ) {
-            SetupLeftColumnBlocks(
-                metrics = metrics,
-                lastPeriodStart = lastPeriodStart,
-                cycleDisplay = cycleDisplay,
-                periodDisplay = periodDisplay
-            )
-            Spacer(modifier = Modifier.height(metrics.groupSpacing))
-            SetupRightColumnBlocks(
-                metrics = metrics,
-                selectedText = selectedText,
-                datePopScale = datePopScale,
-                onDateClick = onDateClick,
-                cycleDisplay = cycleDisplay,
-                periodDisplay = periodDisplay,
-                cyclePopScale = cyclePopScale,
-                periodPopScale = periodPopScale,
-                onCycleChange = onCycleChange,
-                onPeriodChange = onPeriodChange,
-                onDetent = onDetent
-            )
-        }
-
-        // 底部：滚动边缘渐隐 + 浮动 CTA（内容从渐隐下穿过，不用硬分割线）
-        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(170.dp)
-                    .background(
-                        Brush.verticalGradient(listOf(Color.Transparent, cs.surface))
-                    )
-            )
-            Column(
-                modifier = Modifier.padding(
-                    start = hStart + 26.dp,
-                    end = hEnd + 26.dp,
-                    bottom = insetsBottom + 22.dp
-                )
-            ) {
-                SetupCta(metrics = metrics, onClick = onCompleteClick)
-            }
-        }
+    // 滚动内容：大标题 → 预测环 → 日期组 → 滑杆组 → 弱提示 → 完成
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            // 状态栏带不进内容：本页顶栏没有材质带可托底，文字从时钟底下滚过会读成脏
+            // （浮动的跳过是独立玻璃片，正文从它下方穿过）
+            .padding(top = insetsTop)
+            .iosRubberBandSource(band)
+            .verticalScroll(scrollState)
+            .padding(start = hStart + 20.dp, end = hEnd + 20.dp)
+            // 顶部让开浮动跳过栏：静止时第一行落在玻璃片下方（滚动时才从片下穿过）
+            .padding(top = metrics.topBarHeight + 4.dp)
+            // 底部：系统手势 inset + 一档呼吸位。CTA 已在文档流末尾，不再为浮动层预留高度
+            .padding(bottom = insetsBottom + 22.dp)
+    ) {
+        SetupLeftColumnBlocks(
+            metrics = metrics,
+            lastPeriodStart = lastPeriodStart,
+            cycleDisplay = cycleDisplay,
+            periodDisplay = periodDisplay
+        )
+        Spacer(modifier = Modifier.height(metrics.groupSpacing))
+        SetupRightColumnBlocks(
+            metrics = metrics,
+            selectedText = selectedText,
+            datePopScale = datePopScale,
+            onDateClick = onDateClick,
+            cycleDisplay = cycleDisplay,
+            periodDisplay = periodDisplay,
+            cyclePopScale = cyclePopScale,
+            periodPopScale = periodPopScale,
+            onCycleChange = onCycleChange,
+            onPeriodChange = onPeriodChange,
+            onDetent = onDetent
+        )
+        Spacer(modifier = Modifier.height(metrics.ctaTopGap))
+        SetupCta(metrics = metrics, onClick = onCompleteClick)
     }
 }
 
-/* ---------------- 宽屏：双列分工（左列常驻 / 右列表单 + CTA 钉底） ---------------- */
+/* ---------------- 宽屏：双列分工（左列常驻 / 右列表单 + CTA 收尾） ---------------- */
 @Composable
 private fun SetupWideContent(
     metrics: SetupMetrics,
     hStart: androidx.compose.ui.unit.Dp,
     hEnd: androidx.compose.ui.unit.Dp,
+    insetsTop: androidx.compose.ui.unit.Dp,
     insetsBottom: androidx.compose.ui.unit.Dp,
     scrollState: androidx.compose.foundation.ScrollState,
     band: IosRubberBandState,
@@ -372,8 +389,15 @@ private fun SetupWideContent(
     onDetent: () -> Unit,
     onCompleteClick: () -> Unit
 ) {
-    // 平板限宽 880 居中：外层 Box 居中承载被 widthIn 封顶的 Row（§16 留白即层级）
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // 平板限宽 880 居中：外层 Box 居中承载被 widthIn 封顶的 Row（§16 留白即层级）。
+    // 顶部让开浮动跳过栏（状态栏 + 栏高）：宽屏两列都不从栏下穿过（矮高度档一屏放尽，
+    // 内容与栏同屏时压栏会读成"按钮被盖住"）
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = insetsTop + metrics.topBarHeight),
+        contentAlignment = Alignment.Center
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxHeight()
@@ -417,7 +441,7 @@ private fun SetupWideContent(
                             .verticalScroll(scrollState)
                             .onSizeChanged { formHeightPx = it.height }
                             // edge-to-edge：底部 inset 挂进滚动体之后的 padding，
-                            // CTA 不会压在手势条上（竖屏由浮动层自消费）
+                            // CTA 不会压在手势条上（竖屏同样由滚动体末尾的 padding 自消费）
                             .padding(bottom = insetsBottom)
                     ) {
                         SetupRightColumnBlocks(

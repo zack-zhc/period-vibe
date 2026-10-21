@@ -56,7 +56,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.Settings
-import com.example.periodvibe.ui.components.AppleSegmentedBlock
+import com.example.periodvibe.ui.glass.AppleSegmentedBlock
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
@@ -79,6 +79,7 @@ import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import com.example.periodvibe.ui.glass.FrostedTopBar
 
 // ============================================================================
 // 设置主页（design-preview/settings-adaptive-preview.html）：iOS 分组列表——

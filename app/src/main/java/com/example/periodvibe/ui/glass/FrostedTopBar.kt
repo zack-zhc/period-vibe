@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 
+import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
@@ -70,14 +70,27 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.glass.ChromaticAberrationMode
 import dev.chrisbanes.haze.glass.GlassDefaults
 import dev.chrisbanes.haze.glass.GlassReducedMotionPolicy
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.GlassTransformPivot
 import dev.chrisbanes.haze.glass.GlassTransformTarget
+import dev.chrisbanes.haze.glass.RefractionProfile
 import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.material3.material3
 import dev.chrisbanes.haze.glass.OpticalSizeValue
+import com.example.periodvibe.ui.glass.rememberPressState
+import com.example.periodvibe.ui.glass.liquidGlassRim
+import com.example.periodvibe.ui.glass.liquidGlassPane
+import com.example.periodvibe.ui.glass.isLiquidGlassShaderSupported
+import com.example.periodvibe.ui.glass.elasticPress
+import com.example.periodvibe.ui.glass.appGlassBase
+import com.example.periodvibe.ui.glass.LocalPageHazeState
+import com.example.periodvibe.ui.glass.LocalGlassTier
+import com.example.periodvibe.ui.glass.LiquidGlassRim
+import com.example.periodvibe.ui.glass.GlassPaneStyle
+import com.example.periodvibe.ui.components.IosRubberBandState
 
 // ============================================================================
 // iOS 悬浮顶栏（iOS 26 顶栏 / 滚动边缘效果）
@@ -554,20 +567,85 @@ fun Modifier.navGlassRim(): Modifier = glassRim()
 // ----------------------------------------------------------------------------
 // 玻璃按钮面（haze）：把**按钮自己的容器**变成一块液态玻璃——全站按钮的玻璃效果走这里。
 //
-// 材质 = **haze 官方 sample（ScaffoldSample 的 GlassScaffoldSurface，也就是那枚返回圆钮）
-// 的配方**：一个 GlassStyle 里只写 backgroundColor / tint / shape，折射、镜面、边影全部由
-// 基材自己算（appGlassBase()，随设置的普通/通透档）——**外面不再叠内缘亮线、也不再垫 wash 实底**
-// （这两层此前会把按钮的色和边缘都盖成一片平的浅色）。
+// 玻璃分两层写，对应 FlClash 的两处代码：
+// - **体**：两条路径二选一——
+//   * API 33+：AGSL 液态玻璃（[liquidGlassPane] / [GlassPaneStyle]），把 haze 抓到的
+//     **真实背景**录进一张图层、挂 FlClash `shaders/liquid_glass.frag` 的移植版做逐像素
+//     折射 / 色散 / 饱和 / 边光。这是"玻璃后面有内容时像不像玻璃"的决定性一环；
+//   * API < 33：haze 的 GlassStyle 近似（tint + 饱和 + 边缘折射 + [liquidGlassRim] 的边）。
+// - **色**：FlClash `regular` 的色模型是 `offset + (1 - tint.a) * 饱和背景`
+//   （lib/ui/liquid_glass.dart 的 `cover` / `glass`），tint 只占 46%，其余是**被饱和过的
+//   背后内容**。haze 近似那条路要把它自己那支默认白点压下来：内建 0.55 会先把近白页面
+//   洗成纯白，再叠 54% 的 tint 就只剩一片白——实测 0.55 白点 + 72% 白 tint 压
+//   (242,241,246) 页面读 (252,251,255)，与白纸无异，玻璃的"色"和"形"全没了。
 //
-// 按钮自己的 wash 仍走 **tint**（加在折射内容上）：按钮的色调（主色 / 中性 / 破坏性、
-// 实底 / 浅片）就是它的身份，不能交给材质默认值；backgroundColor 给 surface，
-// 与底栏、抽屉、动作组同一套。
+// 按钮的色只走 **tint**（加在折射内容上）：按钮的色调（主色 / 中性 / 破坏性、实底 / 浅片）
+// 是它的身份，不能交给材质默认值。
+//
+// **不垫任何实底**（不写 backgroundColor、也不在材质下压 wash）：光靠 tint 时材质仍是"透的"，
+// 折射 / 糊化 / 饱和照旧发生，背后内容从玻璃里透上来。底色的代价是：wash 实底不透明，
+// 拿不到采样区的场合（警示框那种独立窗口、或玻璃件落在采样源内部）材质整层不画，垫底就成了
+// 那枚按钮唯一的样子。故这些场合改由**采样源**解决：页面/容器各自把背景层登记成源
+// （见 PeriodVibeNavHost 的整窗兜底源、AdaptiveSheet 的面板背景源）。
 // ----------------------------------------------------------------------------
 /**
  * 实底 / 着色类玻璃按钮的 wash 透光度：留一成多让背后内容透上来——
- * 纯不透明会读成实心按钮（玻璃的光学全靠这一点点透光）。
+ * 纯不透明会读成实心按钮，玻璃的光学全靠这一点点透光。
+ *
+ * 0.82 = FlClash `LiquidGlassStyle.tinted` 的 `tint: color.withValues(alpha: 0.82)`。
  */
-const val FilledGlassWashAlpha = 0.85f
+const val FilledGlassWashAlpha = 0.82f
+
+/**
+ * 玻璃片的 haze 材质（**低版本 / 无 shader 时**的近似）——按钮与动作组共用同一支，
+ * 保证"单个动作 = 圆钮"和"多个动作 = 胶囊"在两条路径上都是同一种材质。
+ *
+ * FlClash `LiquidGlassStyle.regular` 的三条量值：
+ * 1) **霜化只 2.5dp**（这里 4dp）：玻璃按钮要"看得见背后"，整片 20~25dp 的模糊
+ *    会把背后的字/条纹糊成一团色雾——那是磨砂塑料，不是液态玻璃；
+ * 2) **折射 60dp / 斜面 20dp**（FlClash 的 refraction / bevel）：位移沿法线、贴边最强，
+ *    所以玻璃边缘会把背后的东西**胀开、镜像**一下，这是"液态"的来源；
+ * 3) **色散**：只在「通透」档给（= FlClash 的 ultra），标准档不带。
+ *
+ * 折射 / 色散都是对**背后内容**做的，垫实底就全没了，故 tint 只上色不遮。
+ */
+@OptIn(ExperimentalHazeApi::class)
+private fun liquidGlassBody(
+    base: GlassStyle,
+    shape: RoundedCornerShape,
+    wash: Color,
+    dark: Boolean,
+    ultra: Boolean
+): GlassStyle = base.then {
+    shape(shape)
+    optics(
+        GlassDefaults.optics.copy(
+            depth = OpticalSizeValue.Fixed(if (ultra) 0.72f else 1f),
+            blurRadius = OpticalSizeValue.Fixed(if (ultra) 3.dp else 4.dp),
+            refractionDisplacement = 60.dp,
+            refractionProfile = RefractionProfile.Edge(20.dp),
+            refractionHeightFraction = 0.25f,
+            refractionFoldStrength = 0f,
+            refractionDetailIntensity = 0.6f
+        )
+    )
+    chromaticAberrationStrength(if (ultra) 0.22f else 0f)
+    chromaticAberrationMode(ChromaticAberrationMode.Simple)
+    // 玻璃的色只走 tint（不写 backgroundColor）：材质保持"透"，
+    // 背后采样内容照旧参与折射/糊化
+    tint(wash)
+    // FlClash `regular` 的背景处理：饱和 2.08（haze 上限就是 2）把背后内容"提浓"，
+    // 玻璃因此有色而不是一片灰白；白点只留 6%——它不是增白，是让极暗页面上的玻璃
+    // 不至于沉没。对比 +0.04 把折射进来的形体撑住（FlClash 那个 0.4 是"tint 在暗
+    // 背景上加厚"的亮度差、不是 S 曲线，照搬会把近白页面顶到 255）。
+    chromaMultiplier(if (dark) 1.9f else 2f)
+    whitePoint(if (dark) -0.10f else 0.06f)
+    contrast(if (dark) 0.06f else 0.04f)
+    // 高光与贴边暗线都交给 [liquidGlassRim]：haze 的镜面在默认中心光下恒为 0
+    // （见 LiquidGlassRim 文件头），内缘柔暗边会和那道暗线叠成"描了双线"
+    specularIntensity(0.12f)
+    edgeShadow(Color.Transparent)
+}
 
 @OptIn(ExperimentalHazeApi::class)
 @Composable
@@ -576,46 +654,67 @@ fun Modifier.hazeGlassButton(
     wash: Color,
     interactionSource: MutableInteractionSource,
     /**
-     * 浅色玻璃片的**浅灰环**（设计稿「Buttons」里的那道细边）。
+     * 玻璃边那一档：浅玻璃片用 [LiquidGlassRim.button]、着色实底用 [LiquidGlassRim.tinted]，
+     * 传 null = 按浅玻璃按钮那档。
      *
-     * 严格照 sample 时按钮上是没有任何描边的——sample 的返回钮压在照片上，边界天然可见；
-     * 本应用的按钮多数落在**近白卡面 / 玻璃面板**上（实测面板 249、按钮 240），
-     * 去掉环之后整枚片只剩一个图标，读不出"这里有个按钮"。故按设计稿把这一道保留，
-     * 它属于设计层，不是材质层。
+     * 这一道边是按钮落在近白卡面上的**唯一轮廓**（原先是 `Modifier.border` 画的 1dp 浅灰环：
+     * 四边等强、没有方向，读起来像"贴了张纸"而不是"一块玻璃"）。
      */
-    ring: Color? = null,
+    rim: LiquidGlassRim? = null,
+    /**
+     * AGSL 液态玻璃的参数（tint / 折射 / 斜面 / 色散 / 边）。
+     *
+     * 传了且设备支持 `RuntimeShader` → 走 [liquidGlassPane] 的**真 shader**（背景逐像素折射、
+     * 色散、边光都在一个 pass 里）；拿不到 shader（API < 33）或传 null → 落回 haze 的
+     * GlassStyle 近似。见 LiquidGlassShader 文件头。
+     */
+    paneStyle: GlassPaneStyle? = null,
     /**
      * 材质要不要响应按压（亮起 / 折射 / 轻微缩放）。
      *
      * false = 材质完全不动，按压反馈只剩调用方自己算的 wash 变色——警示框动作按钮走这条
      * （按下只变底色，不缩放、玻璃也不亮）。
+     *
+     * 只对 **haze 近似**那条路有效：AGSL 那条的 shader 是静态的，按压反馈仍由外层的
+     * [elasticPress] / wash 动画给（两条路的按压观感因此一致）。
      */
     pressResponse: Boolean = true
 ): Modifier {
     val hazeState = LocalPageHazeState.current
-    val surface = MaterialTheme.colorScheme.surface
     val base = appGlassBase()
+    val dark = isDarkTheme()
+    val ultra = LocalGlassTier.current == Settings.GlassEffect.CLEAR
+    val resolvedRim = rim ?: LiquidGlassRim.button(dark)
 
-    val style = remember(base, shape, wash, surface) {
-        base.then {
-            shape(shape)
-            backgroundColor(surface)
-            tint(wash)
-        }
+    val style = remember(base, shape, wash, dark, ultra) {
+        liquidGlassBody(base, shape, wash, dark, ultra)
     }
     if (hazeState == null) {
-        // 拿不到采样源（应用锁这类整屏流程）：落回 wash 实底，几何与内容不变
+        // 拿不到采样源（应用锁这类整屏流程、或没登记源层）：落回 wash 实底，几何与内容不变。
+        // 这一档没有折射可倚，浅片的 54% 会淡得像没画，故补到 72%（实底按钮本就 ≥82%，
+        // 不受影响）——降级路径要"读得出这是个按钮"，而不是"复刻玻璃"。
+        val fallbackWash = wash.copy(alpha = maxOf(wash.alpha, 0.72f))
         return this
             .clip(shape)
-            .background(wash)
-            .then(if (ring != null) Modifier.border(1.dp, ring, shape) else Modifier)
+            .background(fallbackWash)
+            .liquidGlassRim(resolvedRim)
+    }
+    if (paneStyle != null && isLiquidGlassShaderSupported) {
+        // 真 shader：背景逐像素折射 / 色散 / 边光 / 按压光（见 LiquidGlassShader）。
+        // 边也在这个 pass 里画，故不再叠 liquidGlassRim。
+        // clip 在材质**之前**：shader 的那条路是自带形状裁剪的（renderer 里 clipPath），
+        // 但降级路径（shader 编译失败等）只画一层 tint 圆角，也要被裁到同一个形状里。
+        // interactionSource 交给 shader：按下时从指尖亮起（FlClash 的 glow）；
+        // pressResponse=false 的件（警示框动作）不交，材质整个不响应。
+        return this
+            .clip(shape)
+            .liquidGlassPane(
+                hazeState = hazeState,
+                style = paneStyle,
+                interactionSource = if (pressResponse) interactionSource else null
+            )
     }
     return this
-        // wash 实底垫在材质**之下**：玻璃片自身的色（浅白片 / 实底主色）由它给——
-        // 只靠 tint 时，近白面板上的浅片会被材质的增白点洗成一圈淡灰，
-        // 圆键（PIN 键盘那种 3×4 大圆）几乎读不出边界。
-        // 降级路径（API 31/32 无 AGSL）也靠这一层。
-        .background(wash, shape)
         .hazeGlass(
             input = HazeInput.Sources(hazeState),
             style = style,
@@ -626,7 +725,7 @@ fun Modifier.hazeGlassButton(
             interactionReducedMotionPolicy = GlassReducedMotionPolicy.System
         )
         .clip(shape)
-        .then(if (ring != null) Modifier.border(1.dp, ring, shape) else Modifier)
+        .liquidGlassRim(resolvedRim)
 }
 
 // ----------------------------------------------------------------------------
@@ -698,40 +797,64 @@ fun GlassActionGroup(
     // 与槽位自己的高光（[NavGlassIconAction]）分工：整组读作"这一块玻璃被按下"、
     // 单格读作"按住的是这一格"。
     //
-    // 材质 = **haze 官方 sample 的配方**：appGlassBase() { backgroundColor + tint + shape }，
-    // 折射 / 镜面 / 边影全部由材质自己算，外面**不再叠内缘亮线**。
+    // 材质 = **清玻璃配方**：appGlassBase() { tint + shape }，折射 / 霜化由材质自己算，
+    // 边交给 [liquidGlassRim]（FlClash 的 rim：两侧暗线 + 上下高光）。
     // （sample 里用 HazeInput.Backdrop 是因为它画在独立窗口；本组就在页面窗口内，
     // 直接用 Sources 采样页面）
     // 深色档 tint 取白色 12%：sample 的 surface@16% 在深色档是"黑上加黑"，
-    // 压在纯黑页面上整枚玻璃会沉没（底栏/抽屉同一个坑，实测过）。
-    val surface = MaterialTheme.colorScheme.surface
+    // 压在纯黑页面上整枚玻璃会沉没（底栏/抽屉同一个坑，实测过）；浅色档保留 surface@16%
+    // 只为把边界从近白页面上"抬"出一档，不是底色。
+    //
+    // 组是 FlClash `TonalButtonGroup` 的对应物：**一枚** `LiquidGlassStyle.regular` 的面
+    // （lib/ui/button.dart 的 TonalButtonGroup）——与"单个动作"那枚圆钮是**同一片玻璃**，
+    // 只是形状被拉成胶囊。故两条路径共用同一份配方：
+    // - shader 路径：`GlassPaneStyle.plain(...)`（与 GlassButton 的 Plain 档同一支工厂）；
+    // - haze 近似路径：`liquidGlassBody(...)`（与 hazeGlassButton 同一支）。
+    // 颜色也取浅玻璃片那一档（54% 的 #FDFDFD / 深色 surfaceContainerHighest@62%），
+    // 不再用早先那档 16% 的薄片——薄片在 shader 里几乎全透，读不出"玻璃的体"。
     val groupIsDark = isDarkTheme()
     val base = appGlassBase()
-
-    val style = remember(base, surface, groupIsDark) {
-        base.then {
-            backgroundColor(surface)
-            tint(
-                if (groupIsDark) {
-                    Color.White.copy(alpha = 0.12f)
-                } else {
-                    surface.copy(alpha = 0.16f)
-                }
-            )
-            shape(NavGlassShape)
-        }
+    val ultra = LocalGlassTier.current == Settings.GlassEffect.CLEAR
+    val groupTint = if (groupIsDark) {
+        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = GlassPaneStyle.darkTintAlpha)
+    } else {
+        GlassPaneStyle.lightTint
     }
+
+    val style = remember(base, groupTint, groupIsDark, ultra) {
+        liquidGlassBody(base, NavGlassShape, groupTint, groupIsDark, ultra)
+    }
+    val paneStyle = remember(groupTint, groupIsDark, ultra) {
+        GlassPaneStyle.plain(groupTint, groupIsDark, ultra)
+    }
+    // 组的按压光：elasticPress 只旁听指针、不发交互——这里给它一个交互源，
+    // 按下位置就顺着 PressInteraction 流到玻璃片的 shader 里（指尖亮起一片）
+    val groupInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .elasticPress(maxGrowth = GroupElasticGrowth)
+            .elasticPress(
+                maxGrowth = GroupElasticGrowth,
+                interactionSource = groupInteraction
+            )
             .then(
-                if (hazeState != null) {
-                    Modifier.hazeGlass(input = HazeInput.Sources(hazeState), style = style)
-                } else {
-                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                when {
+                    hazeState != null && isLiquidGlassShaderSupported ->
+                        Modifier
+                            .liquidGlassPane(hazeState, paneStyle, groupInteraction)
+                            .clip(NavGlassShape)
+                    hazeState != null ->
+                        Modifier.hazeGlass(input = HazeInput.Sources(hazeState), style = style)
+                    else -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
                 }
             )
             .clip(NavGlassShape)
+            .then(
+                if (hazeState != null && isLiquidGlassShaderSupported) {
+                    Modifier
+                } else {
+                    Modifier.liquidGlassRim(LiquidGlassRim.button(groupIsDark))
+                }
+            )
             // 端部 2dp + 槽间 6dp（定档见 NavGlassGroupPadding 说明）：
             // 两组动作 = 2+44+6+44+2 = 98dp
             .padding(horizontal = NavGlassGroupPadding),

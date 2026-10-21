@@ -1,9 +1,11 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -96,11 +98,14 @@ private val TrackSpring = spring<Offset>(TrackDamping, TrackStiffness)
  * @param enabled 关掉时不动、也不接事件（禁用档）
  * @param maxGrowth 膨胀上限（见 [ElasticMaxGrowth]）；件越大取值越要小——
  *   组胶囊这种大件传 5dp 左右，涨幅才和原来的"1.05×微胀"同档
+ * @param interactionSource 传了就把按下 / 松手连同**按下位置**发出去：玻璃片据此点起
+ *   指尖那片光（见 [liquidGlassPane] 的 glow）
  */
 @Composable
 fun Modifier.elasticPress(
     enabled: Boolean = true,
-    maxGrowth: Dp = ElasticMaxGrowth
+    maxGrowth: Dp = ElasticMaxGrowth,
+    interactionSource: MutableInteractionSource? = null
 ): Modifier {
     val lift = remember { Animatable(0f) }
     val pull = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -132,7 +137,7 @@ fun Modifier.elasticPress(
             translationX = pull.value.x
             translationY = pull.value.y
         }
-        .pointerInput(enabled) {
+        .pointerInput(enabled, interactionSource) {
             if (!enabled) return@pointerInput
             awaitPointerEventScope {
                 while (true) {
@@ -144,6 +149,8 @@ fun Modifier.elasticPress(
                     )
                     val origin = down.position
                     val pointer = down.id
+                    val press = PressInteraction.Press(origin)
+                    interactionSource?.tryEmit(press)
                     scope.launch { lift.animateTo(1f, PressSpring) }
 
                     var pressed = true
@@ -174,6 +181,7 @@ fun Modifier.elasticPress(
 
                     // 松手：先把膨胀走完（FlClash 的 _liftSnap 阈值 0.975，这里等价于
                     // animateTo(1f) 的天然终点），再落回 0；pull 同时归零
+                    interactionSource?.tryEmit(PressInteraction.Release(press))
                     scope.launch {
                         lift.animateTo(1f, PressSpring)
                         lift.animateTo(0f, PressSpring)

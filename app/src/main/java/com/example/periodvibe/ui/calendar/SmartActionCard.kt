@@ -4,7 +4,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.components.IosConfirmAlert
+import com.example.periodvibe.ui.glass.IosConfirmAlert
 
 // 结束周期确认对话框（破坏性操作二次确认；首页与日历页共用）
 @Composable

@@ -23,10 +23,10 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.navigation.PeriodVibeNavHost
-import com.example.periodvibe.ui.components.LocalGlassBase
-import com.example.periodvibe.ui.components.LocalGlassTier
-import com.example.periodvibe.ui.components.LocalLiquidLensEnabled
-import com.example.periodvibe.ui.components.glassBaseFor
+import com.example.periodvibe.ui.glass.LocalGlassBase
+import com.example.periodvibe.ui.glass.LocalGlassTier
+import com.example.periodvibe.ui.glass.LocalLiquidLensEnabled
+import com.example.periodvibe.ui.glass.glassBaseFor
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.viewmodel.MainViewModel
 import com.example.periodvibe.utils.NotificationScheduler
@@ -36,6 +36,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.example.periodvibe.ui.glass.AppFormFactor
+import com.example.periodvibe.ui.glass.appFormFactorFor
+import com.example.periodvibe.ui.glass.SimpleAppFormFactorMetrics
+import com.example.periodvibe.ui.glass.LocalAppFormFactorMetrics
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -118,12 +122,20 @@ class MainActivity : FragmentActivity() {
                     // - 窄窗（竖屏手机 / 折叠外屏）：竖屏常规底栏不变。
                     val wideWindow = maxWidth >= 600.dp
                     val shortWindow = maxHeight < 480.dp
-                    PeriodVibeNavHost(
-                        mainViewModel = mainViewModel,
-                        largeScreenChrome = wideWindow && !shortWindow,
-                        compactBottomBar = wideWindow && shortWindow,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    // 组件库的默认形态度量：全 App 只在此处 provide 一次，
+                    // 于是 ui/glass 里的 AdaptiveSheet 等组件不传 metrics 也能按当前窗口摆对
+                    CompositionLocalProvider(
+                        LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(
+                            appFormFactorFor(maxWidth, maxHeight)
+                        )
+                    ) {
+                        PeriodVibeNavHost(
+                            mainViewModel = mainViewModel,
+                            largeScreenChrome = wideWindow && !shortWindow,
+                            compactBottomBar = wideWindow && shortWindow,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
                 }
             }

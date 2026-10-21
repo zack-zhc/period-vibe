@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.animation.core.Animatable
@@ -52,9 +52,13 @@ import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import com.example.periodvibe.ui.glass.panelGlass
+import com.example.periodvibe.ui.glass.glassShadowLayer
+import com.example.periodvibe.ui.glass.LocalPageHazeState
 
 
 // ============================================================================
@@ -140,6 +144,7 @@ fun IosFormSheet(
     val scope = rememberCoroutineScope()
     val scrimColor = MaterialTheme.colorScheme.scrim
     val grabberColor = MaterialTheme.colorScheme.surfaceVariant
+    val formIsDark = isDarkTheme()
 
     // materialize 入场：从隐藏态（下沉+缩小+透明）弹簧展开
     LaunchedEffect(state) { state.show() }
@@ -198,7 +203,7 @@ fun IosFormSheet(
                 // 居中卡片：下沉 + 缩小 + 淡出（materialize 的逆过程）；
                 // 横向内缩使卡片居中在内容区；过高封顶卡内滚动
                 val layoutDirection = LocalLayoutDirection.current
-                Column(
+                Box(
                     modifier = Modifier
                         .then(
                             if (layoutDirection == LayoutDirection.Ltr) {
@@ -209,6 +214,19 @@ fun IosFormSheet(
                         )
                         .width(width)
                         .heightIn(max = maxHeightCap)
+                ) {
+                // 卡面兜底层（zIndex = -1）：卡内玻璃件（芯片 / 动作圆钮 / CTA）唯一的采样对象
+                // ——卡面这一层是它们的祖先源，Haze 2 的 Behind 选择会排除它，故另铺一版同色平涂。
+                // 外层 Box 只按卡片定尺（matchParentSize 不参与定尺），层与卡片同形同尺寸
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .hazeSource(formSourceState, zIndex = -1f)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest, FormSheetShape)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .graphicsLayer {
                             val v = state.collapse.value
                             translationY = v * SinkOffset.toPx()
@@ -218,7 +236,21 @@ fun IosFormSheet(
                             alpha = (1f - v * 1.7f).coerceIn(0f, 1f)
                         }
                         .onSizeChanged { state.sheetHeightPx = it.height.toFloat() }
-                        .shadow(24.dp, FormSheetShape, spotColor = Color.Black.copy(alpha = 0.30f))
+                        // 悬浮投影 = FlClash `glassMenuShadows` 的两层原值（与警示框同档）：
+                        //   9% 黑 / 16.5dp / 下移 4dp ＋ 4.5% / 42dp / 8dp（深色档 ×1.5）。
+                        // 只落在卡面外面（glassShadowLayer），原先是一层 24dp / 30% 的重影。
+                        .glassShadowLayer(
+                            shape = FormSheetShape,
+                            color = Color.Black.copy(alpha = if (formIsDark) 0.135f else 0.09f),
+                            blur = 16.5.dp,
+                            offsetY = 4.dp
+                        )
+                        .glassShadowLayer(
+                            shape = FormSheetShape,
+                            color = Color.Black.copy(alpha = if (formIsDark) 0.0675f else 0.045f),
+                            blur = 42.dp,
+                            offsetY = 8.dp
+                        )
                         // 卡面 = 全站面板表面配方（ui/components/GlassAppearance.kt）：
                         // 不透明容器色 + 内缘收边，背后一律不透
                         .panelGlass(shape = FormSheetShape, cornerRadius = FormSheetCornerRadius)
@@ -242,6 +274,7 @@ fun IosFormSheet(
                             }
                         }
                     }
+                }
             }
         }
     }

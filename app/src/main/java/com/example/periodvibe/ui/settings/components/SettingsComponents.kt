@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
@@ -81,19 +82,19 @@ import com.example.periodvibe.ui.applock.PinDotRow
 import com.example.periodvibe.ui.applock.PinKeyboard
 import com.example.periodvibe.ui.applock.pinDotShake
 import com.example.periodvibe.ui.applock.rememberPinDotShake
-import com.example.periodvibe.ui.components.AdaptiveSheet
-import com.example.periodvibe.ui.components.IosTwoChoiceSegmented
-import com.example.periodvibe.ui.components.SheetDragHandleStyle
-import com.example.periodvibe.ui.components.SheetGlassCloseButton
+import com.example.periodvibe.ui.glass.AdaptiveSheet
+import com.example.periodvibe.ui.glass.IosTwoChoiceSegmented
+import com.example.periodvibe.ui.glass.SheetDragHandleStyle
+import com.example.periodvibe.ui.glass.SheetGlassCloseButton
 import com.example.periodvibe.ui.components.PinGateLayout
-import com.example.periodvibe.ui.components.IosAlert
-import com.example.periodvibe.ui.components.IosAlertActionButton
-import com.example.periodvibe.ui.components.IosAlertActionsPair
-import com.example.periodvibe.ui.components.IosAlertHairline
-import com.example.periodvibe.ui.components.IosAlertInnerRadius
-import com.example.periodvibe.ui.components.IosAlertRole
-import com.example.periodvibe.ui.components.IosConfirmAlert
-import com.example.periodvibe.ui.components.IosInfoAlert
+import com.example.periodvibe.ui.glass.IosAlert
+import com.example.periodvibe.ui.glass.IosAlertActionButton
+import com.example.periodvibe.ui.glass.IosAlertActionsPair
+import com.example.periodvibe.ui.glass.IosAlertHairline
+import com.example.periodvibe.ui.glass.IosAlertInnerRadius
+import com.example.periodvibe.ui.glass.IosAlertRole
+import com.example.periodvibe.ui.glass.IosConfirmAlert
+import com.example.periodvibe.ui.glass.IosInfoAlert
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.AppSpacing
 import kotlinx.coroutines.launch
@@ -555,6 +556,21 @@ fun ExportFormatDialog(
     )
 }
 
+// ============================================================================
+// 应用介绍弹窗（设置 → 关于 → 应用介绍）
+//
+// 结构照着 FlClash 的 `AboutView`（lib/views/about.dart）搬：
+//   1. 图标装在一枚 raised surface 的圆角方片里（`_AboutHero` 的 DecoratedBox + inset）；
+//   2. 应用名；
+//   3. **两枚药丸**——版本号（主色实底 + 白字）与一句"本地存储"（raised surface + 二级字），
+//      这是 FlClash 那张关于页最容易认出来的头部元素，比原来那行"版本 1.51.0"灰字有信息密度；
+//   4. 一句话简介（居中、二级字、行高放宽）；
+//   5. 功能清单 = FlClash `generateSection` 的列表族：小节眉题 + 圆角分组，
+//      每行 **标题 + 一行说明**（FlClash 的 ListItem 也是 title/subtitle 两行），
+//      行间发丝分隔、行首对齐文本起点。
+// 外壳仍是本应用的 iOS 信息弹窗（[IosInfoAlert]），所以玻璃卡面、两层投影、按钮族都不变。
+// ============================================================================
+
 @Composable
 fun AboutDialog(
     onDismiss: () -> Unit
@@ -571,35 +587,34 @@ fun AboutDialog(
     // Dialog 窗口会用自身 view context 覆盖本地化 LocalContext，窗口内 stringResource
     // 不跟随应用语言；文本在窗口外解析后再传入弹窗
     val appNameText = stringResource(R.string.app_name)
-    val versionText = stringResource(R.string.set_version_format, versionName)
+    val versionPillText = stringResource(R.string.set_version_prefix, versionName)
+    val localPillText = stringResource(R.string.set_about_pill_local)
     val descriptionText = stringResource(R.string.set_about_description)
+    val featuresTitle = stringResource(R.string.set_about_features)
     val cyclePredictionText = stringResource(R.string.set_feature_cycle_prediction)
+    val cyclePredictionSub = stringResource(R.string.set_feature_cycle_prediction_sub)
     val smartRemindersText = stringResource(R.string.set_feature_smart_reminders)
+    val smartRemindersSub = stringResource(R.string.set_feature_smart_reminders_sub)
     val privacyText = stringResource(R.string.set_feature_privacy)
+    val privacySub = stringResource(R.string.set_feature_privacy_sub)
     val dataExportText = stringResource(R.string.set_feature_data_export)
+    val dataExportSub = stringResource(R.string.set_feature_data_export_sub)
     val closeText = stringResource(R.string.set_close)
 
     IosInfoAlert(
         title = appNameText,
-        message = versionText,
+        // 版本不再走 message 行（那是 17sp 正文口径），改由下面两枚药丸承担
+        message = null,
         dismissText = closeText,
         onDismiss = onDismiss,
         width = 300.dp,
         // 关于页保留"macOS 关于本机"式居中头（与居中简介同轴）；其余警示框走左对齐新样式
         headerAlignment = Alignment.CenterHorizontally,
-        headerIcon = {
-            Image(
-                bitmap = appIcon,
-                // 图标旁紧邻应用名文本，属装饰性元素，避免无障碍重复朗读
-                contentDescription = null,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(14.dp))
-            )
-        },
+        headerIcon = { AboutIconTile(appIcon) },
+        subheader = { AboutPillRow(versionLabel = versionPillText, localLabel = localPillText) },
         content = {
             Column {
-                // 产品简介居中（macOS"关于本机"式头部），与标题/版本同轴
+                // 一句话简介：居中、二级字、行高 19（FlClash 的 desc 也是居中、二级色、1.5 行高）
                 Text(
                     text = descriptionText,
                     style = MaterialTheme.typography.bodySmall.copy(
@@ -610,11 +625,20 @@ fun AboutDialog(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 14.dp)
+                        .padding(top = 12.dp, bottom = 16.dp)
                 )
-                // 能力清单 = iOS inset 分组列表：系统色瓷贴图标 + 文本对齐发丝分隔
-                // （圆角用警示框内嵌件口径，跟着设计稿那档更圆的值走）
-                val isDark = isDarkTheme()
+                // 小节眉题：FlClash `generateSection(title:)` 的那一行（12sp、二级色、左对齐）
+                Text(
+                    text = featuresTitle,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                )
+                // 能力清单 = iOS inset 分组列表：系统色瓷贴图标 + 标题 / 说明两行 + 发丝分隔
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -624,25 +648,29 @@ fun AboutDialog(
                     AboutFeatureItem(
                         icon = Icons.Rounded.CalendarMonth,
                         tileColor = extendedColors.sysIndigo,
-                        text = cyclePredictionText
+                        title = cyclePredictionText,
+                        subtitle = cyclePredictionSub
                     )
                     AboutFeatureSeparator()
                     AboutFeatureItem(
                         icon = Icons.Rounded.Notifications,
                         tileColor = extendedColors.sysOrange,
-                        text = smartRemindersText
+                        title = smartRemindersText,
+                        subtitle = smartRemindersSub
                     )
                     AboutFeatureSeparator()
                     AboutFeatureItem(
                         icon = Icons.Rounded.Lock,
                         tileColor = MaterialTheme.colorScheme.secondary,
-                        text = privacyText
+                        title = privacyText,
+                        subtitle = privacySub
                     )
                     AboutFeatureSeparator()
                     AboutFeatureItem(
                         icon = Icons.Rounded.FileDownload,
                         tileColor = extendedColors.sysTeal,
-                        text = dataExportText
+                        title = dataExportText,
+                        subtitle = dataExportSub
                     )
                 }
             }
@@ -650,18 +678,85 @@ fun AboutDialog(
     )
 }
 
-// 分组行：26dp 系统色瓷贴（白图标）+ 14sp 标签，44dp 行高（iOS 列表同族）
+/**
+ * 应用图标：装在一枚 raised surface 的圆角方片里（FlClash `_AboutHero` 同款——
+ * 图标四周留一圈底色，图标是"嵌在卡片里"而不是直接贴在弹窗上）。
+ * 外层 80dp / 内层 62dp / 内缩 9dp，圆角按外 22dp、内 14dp 递减，两弧才平行。
+ */
+@Composable
+private fun AboutIconTile(icon: ImageBitmap) {
+    Box(
+        modifier = Modifier
+            .size(80.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            bitmap = icon,
+            // 图标旁紧邻应用名文本，属装饰性元素，避免无障碍重复朗读
+            contentDescription = null,
+            modifier = Modifier
+                .size(62.dp)
+                .clip(RoundedCornerShape(14.dp))
+        )
+    }
+}
+
+/** 头部药丸行：版本（主色实底 + 白字）+ 本地存储（raised surface + 二级字） */
+@Composable
+private fun AboutPillRow(versionLabel: String, localLabel: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AboutPill(
+            text = versionLabel,
+            container = MaterialTheme.colorScheme.primary,
+            content = MaterialTheme.colorScheme.onPrimary
+        )
+        AboutPill(
+            text = localLabel,
+            container = MaterialTheme.colorScheme.surfaceContainerHigh,
+            content = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+// 单枚药丸：全圆角、12sp SemiBold、横向 10dp / 纵向 3dp（FlClash `_Pill` 同口径）
+@Composable
+private fun AboutPill(text: String, container: Color, content: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(container)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp
+            ),
+            color = content,
+            maxLines = 1
+        )
+    }
+}
+
+// 分组行：26dp 系统色瓷贴（白图标）+ 标题 / 一行说明（FlClash ListItem 的 title/subtitle 两行）
 @Composable
 private fun AboutFeatureItem(
     icon: ImageVector,
     tileColor: Color,
-    text: String
+    title: String,
+    subtitle: String
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -679,11 +774,22 @@ private fun AboutFeatureItem(
                 modifier = Modifier.size(15.dp)
             )
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
     }
 }
 

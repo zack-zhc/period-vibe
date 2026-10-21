@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState

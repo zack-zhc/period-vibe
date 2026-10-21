@@ -69,13 +69,13 @@ import com.example.periodvibe.ui.applock.AppLockScreen
 import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
 import com.example.periodvibe.ui.applock.PinSetupViewModel
-import com.example.periodvibe.ui.components.AdaptiveSheet
+import com.example.periodvibe.ui.glass.AdaptiveSheet
 import com.example.periodvibe.ui.components.LocalBottomBarInset
-import com.example.periodvibe.ui.components.LocalPageHazeState
-import com.example.periodvibe.ui.components.SheetDragHandleStyle
+import com.example.periodvibe.ui.glass.LocalPageHazeState
+import com.example.periodvibe.ui.glass.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
-import com.example.periodvibe.ui.components.supportsListDetailPanes
+import com.example.periodvibe.ui.glass.supportsListDetailPanes
 import com.example.periodvibe.ui.calendar.CalendarScreen
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
@@ -102,6 +102,8 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.glass.hazeGlassButton
+import com.example.periodvibe.ui.glass.FrostedTopBar
 
 /**
  * 动画时长（毫秒）
@@ -694,6 +696,18 @@ fun PeriodVibeNavHost(
                 LocalPageHazeState provides bottomBarHazeState
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // 整窗兜底采样层（zIndex = -1，压在 NavDisplay 之下）：
+                    // 玻璃件落在"采样源内部"（页内 CTA / 锁屏键盘 / 页内圆钮）或整屏流程里
+                    // 自带源时，Haze 2 的 Behind 选择取不到自己那个祖先源——这一层是它们
+                    // 唯一能取到的背后层，玻璃因此永远有东西可采、不必再靠不透明的 wash 实底
+                    // 撑样子（见 FrostedTopBar 的 hazeGlassButton 说明）。
+                    // 层本身只铺一版页面底色：页面各自有实底背景时它整片被盖住，纯粹当采样底。
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(bottomBarHazeState, zIndex = -1f)
+                            .background(MaterialTheme.colorScheme.surface)
+                    )
                     NavDisplay(
                         backStack = navState.backStack,
                         entryProvider = entryProvider,

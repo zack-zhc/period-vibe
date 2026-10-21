@@ -80,7 +80,7 @@ import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
-import com.example.periodvibe.ui.components.AppleSegmentedBlock
+import com.example.periodvibe.ui.glass.AppleSegmentedBlock
 import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.ui.settings.components.AppleStaticRow
 import com.example.periodvibe.ui.settings.components.AppleStepperRow

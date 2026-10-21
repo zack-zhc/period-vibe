@@ -11,11 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.example.periodvibe.ui.components.rememberPressState
-import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.GlassButton
+import com.example.periodvibe.ui.glass.rememberPressState
+import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.sin
 
 import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.glass.rememberPressScale
 
 const val PIN_LENGTH = 4
 

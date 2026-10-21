@@ -64,12 +64,13 @@ import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
-import com.example.periodvibe.ui.components.AdaptiveSheet
-import com.example.periodvibe.ui.components.SheetDragHandleStyle
+import com.example.periodvibe.ui.glass.AdaptiveSheet
+import com.example.periodvibe.ui.glass.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
-import com.example.periodvibe.ui.components.rememberTopBarBlurMaterial
+import com.example.periodvibe.ui.glass.rememberTopBarBlurMaterial
 import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
+import com.example.periodvibe.ui.home.RecordSheetHeightFraction
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -81,7 +82,8 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.periodvibe.ui.components.LocalPageHazeState
+import com.example.periodvibe.ui.glass.LocalPageHazeState
+import com.example.periodvibe.ui.glass.FrostedTopBar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -280,7 +282,9 @@ fun CalendarScreen(
                 onDismissRequest = hideRecordSheet,
                 metrics = metrics,
                 // 与首页/历史同一张记录抽屉：手柄走 Figma 稿（60×4 中性灰）
-                dragHandleStyle = SheetDragHandleStyle.Design
+                dragHandleStyle = SheetDragHandleStyle.Design,
+                // 与首页记录抽屉同档（竖屏 80%，见 RecordSheetHeightFraction）
+                portraitHeightFraction = RecordSheetHeightFraction
             ) { sheetScope ->
                 RecordBottomSheetContent(
                     initialDate = recordDate,

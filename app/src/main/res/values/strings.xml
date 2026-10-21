@@ -577,10 +577,16 @@
     <string name="set_version_prefix">v%1$s</string>
     <string name="set_version_format">版本 %1$s</string>
     <string name="set_about_description">轻量、简洁的生理期追踪工具</string>
+    <string name="set_about_pill_local">本地存储</string>
+    <string name="set_about_features">功能</string>
     <string name="set_feature_cycle_prediction">周期预测</string>
+    <string name="set_feature_cycle_prediction_sub">按周期长度推算下次经期与排卵日</string>
     <string name="set_feature_smart_reminders">智能提醒</string>
+    <string name="set_feature_smart_reminders_sub">经期与排卵前按你的节奏提醒</string>
     <string name="set_feature_privacy">隐私保护</string>
+    <string name="set_feature_privacy_sub">数据只留在本机，可加锁保护</string>
     <string name="set_feature_data_export">数据导出</string>
+    <string name="set_feature_data_export_sub">随时导出或导入 CSV / JSON</string>
 
     <!-- 导入导出消息 -->
     <string name="set_export_success">成功导出 %1$d 个周期记录和 %2$d 条日常记录 (%3$s 格式)</string>

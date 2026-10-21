@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +79,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.glass.rememberPressState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -86,16 +87,22 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.components.FilledGlassWashAlpha
-import com.example.periodvibe.ui.components.GlassButton
-import com.example.periodvibe.ui.components.GlassButtonSize
-import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.GlassIconButton
-import com.example.periodvibe.ui.components.GlassTextButton
-import com.example.periodvibe.ui.components.NavGlassActionIconSize
-import com.example.periodvibe.ui.components.NavGlassActionSize
+import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
+import com.example.periodvibe.ui.glass.GlassButton
+import com.example.periodvibe.ui.glass.GlassButtonSize
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.GlassIconButton
+import com.example.periodvibe.ui.glass.GlassPaneStyle
+import com.example.periodvibe.ui.glass.GlassTextButton
+import com.example.periodvibe.ui.glass.LiquidGlassRim
+import com.example.periodvibe.ui.glass.LocalPageHazeState
+import com.example.periodvibe.ui.glass.hazeGlassButton
+import com.example.periodvibe.ui.glass.NavGlassActionIconSize
+import com.example.periodvibe.ui.glass.NavGlassActionSize
 import androidx.compose.foundation.layout.PaddingValues
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 // ============================================================================
 // 引导页（design-preview/onboarding-apple-preview.html 同源重设计）
@@ -105,6 +112,9 @@ import androidx.compose.foundation.layout.PaddingValues
 // 甩动才带弹性（阻尼比 0.8），程序化翻页临界阻尼；动画全程可打断（§3）。
 // 所有视觉（页视差、指示点阵、顶栏出入场、CTA 文案交叉淡入、光斑色相）
 // 由连续 pos 每帧驱动——反馈跟手而非离散跳变。无自动播放。
+//
+// 骨架：底色 + 氛围光斑单独成层，**登记为本页采样源**（pageHaze），
+// 内容列（分页视口 / 底栏）与顶栏玻璃件整列浮在源层之上，玻璃件据此取背后材质。
 // ============================================================================
 
 private const val SPRING_STIFFNESS = 300f          // response ≈ 0.4s
@@ -187,14 +197,27 @@ internal fun OnboardingContent(
 
     val density = LocalDensity.current
     val dark = isDarkTheme()
+    // 本页玻璃件（返回 / 跳过 / CTA）的采样源 = 底色 + 氛围光斑这一层。
+    // 源必须与玻璃件**同级**：Haze 2 的 Behind 选择会排除「玻璃件的祖先源」，而 NavHost
+    // 下发的整页源（见 PeriodVibeNavHost 的 LocalPageHazeState）正是页内玻璃件的祖先——
+    // 本页此前取不到任何材质，跳过 / 返回因此都渲染成一枚实底片（读不出玻璃）。
+    // 内容列（分页视口 / 底栏）整列浮在源层之上，故三件都能取到背后材质。
+    val pageHaze = rememberHazeState()
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // 氛围光斑：色相随 pos 在相邻页之间插值（方向暗示 + 色彩连续性）；大屏等比放大
-        GlowBackground(pos = pos, pageCount = pageCount, dark = dark, scale = metrics.glowScale)
+        // 采样源层：底色 + 氛围光斑（源节点自带实心底色，采样层不透明）
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(pageHaze)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            GlowBackground(pos = pos, pageCount = pageCount, dark = dark, scale = metrics.glowScale)
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
             val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -204,9 +227,11 @@ internal fun OnboardingContent(
             val layoutDirection = LocalLayoutDirection.current
 
             // 顶栏：返回（pos>0 渐显）/ 跳过（末页渐隐），出入场仍由 pos 连续驱动。
-            // 两件都是导航层玻璃件（Plain 档，与各页返回钮同一物件；采样源由 NavHost 下发）。
+            // 两件都是导航层玻璃件（Plain 档，与各页返回钮同一物件）；采样源 = 本页源层
+            // （底色 + 光斑），故两件真画玻璃而不是实底片。
             // 注意 enabled 保持 true：玻璃件的禁用档会自己压到 0.4 透明（DisabledAlpha），
             // 与这里的连续淡入叠加会读成"先亮四成再跳亮"，故可见度判定放进 onClick
+            CompositionLocalProvider(LocalPageHazeState provides pageHaze) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -254,6 +279,7 @@ internal fun OnboardingContent(
                     height = NavGlassActionSize,
                     fontSize = 16.sp
                 )
+            }
             }
 
             // 分页视口：手势 1:1 驱动 pos；页面整体平移 + 页内视差
@@ -308,7 +334,9 @@ internal fun OnboardingContent(
                 }
             }
 
-            // 底部：连续指示药丸 + CTA；矮高度合并一行（指示器居左 / CTA 限宽居右，拇指热区）
+            // 底部：连续指示药丸 + CTA；矮高度合并一行（指示器居左 / CTA 限宽居右，拇指热区）。
+            // CTA 也是玻璃件（Filled 档），同样采样本页源层
+            CompositionLocalProvider(LocalPageHazeState provides pageHaze) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -348,6 +376,7 @@ internal fun OnboardingContent(
                     indicator()
                     cta()
                 }
+            }
             }
         }
     }
@@ -533,12 +562,17 @@ private fun OnboardingPageContent(
     }
 }
 
-/* ---------------- 步骤指示器：胶囊轨道 + 圆点（iOS 27 UI Kit 的 Page Controls 规格） ----------------
- * Kit 里 2~8 点七档实例同构，实测比（px）：点 8 / 点距 16.6 / 轨道高 20 / 左右内边距 12；
- * 点距取 16dp 对齐像素（4 点时整体 80dp，与原药丸指示器同占位）。
- * 活动点 = 标签色实心，非活动点 = 标签色 26%（两者只差透明度，深浅色自动反相）；
- * 轨道 = 标签色 12% 的半透明胶囊（底色透过，与玻璃底栏同源）。
- * 当前点仍由连续 pos 淡入淡出（平滑步进），拖拽时能量在相邻两点间传递，全程跟手可打断。
+/* ---------------- 步骤指示器：**玻璃胶囊轨道** + 圆点 ----------------
+ * 轨道原来是 12% 标签色的实色胶囊；现在换成全站玻璃件同一套材质（见 hazeGlassButton）：
+ * 拿到页面采样源时是真正的玻璃——背后那层渐变光晕会透过它、边缘有一道细边光，
+ * 深色档自动反相；AGSL 可用时再叠折射与色散（API 33+），否则落回 haze 近似。
+ *
+ * 点仍是标签色（活动 100% / 非活动 26%），画在玻璃**之上**：材质只负责"这块是玻璃"，
+ * 对比交给点和标签色，深色档也不会被玻璃的白点洗淡。
+ *
+ * 几何沿用 iOS 27 Page Controls 的实测比（点 8 / 点距 16 / 左右内边距 12 档），
+ * 只把轨道从 20dp 提到 24dp——玻璃需要一点厚度，边光与折射才读得出来。
+ * 当前点由连续 pos 平滑步进（smoothstep），拖拽时能量在相邻两点间传递，全程跟手可打断。
  */
 @Composable
 private fun PageStepIndicator(
@@ -547,31 +581,63 @@ private fun PageStepIndicator(
     modifier: Modifier = Modifier
 ) {
     val label = MaterialTheme.colorScheme.onSurface
-    val trackColor = label.copy(alpha = 0.12f)
     val inactiveAlpha = 0.26f
     val dotSize = 8.dp
     val pitch = 16.dp
-    val padX = 12.dp
-    val trackHeight = 20.dp
+    val padX = 13.dp
+    val trackHeight = 24.dp
     val trackWidth = padX * 2 + pitch * (pageCount - 1) + dotSize
-
-    Canvas(modifier = modifier.size(width = trackWidth, height = trackHeight)) {
-        val radius = dotSize.toPx() / 2f
-        val centerY = size.height / 2f
-        drawRoundRect(
-            color = trackColor,
-            cornerRadius = CornerRadius(size.height / 2f)
+    val trackShape = RoundedCornerShape(trackHeight / 2)
+    val dark = isDarkTheme()
+    // 指示器是"薄薄一片玻璃"，不跟按钮的实底档走：
+    // 浅色 = 54% 的 #FDFDFD（比页面亮一级）；深色 = 白 10%（比按钮片的 62% 薄得多，
+    // 否则在纯黑页面上会读成一条不透明的灰胶囊），对比度项关掉——底下是整片渐变光晕，
+    // 没有需要"加厚以防压字"的内容。
+    val wash = if (dark) {
+        Color.White.copy(alpha = 0.10f)
+    } else {
+        GlassPaneStyle.lightTint
+    }
+    val paneStyle = remember(wash, dark) {
+        GlassPaneStyle(
+            tint = wash,
+            saturation = if (dark) 1.9f else 2f,
+            contrast = 0f,
+            // 栏体档的边比按钮档轻：指示器是"贴着的一片玻璃"，不是可点的按钮
+            rim = LiquidGlassRim.bar(dark)
         )
-        val firstX = padX.toPx() + radius
-        val step = pitch.toPx()
-        repeat(pageCount) { index ->
-            val t = (1f - abs(pos - index)).coerceIn(0f, 1f)
-            val fill = t * t * (3f - 2f * t)   // smoothstep：常态干脆、切换过程连续
-            drawCircle(
-                color = label.copy(alpha = inactiveAlpha + (1f - inactiveAlpha) * fill),
-                radius = radius,
-                center = Offset(firstX + step * index, centerY)
-            )
+    }
+    // 指示器不可点，交互源只为满足材质签名（pressResponse = false，材质完全不响应按压）
+    val interaction = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .size(width = trackWidth, height = trackHeight)
+            .hazeGlassButton(
+                shape = trackShape,
+                wash = wash,
+                interactionSource = interaction,
+                // 栏体档的边比按钮档轻：指示器是"贴着的一片玻璃"，不是可点的按钮
+                rim = LiquidGlassRim.bar(dark),
+                paneStyle = paneStyle,
+                pressResponse = false
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = dotSize.toPx() / 2f
+            val centerY = size.height / 2f
+            val firstX = padX.toPx() + radius
+            val step = pitch.toPx()
+            repeat(pageCount) { index ->
+                val t = (1f - abs(pos - index)).coerceIn(0f, 1f)
+                val fill = t * t * (3f - 2f * t)   // smoothstep：常态干脆、切换过程连续
+                drawCircle(
+                    color = label.copy(alpha = inactiveAlpha + (1f - inactiveAlpha) * fill),
+                    radius = radius,
+                    center = Offset(firstX + step * index, centerY)
+                )
+            }
         }
     }
 }

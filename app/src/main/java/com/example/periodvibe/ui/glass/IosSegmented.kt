@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.ui.theme.extendedColors
+import com.example.periodvibe.ui.glass.rememberPressScale
 
 // ============================================================================
 // iOS 分段控件统一实现（预览 .segmented）：灰轨道 + 实底弹簧滑块 +

@@ -6,7 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.glass.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +56,7 @@ import java.time.Period
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.example.periodvibe.utils.AppDateFormats
-import com.example.periodvibe.ui.components.rememberPressScale
+import com.example.periodvibe.ui.glass.rememberPressScale
 
 // ============================================================================
 // 选中日详情卡（design-preview/calendar-apple-preview.html 的 .detail-card）：

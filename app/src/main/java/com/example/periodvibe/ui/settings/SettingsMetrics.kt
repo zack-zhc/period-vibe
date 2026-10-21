@@ -10,10 +10,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-import com.example.periodvibe.ui.components.AppFormFactor
-import com.example.periodvibe.ui.components.AppFormFactorMetrics
-import com.example.periodvibe.ui.components.appFormFactorFor
-import com.example.periodvibe.ui.components.windowSizeClassFor
+import com.example.periodvibe.ui.glass.AppFormFactor
+import com.example.periodvibe.ui.glass.AppFormFactorMetrics
+import com.example.periodvibe.ui.glass.appFormFactorFor
+import com.example.periodvibe.ui.glass.windowSizeClassFor
 import com.example.periodvibe.ui.theme.CardContentInset
 import com.example.periodvibe.ui.theme.cardShapeFor
 

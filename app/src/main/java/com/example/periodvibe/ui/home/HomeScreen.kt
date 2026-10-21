@@ -14,7 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
-import com.example.periodvibe.ui.components.IosConfirmAlert
+import com.example.periodvibe.ui.glass.IosConfirmAlert
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,14 +71,15 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.components.IosRubberBandState
 import androidx.compose.ui.unit.Density
-import com.example.periodvibe.ui.components.AdaptiveSheet
-import com.example.periodvibe.ui.components.SheetDragHandleStyle
+import com.example.periodvibe.ui.glass.AdaptiveSheet
+import com.example.periodvibe.ui.glass.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
-import com.example.periodvibe.ui.components.FrostedTopBar
-import com.example.periodvibe.ui.components.SheetGlassCloseButton
+import com.example.periodvibe.ui.glass.FrostedTopBar
+import com.example.periodvibe.ui.glass.SheetContentPadding
+import com.example.periodvibe.ui.glass.SheetHeader
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import com.example.periodvibe.ui.components.IosNoRipple
+import com.example.periodvibe.ui.glass.IosNoRipple
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
@@ -127,17 +128,17 @@ import java.time.format.DateTimeFormatter
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.LocalBottomBarInset
-import com.example.periodvibe.ui.components.LocalPageHazeState
-import com.example.periodvibe.ui.components.FilledGlassWashAlpha
-import com.example.periodvibe.ui.components.GlassAction
-import com.example.periodvibe.ui.components.GlassActionGroup
-import com.example.periodvibe.ui.components.GlassButton
-import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.NavGlassActionIconSize
-import com.example.periodvibe.ui.components.NavGlassActionSize
-import com.example.periodvibe.ui.components.GlassIconButton
-import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
+import com.example.periodvibe.ui.glass.LocalPageHazeState
+import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
+import com.example.periodvibe.ui.glass.GlassAction
+import com.example.periodvibe.ui.glass.GlassActionGroup
+import com.example.periodvibe.ui.glass.GlassButton
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.NavGlassActionIconSize
+import com.example.periodvibe.ui.glass.NavGlassActionSize
+import com.example.periodvibe.ui.glass.GlassIconButton
+import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
 import androidx.compose.foundation.layout.PaddingValues
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
@@ -337,7 +338,11 @@ fun HomeScreen(
                     onDismissRequest = hideSheetState,
                     metrics = metrics,
                     // 手柄走 Figma 稿（60×4 中性灰、贴卡顶 6dp）
-                    dragHandleStyle = SheetDragHandleStyle.Design
+                    dragHandleStyle = SheetDragHandleStyle.Design,
+                    // 竖屏固定占整窗 80%（iOS large detent 口径）：内容只有三节时
+                    // 按包裹会缩成半屏、且随窗口宽度在 45%~55% 间跳；定档后高度稳定，
+                    // 多出来的高度由内容滚动列吃掉（内容仍顶部对齐）
+                    portraitHeightFraction = RecordSheetHeightFraction
                 ) { sheetScope ->
                     RecordBottomSheetContent(
                         initialDate = selectedDate,
@@ -1582,42 +1587,29 @@ private fun PhaseDetailSheet(
     // 只读说明类抽屉，不设确认动作——关闭走左上 ✕（底部那颗 Got it 已删）
     val detailContent = @Composable { hideThenDismiss: () -> Unit ->
         Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
+            modifier = modifier.fillMaxWidth()
         ) {
-            // 顶部：左 ✕ 玻璃钮 + 居中标题（右侧留等宽空位，标题保持居中）
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SheetGlassCloseButton(
-                    onClick = hideThenDismiss,
-                    contentDescription = stringResource(R.string.set_close)
-                )
-                // 标题：20sp Bold 相位色居中（.sheet-title，负字距）
-                Text(
-                    text = stringResource(phase.displayNameRes()),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = 20.sp,
-                        lineHeight = 26.sp,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    fontWeight = FontWeight.Bold,
-                    color = phaseAccent,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp)
-                )
-                Spacer(modifier = Modifier.width(40.dp))
-            }
+            // 头部与记录抽屉**同一个组件**（SheetHeader）：✕ 圆钮、标题两侧间距、
+            // 卡沿留白都走同一档，只按只读抽屉传 phaseAccent 标题色 + 20sp 字级
+            SheetHeader(
+                title = stringResource(phase.displayNameRes()),
+                closeContentDescription = stringResource(R.string.set_close),
+                onClose = hideThenDismiss,
+                titleColor = phaseAccent,
+                titleStyle = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = 20.sp,
+                    lineHeight = 26.sp,
+                    letterSpacing = (-0.3).sp
+                ),
+                titleWeight = FontWeight.Bold
+            )
 
-            // 正文：矮内容包裹高度，超高在卡内滚动
+            // 正文：矮内容包裹高度，超高在卡内滚动；水平内边距与头部同档
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
+                    .padding(horizontal = SheetContentPadding)
                     .padding(bottom = AppSpacing.xxl + AppSpacing.sm)
             ) {
             // 描述：14sp 二级文字居中，行高 1.6（.sheet-desc）
@@ -1680,11 +1672,14 @@ private fun PhaseDetailSheet(
     }
 
     // 平板 = 居中 form sheet（与记录面板同壳）；宽屏 = 限宽 600 居中内容区；
-    // 竖屏 = 28dp 顶圆角底部抽屉——三形态统一外壳
+    // 竖屏 = 贴屏底部抽屉——三形态统一外壳
     AdaptiveSheet(
         onDismissRequest = onDismiss,
         metrics = sheetMetrics,
-        dragHandleStyle = SheetDragHandleStyle.Design
+        dragHandleStyle = SheetDragHandleStyle.Design,
+        // 与记录抽屉同一竖屏高度档：首页这两张抽屉并排看要有同一个"展开高度"，
+        // 否则记录抽屉摊到 62%、详情抽屉却只贴着底一条，来回切会跳
+        portraitHeightFraction = RecordSheetHeightFraction
     ) { sheetScope ->
         detailContent { sheetScope.dismissAfterAnimation { onDismiss() } }
     }

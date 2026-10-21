@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.abs
 import kotlin.math.hypot
+import com.example.periodvibe.ui.glass.FrostedTopBar
 
 // ============================================================================
 // iOS 橡皮筋过滚（design-preview 预览稿 rubberband()，§9 软边界）：

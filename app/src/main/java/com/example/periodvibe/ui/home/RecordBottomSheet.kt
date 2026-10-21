@@ -21,7 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
-import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.glass.rememberPressState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,13 +61,33 @@ import com.example.periodvibe.ui.theme.PillShape
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import com.example.periodvibe.utils.AppDateFormats
-import com.example.periodvibe.ui.components.SheetActionHeader
-import com.example.periodvibe.ui.components.FilledGlassWashAlpha
-import com.example.periodvibe.ui.components.GlassButton
-import com.example.periodvibe.ui.components.GlassButtonVariant
+import com.example.periodvibe.ui.glass.SheetHeader
+import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
+import com.example.periodvibe.ui.glass.GlassButton
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.SheetContentPadding
 
 // 经量选项：无(null) + 全档位，顶层常量避免组合期重建列表
 private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entries
+
+/**
+ * 芯片之间的间距（横竖同档）。
+ *
+ * 原来是 AppSpacing.sm = 8dp：抽屉摊到 62% 高度以后，三节芯片挤在上半截、
+ * 下面空一片，"密的地方太密、空的地方太空"。放到 10dp 让网格松一档，
+ * 与头部的圆钮（44dp）和 22dp 内容边距读起来才同一个节奏。
+ */
+private val RecordChipGap = 10.dp
+
+/**
+ * 记录抽屉在手机竖屏下的高度档（占整窗比例，iOS detent 口径）。
+ *
+ * 为什么定档而不是按内容包裹：这张抽屉只有"经量 / 症状 / 情绪"三节，包裹高度
+ * 随屏幕宽度在 45%~55% 之间跳（窄机症状多折一行、宽机少一行），既矮又不稳。
+ * 0.62 比包裹档高出一节左右，抽屉读起来是"一张能摊开的卡"而不是"贴着底的一条"；
+ * 再高就会在最后一节下面留出大片空白（内容只有三节），所以不取 iOS 的 0.8 large 档。
+ */
+val RecordSheetHeightFraction = 0.62f
 
 /**
  * 记录弹窗内容（Apple 预览 recordSheetHTML/startSheetHTML 同款扁平结构）：
@@ -106,49 +126,29 @@ fun RecordBottomSheetContent(
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        // 顶部动作行（参考图 1）：左 ✕ 取消、居中标题、右 ✓ 保存。
-        // 头固定不滚动——两个动作始终在手边（原来贴在底部的保存挪到右上）
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppSpacing.lg + AppSpacing.sm - 2.dp) // 22dp，对齐 .sheet 水平内边距
-        ) {
-            // 动作行到卡顶的留白：稿里 拖拽条 6pt + 条高 3.8pt + **5.1pt** 到圆钮上沿
-            // （sheet 稿实测：卡顶 → 圆钮上沿 15.3pt）→ 取 5dp
-            Spacer(modifier = Modifier.height(5.dp))
-
-            SheetActionHeader(
-                title = when {
-                    existingRecord != null -> stringResource(R.string.record_edit_title)
-                    !hasCurrentCycle -> stringResource(R.string.record_new_cycle_title)
-                    else -> stringResource(R.string.record_today_title)
-                },
-                onCancel = onDismiss,
-                // 备注输入已移除：编辑时保留原备注，新记录为 null
-                onConfirm = { onSave(selectedDate, flowLevel, symptoms, mood, existingRecord?.note) },
-                cancelContentDescription = stringResource(R.string.set_cancel),
-                confirmContentDescription = stringResource(R.string.record_save)
-            )
-
+        // 顶部动作行（ActionHeader 统一入口）：左 ✕ 取消、居中标题、右 ✓ 保存；
+        // 头固定不滚动——两个动作始终在手边（原来贴在底部的保存挪到右上）。
+        // 头与正文的水平内边距同档（SheetContentPadding 22dp），
+        // 圆钮到卡沿 / 标题两侧的间距也由 SheetHeader 统一给
+        SheetHeader(
+            title = when {
+                existingRecord != null -> stringResource(R.string.record_edit_title)
+                !hasCurrentCycle -> stringResource(R.string.record_new_cycle_title)
+                else -> stringResource(R.string.record_today_title)
+            },
             // 日期副标题：13sp 二级文字居中、只读（.sheet-sub）；
             // 记录/编辑显示预览同款「9月22日 · 星期二」，开始新周期为固定说明文案
-            Text(
-                text = if (existingRecord == null && !hasCurrentCycle) {
-                    stringResource(R.string.record_new_cycle_sub)
-                } else {
-                    selectedDate.format(subtitleFormatter)
-                },
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = 13.sp,
-                    letterSpacing = 0.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-            )
-        }
+            subtitle = if (existingRecord == null && !hasCurrentCycle) {
+                stringResource(R.string.record_new_cycle_sub)
+            } else {
+                selectedDate.format(subtitleFormatter)
+            },
+            closeContentDescription = stringResource(R.string.set_cancel),
+            onClose = onDismiss,
+            confirmContentDescription = stringResource(R.string.record_save),
+            // 备注输入已移除：编辑时保留原备注，新记录为 null
+            onConfirm = { onSave(selectedDate, flowLevel, symptoms, mood, existingRecord?.note) }
+        )
 
         // 内容区：矮内容照旧包裹高度，超高在卡片内独立滚动（weight(fill=false) 与 form sheet 同一手法）
         Column(
@@ -162,8 +162,8 @@ fun RecordBottomSheetContent(
         SheetSection(text = stringResource(R.string.record_flow_label))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(RecordChipGap),
+            verticalArrangement = Arrangement.spacedBy(RecordChipGap)
         ) {
             val options: List<FlowLevel?> = FlowLevelOptions
             options.forEach { level ->
@@ -182,8 +182,8 @@ fun RecordBottomSheetContent(
         SheetSection(text = stringResource(R.string.record_symptoms_label), hint = stringResource(R.string.record_symptoms_multi_hint))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(RecordChipGap),
+            verticalArrangement = Arrangement.spacedBy(RecordChipGap)
         ) {
             Symptom.entries.forEach { symptom ->
                 RecordChip(
@@ -203,8 +203,8 @@ fun RecordBottomSheetContent(
         SheetSection(text = stringResource(R.string.record_mood_label))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(RecordChipGap),
+            verticalArrangement = Arrangement.spacedBy(RecordChipGap)
         ) {
             Mood.entries.forEach { moodEntry ->
                 RecordChip(

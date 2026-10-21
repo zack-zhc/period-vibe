@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -59,6 +59,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.glass.glassShadowLayer
+import com.example.periodvibe.ui.glass.appGlassBase
+import com.example.periodvibe.ui.glass.LocalPageHazeState
 
 // ============================================================================
 // iOS 风格警示框（全站确认/信息弹窗统一入口）——几何与文字按 Figma
@@ -138,6 +141,8 @@ private val LocalIosAlertExit =
  * @param headerAlignment 头部水平对齐：默认左对齐（参考稿 Alert 形态）；
  *   关于页那种"macOS 关于本机"式居中头传 [Alignment.CenterHorizontally]
  * @param content 正文之下的自定义内容槽（左对齐，自带 14dp 水平内边距，与动作行同口径），可空
+ * @param subheader 标题正下方的自定义槽（药丸行等）：与 [message] 二选一——
+ *   关于弹窗那种"应用名 + 版本药丸"的头部用它，正文型警示框继续走 [message]
  * @param actions 动作按钮槽：槽内用 [IosAlertActionButton]（整行内缩 14dp 由本件统一给，
  *   2 个并排用 [IosAlertActionsPair]，3 个及以上纵向自动 8dp 间隔）；退场动画编排自动生效
  */
@@ -151,6 +156,7 @@ fun IosAlert(
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
     headerAlignment: Alignment.Horizontal = Alignment.Start,
+    subheader: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
     actions: (@Composable ColumnScope.() -> Unit)? = null
 ) {
@@ -243,20 +249,46 @@ fun IosAlert(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                // 卡面兜底层与卡面本体**放进同一个变换容器**：进/退场时一起缩放、一起淡出。
+                // 之前兜底层单独挂在容器外、且没有任何 alpha——退场时"玻璃先缩先淡，后面还留着
+                // 一块原尺寸的实色圆角块，等窗口关闭才突然消失"，看上去就是弹窗分两半先后退场，
+                // 后半截还会短暂盖住页面内容。
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        val scale = 0.86f + 0.14f * progress
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = progress
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                // 卡面兜底层（zIndex = -1）：卡内玻璃件（动作药丸）唯一的采样对象——
+                // 卡面这一层是它们的祖先源，Haze 2 的 Behind 选择会排除它，故另铺一版同色平涂。
+                // 外层 Box 只按卡片定尺（matchParentSize 不参与定尺），层与卡片同形同尺寸。
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .hazeSource(cardSourceState, zIndex = -1f)
+                        .background(colors.surface, alertShape)
+                )
                 Column(
                     modifier = modifier
                         .width(width)
-                        .graphicsLayer {
-                            scaleX = 0.86f + 0.14f * progress
-                            scaleY = 0.86f + 0.14f * progress
-                            alpha = progress
-                        }
-                        // 悬浮投影与抽屉/form sheet 同档（玻璃面靠投影与内容分离）
-                        .shadow(
-                            elevation = 24.dp,
+                        // 悬浮投影 = FlClash `glassMenuShadows(colorScheme)` 的两层原值：
+                        //   9% 黑 / 模糊 16.5dp / 下移 4dp  ＋  4.5% / 42dp / 8dp（深色档 ×1.5）。
+                        // 用 glassShadowLayer 直接给两层实测值（它只落在卡面**外面**，
+                        // 与 `_paintShadows` 同一条规则）；原先是 24dp / 30% 的一层重影。
+                        .glassShadowLayer(
                             shape = alertShape,
-                            spotColor = Color.Black.copy(alpha = 0.30f),
-                            ambientColor = Color.Black.copy(alpha = 0.24f)
+                            color = Color.Black.copy(alpha = if (isDark) 0.135f else 0.09f),
+                            blur = 16.5.dp,
+                            offsetY = 4.dp
+                        )
+                        .glassShadowLayer(
+                            shape = alertShape,
+                            color = Color.Black.copy(alpha = if (isDark) 0.0675f else 0.045f),
+                            blur = 42.dp,
+                            offsetY = 8.dp
                         )
                         // 玻璃面：源 = 页面（页面没提供采样源时落回不透明卡面，
                         // 保证应用锁门这类整屏流程下文字对比不掉）
@@ -327,6 +359,10 @@ fun IosAlert(
                                     modifier = Modifier.padding(top = 8.dp)
                                 )
                             }
+                            if (subheader != null) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                subheader()
+                            }
                         }
                         content?.let { body ->
                             Column(
@@ -357,6 +393,7 @@ fun IosAlert(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -405,13 +442,15 @@ fun IosConfirmAlert(
 @Composable
 fun IosInfoAlert(
     title: String,
-    message: String,
+    message: String?,
     dismissText: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
     headerAlignment: Alignment.Horizontal = Alignment.Start,
+    /** 标题下的自定义槽（药丸行等）；传了就把 [message] 让出，见 [IosAlert] 的同名参数 */
+    subheader: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
     secondaryAction: (@Composable () -> Unit)? = null
 ) {
@@ -423,6 +462,7 @@ fun IosInfoAlert(
         width = width,
         headerIcon = headerIcon,
         headerAlignment = headerAlignment,
+        subheader = subheader,
         content = content,
         actions = if (secondaryAction != null) {
             {

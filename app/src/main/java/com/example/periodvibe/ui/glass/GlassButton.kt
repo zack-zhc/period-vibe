@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.components
+package com.example.periodvibe.ui.glass
 
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -25,7 +25,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,8 +35,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.theme.PillShape
 import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.glass.rememberPressScale
+import com.example.periodvibe.ui.glass.liquidGlassShadow
+import com.example.periodvibe.ui.glass.elasticPress
+import com.example.periodvibe.ui.glass.LocalGlassTier
+import com.example.periodvibe.ui.glass.LiquidGlassRim
+import com.example.periodvibe.ui.glass.GlassPaneStyle
+import com.example.periodvibe.ui.glass.ElasticMaxGrowth
 
 // ============================================================================
 // 通用玻璃按钮（Figma「iOS and iPadOS 27 (Community) → Buttons」稿）：全站按钮的唯一入口。
@@ -45,7 +52,7 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 // 设计稿的按钮族 = **两种变体 × 三种色调 × 三档尺寸**（外加纯图标圆钮）：
 // - 变体 Filled：实底着色（饱和度优先，只留 5% 透光，白字）；
 //   变体 Plain：浅色玻璃片，**字用色调色**（常规 = systemBlue、中性 = 墨字、破坏性 = error 红）
-//   ——"Delete"那种"浅片红字"就是它；设计稿里浅片比卡面亮，靠柔影 + 浅灰环读出边界。
+//   ——"Delete"那种"浅片红字"就是它；设计稿里浅片比卡面亮，靠浅灰环读出边界。
 // - 色调 Accent / Neutral / Destructive。
 // - 尺寸 Small 28 / Medium 34 / Large 50（设计稿三档实测，均为胶囊形）。
 // - 形态：纯文字 / 图标 + 文字（[GlassTextButton]）/ 纯图标圆钮（[GlassIconButton]）。
@@ -53,6 +60,11 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 // 玻璃本体走 haze（[hazeGlassButton]）：wash 进材质 tint、采样源由外层玻璃容器给
 // （抽屉面板 / 警示卡 / form sheet 卡已把自己登记为源）、内缘一圈亮线收边、
 // 按压光效与折射由材质自身的交互响应播放；拿不到采样源落回实底 + 同一圈收边。
+//
+// **按钮不投外影**（FlClash 的做法）：它的 `LiquidGlass.shadows` 缺省是 `const []`，
+// 而所有玻璃按钮都走 `LiquidGlass.buttonStyle`（不传 shadows）——按钮靠**边光**收住轮廓；
+// 影只给"浮起来的东西"（菜单、警示框、底栏、抬起的透镜）。
+// `elevation` 因此缺省 0；真要浮起的件（如一次性主按钮）自己在调用点传。
 //
 // **按压反馈两套物理**（`elastic` 开关，同一件上只能开一个）：
 // - **弹性档（缺省）** = [elasticPress] 的按下膨胀 / 拖动跟手 / 松手弹回。FlClash 里这是
@@ -80,19 +92,37 @@ enum class GlassButtonSize(
     Large(height = 50.dp, fontSize = 17.sp, horizontalPadding = 22.dp, iconSize = 18.dp)
 }
 
-/** Plain 片的默认投影（设计稿的柔和浮起；浅片落在浅卡上全靠它 + 浅灰环读出边界） */
-private val PlainButtonElevation = 8.dp
+/**
+ * 浅玻璃片的 tint：**FlClash `LiquidGlassStyle.regular` 浅色档的原值**
+ * `Color(0x8AFDFDFD)`——54% 的 #FDFDFD。
+ *
+ * 原来是 0xB8FFFFFF（72% 白）：那是"白片"的配方，背后内容只剩两成、再被材质的白点洗白，
+ * 压在页面上读 (252,251,255)，与白纸无异——玻璃的折射、饱和、颜色一样都看不见。
+ * 54% 之下页面的色与形都从玻璃里透上来，边界改由 [LiquidGlassRim] 那道暗线 / 高光给
+ * （FlClash 的玻璃按钮就是这么读出来的：体是透的、边是实的）。
+ */
+private val PlainWashLight = GlassPaneStyle.lightTint
 
-/** 浅色档白片 / 深色档白片（黑卡上白片亮度低一档，免得整片发白） */
-private val PlainWashLight = Color(0xB8FFFFFF)
-private val PlainWashDark = Color(0x24FFFFFF)
+/**
+ * 深色档浅玻璃片的**不透明度**。tint 本体取 `surfaceContainerHighest`——
+ * 与 FlClash `LiquidGlassStyle.regular` 深色档的
+ * `surfaceContainerHighest.withValues(alpha: 0.62f)` 同一支色、同一档。
+ *
+ * 原来是白色 14%：纯黑页面上约 (36)，比本应用的卡片（#1F1F1F）还暗，深色档的玻璃片
+ * 读起来像"挖了个洞"。surfaceContainerHighest@62%（≈(51)）才是"浮在深色页面上的一层玻璃"。
+ */
+private val PlainWashDarkAlpha = GlassPaneStyle.darkTintAlpha
 
 /**
  * Plain 片当前档位的底色。调用方要自己接管按压变色（如警示框动作按钮）时取它当"未按下"
  * 那一端的色值——和组件内部算出来的是同一支，传回去等于没传。
  */
 @Composable
-fun plainGlassWash(): Color = if (isDarkTheme()) PlainWashDark else PlainWashLight
+fun plainGlassWash(): Color = if (isDarkTheme()) {
+    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = PlainWashDarkAlpha)
+} else {
+    PlainWashLight
+}
 
 /**
  * 圆钮按下放大到 1.2 倍。**只在 `elastic = false` 时生效**——缺省的弹性档给 44dp 圆钮
@@ -123,7 +153,8 @@ val LocalGlassButtonContentColor = compositionLocalOf { Color.Unspecified }
  * @param shape 形状（默认胶囊；圆钮传 `RoundedCornerShape(50)` 即可）
  * @param wash 覆盖 wash——芯片这类要自己弹簧动画填充色的场景传它
  * @param contentColor 覆盖字色
- * @param elevation 投影（Plain 默认一层浅影；CTA 这类要主色光晕的传自己的）
+ * @param elevation 投影（**缺省 0 = 不投外影**，与 FlClash 的玻璃按钮一致：按钮靠边光收轮廓；
+ *   真要浮起来的件——一次性主按钮之类——自己在调用点传）
  * @param interactionSource 外部交互源（调用方还要拿它驱动别的动画时传）
  * @param elastic 弹性按压档（缺省开）＝ [elasticPress] 的按下膨胀 / 拖动跟手 / 松手弹回；
  *   关掉则回到 [pressScale] 的缩放手感——见文件头"按压反馈两套物理"
@@ -143,7 +174,7 @@ fun GlassButton(
     width: Dp? = null,
     wash: Color? = null,
     contentColor: Color? = null,
-    elevation: Dp = if (variant == GlassButtonVariant.Plain) PlainButtonElevation else 0.dp,
+    elevation: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = size.horizontalPadding),
     /** 按压缩放（`elastic = false` 才生效；各页曾各有一档：芯片 0.92 / CTA 0.968 等） */
     pressScale: Float = 0.96f,
@@ -161,6 +192,7 @@ fun GlassButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val dark = isDarkTheme()
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val resolvedWash = wash ?: when (variant) {
         GlassButtonVariant.Filled -> when (tone) {
@@ -169,7 +201,22 @@ fun GlassButton(
             GlassButtonTone.Destructive -> colors.error.copy(alpha = FilledGlassWashAlpha)
         }
         // Plain：三档色调共用同一片浅玻璃，只用字色区分（设计稿的 Delete = 浅片红字）
-        GlassButtonVariant.Plain -> if (isDarkTheme()) PlainWashDark else PlainWashLight
+        GlassButtonVariant.Plain -> if (dark) {
+            colors.surfaceContainerHighest.copy(alpha = PlainWashDarkAlpha)
+        } else {
+            PlainWashLight
+        }
+    }
+    // AGSL 液态玻璃的参数（API 33+ 才生效）：浅片 = FlClash `regular`（饱和 2.08 / 2.84），
+    // 实底 = `tinted`（饱和 1.2）；「通透」档再加一点色散（= FlClash 的 ultra）。
+    // 与动作组、警示框薄片共用同一支工厂（GlassPaneStyle.plain / tinted），保证"单个圆钮"
+    // 和"多动作胶囊"是同一片玻璃。
+    val ultra = LocalGlassTier.current == Settings.GlassEffect.CLEAR
+    val paneStyle = remember(resolvedWash, variant, dark, ultra) {
+        when (variant) {
+            GlassButtonVariant.Plain -> GlassPaneStyle.plain(resolvedWash, dark, ultra)
+            GlassButtonVariant.Filled -> GlassPaneStyle.tinted(resolvedWash, dark, ultra)
+        }
     }
     val resolvedContent = contentColor ?: when (variant) {
         GlassButtonVariant.Filled -> Color.White
@@ -197,11 +244,17 @@ fun GlassButton(
             .then(pressModifier)
             .then(
                 if (elevation > 0.dp) {
-                    Modifier.shadow(
+                    // 投影只落在玻璃**外面**：玻璃半透、haze 又采它自己下面那片场景，
+                    // 用 Modifier.shadow 会把影子的内部一起采进玻璃里（小圆钮下半部一团灰，
+                    // 见 liquidGlassShadow 的说明）。FlClash 同样只画形状外的影。
+                    Modifier.liquidGlassShadow(
                         elevation = elevation,
                         shape = shape,
-                        spotColor = colors.onSurface.copy(alpha = 0.12f),
-                        ambientColor = colors.onSurface.copy(alpha = 0.08f)
+                        color = if (dark) {
+                            Color.Black.copy(alpha = 0.22f)
+                        } else {
+                            colors.onSurface.copy(alpha = 0.14f)
+                        }
                     )
                 } else {
                     Modifier
@@ -209,17 +262,21 @@ fun GlassButton(
             )
             .then(if (width != null) Modifier.width(width) else Modifier)
             .height(height)
-            // 玻璃面（haze）：材质自带形状、镜面与边影；Plain 片另补一道浅灰环（设计稿的边界）
+            // 玻璃面：两套材质二选一（见 FrostedTopBar.hazeGlassButton）
+            // - **AGSL 液态玻璃**（API 33+）：背景逐像素折射 / 色散 / 边光，FlClash 的正体；
+            // - haze 的 GlassStyle 近似（低版本兜底）。
+            // 边按变体分档——浅片取 regular、实底取 tinted（实底上再打满高光会把色相洗掉）
             .hazeGlassButton(
                 shape = shape,
                 wash = resolvedWash,
                 interactionSource = source,
                 pressResponse = pressResponse,
-                ring = if (variant == GlassButtonVariant.Plain) {
-                    colors.onSurface.copy(alpha = 0.06f)
+                rim = if (variant == GlassButtonVariant.Plain) {
+                    LiquidGlassRim.button(dark)
                 } else {
-                    null
-                }
+                    LiquidGlassRim.tinted(dark)
+                },
+                paneStyle = paneStyle
             )
             .clickable(
                 interactionSource = source,
@@ -314,7 +371,7 @@ fun GlassTextButton(
     leadingIconTint: Color? = null,
     wash: Color? = null,
     contentColor: Color? = null,
-    elevation: Dp = if (variant == GlassButtonVariant.Plain) PlainButtonElevation else 0.dp,
+    elevation: Dp = 0.dp,
     pressScale: Float = 0.96f,
     elastic: Boolean = true,
     interactionSource: MutableInteractionSource? = null

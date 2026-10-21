@@ -7,7 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.glass.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -49,10 +49,10 @@ import com.example.periodvibe.ui.history.HistoryMetrics
 import com.example.periodvibe.ui.theme.PillShape
 
 import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.components.GlassButton
-import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
+import com.example.periodvibe.ui.glass.GlassButton
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
 import androidx.compose.foundation.layout.PaddingValues
 
 // 悬浮批量操作条（预览 .bottombar）：60dp 高 30dp 全圆角胶囊，

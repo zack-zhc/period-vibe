@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
+import com.example.periodvibe.ui.glass.supportsListDetailPanes
 
 // ============================================================================
 // 设置页 list/detail 双栏场景（Navigation 3 SceneStrategy）。

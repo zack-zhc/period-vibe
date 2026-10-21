@@ -16,12 +16,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import com.example.periodvibe.ui.components.AdaptiveSheet
-import com.example.periodvibe.ui.components.SheetDragHandleStyle
+import com.example.periodvibe.ui.glass.AdaptiveSheet
+import com.example.periodvibe.ui.glass.SheetDragHandleStyle
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.StatTile
-import com.example.periodvibe.ui.components.IosConfirmAlert
-import com.example.periodvibe.ui.components.rememberPressState
+import com.example.periodvibe.ui.glass.IosConfirmAlert
+import com.example.periodvibe.ui.glass.rememberPressState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +66,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import com.example.periodvibe.ui.components.FrostedTopBar
+import com.example.periodvibe.ui.glass.FrostedTopBar
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -131,6 +131,7 @@ import com.example.periodvibe.ui.components.StatCard
 import com.example.periodvibe.ui.history.components.DailyRecordRow
 import com.example.periodvibe.ui.history.components.EditModeBottomBar
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
+import com.example.periodvibe.ui.home.RecordSheetHeightFraction
 import com.example.periodvibe.ui.theme.CalendarOvulationDark
 import com.example.periodvibe.ui.theme.CalendarOvulationLight
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
@@ -157,16 +158,16 @@ import com.example.periodvibe.utils.AppDateFormats
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.CompositionLocalProvider
-import com.example.periodvibe.ui.components.LocalPageHazeState
-import com.example.periodvibe.ui.components.FilledGlassWashAlpha
-import com.example.periodvibe.ui.components.GlassButton
-import com.example.periodvibe.ui.components.GlassButtonVariant
-import com.example.periodvibe.ui.components.GlassIconButton
-import com.example.periodvibe.ui.components.NavGlassActionIconSize
-import com.example.periodvibe.ui.components.NavGlassActionSize
-import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.GlassAction
-import com.example.periodvibe.ui.components.GlassActionGroup
+import com.example.periodvibe.ui.glass.LocalPageHazeState
+import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
+import com.example.periodvibe.ui.glass.GlassButton
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.GlassIconButton
+import com.example.periodvibe.ui.glass.NavGlassActionIconSize
+import com.example.periodvibe.ui.glass.NavGlassActionSize
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassAction
+import com.example.periodvibe.ui.glass.GlassActionGroup
 
 // 历史页编辑行卡的圆角取全站卡片 token（与周期卡、统计瓷砖同一支；此前是预览档的 20dp）
 private val HistoryCardShape = CardShape
@@ -503,7 +504,9 @@ fun HistoryScreen(
             onDismissRequest = { viewModel.hideEditDialog() },
             metrics = metrics,
             // 与首页/日历同一张记录抽屉：手柄走 Figma 稿（60×4 中性灰）
-            dragHandleStyle = SheetDragHandleStyle.Design
+            dragHandleStyle = SheetDragHandleStyle.Design,
+            // 与首页/日历记录抽屉同一高度档（竖屏 62%，见 RecordSheetHeightFraction）
+            portraitHeightFraction = RecordSheetHeightFraction
         ) { sheetScope ->
             RecordBottomSheetContent(
                 initialDate = showEditDialog!!.date,
