@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.periodvibe"
         minSdk = 31
         targetSdk = 36
-        versionCode = 79
-        versionName = "1.51.0"
+        versionCode = 80
+        versionName = "1.52.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -82,6 +82,9 @@ dependencies {
     implementation(libs.haze.blur.materials)
     implementation(libs.haze.glass)
     implementation(libs.haze.glass.material3)
+    // 自定义 Haze effect（液态玻璃 shader）要读 HazeEffectRuntimeDrawScope 与 InternalHazeApi：
+    // 这两个符号在 haze-utils 里，平时只是运行时依赖，编译期拿不到
+    implementation(libs.haze.utils)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
