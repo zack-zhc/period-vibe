@@ -135,6 +135,8 @@ import com.example.periodvibe.ui.theme.CalendarOvulationDark
 import com.example.periodvibe.ui.theme.CalendarOvulationLight
 import com.example.periodvibe.ui.theme.CalendarPeriodDark
 import com.example.periodvibe.ui.theme.CalendarPeriodLight
+import com.example.periodvibe.ui.theme.CardContentInset
+import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.OnCalendarPeriodDark
 import com.example.periodvibe.ui.theme.OnCalendarPeriodLight
 import com.example.periodvibe.ui.theme.PhaseFollicularDark
@@ -166,8 +168,8 @@ import com.example.periodvibe.ui.components.GlassButtonTone
 import com.example.periodvibe.ui.components.GlassAction
 import com.example.periodvibe.ui.components.GlassActionGroup
 
-// 历史页卡片圆角 token：编辑行卡 20dp（预览 .erow-card）；周期卡圆角随 HistoryMetrics 机位变化
-private val HistoryCardShape = RoundedCornerShape(20.dp)
+// 历史页编辑行卡的圆角取全站卡片 token（与周期卡、统计瓷砖同一支；此前是预览档的 20dp）
+private val HistoryCardShape = CardShape
 
 // 空状态"未点亮的周期环"四段弧：与首页圆环同构（经/卵泡/排卵/黄体），
 // 段间留 16° 隙，低透明表示尚无数据
@@ -1321,7 +1323,13 @@ private fun CycleCard(
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        // 内容层纵向内缩（大圆角卡的光学边，见 CardContentInset）：头部与末行记录行
+        // 原本离 34dp 角的圆弧只剩 7.9 ~ 9.6dp 净空
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = CardContentInset)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

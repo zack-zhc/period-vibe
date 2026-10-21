@@ -1,6 +1,5 @@
 package com.example.periodvibe.ui.calendar
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
@@ -12,7 +11,7 @@ import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.HomeListShape
+import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
 // 日历页自适应度量（design-preview/calendar-adaptive-preview.html WSC 驱动方案）：
@@ -159,11 +158,7 @@ class CalendarMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
 
     // ---- 选中日详情卡 ----
 
-    val cardShape: Shape = when {
-        isTabletForm -> RoundedCornerShape(24.dp)
-        isCompactHeight -> RoundedCornerShape(18.dp)
-        else -> HomeListShape
-    }
+    val cardShape: Shape = cardShapeFor(isWide)
     val headHPadding: Dp = if (isCompactHeight) 14.dp else 18.dp
     val headTopPadding: Dp = if (isCompactHeight) 13.dp else 16.dp
     val headBottomPadding: Dp = if (isCompactHeight) 3.dp else 8.dp

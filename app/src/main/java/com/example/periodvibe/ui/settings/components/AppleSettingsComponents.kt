@@ -200,7 +200,8 @@ fun AppleGroup(
                     .fillMaxWidth()
                     .graphicsLayer { alpha = cardAlpha }
             ) {
-                Column { content() }
+                // 内容层内缩（大圆角卡的光学边，见 CardContentInset）：首末行不压在角的圆弧上
+                Column(modifier = Modifier.padding(vertical = metrics.groupContentVPad)) { content() }
             }
             // dimmed 时盖一层透明点击吞噬层：整组不可点（预览 pointer-events:none）
             if (dimmed) {

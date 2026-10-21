@@ -45,7 +45,8 @@ import androidx.compose.ui.graphics.Shape
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.HomeListShape
+import com.example.periodvibe.ui.theme.CardContentInset
+import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.phaseData
 import com.example.periodvibe.ui.theme.primaryInk
 
@@ -63,15 +64,17 @@ fun getTodayTipResArray(phase: CyclePhase): Int {
 
 // ============================================================================
 // iOS 分组列表卡（design-preview/home-apple-preview.html 的 .list-card/.row）：
-// 白卡 22dp 圆角，行 = 图标瓦片 + 标题 + 值 + 可选披露箭头，行高 ≥54dp，
+// 白卡（圆角见全站卡片 token），行 = 图标瓦片 + 标题 + 值 + 可选披露箭头，行高 ≥54dp，
 // 行间发丝分隔线；可点击行按压整行缩放 0.98 + track 底。
 // ============================================================================
 
-// 分组列表卡容器：卡面（surfaceContainerLowest）+ HomeListShape 圆角 + 发丝描边
+// 分组列表卡容器：卡面（surfaceContainerLowest）+ 卡片圆角 token + 发丝描边
+// （形状由各机位的 metrics.listShape 传入，默认手机档）+ 内容层纵向内缩（大圆角卡的光学边）
 @Composable
 fun GroupedListCard(
     modifier: Modifier = Modifier,
-    shape: Shape = HomeListShape,
+    shape: Shape = CardShape,
+    contentInset: Dp = CardContentInset,
     content: @Composable () -> Unit
 ) {
     Card(
@@ -82,7 +85,7 @@ fun GroupedListCard(
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-        Column { content() }
+        Column(modifier = Modifier.padding(vertical = contentInset)) { content() }
     }
 }
 

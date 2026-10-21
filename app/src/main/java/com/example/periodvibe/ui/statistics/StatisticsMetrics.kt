@@ -1,6 +1,5 @@
 package com.example.periodvibe.ui.statistics
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
@@ -14,6 +13,7 @@ import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
 import com.example.periodvibe.ui.components.windowSizeClassFor
+import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
 // 统计页自适应度量（design-preview/statistics-adaptive-preview.html WSC 驱动方案）：
@@ -97,11 +97,7 @@ class StatisticsMetrics(
 
     // ---- 卡片族 ----
 
-    val cardShape: Shape = when {
-        isCompactHeight -> RoundedCornerShape(18.dp)
-        isTabletForm -> RoundedCornerShape(24.dp)
-        else -> StatCardShape22
-    }
+    val cardShape: Shape = cardShapeFor(isWide)
     val cardHPadding: Dp = when {
         isCompactHeight -> 16.dp
         isTabletForm -> 22.dp
@@ -172,11 +168,7 @@ class StatisticsMetrics(
         isTabletForm -> 16.dp
         else -> 14.dp
     }
-    val statTileShape: Shape = when {
-        isCompactHeight -> RoundedCornerShape(16.dp)
-        isTabletForm -> RoundedCornerShape(22.dp)
-        else -> StatTileShape20
-    }
+    val statTileShape: Shape = cardShapeFor(isWide)
     val statTileTopPadding: Dp = when {
         isUltraShort -> 8.dp
         isRelaxedCompact -> 11.dp
@@ -384,12 +376,6 @@ class StatisticsMetrics(
     }
 
     companion object {
-        /** 普通卡片圆角（预览 .card 22dp） */
-        private val StatCardShape22 = RoundedCornerShape(22.dp)
-
-        /** 指标瓷砖圆角（预览 .stat-tile 20dp） */
-        private val StatTileShape20 = RoundedCornerShape(20.dp)
-
         /** 默认竖屏度量（参数默认值用） */
         val Default: StatisticsMetrics = StatisticsMetrics(AppFormFactor.Portrait)
 

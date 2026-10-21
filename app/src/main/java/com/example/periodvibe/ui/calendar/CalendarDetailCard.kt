@@ -48,6 +48,7 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.ui.displayNameRes
+import com.example.periodvibe.ui.theme.CardContentInset
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.ui.theme.primaryInk
 import java.time.LocalDate
@@ -136,70 +137,76 @@ fun CalendarDetailCard(
 
         if (!hasData) {
             // 无数据：hero-num 头 + 开始周期行（OUT_CYCLE_NO_RECORD 上下文）
-            NoDataContextHeader(day = day, metrics = metrics)
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outline
-            )
-            DetailActionRow(
-                icon = Icons.Outlined.Add,
-                iconTint = MaterialTheme.colorScheme.primary,
-                title = stringResource(R.string.cal_start_cycle),
-                titleColor = actionInk,
-                titleBold = true,
-                onClick = onNewCycleClick,
-                metrics = metrics
-            )
-            return@Card
-        }
-
-        // 有数据：日期头 + 相位副标题 + 操作行
-        DetailHeader(day = day, activeCycle = activeCycle, metrics = metrics)
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outline
-        )
-        val hasPeriodRecord = day.record?.isPeriod == true
-        val hasActiveCycle = activeCycle?.isCurrentCycle == true && day.date >= activeCycle.startDate
-        val destructive = destructiveColor()
-
-        if (activeCycle == null && !hasDataBranch(day, activeCycle)) {
-            // 周期外且无记录：开始周期
-            DetailActionRow(
-                icon = Icons.Outlined.Add,
-                iconTint = MaterialTheme.colorScheme.primary,
-                title = stringResource(R.string.cal_start_cycle),
-                titleColor = actionInk,
-                titleBold = true,
-                onClick = onNewCycleClick,
-                metrics = metrics
-            )
-        } else {
-            // 记录 / 编辑行
-            DetailActionRow(
-                icon = Icons.Rounded.WaterDrop,
-                iconTint = MaterialTheme.colorScheme.primary,
-                title = stringResource(
-                    if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
-                ),
-                titleColor = MaterialTheme.colorScheme.onSurface,
-                onClick = { if (hasPeriodRecord) onEditClick() else onRecordClick() },
-                metrics = metrics
-            )
-            // 结束周期行：仅当前处于活动周期内（与原 SmartActionCard 行为一致）
-            if (hasActiveCycle) {
+            // 内容层纵向内缩（大圆角卡的光学边，见 CardContentInset）：本卡是三分支结构，
+            // 每个分支的内容各自包一层——头部与末行都在这条卡边之内，漏一处就是"角还是挤的"
+            Column(modifier = Modifier.padding(vertical = CardContentInset)) {
+                NoDataContextHeader(day = day, metrics = metrics)
                 HorizontalDivider(
                     thickness = 0.5.dp,
                     color = MaterialTheme.colorScheme.outline
                 )
                 DetailActionRow(
-                    icon = Icons.Outlined.Close,
-                    iconTint = destructive,
-                    title = stringResource(R.string.cal_end_cycle),
-                    titleColor = destructive,
-                    onClick = onEndCycleClick,
+                    icon = Icons.Outlined.Add,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    title = stringResource(R.string.cal_start_cycle),
+                    titleColor = actionInk,
+                    titleBold = true,
+                    onClick = onNewCycleClick,
                     metrics = metrics
                 )
+            }
+            return@Card
+        }
+
+        // 有数据：日期头 + 相位副标题 + 操作行（整段内容层纵向内缩，同上）
+        Column(modifier = Modifier.padding(vertical = CardContentInset)) {
+            DetailHeader(day = day, activeCycle = activeCycle, metrics = metrics)
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outline
+            )
+            val hasPeriodRecord = day.record?.isPeriod == true
+            val hasActiveCycle = activeCycle?.isCurrentCycle == true && day.date >= activeCycle.startDate
+            val destructive = destructiveColor()
+
+            if (activeCycle == null && !hasDataBranch(day, activeCycle)) {
+                // 周期外且无记录：开始周期
+                DetailActionRow(
+                    icon = Icons.Outlined.Add,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    title = stringResource(R.string.cal_start_cycle),
+                    titleColor = actionInk,
+                    titleBold = true,
+                    onClick = onNewCycleClick,
+                    metrics = metrics
+                )
+            } else {
+                // 记录 / 编辑行
+                DetailActionRow(
+                    icon = Icons.Rounded.WaterDrop,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    title = stringResource(
+                        if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
+                    ),
+                    titleColor = MaterialTheme.colorScheme.onSurface,
+                    onClick = { if (hasPeriodRecord) onEditClick() else onRecordClick() },
+                    metrics = metrics
+                )
+                // 结束周期行：仅当前处于活动周期内（与原 SmartActionCard 行为一致）
+                if (hasActiveCycle) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    DetailActionRow(
+                        icon = Icons.Outlined.Close,
+                        iconTint = destructive,
+                        title = stringResource(R.string.cal_end_cycle),
+                        titleColor = destructive,
+                        onClick = onEndCycleClick,
+                        metrics = metrics
+                    )
+                }
             }
         }
     }

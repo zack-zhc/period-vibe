@@ -2,7 +2,6 @@ package com.example.periodvibe.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 // ============================================================================
@@ -25,7 +24,3 @@ val Shapes = Shapes(
 // 端部收细、读成另一枚形体；真正让透镜"显平"的原因是单元格被拉宽（见
 // PeriodBottomNavigation 的 BottomCapsuleMaxWidth），不是胶囊形状本身。
 val PillShape: RoundedCornerShape = RoundedCornerShape(50)
-
-// 设置模块容器卡片的大圆角（对应 DESIGN.md rounded-xl = 3rem ≈ 48dp）
-// 单独定义，不并入 Shapes，以免影响全应用其它使用 extraLarge 的组件
-val SettingsCardShape: Shape = RoundedCornerShape(48.dp)

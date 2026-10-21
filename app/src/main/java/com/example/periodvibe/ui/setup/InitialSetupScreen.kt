@@ -587,6 +587,7 @@ private fun SliderGroupCard(
             .fillMaxWidth()
             .clip(metrics.groupShape)
             .background(cs.surfaceContainerLow)
+            .padding(vertical = metrics.groupContentVPad)
     ) {
         if (metrics.slidersSideBySide) {
             // 矮高度：同一行并排（各占一半 + 竖分隔线），省一整组纵向高度
@@ -630,6 +631,7 @@ private fun DateGroupCard(
             .fillMaxWidth()
             .clip(metrics.groupShape)
             .background(cs.surfaceContainerLow)
+            .padding(vertical = metrics.groupContentVPad)
     ) {
         Row(
             modifier = Modifier

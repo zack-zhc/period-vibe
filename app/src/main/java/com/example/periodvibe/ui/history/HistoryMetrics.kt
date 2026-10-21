@@ -1,6 +1,5 @@
 package com.example.periodvibe.ui.history
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
@@ -14,6 +13,7 @@ import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
 import com.example.periodvibe.ui.components.windowSizeClassFor
+import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
 // 历史记录页自适应度量（design-preview/history-adaptive-preview.html WSC 驱动方案）：
@@ -68,11 +68,7 @@ class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics 
         isTabletForm -> 16.dp
         else -> 14.dp
     }
-    val statTileShape: Shape = when {
-        isCompactHeight -> RoundedCornerShape(16.dp)
-        isTabletForm -> RoundedCornerShape(22.dp)
-        else -> StatTileShape20
-    }
+    val statTileShape: Shape = cardShapeFor(isWide)
     val statTileTopPadding: Dp = when {
         isCompactHeight -> 10.dp
         isTabletForm -> 16.dp
@@ -113,7 +109,7 @@ class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics 
     /** 卡片横向内边距：竖屏 20（现状）/ 宽屏 0（列已给足留白） */
     val cardHPadding: Dp = if (isWide) 0.dp else 20.dp
 
-    val cycleCardShape: Shape = if (isTabletForm) RoundedCornerShape(24.dp) else CycleCardShape22
+    val cycleCardShape: Shape = cardShapeFor(isWide)
 
     val cardHeadTopPadding: Dp = when {
         isCompactHeight -> 10.dp
@@ -212,12 +208,6 @@ class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics 
     // ---- 编辑记录抽屉 / form sheet：useCenteredFormSheet / bottomSheetMaxWidth 见 AppFormFactorMetrics ----
 
     companion object {
-        /** 周期卡圆角（预览 .cyc-card 22dp） */
-        private val CycleCardShape22 = RoundedCornerShape(22.dp)
-
-        /** 统计瓷砖圆角（预览 .stat-tile 20dp） */
-        private val StatTileShape20 = RoundedCornerShape(20.dp)
-
         /** 默认竖屏度量（参数默认值用） */
         val Default: HistoryMetrics = HistoryMetrics(AppFormFactor.Portrait)
 

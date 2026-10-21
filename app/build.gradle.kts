@@ -61,6 +61,7 @@ dependencies {
     implementation("androidx.compose.material3:material3-window-size-class:1.5.0-alpha18")
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.foundation)
+    implementation(libs.androidx.graphics.shapes)
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
     implementation(libs.androidx.navigation3.runtime)

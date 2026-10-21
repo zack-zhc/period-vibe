@@ -1,6 +1,5 @@
 package com.example.periodvibe.ui.home
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
@@ -15,8 +14,7 @@ import com.example.periodvibe.ui.components.AppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
 import com.example.periodvibe.ui.components.windowSizeClassFor
 import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.HomeHeroShape
-import com.example.periodvibe.ui.theme.HomeListShape
+import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
 // 首页自适应度量（design-preview/home-adaptive-preview.html WSC 驱动方案）：
@@ -77,7 +75,7 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
         AppFormFactor.Tablet -> 18.dp
         else -> 16.dp
     }
-    val heroShape: Shape = if (isTabletForm) RoundedCornerShape(30.dp) else HomeHeroShape
+    val heroShape: Shape = cardShapeFor(isWide)
     val heroPadTop: Dp = when (factor) {
         AppFormFactor.WideCompact -> 16.dp
         AppFormFactor.Tablet -> 30.dp
@@ -117,7 +115,7 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
 
     // ---- 今日概览分组列表 ----
 
-    val listShape: Shape = if (isTabletForm) RoundedCornerShape(24.dp) else HomeListShape
+    val listShape: Shape = cardShapeFor(isWide)
     val rowMinHeight: Dp = when (factor) {
         AppFormFactor.WideCompact -> 44.dp
         AppFormFactor.Tablet -> 56.dp

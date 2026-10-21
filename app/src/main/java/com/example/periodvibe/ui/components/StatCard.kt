@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,9 +20,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import com.example.periodvibe.ui.theme.CardShape
 
-// 统计卡统一圆角：与设计稿 rounded-xl（48dp）及历史页卡片一致
-private val StatCardShape = RoundedCornerShape(48.dp)
+// 统计卡圆角取全站卡片 token（此前是设计稿的 48dp，全站卡片统一到 FlClash 首页卡那一支后收掉）
+private val StatCardShape = CardShape
 
 /** 指标统计卡（图标 + 标签 + 数值 + 可选单位），历史页与统计页共用 */
 @Composable

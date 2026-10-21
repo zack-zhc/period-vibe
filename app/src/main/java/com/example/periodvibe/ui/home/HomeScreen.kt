@@ -114,6 +114,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.theme.CardContentInset
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
 import com.example.periodvibe.ui.theme.PillShape
@@ -1088,7 +1089,9 @@ private fun TodayOverviewCard(
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-        Column {
+        // 内容层纵向内缩（大圆角卡的光学边，见 CardContentInset）：首行的小标题原本
+        // 离 34dp 角的圆弧只剩 8.4dp 净空（列间距 18 / 上边距 14 是照旧稿的 22dp 圆角定的）
+        Column(modifier = Modifier.padding(vertical = CardContentInset)) {
             Text(
                 text = stringResource(R.string.home_overview_title),
                 style = MaterialTheme.typography.labelMedium.copy(
