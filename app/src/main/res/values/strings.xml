@@ -349,7 +349,9 @@
     <string name="set_glass_effect">玻璃效果</string>
     <string name="set_glass_effect_regular">普通</string>
     <string name="set_glass_effect_clear">通透</string>
-    <string name="set_glass_effect_description">普通：内建提亮与镜面；通透：看得见背后内容</string>
+    <string name="set_glass_effect_description">普通：整片霜化、跟着页面走；通透：留三成清晰 + 边缘拆色</string>
+    <string name="dev_liquid_lens">液态透镜 shader</string>
+    <string name="dev_liquid_lens_desc">底栏那枚放大内容的透镜走 AGSL（关掉退回自绘近似，用来 A/B）</string>
     <string name="set_group_period">经期</string>
     <string name="set_group_fertility">排卵与易孕</string>
     <string name="set_title">设置</string>

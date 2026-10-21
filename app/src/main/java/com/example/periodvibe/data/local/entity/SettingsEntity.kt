@@ -92,6 +92,10 @@ data class SettingsEntity(
     @ColumnInfo(name = "glass_appearance")
     val glassAppearance: String,
 
+    // 底栏液态透镜要不要走 AGSL shader（开发者选项里的 A/B 开关，见 Settings.liquidLensEnabled）
+    @ColumnInfo(name = "liquid_lens", defaultValue = "1")
+    val liquidLens: Boolean = true,
+
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long
 )

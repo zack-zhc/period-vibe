@@ -144,8 +144,7 @@ private fun DeletePill(enabled: Boolean, onClick: () -> Unit) {
         enabled = enabled,
         shape = PillShape,
         height = 44.dp,
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        pressScale = 0.94f
+        contentPadding = PaddingValues(horizontal = 20.dp)
     ) {
         Icon(
             imageVector = Icons.Rounded.Delete,

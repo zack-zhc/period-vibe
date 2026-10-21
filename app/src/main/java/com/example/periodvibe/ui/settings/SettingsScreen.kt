@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.components.AppleSegmentedBlock
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
@@ -63,6 +64,7 @@ import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
+import com.example.periodvibe.ui.settings.components.AppleSegmentedRow
 import com.example.periodvibe.ui.settings.components.AppleSettingsNav
 import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.settings.components.LocalSettingsMetrics
@@ -116,6 +118,8 @@ fun SettingsScreen(
                 onNavigateToPrivacy = onNavigateToPrivacy,
                 onNavigateToDataManagement = onNavigateToDataManagement,
                 onNavigateToAbout = onNavigateToAbout,
+                glassEffect = (state as SettingsUiState.Success).glassEffect,
+                onGlassEffectChange = viewModel::setGlassEffect,
                 contentPadding = contentPadding,
                 modifier = modifier
             )
@@ -131,6 +135,8 @@ private fun SettingsContent(
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    glassEffect: Settings.GlassEffect = Settings.GlassEffect.REGULAR,
+    onGlassEffectChange: (Settings.GlassEffect) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier
 ) {
@@ -183,6 +189,30 @@ private fun SettingsContent(
                     icon = Icons.Default.Notifications,
                     iconTint = sysRed(),
                     onClick = onNavigateToReminders
+                )
+            }
+        }
+        val appearanceGroup = @Composable {
+            AppleGroup(header = stringResource(R.string.set_group_appearance)) {
+                AppleSegmentedRow(
+                    label = stringResource(R.string.set_glass_effect),
+                    // 横屏双列那档是"一屏放尽零滚动"：左列再挂两行副标题会把卡片顶到底栏下面，
+                    // 只留标签 + 分段（分段本身已经说明了档位）
+                    description = if (metrics.rootTwoColumn) {
+                        null
+                    } else {
+                        stringResource(R.string.set_glass_effect_description)
+                    },
+                    options = listOf(
+                        stringResource(R.string.set_glass_effect_regular),
+                        stringResource(R.string.set_glass_effect_clear)
+                    ),
+                    selectedIndex = if (glassEffect == Settings.GlassEffect.CLEAR) 1 else 0,
+                    onSelect = { index ->
+                        onGlassEffectChange(
+                            if (index == 1) Settings.GlassEffect.CLEAR else Settings.GlassEffect.REGULAR
+                        )
+                    }
                 )
             }
         }
@@ -289,6 +319,7 @@ private fun SettingsContent(
                         Column(modifier = Modifier.weight(1f)) {
                             largeTitle()
                             cycleGroup()
+                            appearanceGroup()
                         }
                         Column(
                             modifier = Modifier
@@ -304,6 +335,7 @@ private fun SettingsContent(
                     // 竖屏：单列瀑布流（现状不变）
                     largeTitle()
                     cycleGroup()
+                    appearanceGroup()
                     dataGroup()
                     generalGroup()
                     privacyFootnote()

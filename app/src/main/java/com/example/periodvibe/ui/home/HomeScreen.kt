@@ -1508,8 +1508,7 @@ private fun EmptyHaloHero(
             shape = PillShape,
             height = metrics.ctaHeight,
             wash = MaterialTheme.colorScheme.primary.copy(alpha = FilledGlassWashAlpha),
-            contentPadding = PaddingValues(0.dp),
-            pressScale = 0.968f
+            contentPadding = PaddingValues(0.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,

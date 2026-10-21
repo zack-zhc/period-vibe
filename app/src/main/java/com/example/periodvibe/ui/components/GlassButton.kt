@@ -53,6 +53,13 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 // 玻璃本体走 haze（[hazeGlassButton]）：wash 进材质 tint、采样源由外层玻璃容器给
 // （抽屉面板 / 警示卡 / form sheet 卡已把自己登记为源）、内缘一圈亮线收边、
 // 按压光效与折射由材质自身的交互响应播放；拿不到采样源落回实底 + 同一圈收边。
+//
+// **按压反馈两套物理**（`elastic` 开关，同一件上只能开一个）：
+// - **弹性档（缺省）** = [elasticPress] 的按下膨胀 / 拖动跟手 / 松手弹回。FlClash 里这是
+//   **全站按钮的统一反馈**（导航栏 / sheet / 顶栏动作 / 表单行 / 菜单 / 列表行 / 主 CTA
+//   全是它），不是玻璃件专属，故本应用也定为缺省档。
+// - 缩放档（`elastic = false`）= 按下缩到 [pressScale]（0.92 / 0.968 等）、松手回 1；
+//   留给**不适用膨胀**的场合——目前只有警示框动作按钮走它（见 IosAlert 的说明）。
 // ============================================================================
 
 /** 按钮变体：实底着色 / 浅色玻璃片 */
@@ -87,10 +94,13 @@ private val PlainWashDark = Color(0x24FFFFFF)
 @Composable
 fun plainGlassWash(): Color = if (isDarkTheme()) PlainWashDark else PlainWashLight
 
-/** 圆钮按下放大到 1.2 倍（玻璃片被"顶起来"；文字/胶囊档仍是按下缩小） */
+/**
+ * 圆钮按下放大到 1.2 倍。**只在 `elastic = false` 时生效**——缺省的弹性档给 44dp 圆钮
+ * 算出 1.25×（[ElasticMaxGrowth] 16dp 吃到 1/4 的比例上限），比这档还大一档。
+ */
 const val CirclePressScale = 1.2f
 
-/** 圆钮按压曲线：带一点回弹的弹簧——放大要有"弹"出来再收住的手感（方片圆钮也可复用） */
+/** 圆钮按压曲线（`elastic = false` 才用）：带一点回弹的弹簧——放大要"弹"出来再收住 */
 val CirclePressAnimationSpec: FiniteAnimationSpec<Float> =
     spring(dampingRatio = 0.55f, stiffness = 800f)
 
@@ -115,6 +125,8 @@ val LocalGlassButtonContentColor = compositionLocalOf { Color.Unspecified }
  * @param contentColor 覆盖字色
  * @param elevation 投影（Plain 默认一层浅影；CTA 这类要主色光晕的传自己的）
  * @param interactionSource 外部交互源（调用方还要拿它驱动别的动画时传）
+ * @param elastic 弹性按压档（缺省开）＝ [elasticPress] 的按下膨胀 / 拖动跟手 / 松手弹回；
+ *   关掉则回到 [pressScale] 的缩放手感——见文件头"按压反馈两套物理"
  * @param content 内容槽（按钮内已居中排成一行；图标 + 文字自行组合）
  */
 @Composable
@@ -133,9 +145,9 @@ fun GlassButton(
     contentColor: Color? = null,
     elevation: Dp = if (variant == GlassButtonVariant.Plain) PlainButtonElevation else 0.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = size.horizontalPadding),
-    /** 按压缩放（各页手感不一：芯片 0.92 / CTA 0.968 等；圆钮是"按下放大"，见 [GlassIconButton]） */
+    /** 按压缩放（`elastic = false` 才生效；各页曾各有一档：芯片 0.92 / CTA 0.968 等） */
     pressScale: Float = 0.96f,
-    /** 按压动画曲线（圆钮用带一点回弹的弹簧，放大才有"弹"出来的手感） */
+    /** 按压动画曲线（`elastic = false` 才生效；圆钮原先用带一点回弹的弹簧） */
     pressAnimationSpec: FiniteAnimationSpec<Float> = tween(100),
     /**
      * 材质要不要跟着按压动（亮起 / 折射 / 轻微缩放）。
@@ -144,12 +156,12 @@ fun GlassButton(
      * （按下只变底色，不变形、玻璃也不亮）。
      */
     pressResponse: Boolean = true,
+    elastic: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val scale = rememberPressScale(source, pressScale, enabled, pressAnimationSpec)
     val resolvedWash = wash ?: when (variant) {
         GlassButtonVariant.Filled -> when (tone) {
             GlassButtonTone.Accent -> colors.secondary.copy(alpha = FilledGlassWashAlpha)
@@ -167,13 +179,22 @@ fun GlassButton(
             GlassButtonTone.Destructive -> colors.error
         }
     }
+    // 按压变换（两套物理二选一，且都在最外层：投影 / 玻璃面跟着一起动）
+    val pressModifier = if (elastic) {
+        Modifier
+            .elasticPress(enabled = enabled)
+            .graphicsLayer { alpha = if (enabled) 1f else DisabledAlpha }
+    } else {
+        val scale = rememberPressScale(source, pressScale, enabled, pressAnimationSpec)
+        Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            alpha = if (enabled) 1f else DisabledAlpha
+        }
+    }
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else DisabledAlpha
-            }
+            .then(pressModifier)
             .then(
                 if (elevation > 0.dp) {
                     Modifier.shadow(
@@ -224,8 +245,8 @@ fun GlassButton(
  * 纯图标圆钮（设计稿的圆形档）：直径 = [diameter]，其余同 [GlassButton]。
  * 卡头 ✕/✓、导航返回钮、行内动作钮都走它。
  *
- * 圆形档的按压反馈是**放大**（不是胶囊/文字钮那种缩小）：按下整枚玻璃片轻微胀出、
- * 松手回弹收拢——玻璃片"被捏起来"的观感；默认 1.08 倍 + 带一点回弹的弹簧。
+ * 圆形档的按压反馈同样是**放大**（不是胶囊/文字钮那种缩小）——缺省走弹性档，44dp 圆钮的
+ * 涨幅 1.25×，与它原先的 1.2× 同档；`elastic = false` 时回到 [pressScale] 的缩放手感。
  */
 @Composable
 fun GlassIconButton(
@@ -241,6 +262,7 @@ fun GlassIconButton(
     wash: Color? = null,
     contentColor: Color? = null,
     pressScale: Float = CirclePressScale,
+    elastic: Boolean = true,
     interactionSource: MutableInteractionSource? = null
 ) {
     GlassButton(
@@ -257,6 +279,7 @@ fun GlassIconButton(
         contentPadding = PaddingValues(0.dp),
         pressScale = pressScale,
         pressAnimationSpec = CirclePressAnimationSpec,
+        elastic = elastic,
         interactionSource = interactionSource
     ) {
         Icon(
@@ -271,6 +294,7 @@ fun GlassIconButton(
 /**
  * 文字按钮（可带前置图标）：设计稿最常见的形态。
  * 字重固定 SemiBold（设计稿按钮字重），字号随尺寸档、可按页面覆盖。
+ * [elastic] 同 [GlassButton]：缺省开（弹性档），关掉才走 [pressScale]。
  */
 @Composable
 fun GlassTextButton(
@@ -292,6 +316,7 @@ fun GlassTextButton(
     contentColor: Color? = null,
     elevation: Dp = if (variant == GlassButtonVariant.Plain) PlainButtonElevation else 0.dp,
     pressScale: Float = 0.96f,
+    elastic: Boolean = true,
     interactionSource: MutableInteractionSource? = null
 ) {
     GlassButton(
@@ -307,6 +332,7 @@ fun GlassTextButton(
         contentColor = contentColor,
         elevation = elevation,
         pressScale = pressScale,
+        elastic = elastic,
         interactionSource = interactionSource
     ) {
         leadingIcon?.let { icon ->

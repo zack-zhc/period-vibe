@@ -99,8 +99,6 @@ import com.example.periodvibe.ui.components.GlassButton
 import com.example.periodvibe.ui.components.GlassButtonTone
 import com.example.periodvibe.ui.components.GlassButtonVariant
 import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
-import com.example.periodvibe.ui.components.CirclePressAnimationSpec
-import com.example.periodvibe.ui.components.CirclePressScale
 import com.example.periodvibe.ui.components.GlassIconButton
 import com.example.periodvibe.ui.components.NavGlassActionIconSize
 import com.example.periodvibe.ui.components.NavGlassActionSize
@@ -589,6 +587,66 @@ fun AppleSwitchRow(
     }
 }
 
+/**
+ * 行内分段：左标签 + 右侧一枚紧凑分段控件；副标题另起一行、占满整行宽。
+ *
+ * 与 [AppleSwitchRow] 同一套行度量（行高/左右内边距/字级）。分段控件定宽而不是 fillMaxWidth：
+ * 它挂在行的尾部，占满会把标签挤成两行（"玻璃效果"这类 4 字标签要留出整行宽度）。
+ * 副标题不塞进标签列——那样只剩半行宽，一句说明会被折成三行，行高撑得比其它行高一倍。
+ */
+@Composable
+fun AppleSegmentedRow(
+    label: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    segmentWidth: Dp = 132.dp
+) {
+    val metrics = LocalSettingsMetrics.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = metrics.rowMinHeight)
+            .padding(horizontal = metrics.rowHPad, vertical = metrics.rowVPad)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(metrics.rowGap)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = metrics.labelSize,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.24).sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            AppleSegmented(
+                options = options,
+                selectedIndex = selectedIndex,
+                onSelect = onSelect,
+                modifier = Modifier.width(segmentWidth)
+            )
+        }
+        if (description != null) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = metrics.descSize,
+                    letterSpacing = 0.sp
+                ),
+                color = textFaint(),
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+}
+
 // ----------------------------------------------------------------------------
 // 步进器：−/+ 圆钮 29dp（seg 轨道底 + 主色字形，按压缩放 0.86）+ 值文本
 // ----------------------------------------------------------------------------
@@ -629,6 +687,7 @@ fun AppleStepper(
 @Composable
 private fun AppleStepButton(glyph: String, enabled: Boolean, onClick: () -> Unit) {
     // 步进器圆钮 = 通用玻璃按钮的 Plain 主色档（29dp 圆片，字用主色）
+    // 29dp 的圆片按弹性档给足 1/4 的比例上限（见 ElasticMaxGrowth）——小圆钮胀得明显
     GlassButton(
         onClick = onClick,
         variant = GlassButtonVariant.Plain,
@@ -637,9 +696,7 @@ private fun AppleStepButton(glyph: String, enabled: Boolean, onClick: () -> Unit
         shape = RoundedCornerShape(50),
         height = 29.dp,
         width = 29.dp,
-        contentPadding = PaddingValues(0.dp),
-        pressScale = CirclePressScale,
-        pressAnimationSpec = CirclePressAnimationSpec
+        contentPadding = PaddingValues(0.dp)
     ) {
         Text(
             text = glyph,

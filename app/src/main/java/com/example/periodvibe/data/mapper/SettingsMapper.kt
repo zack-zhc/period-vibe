@@ -31,6 +31,7 @@ class SettingsMapper @Inject constructor() {
             // 玻璃基材：未知值（含历史遗留）回退普通档
             glassEffect = GlassEffect.entries.firstOrNull { it.name == entity.glassAppearance }
                 ?: GlassEffect.REGULAR,
+            liquidLensEnabled = entity.liquidLens,
             appLockEnabled = entity.appLockEnabled,
             appLockDelayMinutes = entity.appLockDelayMinutes,
             appLockBiometricEnabled = entity.appLockBiometricEnabled,
@@ -64,6 +65,7 @@ class SettingsMapper @Inject constructor() {
             notificationTime = domain.notificationTime.format(timeFormatter),
             themeMode = domain.themeMode.name,
             glassAppearance = domain.glassEffect.name,
+            liquidLens = domain.liquidLensEnabled,
             appLockEnabled = domain.appLockEnabled,
             appLockDelayMinutes = domain.appLockDelayMinutes,
             appLockBiometricEnabled = domain.appLockBiometricEnabled,

@@ -797,8 +797,7 @@ private fun SetupCta(metrics: SetupMetrics, onClick: () -> Unit) {
         shape = ctaShape,
         height = metrics.ctaHeight,
         wash = pink.copy(alpha = FilledGlassWashAlpha),
-        contentPadding = PaddingValues(0.dp),
-        pressScale = 0.968f
+        contentPadding = PaddingValues(0.dp)
     ) {
         Text(
             text = stringResource(R.string.setup_done),

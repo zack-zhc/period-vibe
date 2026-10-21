@@ -32,15 +32,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,8 +59,6 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 
@@ -370,8 +365,14 @@ val NavGlassActionIconSize = 28.dp
 /** 按住时图标压到多浅（配合高光读出"按的是这一格"） */
 private const val PressedIconAlpha = 0.55f
 
-/** 动作组按下放大：整枚胶囊轻微胀一下（组比圆钮大，比例取得更小） */
-private const val GroupPressScale = 1.05f
+/**
+ * 动作组按下膨胀的上限 = **5dp**。
+ *
+ * [elasticPress] 的涨幅按**绝对量**给（`1 + maxGrowth / 长边`），组是横向胶囊、长边即宽度：
+ * 2 槽组 98dp → 1.051、3 槽组 146dp → 1.034（槽越多比例越小，这条规则与圆钮的 16dp 上限同源）。
+ * 取 5dp 是**沿用组档原来的 1.05× 恒定涨幅**（0.05 × 98 ≈ 4.9 → 5），换的是物理不是幅度。
+ */
+private val GroupElasticGrowth = 5.dp
 
 /**
  * 分组胶囊的端部内边距 / 槽位间隙。
@@ -634,7 +635,7 @@ fun Modifier.hazeGlassButton(
 // 页面只声明动作列表，不必各页手抄"玻璃容器 + 按压单元 + 进出场动画"。
 //
 // - 单个动作 → **圆形玻璃钮**（[GlassIconButton] 的 Plain 中性档：浅玻璃片 + 浅灰环 + 柔影，
-//   按压放大 1.2×），与返回钮是同一种物件；
+//   按压走弹性档、膨胀到 1.25×），与返回钮是同一种物件；
 // - 两个及以上 → **一枚玻璃胶囊**，槽位是圆形按压单元（同一个胶囊里叠 10% 同色底），
 //   不再每颗动作各画一圈玻璃（那会读成一排按钮，而不是一条工具栏）。
 // - 动作进出场（如"今天"随离开当前月出现）由本件统一做横向展开 / 收拢。
@@ -672,7 +673,7 @@ fun GlassActionGroup(
     if (visible.isEmpty()) return
     val ink = MaterialTheme.colorScheme.onSurface
 
-    // 只有一个动作在场 = 一枚圆形玻璃钮（与返回钮同一物件，含 1.2× 按压放大）——
+    // 只有一个动作在场 = 一枚圆形玻璃钮（与返回钮同一物件，弹性按压档）——
     // 判定看**在场**动作数而不是声明数：把"今天/历史"这种组在只剩一个动作时也读作圆钮，
     // 否则它按压缩小、返回钮按压放大，同一条工具栏上手感对不上
     if (visible.size == 1) {
@@ -692,8 +693,10 @@ fun GlassActionGroup(
     }
 
     // 相邻多个 = 一枚玻璃胶囊（设计稿的合并容器）。
-    // 按压反馈 = **整组**轻微放大：组内不叠灰底（会读成"某个槽位被选中"），
-    // 也不各自缩放——按在胶囊任意处，整枚玻璃片一起胀一下再回弹。
+    // 按压反馈 = **整组**的弹性响应（[elasticPress]）：按下整枚玻璃片胀一下、手指拖动时
+    // 被拽着走、松手回弹——组内不叠灰底（会读成"某个槽位被选中"），也不各自缩放。
+    // 与槽位自己的高光（[NavGlassIconAction]）分工：整组读作"这一块玻璃被按下"、
+    // 单格读作"按住的是这一格"。
     //
     // 材质 = **haze 官方 sample 的配方**：appGlassBase() { backgroundColor + tint + shape }，
     // 折射 / 镜面 / 边影全部由材质自己算，外面**不再叠内缘亮线**。
@@ -718,32 +721,9 @@ fun GlassActionGroup(
             shape(NavGlassShape)
         }
     }
-    var pressed by remember { mutableStateOf(false) }
-    val groupScale by animateFloatAsState(
-        targetValue = if (pressed) GroupPressScale else 1f,
-        animationSpec = CirclePressAnimationSpec,
-        label = "glassGroupPressScale"
-    )
     Row(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = groupScale
-                scaleY = groupScale
-            }
-            .pointerInput(Unit) {
-                // Initial pass 只读不消费：槽位自己的 clickable 照常拿到事件
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        pressed = true
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            pressed = event.changes.any { it.pressed }
-                        } while (event.changes.any { it.pressed })
-                        pressed = false
-                    }
-                }
-            }
+            .elasticPress(maxGrowth = GroupElasticGrowth)
             .then(
                 if (hazeState != null) {
                     Modifier.hazeGlass(input = HazeInput.Sources(hazeState), style = style)

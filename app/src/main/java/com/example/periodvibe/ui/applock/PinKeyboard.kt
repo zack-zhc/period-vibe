@@ -15,8 +15,6 @@ import com.example.periodvibe.ui.components.rememberPressState
 import com.example.periodvibe.ui.components.LocalGlassButtonContentColor
 import com.example.periodvibe.ui.components.GlassButtonVariant
 import com.example.periodvibe.ui.components.GlassButtonTone
-import com.example.periodvibe.ui.components.CirclePressAnimationSpec
-import com.example.periodvibe.ui.components.CirclePressScale
 import com.example.periodvibe.ui.components.GlassButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -168,11 +166,9 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, onClick: () -> Unit)
         height = size,
         width = size,
         contentColor = MaterialTheme.colorScheme.primary,
-        contentPadding = PaddingValues(0.dp),
-        // 圆钮按压 = **放大**（全站圆钮同一档：玻璃片被手指顶起来，带一点回弹），
-        // 不是文字/胶囊钮那档缩小——旧键盘沿用的 0.93 缩小档在此不适用
-        pressScale = CirclePressScale,
-        pressAnimationSpec = CirclePressAnimationSpec
+        contentPadding = PaddingValues(0.dp)
+        // 圆钮按压 = **放大**（全站统一档，缺省弹性档：玻璃片被手指顶起来 + 带一点回弹）；
+        // 旧键盘那支 0.93 缩小档（见 BackspaceKey）在此不适用
     ) {
         Text(
             text = number.toString(),

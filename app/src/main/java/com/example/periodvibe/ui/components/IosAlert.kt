@@ -463,10 +463,17 @@ fun IosAlertHairline(modifier: Modifier = Modifier) {
  * **实底红 + 白字**——对话框里它是唯一不可逆的那个动作，红底把强度拉满，
  * 与首选动作的蓝底同一档（一眼看出组里两个动作的轻重不同）。
  *
- * **按压反馈只有颜色**（`pressScale = 1f` + `pressResponse = false`）：按下不变形、玻璃也不亮，
- * 只把底色换一档——取消片转灰底（[PressedCancelWashAlpha] 的墨色 wash，与设置行按下的
- * 12% 底色同一支），蓝/红实底按 [pressedDeepen] 各减一档。iOS 警示框就是这种"只暗一下"的
- * 反馈：动作按钮是弹窗里最短命的目标，缩放会让靠近边缘的手指读成"按钮在躲"。
+ * **按压反馈只有颜色**（`elastic = false` + `pressScale = 1f` + `pressResponse = false`）：
+ * 按下不变形、玻璃也不亮，只把底色换一档——取消片转灰底（[PressedCancelWashAlpha] 的墨色 wash，
+ * 与设置行按下的 12% 底色同一支），蓝/红实底按 [pressedDeepen] 各减一档。iOS 警示框就是这种
+ * "只暗一下"的反馈：动作按钮是弹窗里最短命的目标，形变会让靠近边缘的手指读成"按钮在躲"。
+ *
+ * **这条是全站唯一退出弹性档的按钮，两处代码依据**：
+ * 1. FlClash 的 `_AlertAction`（lib/ui/dialog.dart）本身就没有 ElasticPress、也没有缩放，
+ *    按压反馈就是 `WidgetState.pressed` 改底色 alpha ——与本档做法一致；
+ * 2. 警示框动作是**并排两个**（`_AlertActions` 两列布局）。弹性档按件长边取涨幅，动作按钮
+ *    约 200dp 宽 → 8% 的膨胀，两个动作会明显怼到一起；而 FlClash 把弹性加在**整张卡**上
+ *    （`ElasticPress(pullPastEdges: true, panelOf: _surfaceRectIn)`），不是加在动作上。
  */
 @Composable
 fun IosAlertActionButton(
@@ -520,7 +527,9 @@ fun IosAlertActionButton(
         shape = AlertPillShape,
         height = AlertButtonHeight,
         wash = wash,
-        // 按下不缩放：外层不缩（1f），材质那层也不响应（玻璃不亮不缩）
+        // 仅此处退出弹性档（理由见上方 KDoc）；按下不缩放：外层不缩（1f），
+        // 材质那层也不响应（玻璃不亮不缩）
+        elastic = false,
         pressScale = 1f,
         pressResponse = false,
         interactionSource = source,

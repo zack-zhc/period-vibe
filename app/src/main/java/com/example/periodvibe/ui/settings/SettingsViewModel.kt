@@ -146,7 +146,8 @@ class SettingsViewModel @Inject constructor(
                         missedLogNotificationEnabled = settings.missedLogNotificationEnabled,
                         periodEndNotificationEnabled = settings.periodEndNotificationEnabled,
                         periodDueNotificationEnabled = settings.periodDueNotificationEnabled,
-                        fertileStartNotificationEnabled = settings.fertileStartNotificationEnabled
+                        fertileStartNotificationEnabled = settings.fertileStartNotificationEnabled,
+                        glassEffect = settings.glassEffect
                     )
                 } else {
                     // 创建默认设置
@@ -171,6 +172,15 @@ class SettingsViewModel @Inject constructor(
                     )
                     settingsRepository.insertSettings(defaultSettings)
                 }
+            }
+        }
+    }
+
+    /** 玻璃基材档位（普通 / 通透）：落库后 MainActivity 的 collect 会把新基材注入全站玻璃件。 */
+    fun setGlassEffect(effect: com.example.periodvibe.domain.model.Settings.GlassEffect) {
+        viewModelScope.launch {
+            settingsRepository.getSettingsSync()?.let {
+                settingsRepository.updateSettings(it.copy(glassEffect = effect))
             }
         }
     }
@@ -908,6 +918,7 @@ sealed class SettingsUiState {
         val missedLogNotificationEnabled: Boolean,
         val periodEndNotificationEnabled: Boolean,
         val periodDueNotificationEnabled: Boolean,
-        val fertileStartNotificationEnabled: Boolean
+        val fertileStartNotificationEnabled: Boolean,
+        val glassEffect: com.example.periodvibe.domain.model.Settings.GlassEffect
     ) : SettingsUiState()
 }

@@ -31,25 +31,26 @@ class DeveloperOptionsViewModel @Inject constructor(
     private val alarmScheduler = AlarmScheduler(context)
     private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // 玻璃效果档位（普通 / 通透）：本页是它唯一的入口，改完立刻落库，
-    // MainActivity 的 collect 会把新基材注入全站玻璃件
-    private val _glassEffect = MutableStateFlow(Settings.GlassEffect.REGULAR)
-    val glassEffect: StateFlow<Settings.GlassEffect> = _glassEffect.asStateFlow()
+    // 底栏液态透镜的 AGSL 开关（A/B 用）：同样改完立刻落库，底栏 collect 到就换实现
+    private val _liquidLensEnabled = MutableStateFlow(true)
+    val liquidLensEnabled: StateFlow<Boolean> = _liquidLensEnabled.asStateFlow()
 
     init {
         // 用 **androidx 的 viewModelScope**（onCleared 时取消）：本类自建的那个 scope 不随
         // ViewModel 取消，在里面长期收 Room Flow 会一直泄漏，每进一次本页多一份收集器
         lifecycleViewModelScope.launch {
             settingsRepository.getSettings().collect { settings ->
-                settings?.let { _glassEffect.value = it.glassEffect }
+                settings?.let {
+                    _liquidLensEnabled.value = it.liquidLensEnabled
+                }
             }
         }
     }
 
-    fun setGlassEffect(effect: Settings.GlassEffect) {
+    fun setLiquidLens(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.getSettingsSync()?.let {
-                settingsRepository.updateSettings(it.copy(glassEffect = effect))
+                settingsRepository.updateSettings(it.copy(liquidLensEnabled = enabled))
             }
         }
     }

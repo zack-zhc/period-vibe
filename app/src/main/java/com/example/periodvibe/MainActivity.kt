@@ -24,6 +24,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.navigation.PeriodVibeNavHost
 import com.example.periodvibe.ui.components.LocalGlassBase
+import com.example.periodvibe.ui.components.LocalGlassTier
+import com.example.periodvibe.ui.components.LocalLiquidLensEnabled
 import com.example.periodvibe.ui.components.glassBaseFor
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.viewmodel.MainViewModel
@@ -74,11 +76,14 @@ class MainActivity : FragmentActivity() {
             // 玻璃基材档位（设置 → 通用 · 玻璃效果）：collect 到新值就重注入 LocalGlassBase，
             // 整棵树的玻璃件（底栏 / 抽屉 / 动作组 / 按钮 / 警示框）立即换基材，无需重启
             var glassEffect by remember { mutableStateOf(Settings.GlassEffect.REGULAR) }
+            // 底栏液态透镜的 AGSL 开关（开发者选项）：同样 collect 到就重注入
+            var liquidLensEnabled by remember { mutableStateOf(true) }
 
             LaunchedEffect(Unit) {
                 mainViewModel.getSettings().collect { settings ->
                     settings?.let {
                         glassEffect = it.glassEffect
+                        liquidLensEnabled = it.liquidLensEnabled
                         // 隐私门双触发：应用锁或隐私模式任一开启即禁截屏/recents 缩略图
                         if (it.appLockEnabled || it.privacyModeEnabled) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -96,7 +101,11 @@ class MainActivity : FragmentActivity() {
                 Configuration.UI_MODE_NIGHT_YES
 
             PeriodVibeTheme(darkTheme = darkTheme) {
-                CompositionLocalProvider(LocalGlassBase provides glassBaseFor(glassEffect)) {
+                CompositionLocalProvider(
+                    LocalGlassBase provides glassBaseFor(glassEffect, darkTheme),
+                    LocalGlassTier provides glassEffect,
+                    LocalLiquidLensEnabled provides liquidLensEnabled
+                ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     // ==================== 导航铬按窗形分档 ====================
                     // 门限与各页 Material WSC 取档同一套（见 ui/components/AppFormFactor.kt）：

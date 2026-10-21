@@ -1164,13 +1164,8 @@ private fun EmptyInfoBlock(
         Spacer(modifier = Modifier.height(metrics.emptyCtaTopPadding))
 
         // CTA：260×54 主色胶囊 + 粉色光晕（预览 .empty-cta，按机位缩放）
-        val ctaInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-        val ctaPressed = rememberPressState(ctaInteraction)
-        val ctaScale by animateFloatAsState(
-            targetValue = if (ctaPressed) 0.96f else 1f,
-            animationSpec = tween(100),
-            label = "emptyCtaScale"
-        )
+        // 按压反馈交给组件的弹性档（缺省）：这里**不再叠一层缩放**——此前外层 ctaScale 0.96
+        // 与组件内 pressScale 0.96 是同档叠两遍（净 0.92），按住时文字明显往里缩
         GlassButton(
             onClick = onNavigateHomeToRecord,
             variant = GlassButtonVariant.Filled,
@@ -1178,14 +1173,8 @@ private fun EmptyInfoBlock(
             height = metrics.emptyCtaHeight,
             wash = MaterialTheme.colorScheme.primary.copy(alpha = FilledGlassWashAlpha),
             contentPadding = PaddingValues(0.dp),
-            pressScale = 0.96f,
-            interactionSource = ctaInteraction,
             modifier = Modifier
                 .width(metrics.emptyCtaWidth)
-                .graphicsLayer {
-                    scaleX = ctaScale
-                    scaleY = ctaScale
-                }
                 .shadow(
                     elevation = 6.dp,
                     shape = PillShape,

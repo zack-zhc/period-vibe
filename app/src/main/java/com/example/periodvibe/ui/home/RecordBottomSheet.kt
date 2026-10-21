@@ -304,7 +304,6 @@ private fun RecordChip(
         contentColor = contentColor,
         elevation = 0.dp,
         contentPadding = PaddingValues(horizontal = if (emoji) 13.dp else 16.dp),
-        pressScale = 0.92f,
         interactionSource = interaction
     ) {
         Text(

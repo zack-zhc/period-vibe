@@ -1202,7 +1202,8 @@ private fun previewState(
     missedLogNotificationEnabled = false,
     periodEndNotificationEnabled = false,
     periodDueNotificationEnabled = false,
-    fertileStartNotificationEnabled = false
+    fertileStartNotificationEnabled = false,
+    glassEffect = com.example.periodvibe.domain.model.Settings.GlassEffect.REGULAR
 )
 
 @Preview(showBackground = true, name = "提醒设置 - 开启")

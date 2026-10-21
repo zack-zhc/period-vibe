@@ -349,7 +349,9 @@
     <string name="set_glass_effect">Glass Effect</string>
     <string name="set_glass_effect_regular">Regular</string>
     <string name="set_glass_effect_clear">Clear</string>
-    <string name="set_glass_effect_description">Regular: built-in lift and specular; Clear: shows the content behind</string>
+    <string name="set_glass_effect_description">Regular: evenly frosted, follows the page; Clear: a third stays sharp, edges part colors</string>
+    <string name="dev_liquid_lens">Liquid lens shader</string>
+    <string name="dev_liquid_lens_desc">The bottom bar\'s magnifying lens uses AGSL (turn off to fall back to the hand-drawn approximation, for A/B)</string>
     <string name="set_group_period">Period</string>
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>

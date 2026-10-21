@@ -612,7 +612,6 @@ private fun OnboardingCta(
         height = metrics.ctaHeight,
         wash = pink.copy(alpha = FilledGlassWashAlpha),
         contentPadding = PaddingValues(0.dp),
-        pressScale = 0.968f,
         interactionSource = interactionSource
     ) {
         // 两段文案叠在同一格里交叉淡入：并排排（Row）时隐藏的那段仍占宽度，
