@@ -168,22 +168,26 @@ class CalendarMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
         else -> 20.sp
     }
     val detailSubFontSize: TextUnit = if (isCompactHeight) 12.sp else 13.sp
+
+    // ---- 详情卡操作区（纵向大按钮，取代原分组列表行） ----
+    // 按钮高沿用原行最小高；字号/图标盒沿用原行档（视觉份量与原行同档）
     val rowMinHeight: Dp = when {
         isTabletForm -> 56.dp
         isCompactHeight -> 44.dp
         else -> 52.dp
     }
-    val rowHPadding: Dp = if (isCompactHeight) 14.dp else 18.dp
-    val rowVPadding: Dp = if (isCompactHeight) 9.dp else 12.dp
     val rowTextSize: TextUnit = if (isCompactHeight) 14.sp else 15.sp
     val rowIconTileSize: Dp = if (isCompactHeight) 28.dp else 30.dp
-    val rowSpacing: Dp = if (isCompactHeight) 10.dp else AppSpacing.md
+
+    /** 操作区水平内边距：与卡头对齐（原行内边距同档） */
+    val actionAreaHPadding: Dp = if (isCompactHeight) 14.dp else 18.dp
+    /** 头 → 操作区 / 操作区 → 卡底的纵向留白（原行内边距上下档） */
+    val actionAreaTopPadding: Dp = if (isCompactHeight) 9.dp else 12.dp
+    val actionAreaBottomPadding: Dp = if (isCompactHeight) 9.dp else 12.dp
     val emptyPadV: Dp = if (isCompactHeight) 18.dp else 26.dp
     val emptyPadH: Dp = if (isCompactHeight) 14.dp else 20.dp
     val emptyTitleFontSize: TextUnit = if (isCompactHeight) 15.sp else 16.sp
     val emptyHintFontSize: TextUnit = if (isCompactHeight) 12.sp else 13.sp
-    val heroNumSize: Dp = if (isCompactHeight) 44.dp else 52.dp
-    val heroNumFontSize: TextUnit = if (isCompactHeight) 19.sp else 22.sp
 
     // ---- 记录抽屉 / form sheet ----
 

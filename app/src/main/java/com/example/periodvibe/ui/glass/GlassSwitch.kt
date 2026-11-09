@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,15 +28,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.example.periodvibe.ui.theme.isDarkTheme
-import androidx.compose.runtime.CompositionLocalProvider
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import androidx.compose.ui.draw.shadow
 
 // ----------------------------------------------------------------------------
 // iOS 开关（按 Figma 组件库「iOS 26 Toggle (Liquid Glass)」逐档实测重制）：
@@ -113,9 +110,10 @@ fun GlassSwitch(
             initialVelocity = lensProgress.velocity
         )
     }
-    val lens = lensProgress.value
-
-    // 单一进度驱动（0 = 关 / 1 = 开）：位置与形变同源；换向时新动画继承当前速度
+    val lens = lensProgress
+    // 单一进度驱动（0 = 关 / 1 = 开）：位置与形变同源；换向时新动画继承当前速度。
+    // 所有派生量（行进位置 / 胀形 / 填充淡出 / 边光）都只在布局与绘制期读
+    // progress / lensProgress 的值，拨动动画期间整棵开关只重排重绘、不重组
     val progress = remember { Animatable(if (checked) 1f else 0f) }
     LaunchedEffect(checked) {
         progress.animateTo(
@@ -124,25 +122,12 @@ fun GlassSwitch(
             initialVelocity = progress.velocity
         )
     }
-    val p = progress.value
     // 玻璃片参数（参考稿 Pressed 变体原参数：磨砂柔化——填充乳白、内辉柔、收边一道暗线）。
     // 此前跟随「设置 → 外观 · 玻璃效果」在 regular / clear 间切换，该设置项已取消
     // （全站单一玻璃基材，见 ui/components/GlassAppearance.kt），这里固定用 regular 档参数
-    val lensFillAlpha = SWITCH_LENS_ALPHA
     val lensGlowAlpha = 0.35f
-    val lensRimBrush = Brush.linearGradient(
-        listOf(
-            Color.Black.copy(alpha = 0.12f * lens),
-            Color.Black.copy(alpha = 0.08f * lens)
-        )
-    )
-    // 玻璃片：等比胀大（围绕旋钮中心，故左缘回退半个增量）+ 填充转半透明
-    val swell = SWITCH_LENS_SCALE - 1f
-    val knobWidth = SwitchKnobWidth * (1f + swell * lens)
-    val knobHeight = SwitchKnobHeight * (1f + swell * lens)
-    val knobAlpha = 1f - (1f - lensFillAlpha) * lens
-    val restLeft = lerp(SwitchKnobInset, SwitchTrackWidth - SwitchKnobInset - SwitchKnobWidth, p)
-    val knobLeft = restLeft - (knobWidth - SwitchKnobWidth) / 2
+    // 玻璃片：等比胀大（围绕旋钮中心——layer 以中心为原点缩放，中心不动、左缘自动
+    // 回退半个增量，与"knobLeft 减去胀量一半"的写法逐帧等价）+ 填充转半透明
     Box(
         modifier = modifier
             .size(width = SwitchTrackWidth, height = SwitchTouchHeight)
@@ -161,18 +146,22 @@ fun GlassSwitch(
             modifier = Modifier
                 .size(width = SwitchTrackWidth, height = SwitchTrackHeight)
                 .align(Alignment.Center)
-                .background(trackColor, SwitchShape)
+                .drawBehind {
+                    // 轨道色是 animateColorAsState 的值：绘制期读，换色动画期间不重组
+                    drawRoundRect(color = trackColor, cornerRadius = CornerRadius(size.height / 2f))
+                }
                 .drawWithContent {
                     drawContent()
                     // 按下时旋钮离开的那一侧闪过一道白色收边（参考稿 Pressed 变体：
                     // 白→透明的 2.5px 描边），随胀起淡入淡出
-                    if (lens > 0.01f) {
+                    val lensV = lens.value
+                    if (lensV > 0.01f) {
                         val w = size.width
                         drawRoundRect(
                             brush = if (checked) {
-                                Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.5f * lens), Color.Transparent), startX = 0f, endX = w * 0.4f)
+                                Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.5f * lensV), Color.Transparent), startX = 0f, endX = w * 0.4f)
                             } else {
-                                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.5f * lens)), startX = w * 0.6f, endX = w)
+                                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.5f * lensV)), startX = w * 0.6f, endX = w)
                             },
                             style = Stroke(width = 1.dp.toPx()),
                             cornerRadius = CornerRadius(size.height / 2f),
@@ -186,12 +175,26 @@ fun GlassSwitch(
             modifier = Modifier
                 // align(CenterStart) 定死"左缘贴盒左、纵向居中"的基准，offset 才是从
                 // 轨道左缘起算的位移；外层触控盒是 Center，不给基准的话旋钮会先居中
-                // 再被 offset 推一次（开态会歪出去半个旋钮）
+                // 再被 offset 推一次（开态会歪出去半个旋钮）。
+                // lambda 形态的 offset：位置在**布局期**读 progress，拨动期间只重排
                 .align(Alignment.CenterStart)
-                .offset(x = knobLeft)
-                .size(width = knobWidth, height = knobHeight)
-                // 旋钮材质 = 玻璃组件库那一档（与滑杆拇指同源）：
-                // 轨道色会从旋钮里透出来并被折射，按压时整体淡到 42%（原稿的"半透明玻璃片"）
+                .offset {
+                    val restLeft = lerp(
+                        SwitchKnobInset,
+                        SwitchTrackWidth - SwitchKnobInset - SwitchKnobWidth,
+                        progress.value
+                    )
+                    IntOffset(restLeft.roundToPx(), 0)
+                }
+                .size(width = SwitchKnobWidth, height = SwitchKnobHeight)
+                // 胀成玻璃片：等比 1.56× 放大在 layer 里读 lensProgress（绘制期），
+                // 投影与填充跟着一起胀
+                .graphicsLayer {
+                    val lensV = lens.value
+                    val scale = 1f + (SWITCH_LENS_SCALE - 1f) * lensV
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .shadow(
                     elevation = 1.dp,
                     shape = SwitchShape,
@@ -201,16 +204,24 @@ fun GlassSwitch(
                 // 旋钮回到设计稿的白药丸：**不透**的纯白 + 发丝影。
                 // 试过玻璃化（半透明白 + 边光）：32×21 的小件一透，白色就被轨道染成淡绿/浅灰，
                 // 边缘还多出收边线，整颗旋钮反而糊了一层——小尺寸下"白得干净"比"像玻璃"好看。
-                .background(Color.White.copy(alpha = knobAlpha), SwitchShape)
+                // 按下时整体淡到 42%（原稿的"半透明玻璃片"）——alpha 在绘制期读
+                .drawBehind {
+                    val lensV = lens.value
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 1f - (1f - SWITCH_LENS_ALPHA) * lensV),
+                        cornerRadius = CornerRadius(size.height / 2f)
+                    )
+                }
                 .drawWithContent {
                     drawContent()
                     // 玻璃片的白色内辉与收边（参考稿的 inset 0 1px 0 白 + 12%→8% 描边；
                     // 通透档内辉更亮、收边换白亮线——见上面的档位参数）
-                    if (lens > 0.01f) {
+                    val lensV = lens.value
+                    if (lensV > 0.01f) {
                         val topStop = size.height * 0.55f
                         drawRect(
                             brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = lensGlowAlpha * lens),
+                                0f to Color.White.copy(alpha = lensGlowAlpha * lensV),
                                 1f to Color.Transparent,
                                 startY = 0f,
                                 endY = topStop
@@ -218,7 +229,12 @@ fun GlassSwitch(
                             size = Size(size.width, topStop)
                         )
                         drawRoundRect(
-                            brush = lensRimBrush,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.12f * lensV),
+                                    Color.Black.copy(alpha = 0.08f * lensV)
+                                )
+                            ),
                             style = Stroke(width = 1.dp.toPx()),
                             cornerRadius = CornerRadius(size.height / 2f),
                             topLeft = Offset(0.5f, 0.5f),

@@ -46,7 +46,8 @@ data class GlassTabItem(
 )
 
 /**
- * 底部玻璃 tab 栏：一枚玻璃胶囊，选中项坐在淡色透镜上（secondaryContainer），
+ * 底部玻璃 tab 栏：一枚玻璃胶囊，选中项坐在**比栏体更灰一档的中性玻璃透镜**上
+ * （[lensFill]，与 GlassDock 的选中透镜同一支——选中态读作"玻璃厚一档"，不引入主题色相），
  * 图标与文案在选中时转主色。
  *
  * @param items tab 列表（图标 + 文案）
@@ -68,11 +69,7 @@ fun GlassTabBar(
     val paneStyle = remember(wash, dark, ultra) { glassBarPaneStyle(wash, dark, ultra) }
     // 栏本身不可点（点的是里面的 tab），交互源只为满足材质签名
     val barInteraction = remember { MutableInteractionSource() }
-    val platter = if (dark) {
-        colors.secondaryContainer.copy(alpha = 0.55f)
-    } else {
-        colors.secondaryContainer.copy(alpha = 0.85f)
-    }
+    val platter = lensFill(dark)
 
     Row(
         modifier = modifier
@@ -90,13 +87,16 @@ fun GlassTabBar(
     ) {
         items.forEachIndexed { index, item ->
             val selected = index == selectedIndex
+            // 交互源要 remember 在组合里，不能在 forEach 内联直接 new——
+            // 每次重组都会换一个新实例，交互状态（按下态等）随之清零
+            val itemInteraction = remember { MutableInteractionSource() }
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .clip(RoundedCornerShape(50))
                     .then(if (selected) Modifier.background(platter) else Modifier)
                     .clickable(
-                        interactionSource = MutableInteractionSource(),
+                        interactionSource = itemInteraction,
                         indication = null,
                         role = Role.Tab,
                         onClick = { onSelect(index) }
@@ -125,7 +125,8 @@ fun GlassTabBar(
 }
 
 /**
- * 顶部分段式玻璃 tab 栏：玻璃胶囊里一排文案，选中项是一枚淡色透镜片。
+ * 顶部分段式玻璃 tab 栏：玻璃胶囊里一排文案，选中项是**比栏体更灰一档的中性玻璃透镜片**
+ * （[lensFill]，与 [GlassTabBar] / GlassDock 同一支——不引入主题色相，选中=玻璃厚一档）。
  * 宽屏/平板把导航挪到顶部时用它（与 [GlassTabBar] 同一套材质，只是形态横排）。
  */
 @Composable
@@ -142,6 +143,7 @@ fun GlassSegmentedTabBar(
     val ultra = LocalGlassTier.current == Settings.GlassEffect.CLEAR
     val paneStyle = remember(wash, dark, ultra) { glassBarPaneStyle(wash, dark, ultra) }
     val barInteraction = remember { MutableInteractionSource() }
+    val platter = lensFill(dark)
 
     Row(
         modifier = modifier
@@ -159,6 +161,9 @@ fun GlassSegmentedTabBar(
     ) {
         items.forEachIndexed { index, label ->
             val selected = index == selectedIndex
+            // 交互源要 remember 在组合里，不能在 forEach 内联直接 new——
+            // 每次重组都会换一个新实例，交互状态（按下态等）随之清零
+            val itemInteraction = remember { MutableInteractionSource() }
             Text(
                 text = label,
                 fontSize = 15.sp,
@@ -167,15 +172,9 @@ fun GlassSegmentedTabBar(
                 maxLines = 1,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .then(
-                        if (selected) {
-                            Modifier.background(colors.secondaryContainer.copy(alpha = if (dark) 0.55f else 0.85f))
-                        } else {
-                            Modifier
-                        }
-                    )
+                    .then(if (selected) Modifier.background(platter) else Modifier)
                     .clickable(
-                        interactionSource = MutableInteractionSource(),
+                        interactionSource = itemInteraction,
                         indication = null,
                         role = Role.Tab,
                         onClick = { onSelect(index) }

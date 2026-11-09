@@ -616,6 +616,13 @@ private fun FloatingMonthHeader(
                         style = blurStyle
                     )
             )
+            // 头部玻璃件（翻月胶囊 / 今天 / 历史圆钮）的采样源：与模糊带同一份页面源。
+            // 头部是浮在页面之上的独立层，单动作档的 GlassIconButton 只读 LocalPageHazeState——
+            // 不在这里下发，它拿到的是 NavHost 兜底的 bottomBarHazeState（采样源 = NavDisplay
+            // 自身，玻璃件正画在该源内部，取不到自己的祖先源）→ 落到底下那层纯 surface 兜底
+            // 采样层，玻璃读成一片实色、背后滚过的内容一律不显形（实测：纯色渐变页面上，
+            // 历史钮整枚白、翻月胶囊正常透色）。手法与 FrostedTopBar 的槽位行一致。
+            CompositionLocalProvider(LocalPageHazeState provides hazeState) {
             CalendarMonthHeader(
                 yearMonth = yearMonth,
                 onPreviousMonth = onPreviousMonth,
@@ -632,6 +639,7 @@ private fun FloatingMonthHeader(
                     .offset(y = topInset)
                     .height(headerHeight)
             )
+            }
         }
     }
 }

@@ -303,7 +303,6 @@
     <string name="history_flow_light">Light</string>
     <string name="history_flow_medium">Medium</string>
     <string name="history_flow_heavy">Heavy</string>
-    <string name="history_selected_count">%1$d selected</string>
 
     <!-- Statistics -->
     <string name="stat_title">Analytics</string>

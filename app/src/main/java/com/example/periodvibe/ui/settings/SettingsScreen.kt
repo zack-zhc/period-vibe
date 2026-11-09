@@ -150,7 +150,7 @@ private fun SettingsContent(
     // 顶栏进度模糊的采样源：本页滚动体（见下方内容列与玻璃返回钮的共用 state）
     val hazeState = rememberHazeState()
 
-    // 大标题滚动收起（预览 large-title-wrap：视差上移 + 缩小 + 淡出）；
+    // 大标题滚动收起（预览 large-title-wrap：视差上移 + 渐隐，不缩放）；
     // 宽屏根页大标题移入左列常驻，不参与滚动收缩（同 StatisticsScreen 处理）。
     // 公式在共享 iosLargeTitleCollapse 内（含底部过滚跟手），此处不再自持 px 换算
 

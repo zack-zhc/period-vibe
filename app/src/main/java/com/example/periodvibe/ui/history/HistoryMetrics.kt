@@ -157,20 +157,13 @@ class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics 
     val editRowVPadding: Dp = if (isCompactHeight) 10.dp else 12.dp
     val editRowHPadding: Dp = if (isCompactHeight) 14.dp else 16.dp
 
-    // ---- 悬浮批量操作条 ----
-
-    val barHeight: Dp = if (isCompactHeight) 54.dp else 60.dp
-    val barBottomMargin: Dp = if (isCompactHeight) 12.dp else 16.dp
-
-    /** 宽屏操作条限宽 560 居中；竖屏通栏（现状） */
-    val barMaxWidth: Dp = if (isWide) 560.dp else Dp.Unspecified
-
     // ---- 空状态 ----
 
-    val emptyRingSize: Dp = when {
-        isCompactHeight -> 200.dp
-        isTabletForm -> 300.dp
-        else -> 320.dp
+    // 绽放花插画（PhaseBloomFlower，与首页空态同款）：竖屏 148 / 横屏 120 / 平板 190
+    val emptyBloomSize: Dp = when {
+        isCompactHeight -> 120.dp
+        isTabletForm -> 190.dp
+        else -> 148.dp
     }
     val emptyTitleFontSize: TextUnit = if (isCompactHeight) 18.sp else 25.sp
     val emptyMsgFontSize: TextUnit = when {

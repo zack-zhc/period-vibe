@@ -1,0 +1,37 @@
+# 手写 Baseline Profile（最小起步）
+#
+# 覆盖冷启动关键路径：Application/Activity 创建 → Hilt 注入 → 导航宿主 → 首屏与玻璃底栏。
+# 规则语法（ART profile 格式，AGP 的 ExpandArtProfileWildcards 任务会展开通配）：
+#   L<pkg>/<Class>;          类级（含静态初始化）
+#   HSPL<pkg>/<Class>;-><method><sig>   方法级（H=初始编译 S=快速路径 P=编译 L=内联）
+#   通配 ** 只能出现在**类名路径段**上（Lcom/x/**;），不能贴在方法签名后
+#
+# 手写规则按源类名书写；R8 混淆后由 AGP 的 profile 处理链按 mapping 归并。
+#
+# 升级路径：将来加 :baselineprofile 模块（androidx.baselineprofile 插件）跑 macrobenchmark
+# 生成实测 profile 替换本手写版——手写规则是路径的保守近似，实测版会带真实热点方法级粒度。
+
+# 应用入口
+HSPLcom/example/periodvibe/PeriodVibeApplication;->onCreate()V
+Lcom/example/periodvibe/PeriodVibeApplication;
+HSPLcom/example/periodvibe/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/example/periodvibe/MainActivity;
+
+# Hilt 生成链（冷启动注入；名字由 Hilt 生成器固定，AGP 展开后可命中）
+Lcom/example/periodvibe/Hilt_PeriodVibeApplication;
+Lcom/example/periodvibe/Hilt_MainActivity;
+
+# 导航宿主 + 主题/基础组件（首帧必然合成/合成路径）
+Lcom/example/periodvibe/navigation/**;
+Lcom/example/periodvibe/ui/theme/**;
+Lcom/example/periodvibe/ui/components/**;
+
+# 玻璃组件库：底栏/顶栏/按钮在首帧组合
+Lcom/example/periodvibe/ui/glass/**;
+
+# 首页（默认着陆屏）与数据首帧读取链（Room → mapper → repository）
+Lcom/example/periodvibe/ui/home/**;
+Lcom/example/periodvibe/data/local/dao/**;
+Lcom/example/periodvibe/data/mapper/**;
+Lcom/example/periodvibe/data/repository/**;
+Lcom/example/periodvibe/domain/usecase/**;

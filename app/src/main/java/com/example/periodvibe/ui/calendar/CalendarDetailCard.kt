@@ -1,31 +1,28 @@
 package com.example.periodvibe.ui.calendar
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.example.periodvibe.ui.glass.rememberPressState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,8 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -50,19 +45,23 @@ import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.CardContentInset
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
-import com.example.periodvibe.ui.theme.primaryInk
-import java.time.LocalDate
+import com.example.periodvibe.ui.glass.GlassButton
+import com.example.periodvibe.ui.glass.GlassTextButton
+import com.example.periodvibe.ui.glass.GlassButtonTone
+import com.example.periodvibe.ui.glass.GlassButtonVariant
+import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
+import com.example.periodvibe.ui.glass.plainGlassWash
 import java.time.Period
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import com.example.periodvibe.utils.AppDateFormats
-import com.example.periodvibe.ui.glass.rememberPressScale
 
 // ============================================================================
 // 选中日详情卡（design-preview/calendar-apple-preview.html 的 .detail-card）：
-// 22dp 白卡 = 日期大标题 + 相位副标题（彩点），下接分组列表行（记录/编辑、结束周期、
-// 开始周期），行样式复用首页 iOS 分组行。未选中时为引导行（.empty-detail）。
-// 无数据（hasData=false）时为 hero-num 头 + 「选择下方操作开始记录」+ 开始周期行。
+// 22dp 白卡 = 日期大标题 + 相位副标题（彩点），下接**纵向排列的操作按钮**
+// （记录/编辑、开始周期 = Filled 主色大按钮；结束周期 = 弹窗取消钮同款的浅玻璃片——
+// 单选项与双选项同一形态）。此前是分组列表行样式，但这些行本质就是按钮，直接按按钮做。
+// 未选中时为引导行（.empty-detail）。无数据（hasData=false）时为同一日期头 +
+// 「选择下方操作开始记录」副标题 + 开始周期按钮（日期数字只在标题出现一次）。
 // ============================================================================
 
 @Composable
@@ -85,9 +84,6 @@ fun CalendarDetailCard(
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-        // 动作行的主色文字/图标取 primaryInk：原 primary 当 15sp 标题只有 3.65:1、
-        // 当 12% tint 底上的图标只有 2.78:1（点/底块等填充仍用 primary 原色）
-        val actionInk = primaryInk()
         if (day == null) {
             // 未选中：引导行（.empty-detail）
             Row(
@@ -136,79 +132,122 @@ fun CalendarDetailCard(
         }
 
         if (!hasData) {
-            // 无数据：hero-num 头 + 开始周期行（OUT_CYCLE_NO_RECORD 上下文）
+            // 无数据：日期头 + 开始周期按钮（OUT_CYCLE_NO_RECORD 上下文）
             // 内容层纵向内缩（大圆角卡的光学边，见 CardContentInset）：本卡是三分支结构，
-            // 每个分支的内容各自包一层——头部与末行都在这条卡边之内，漏一处就是"角还是挤的"
+            // 每个分支的内容各自包一层——头部与末枚按钮都在这条卡边之内，漏一处就是"角还是挤的"
             Column(modifier = Modifier.padding(vertical = CardContentInset)) {
                 NoDataContextHeader(day = day, metrics = metrics)
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outline
-                )
-                DetailActionRow(
-                    icon = Icons.Outlined.Add,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = stringResource(R.string.cal_start_cycle),
-                    titleColor = actionInk,
-                    titleBold = true,
-                    onClick = onNewCycleClick,
-                    metrics = metrics
-                )
-            }
-            return@Card
-        }
-
-        // 有数据：日期头 + 相位副标题 + 操作行（整段内容层纵向内缩，同上）
-        Column(modifier = Modifier.padding(vertical = CardContentInset)) {
-            DetailHeader(day = day, activeCycle = activeCycle, metrics = metrics)
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outline
-            )
-            val hasPeriodRecord = day.record?.isPeriod == true
-            val hasActiveCycle = activeCycle?.isCurrentCycle == true && day.date >= activeCycle.startDate
-            val destructive = destructiveColor()
-
-            if (activeCycle == null && !hasDataBranch(day, activeCycle)) {
-                // 周期外且无记录：开始周期
-                DetailActionRow(
-                    icon = Icons.Outlined.Add,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = stringResource(R.string.cal_start_cycle),
-                    titleColor = actionInk,
-                    titleBold = true,
-                    onClick = onNewCycleClick,
-                    metrics = metrics
-                )
-            } else {
-                // 记录 / 编辑行
-                DetailActionRow(
-                    icon = Icons.Rounded.WaterDrop,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    title = stringResource(
-                        if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
-                    ),
-                    titleColor = MaterialTheme.colorScheme.onSurface,
-                    onClick = { if (hasPeriodRecord) onEditClick() else onRecordClick() },
-                    metrics = metrics
-                )
-                // 结束周期行：仅当前处于活动周期内（与原 SmartActionCard 行为一致）
-                if (hasActiveCycle) {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                    DetailActionRow(
-                        icon = Icons.Outlined.Close,
-                        iconTint = destructive,
-                        title = stringResource(R.string.cal_end_cycle),
-                        titleColor = destructive,
-                        onClick = onEndCycleClick,
+                DetailActionArea(metrics = metrics) {
+                    DetailActionButton(
+                        text = stringResource(R.string.cal_start_cycle),
+                        icon = Icons.Outlined.Add,
+                        onClick = onNewCycleClick,
                         metrics = metrics
                     )
                 }
             }
+            return@Card
         }
+
+        // 有数据：日期头 + 相位副标题 + 操作按钮（整段内容层纵向内缩，同上）
+        Column(modifier = Modifier.padding(vertical = CardContentInset)) {
+            DetailHeader(day = day, activeCycle = activeCycle, metrics = metrics)
+            val hasPeriodRecord = day.record?.isPeriod == true
+            val hasActiveCycle = activeCycle?.isCurrentCycle == true && day.date >= activeCycle.startDate
+
+            // 操作区 = 纵向大按钮（此前是分组列表行 + 分隔线）：单选项与双选项同一形态
+            DetailActionArea(metrics = metrics) {
+                if (activeCycle == null && !hasDataBranch(day, activeCycle)) {
+                    // 周期外且无记录：开始周期
+                    DetailActionButton(
+                        text = stringResource(R.string.cal_start_cycle),
+                        icon = Icons.Outlined.Add,
+                        onClick = onNewCycleClick,
+                        metrics = metrics
+                    )
+                } else {
+                    // 记录 / 编辑按钮
+                    DetailActionButton(
+                        text = stringResource(
+                            if (hasPeriodRecord) R.string.cal_edit_record else R.string.cal_record_today
+                        ),
+                        icon = Icons.Rounded.WaterDrop,
+                        onClick = { if (hasPeriodRecord) onEditClick() else onRecordClick() },
+                        metrics = metrics
+                    )
+                    // 结束周期按钮：仅当前处于活动周期内（与原 SmartActionCard 行为一致）。
+                    // 次级动作 = 弹窗取消按钮同款（浅玻璃片 + 墨字）；图标与首页顶栏的
+                    // 结束动作同款（停止方块），破坏性确认交给点击后的警示框
+                    if (hasActiveCycle) {
+                        DetailTextActionButton(
+                            text = stringResource(R.string.cal_end_cycle),
+                            icon = Icons.Rounded.Stop,
+                            onClick = onEndCycleClick,
+                            metrics = metrics
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 次级操作按钮（结束周期）：**弹窗取消按钮同款**——Plain 浅玻璃片 + 主题墨字
+ * （`plainGlassWash()`），按压只把底色换成 12% 灰（与设置行按压底色同一支），
+ * 不缩放、玻璃不亮（`elastic = false` + `pressScale = 1f` + `pressResponse = false`，
+ * 见 IosAlertActionButton 的说明）。主操作由 Filled 大按钮承担，次级动作这档最轻。
+ */
+@Composable
+private fun DetailTextActionButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    metrics: CalendarMetrics = CalendarMetrics.Default
+) {
+    val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    // 取消片按压配方（IosAlert.PressedCancelWashAlpha）：未按下 = 浅玻璃片，按下 = 12% 墨色
+    val wash by animateColorAsState(
+        targetValue = if (pressed) {
+            colors.onSurface.copy(alpha = 0.12f)
+        } else {
+            plainGlassWash()
+        },
+        animationSpec = tween(120),
+        label = "detailActionWash"
+    )
+    GlassButton(
+        onClick = onClick,
+        variant = GlassButtonVariant.Plain,
+        tone = GlassButtonTone.Neutral,
+        modifier = Modifier.fillMaxWidth(),
+        height = metrics.rowMinHeight,
+        wash = wash,
+        elastic = false,
+        pressScale = 1f,
+        pressResponse = false,
+        interactionSource = source,
+        contentPadding = PaddingValues(horizontal = 12.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = LocalGlassButtonContentColor.current,
+            modifier = Modifier.size(metrics.rowIconTileSize)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = metrics.rowTextSize,
+                letterSpacing = 0.sp
+            ),
+            fontWeight = FontWeight.Medium,
+            color = LocalGlassButtonContentColor.current,
+            maxLines = 1
+        )
     }
 }
 
@@ -219,10 +258,8 @@ private fun hasDataBranch(day: CalendarDay.Data, activeCycle: Cycle?): Boolean {
     return isInCycle || hasRecord
 }
 
-@Composable
-private fun destructiveColor(): Color = MaterialTheme.colorScheme.error
-
-// 无数据头：圆形大号日期 + 日期副行 + 「选择下方操作开始记录」
+// 无数据头：日期大标题 + 「选择下方操作开始记录」副标题（与有数据头同一版式，
+// 日期数字只在标题出现一次——左侧大圆数字与标题日期重复，已删）
 @Composable
 private fun NoDataContextHeader(
     day: CalendarDay.Data,
@@ -230,55 +267,37 @@ private fun NoDataContextHeader(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val primary = MaterialTheme.colorScheme.primary
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(
+                start = metrics.headHPadding,
+                end = metrics.headHPadding,
+                top = metrics.headTopPadding,
+                bottom = metrics.headBottomPadding
+            )
     ) {
-        Box(
-            modifier = Modifier
-                .size(metrics.heroNumSize)
-                .clip(CircleShape)
-                .background(track),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = day.dayOfMonth.toString(),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = metrics.heroNumFontSize,
-                    lineHeight = 24.sp,
-                    letterSpacing = 0.sp
-                ),
-                fontWeight = FontWeight.ExtraBold,
-                color = primary
-            )
-        }
-        Column {
-            Text(
-                text = day.date.format(formatter),
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontSize = metrics.detailSubFontSize,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = stringResource(R.string.cal_cycle_start_hint),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = metrics.emptyTitleFontSize,
-                    letterSpacing = (-0.15).sp
-                ),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(top = 3.dp)
-            )
-        }
+        Text(
+            text = day.date.format(formatter),
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = metrics.detailDateFontSize,
+                lineHeight = 25.sp,
+                letterSpacing = (-0.3).sp
+            ),
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.cal_cycle_start_hint),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = metrics.detailSubFontSize,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 3.dp)
+        )
     }
 }
 
@@ -364,79 +383,55 @@ private fun DetailHeader(
     }
 }
 
-// 分组列表操作行：图标瓦片 + 标题 + 披露箭头，按压整行缩放 0.98
+// 操作区：按钮间的纵向间距——整卡宽大按钮自己的呼吸（无分隔线）
+private val ActionButtonGap = 10.dp
+
+/**
+ * 操作按钮区：把调用处给出的若干 [DetailActionButton] 纵向排开（单/双选项同一形态）。
+ * 按钮整卡宽（fillMaxWidth），间距 [ActionButtonGap]——不用分隔线，按钮自己读得出边界。
+ */
 @Composable
-private fun DetailActionRow(
-    icon: ImageVector,
-    iconTint: Color,
-    title: String,
-    titleColor: Color,
-    onClick: () -> Unit,
-    titleBold: Boolean = false,
-    metrics: CalendarMetrics = CalendarMetrics.Default
+private fun DetailActionArea(
+    metrics: CalendarMetrics,
+    content: @Composable () -> Unit
 ) {
-    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed = rememberPressState(interaction)
-    // 行按压缩放（共享 helper；按压底色为组合反馈仍直接用 pressed）
-    val scale = rememberPressScale(
-        interaction,
-        0.98f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        )
-    )
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.rowMinHeight)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .background(
-                if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
-            )
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = metrics.rowHPadding, vertical = metrics.rowVPadding),
-        horizontalArrangement = Arrangement.spacedBy(metrics.rowSpacing),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // 图标瓦片：**实底系统色 + 白色图标**（与首页分组行 / 设置页 AppleIconTile 同一档）。
-        // 此前是"12% tint 底 + 同色图标"——粉底粉图那层淡色双重叠，落在白卡上既没有色块的
-        // 分量，也读作模板感。
-        Box(
-            modifier = Modifier
-                .size(metrics.rowIconTileSize)
-                .clip(RoundedCornerShape(9.dp))
-                .background(iconTint),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(17.dp)
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = metrics.rowTextSize,
-                letterSpacing = 0.sp
+            .padding(
+                start = metrics.actionAreaHPadding,
+                end = metrics.actionAreaHPadding,
+                top = metrics.actionAreaTopPadding,
+                bottom = metrics.actionAreaBottomPadding
             ),
-            fontWeight = if (titleBold) FontWeight.SemiBold else FontWeight.Medium,
-            color = titleColor,
-            modifier = Modifier.weight(1f)
-        )
-        Icon(
-            imageVector = Icons.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            // 预览披露符为 8x14 自绘 path（glyph 撑满 viewBox）；Material 箭头 glyph 占
-            // viewport 的 6.8x12（/24），放大 viewport 到 28dp 使 glyph ≈ 8x14
-            modifier = Modifier.size(28.dp)
-        )
+        verticalArrangement = Arrangement.spacedBy(ActionButtonGap)
+    ) {
+        content()
     }
+}
+
+/**
+ * 操作大按钮：整卡宽的 [GlassTextButton]，Filled 主色实底 + 白字（前置图标同色）。
+ * 高度/字号/图标档沿用原操作行的度量（rowMinHeight / rowTextSize / rowIconTileSize），
+ * 视觉份量与原行同档，只是从"列表行"换成了"按钮"。
+ */
+@Composable
+private fun DetailActionButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    metrics: CalendarMetrics = CalendarMetrics.Default
+) {
+    GlassTextButton(
+        text = text,
+        onClick = onClick,
+        variant = GlassButtonVariant.Filled,
+        tone = GlassButtonTone.Accent,
+        modifier = Modifier.fillMaxWidth(),
+        height = metrics.rowMinHeight,
+        fontSize = metrics.rowTextSize,
+        iconSize = metrics.rowIconTileSize,
+        leadingIcon = icon
+    )
 }
 

@@ -92,16 +92,33 @@ val CardShape: Shape = SuperellipseShape(CardCorner)
 val CardShapeWide: Shape = SuperellipseShape(CardCornerWide)
 
 /**
- * 大圆角卡片**内容层的纵向内缩**（8dp）。
+ * **行式列表卡**（设置/初始设置的分组卡）圆角：24，FlClash 的 `AppCorner.xl`。
+ *
+ * FlClash 的圆角是分族的（lib/ui/shape.dart 的 AppCorner + lib/views/dashboard/style.dart）：
+ * 首页 hero 大卡 34/32（DashboardCorner），**列表卡一律 24**（lib/ui/list_selected.dart 的
+ * DecorationListItem：首末行上下角 `AppCorner.xl`，不分机位）。它的行内容 padding 16 配
+ * 24 圆角，首行图标到卡边净空 ≈ 13dp；此前本应用把 hero 的 34 套到列表卡上，同样 16
+ * 的 padding 净空只剩 ≈ 6dp（34 的圆弧段吃得深），列表读着发挤。行 padding 已按 FlClash
+ * 取齐（16/10/56，见 SettingsMetrics），圆角也回到 FlClash 原值后两族各归各位。
+ */
+val ListCardCorner: Dp = 24.dp
+
+/** 行式列表卡形状（全机位同值——FlClash 的列表卡不分 mobile/desktop） */
+val ListCardShape: Shape = SuperellipseShape(ListCardCorner)
+
+/**
+ * 卡片**内容层的纵向内缩**（8dp）：圆角卡的光学边，不是几何边。
  *
  * 出处是 FlClash 对 xl 圆角卡的处理（lib/views/dashboard/widgets/memory_info.dart 的
  * `Padding(EdgeInsets.fromLTRB(_inset, 8, _inset, 0))`，注释原话："按 xl 圆角卡的光学边、
- * 不是它的几何边"）——它取横向 5 / 纵向 8。这里只搬纵向的 8：横向由行自己的 16 承担，
+ * 不是它的几何边"）——它取横向 5 / 纵向 8。这里只搬纵向的 8：横向由行自己的 padding 承担，
  * 再把行缩窄会让分隔线与按压底色脱离卡边（iOS 列表不这么干）。
  *
- * 为什么非有不可：圆角的圆弧段会一直吃到首末行的高度里。以两行的设置组卡为例，
- * 末行图标的左下角到曲线的垂直净空——旧稿（14 圆角 + 旧行距）8.0dp → 只换 34 圆角
- * 6.3dp（读着发挤、几乎贴着角）→ 再加上这 8 之后回到 11.8dp。
+ * **两族通用，不专属大圆角卡**：内容卡（34/32，如 CalendarDetailCard / HistoryScreen 周期卡）
+ * 与列表卡（24，如首页 GroupedListCard / 初始设置组卡）都用它把首末行内容推离角的圆弧段——
+ * 圆弧会一直吃到首末行的高度里，圆角越大吃得越深，这 8dp 让首末行挪出圆弧。
+ * 例外是设置页 AppleGroup：它的按压高亮按"整行 = 一整格"画，再内缩会在首末行高亮与卡沿
+ * 之间留白边，故不 apply（呼吸感交给行自己的 rowVPad，见 AppleSettingsComponents 处注释）。
  */
 val CardContentInset: Dp = 8.dp
 

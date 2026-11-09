@@ -6,17 +6,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
@@ -29,19 +28,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.periodvibe.navigation.Screen
-import com.example.periodvibe.ui.glass.GlassPaneStyle
-import com.example.periodvibe.ui.glass.LiquidGlassRim
-import com.example.periodvibe.ui.glass.LiquidLens
-import com.example.periodvibe.ui.glass.LocalGlassTier
-import com.example.periodvibe.ui.glass.LocalLiquidLensEnabled
-import com.example.periodvibe.ui.glass.appGlassBase
-import com.example.periodvibe.ui.glass.glassRim
-import com.example.periodvibe.ui.glass.isLiquidGlassShaderSupported
-import com.example.periodvibe.ui.glass.liquidGlassPane
-import com.example.periodvibe.ui.glass.liquidGlassRim
-import com.example.periodvibe.ui.glass.liquidGlassShadow
-import com.example.periodvibe.ui.glass.rememberLiquidLens
 import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -63,8 +49,6 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sign
-import com.example.periodvibe.ui.glass.FrostedTopBar
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
@@ -91,14 +75,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -149,7 +125,8 @@ private typealias FloatAnimation = Animatable<Float, AnimationVector1D>
 // 6. **手势与语义分离**：整条栏统一接原始指针（FlClash 的 Listener），**各标签不再自己
 //    挂手势**——"拖动换项"要求整条栏是一个手势；标签只保留语义（role=Tab / selected / onClick）。
 //
-// 几何沿用本应用实测档（胶囊高 62 / 内容高 54 / 边距 21 / 距底 12 / 封顶 275dp），
+// 几何沿用本应用实测档（胶囊高 62 / 内容高 54 / 边距 21 / 距底 0——贴在导航条 inset
+// 上沿，即 edge-to-edge 允许的最低位置 / 封顶 275dp），
 // 透镜口径改用 FlClash 的规则：**透镜 = 节距 + 两侧各 4dp**（`_dockLayout`）——
 // 比原先 Figma 稿的"外扩 2dp"宽一档（稿里 Selection 层是 `inset 0 -2px`）。
 //
@@ -170,8 +147,15 @@ private val BarPadding = 4.dp
 /** 胶囊距屏边（FlClash `_edgeMargin` 21） */
 private val BarSideMargin = 21.dp
 
-/** 胶囊距底的悬浮间隙（本应用档：导航条 inset 之上再留 12dp） */
-private val CapsuleGap = 12.dp
+/**
+ * 胶囊距底的悬浮间隙：0 = 贴在导航条 inset 的上沿。
+ *
+ * 这是 edge-to-edge 允许的**最低**位置：inset 之内（手势条 / 三键导航那块）是系统的
+ * 手势区，交互元素伸进去既会被系统抢走触摸、又违反"关键 UI 保持可点"的规则；
+ * 再往上留白（此前是 12dp）就只是悬浮审美，不是安全边界。玻璃的投影画在栏体之外，
+ * 落进 inset 区域不受影响。
+ */
+private val CapsuleGap = 0.dp
 
 /**
  * 主档胶囊宽度上限 275dp（本应用实测档）。
@@ -440,7 +424,7 @@ fun GlassDock(
     val tier = LocalGlassTier.current
     val frost = if (tier == Settings.GlassEffect.CLEAR) HazeShare else 1f
     val base = appGlassBase()
-    val glassStyle = remember(base, isDark, frost, tier) {
+    val glassStyle = remember(base, isDark, frost, tier, colors.surfaceContainerHighest) {
         base.then {
             shape(CapsuleShape)
             optics(
@@ -642,7 +626,9 @@ fun GlassDock(
                 lastVelocity = velocity
                 lastNanos = now
                 if (abs(target - jelly.value) > 0.001f) {
-                    scope.launch { jelly.animateTo(target, JellySpring) }
+                    // 带上当前速度再重新瞄准：不带的话每次换向丢一次速度，
+                    // 低阻尼的 JellySpring 会读出发肉（实测换向瞬间偶发）
+                    scope.launch { jelly.animateTo(target, JellySpring, initialVelocity = jelly.velocity) }
                 }
             }
         }
@@ -890,7 +876,7 @@ private fun DockSurface(
     val tabHeight = if (compact) CompactTabHeight else TabHeight
     // 透镜底色与主题无关地算一次：它是**静态色**，但下面的 drawBehind 每帧都会走，
     // 逐帧做色彩空间换算 + 色域搜索没有意义（HCT 换算是二次的，一帧两次白烧）
-    val platter = remember(colors.secondary, isDark) { lensFill(colors, isDark) }
+    val platter = remember(isDark) { lensFill(isDark) }
     // 紧凑档胶囊按内容宽包裹：节距取自标签排的实测宽（三项等长，实测宽 / 3 即节距）
     var measuredWidth by remember { mutableFloatStateOf(0f) }
 
@@ -960,20 +946,33 @@ private fun DockSurface(
                         translationX = r.center.x - baseW / 2f
                         translationY = r.center.y - m.height / 2f
                     }
-                    .width(with(localDensity) { lensWidth.value.toDp() })
+                    // 宽度动画留在**布局期**（Modifier.layout 里读 Animatable）：
+                    // .width(lensWidth.value.toDp()) 是组合期读取，透镜宽度弹簧飞行期间
+                    // 会逐帧重组整个 DockSurface；layout 版逐帧只失效测量与绘制。
+                    // 语义与原来等价：约束被夹到当前动画宽，graphicsLayer 的缩放/平移照旧。
+                    .layout { measurable, constraints ->
+                        val w = lensWidth.value.roundToInt().coerceAtLeast(0)
+                        val placeable = measurable.measure(
+                            constraints.copy(minWidth = w, maxWidth = w)
+                        )
+                        layout(placeable.width, placeable.height) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    }
                     .height(tabHeight)
                     // 只留**向下投**的那道影（FlClash 的 `_lensShadows` 也只有 offset (0,8) 一道），
                     // 而且只落在透镜**外面**（liquidGlassShadow）：这枚透镜是清玻璃、采的又是页面，
                     // 形状内的那团影会被透镜整块折出来，"抬起来"就变成了"糊了一块灰"。
-                    // 量值取 FlClash 原值：5.5% 黑（深色档 ×3）、模糊 5dp、下移 8dp，随抬起量淡入。
+                    // 量值取 FlClash 原值：5.5% 黑（深色档 ×3）、模糊 5dp、下移 8dp，随抬起量淡入
+                    // ——抬起量从 alphaFactor 的绘制期读取取（写进 color 是组合期读取，
+                    // 透镜升/落两段动画会逐帧重组 DockSurface）。
                     .liquidGlassShadow(
                         elevation = 8.dp,
                         shape = CapsuleShape,
-                        color = Color.Black.copy(
-                            alpha = (if (isDark) 0.165f else 0.055f) * lift.value.coerceIn(0f, 1f)
-                        ),
+                        color = Color.Black.copy(alpha = if (isDark) 0.165f else 0.055f),
                         blur = 5.dp,
-                        offsetY = 8.dp
+                        offsetY = 8.dp,
+                        alphaFactor = { lift.value.coerceIn(0f, 1f) }
                     )
                     .then(
                         if (hazeState != null) {
@@ -1296,43 +1295,38 @@ private fun DockLabel(text: String, size: TextUnit, color: Color) {
 }
 
 /**
- * 选中透镜的填充色 = FlClash 的 `_Lens`：**secondary 色的 tone 90（浅）/ tone 4（深）**，
- * 85% 不透明（lib/ui/navigation_dock.dart 的 `_Lens`）。
+ * 选中透镜的静止底色：**中性灰片**，tone 90（浅）/ tone 4（深），85% 不透明。
  *
- * 它是"**色相**不同"而不是"明度不同"——白栏里一块**淡蓝**，与选中项的主色同一个色相，
- * 所以选中态读作"这一格被点亮"，而不是"这一格被压暗"。这与本应用早先按 iOS 参考截图标定的
- * 中性灰片（#DFDFDF）是两种东西：那个是明度差（栏体 245 → 选中格 228）。
+ * 选中态读作"这一格的玻璃**厚一档**"而不是"被染色"——比栏体灰、同一种材质，
+ * 选中项的主色图标/文案落在它上面反而更读得出（此前照搬 FlClash 的 secondary tone 90
+ * 会得到一枚淡蓝片 #DAE2FF：主色文案压在主色片上，实机"首页"两个字几乎看不见）。
  *
  * tone 就是 CIELAB 的 L\*，而 L\* 只由**线性光里的相对亮度 Y** 决定（L\* = 116·f(Y) − 16，
- * Y ≤ 0.008856 时 L\* = 903.3·Y），所以不必绕一遍 Lab 再回来：把 secondary 送进线性光，
- * 浅档**向白**、深档**向黑**混到 Y 正好落在目标 tone 上即可。
+ * Y ≤ 0.008856 时 L\* = 903.3·Y），所以不必绕一遍 Lab 再回来：把**中性灰**送进线性光，
+ * 浅档**向白**、深档**向黑**混到 Y 正好落在目标 tone 上即可。灰输入的三个通道同值，
+ * 混出来仍无彩色，色域天然不越界。
  *
- * 这样混是凸组合，出来必在色域内，且色相不塌。**反过来**（早先那版）把 L\* 钉到 90 却
- * 让 a\*、b\* 原样跨出 sRGB 边界，靠转回来时夹分量——#007AFF 的 b\*（−73）会被夹掉一大半，
- * 淡蓝滑成淡青，而且 85% 压到白栏上仍是一整片饱和蓝：选中项的主色文案落在同色片上，
- * 实机上"首页"两个字几乎看不见。那正是这条栏此前在模拟器里与 FlClash 对不上的地方。
+ * 实测：浅色档 tone 90 → #E2E2E2，85% 压在 (234,233,236) 栏体上 ≈ (227,227,228)
+ * ——栏体 234、选中格 227，"灰一档"的明度差，与 FlClash 实机那枚透镜同一档量级；
+ * 深色档 tone 4 → (14,14,14)，压在 (35,35,36) 栏体上 ≈ (17,17,17)，方向同
+ * iOS 健康深色档（胶囊 31 → 选中格 10）。
  *
- * 实测（浅色档 #007AFF）：向白混到 Y(L\*=90) = (218, 226, 255) = #DAE2FF，
- * 85% 压在栏体上 ≈ (220, 227, 252)；参考截图上 FlClash 那枚淡蓝片是 (219, 226, 252)。
+ * [GlassTabBar] / [GlassSegmentedTabBar] 的选中底色共用本支（同一套材质、同一种选中语义）。
  */
-private fun lensFill(colorScheme: ColorScheme, isDark: Boolean): Color {
+internal fun lensFill(isDark: Boolean): Color {
     val tone = if (isDark) 4f else 90f
-    val color = colorScheme.secondary
-    val r = linearize(color.red)
-    val g = linearize(color.green)
-    val b = linearize(color.blue)
-    val luma = 0.2126f * r + 0.7152f * g + 0.0722f * b
+    // 中性灰输入：三通道同值，混色只动明度、不动色相（对 secondary 混会把蓝色带进选中片）
+    val gray = linearize(0.5f)
+    val luma = gray // 三通道等值时 Y = 该通道的线性值
     val target = lumaOfTone(tone)
-    val (fillR, fillG, fillB) = if (target >= luma) {
+    val fill = if (target >= luma) {
         // 浅档：向白混（Y 越大越接近 1，故以 1 − Y 为分母；Y 已是 1 时不动）
-        val t = if (luma < 1f) ((target - luma) / (1f - luma)).coerceIn(0f, 1f) else 0f
-        Triple(r + t * (1f - r), g + t * (1f - g), b + t * (1f - b))
+        if (luma < 1f) luma + ((target - luma) / (1f - luma)).coerceIn(0f, 1f) * (1f - luma) else luma
     } else {
         // 深档：向黑收，等比缩（Y = 0 时已全黑）
-        val s = if (luma > 0f) (target / luma).coerceIn(0f, 1f) else 0f
-        Triple(r * s, g * s, b * s)
+        if (luma > 0f) luma * (target / luma).coerceIn(0f, 1f) else 0f
     }
-    return Color(delinearize(fillR), delinearize(fillG), delinearize(fillB), 0.85f)
+    return Color(delinearize(fill), delinearize(fill), delinearize(fill), 0.85f)
 }
 
 /** sRGB 传递函数 → 线性光 */

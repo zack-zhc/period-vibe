@@ -389,9 +389,15 @@ half4 main(float2 fragCoord) {
   if (uEdge.y > 0.05) {
     float band = 1.0 - smoothstep(0.0, bevel * 1.6, inset);
     float2 part = normal.yx * 0.5 * uEdge.y * band;
-    float4 red = sampleAt(fragCoord + shift + part);
-    float4 blue = sampleAt(fragCoord + shift - part);
-    color = float3(straightRgb(red).r, color.g, straightRgb(blue).b);
+    float4 redSample = sampleAt(fragCoord + shift + part);
+    float4 blueSample = sampleAt(fragCoord + shift - part);
+    // 采样点落在图层**没画到**的区域（alpha≈0：源不覆盖这里，例如横屏/平板上玻璃钮
+    // 落在窄内容列之外的横向留白里）必须退回中心色——先前直接取 straightRgb()，
+    // 它返回 0，于是 R/B 被拆成 0、G 还是中心的亮色，提饱和后整枚玻璃被拉成纯绿
+    // （实测通透档横屏返回钮整枚 (129,255,129)）。
+    float3 redColor = redSample.a > 0.001 ? redSample.rgb / redSample.a : color;
+    float3 blueColor = blueSample.a > 0.001 ? blueSample.rgb / blueSample.a : color;
+    color = float3(redColor.r, color.g, blueColor.b);
   }
 
   // ---- 光学：保亮度提饱和 + 亮度 ----

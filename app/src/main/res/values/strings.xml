@@ -303,7 +303,6 @@
     <string name="history_flow_light">量少</string>
     <string name="history_flow_medium">量中等</string>
     <string name="history_flow_heavy">量多</string>
-    <string name="history_selected_count">已选择 %1$d 项</string>
 
     <!-- 统计 -->
     <string name="stat_title">分析</string>

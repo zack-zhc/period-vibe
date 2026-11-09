@@ -13,7 +13,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
 import com.example.periodvibe.ui.glass.IosConfirmAlert
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,8 +92,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -125,7 +122,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.glass.LocalPageHazeState
@@ -151,7 +147,6 @@ fun HomeScreen(
     // 一次性请求已兑现的回执：宿主（NavHost）据此清掉"待弹出记录抽屉"标志。
     // 不清的话，下次组合（切回首页 / 从二级页弹回）会把它当成新请求再弹一次
     onRecordSheetRequestHandled: () -> Unit = {},
-    darkTheme: Boolean = isDarkTheme(),
     // edge-to-edge：顶部/底部系统 inset 交给滚动体 padding，横屏无底栏时内容可滑到手势条后方
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
@@ -220,7 +215,6 @@ fun HomeScreen(
             }
             is HomeUiState.NoData -> {
                 NoDataState(
-                    darkTheme = darkTheme,
                     onStartClick = { viewModel.showNewCycleSheet() },
                     scrollState = homeScroll,
                     band = homeBand,
@@ -497,7 +491,7 @@ private fun HomeContent(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // iOS 大标题收缩：随滚动视差上移 + 缩小 + 淡出，收进磨砂顶栏（共享公式）
+            // iOS 大标题：随滚动视差上移 + 渐隐（不缩放），收进磨砂顶栏（共享公式）
             val greetingParallax = Modifier.iosLargeTitleCollapse(scrollState)
 
             if (metrics.isWide) {
@@ -1094,8 +1088,8 @@ private fun TodayOverviewCard(
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-        // 内容层纵向内缩（大圆角卡的光学边，见 CardContentInset）：首行的小标题原本
-        // 离 34dp 角的圆弧只剩 8.4dp 净空（列间距 18 / 上边距 14 是照旧稿的 22dp 圆角定的）
+        // 内容层纵向内缩（列表卡的光学边，见 CardContentInset）：本卡走 listShape（24，
+        // 列表卡族），小标题列间距 18 / 上边距 14 配这 8dp 内缩，首行稳稳离开角的圆弧段
         Column(modifier = Modifier.padding(vertical = CardContentInset)) {
             Text(
                 text = stringResource(R.string.home_overview_title),
@@ -1195,7 +1189,6 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NoDataState(
-    darkTheme: Boolean,
     onStartClick: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
@@ -1286,7 +1279,6 @@ private fun NoDataState(
             )
         ) {
             EmptyHaloHero(
-                darkTheme = darkTheme,
                 onStartClick = onStartClick,
                 buttonScale = buttonScale,
                 metrics = metrics
@@ -1409,7 +1401,6 @@ private fun EmptyGreetingBlock(metrics: HomeMetrics, alpha: Float) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyHaloHero(
-    darkTheme: Boolean,
     onStartClick: () -> Unit,
     buttonScale: Animatable<Float, *>,
     metrics: HomeMetrics
@@ -1437,7 +1428,7 @@ private fun EmptyHaloHero(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 圆形图：保留本地图片；外层呼吸光环（径向渐变）
+        // 相位绽放花 + 外层圆形呼吸光环（径向渐变；色取主题主色）
         Box(
             modifier = Modifier
                 .size(metrics.haloSize)
@@ -1458,22 +1449,8 @@ private fun EmptyHaloHero(
                 },
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(metrics.haloImageSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(
-                        id = if (darkTheme) R.drawable.welcome_image_dark else R.drawable.welcome_image
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-            }
+            // 绽放花自画：四相位色花瓣水彩叠染 + 交替呼吸 + 暖奶油花心（见 PhaseBloom.kt）
+            PhaseBloomFlower(size = metrics.bloomSize)
         }
 
         // 标题：Bold 负字距（横屏压缩）
@@ -1790,7 +1767,7 @@ private fun HomeScreenPreview_Safe() {
 private fun HomeScreenPreview_NoData() {
     PeriodVibeTheme {
         NoDataState(
-            darkTheme = false,
+
             onStartClick = {}
         )
     }
@@ -1849,7 +1826,7 @@ private fun HomeScreenPreview_Tablet() {
 private fun HomeScreenPreview_NoData_Landscape() {
     PeriodVibeTheme {
         NoDataState(
-            darkTheme = false,
+
             onStartClick = {},
             metrics = HomeMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             viewportHeight = 390.dp
@@ -1866,7 +1843,7 @@ private fun HomeScreenPreview_NoData_Landscape() {
 private fun HomeScreenPreview_NoData_Tablet() {
     PeriodVibeTheme {
         NoDataState(
-            darkTheme = false,
+
             onStartClick = {},
             metrics = HomeMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
             viewportHeight = 820.dp

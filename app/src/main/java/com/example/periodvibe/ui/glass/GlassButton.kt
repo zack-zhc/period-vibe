@@ -1,8 +1,14 @@
 package com.example.periodvibe.ui.glass
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -339,12 +345,23 @@ fun GlassIconButton(
         elastic = elastic,
         interactionSource = interactionSource
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = LocalGlassButtonContentColor.current,
-            modifier = Modifier.size(iconSize)
-        )
+        // 图标换形（编辑态的铅笔 ↔ 垃圾桶、返回 ↔ 关闭）在原地交叉淡入，不"啪"一下换掉：
+        // 圆钮的几何不变，换的只是里面那枚字形
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.72f)) togetherWith
+                    (fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.72f))
+            },
+            label = "glassButtonIcon"
+        ) { vector ->
+            Icon(
+                imageVector = vector,
+                contentDescription = contentDescription,
+                tint = LocalGlassButtonContentColor.current,
+                modifier = Modifier.size(iconSize)
+            )
+        }
     }
 }
 

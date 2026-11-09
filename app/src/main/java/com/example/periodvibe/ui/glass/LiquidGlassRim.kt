@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 // ============================================================================
 // 液态玻璃的**边**：FlClash 的 rim（shaders/liquid_glass.frag，第 426-474 行）
@@ -359,23 +360,37 @@ fun Modifier.liquidGlassShadow(
     shape: RoundedCornerShape,
     color: Color,
     blur: Dp = elevation * 0.65f,
-    offsetY: Dp = elevation * 0.35f
-): Modifier = glassShadowLayer(shape = shape, color = color, blur = blur, offsetY = offsetY)
+    offsetY: Dp = elevation * 0.35f,
+    /** 运行期附加淡化（**绘制期**读取）：抬升量这类动画值从这里给。写进 [color] 是组合期读取，会逐帧重组宿主 */
+    alphaFactor: (() -> Float)? = null
+): Modifier = glassShadowLayer(
+    shape = shape,
+    color = color,
+    blur = blur,
+    offsetY = offsetY,
+    alphaFactor = alphaFactor
+)
 
 /**
- * 一层玻璃影：直接给实测的模糊半径与下移（复刻 FlClash 的 `BoxShadow` 用）。
+ * 一层玻璃影：直接给实测的模糊半径与下移（复刻 FlClash 的 BoxShadow 用）。
  *
  * 多层就叠多个本修饰符——FlClash 的菜单 / 警示框就是**两层**：
  * `9% 黑 / 16.5dp / 下移 4dp` + `4.5% 黑 / 42dp / 下移 8dp`（深色档再 ×1.5）。
  * 每一层都只在形状外落下，互不叠加在玻璃体内。
+ *
+ * 影的形状、滤镜、偏移都只跟尺寸 / 参数有关：用 `drawWithCache` 缓存，动画期间
+ * 逐帧只有 alpha 在变（[alphaFactor]），不再每帧新建 Paint / BlurMaskFilter / Path。
  */
 fun Modifier.glassShadowLayer(
     shape: RoundedCornerShape,
     color: Color,
     blur: Dp,
-    offsetY: Dp
-): Modifier = drawBehind {
-    if (color.alpha <= 0f || blur <= 0.dp) return@drawBehind
+    offsetY: Dp,
+    alphaFactor: (() -> Float)? = null
+): Modifier = drawWithCache {
+    if (color.alpha <= 0f || blur <= 0.dp) {
+        return@drawWithCache onDrawBehind { }
+    }
     val blurPx = blur.toPx().coerceAtLeast(0.5f)
     val offsetPx = offsetY.toPx()
     val radius = shape.topStart.toPx(size, this)
@@ -391,20 +406,26 @@ fun Modifier.glassShadowLayer(
         isAntiAlias = true
         maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
     }
-    clipPath(outline, clipOp = ClipOp.Difference) {
-        drawIntoCanvas { canvas ->
-            canvas.save()
-            canvas.translate(0f, offsetPx)
-            canvas.nativeCanvas.drawRoundRect(
-                0f,
-                0f,
-                size.width,
-                size.height,
-                radius,
-                radius,
-                shadowPaint
-            )
-            canvas.restore()
+    onDrawBehind {
+        if (alphaFactor != null) {
+            shadowPaint.alpha = (color.alpha * alphaFactor().coerceIn(0f, 1f) * 255f).roundToInt()
+        }
+        if (shadowPaint.alpha <= 0) return@onDrawBehind
+        clipPath(outline, clipOp = ClipOp.Difference) {
+            drawIntoCanvas { canvas ->
+                canvas.save()
+                canvas.translate(0f, offsetPx)
+                canvas.nativeCanvas.drawRoundRect(
+                    0f,
+                    0f,
+                    size.width,
+                    size.height,
+                    radius,
+                    radius,
+                    shadowPaint
+                )
+                canvas.restore()
+            }
         }
     }
 }

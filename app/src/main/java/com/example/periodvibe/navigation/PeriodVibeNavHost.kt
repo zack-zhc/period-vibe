@@ -48,16 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
@@ -240,9 +239,9 @@ fun PeriodVibeNavHost(
         )
     }
     // 上次离开前台的时间（elapsedRealtime）
-    var lastStoppedAt by remember { mutableStateOf(0L) }
+    var lastStoppedAt by remember { mutableLongStateOf(0L) }
     // 上次解锁的时间（elapsedRealtime），用于自动锁定宽限期判断
-    var lastUnlockedAt by remember { mutableStateOf(0L) }
+    var lastUnlockedAt by remember { mutableLongStateOf(0L) }
 
     // 解锁：恢复导航到原位置（冷启动锁定则回首页）。
     // FLAG_SECURE 由 MainActivity 按应用锁开关常驻管理（不做动态切换，避免 recents 预览失效）
@@ -259,38 +258,30 @@ fun PeriodVibeNavHost(
         }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> {
-                    lastStoppedAt = SystemClock.elapsedRealtime()
-                    // 切后台立即锁定：导航在后台即切换到锁屏，
-                    // 回前台时锁屏已就位，避免"先闪旧页面再出锁屏"。
-                    // 系统文件选择器打开期间豁免（返回后不要求重新解锁）
-                    if (AppLockGuard.shouldLockOnStop(isUnlocked, settingsUpdated?.appLockEnabled == true)) {
-                        isUnlocked = false
-                    }
-                }
-                Lifecycle.Event.ON_START -> {
-                    // 从文件选择器返回时清除豁免标记（launcher 回调清除作为双保险），
-                    // 确保选择器打开期间再次切后台仍会正常锁定
-                    AppLockGuard.isSystemPickerActive = false
+    // 切后台立即锁定：导航在后台即切换到锁屏，
+    // 回前台时锁屏已就位，避免"先闪旧页面再出锁屏"。
+    // 系统文件选择器打开期间豁免（返回后不要求重新解锁）
+    LifecycleStartEffect(settingsUpdated, isUnlocked) {
+        // 从文件选择器返回时清除豁免标记（launcher 回调清除作为双保险），
+        // 确定选择器打开期间再次切后台仍会正常锁定
+        AppLockGuard.isSystemPickerActive = false
 
-                    // 自动锁定宽限期：解锁后 delay 分钟内切回，自动恢复解锁（免重新输入）
-                    val delayMinutes = settingsUpdated?.appLockDelayMinutes ?: 0
-                    val elapsedSinceUnlock = SystemClock.elapsedRealtime() - lastUnlockedAt
-                    if (!isUnlocked && lastUnlockedAt > 0L &&
-                        elapsedSinceUnlock < delayMinutes * 60_000L
-                    ) {
-                        unlockAndRestore()
-                    }
-                }
-                else -> {}
+        // 自动锁定宽限期：解锁后 delay 分钟内切回，自动恢复解锁（免重新输入）
+        val delayMinutes = settingsUpdated?.appLockDelayMinutes ?: 0
+        val elapsedSinceUnlock = SystemClock.elapsedRealtime() - lastUnlockedAt
+        if (!isUnlocked && lastUnlockedAt > 0L &&
+            elapsedSinceUnlock < delayMinutes * 60_000L
+        ) {
+            unlockAndRestore()
+        }
+        onStopOrDispose {
+            // ON_STOP / 组合销毁时都要走：前者记时间并按需锁定，后者无需清理
+            // （读取的都是组合内状态）
+            lastStoppedAt = SystemClock.elapsedRealtime()
+            if (AppLockGuard.shouldLockOnStop(isUnlocked, settingsUpdated?.appLockEnabled == true)) {
+                isUnlocked = false
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // 在 Composable 销毁前（Activity 重建 / 语言切换）保存当前导航栈，
@@ -482,7 +473,6 @@ fun PeriodVibeNavHost(
                         showRecordSheetOnStart = pendingRecordSheet,
                         // 兑现回执：抽屉弹出后清掉请求，避免下次组合重放
                         onRecordSheetRequestHandled = { pendingRecordSheet = false },
-                        darkTheme = darkTheme,
                         // edge-to-edge：纵向 inset 交给页面内滚动体做 contentPadding，不在外层裁剪视口；
                         // 底部扣的是宿主消费后的余量：有底栏时为 0（可滑到导航栏上沿被遮不裁），
                         // 宽屏无底栏时为系统手势条 inset（内容可滑到屏幕底边）
@@ -541,10 +531,10 @@ fun PeriodVibeNavHost(
         entry<Screen.History>(metadata = SlideInFromRightMetadata) {
             HistoryScreen(
                 onNavigateBack = goBack,
-                // 空态 CTA"去记录"：与底栏记录圆钮走同一条请求路径（回首页 + 弹记录抽屉）
-                onNavigateHomeToRecord = requestRecordSheet,
+                // 空态 CTA"去记录"改为历史页内就地弹记录抽屉（HistoryViewModel.showRecordSheet），
+                // 不再路由回首页，故此处不再传记录回调
                 onNavigateToStatistics = { navigateToDetail(Screen.Statistics) },
-                // 多选编辑态：宿主底栏下滑收起（编辑态底部换成删除条）
+                // 多选编辑态：宿主底栏下滑收起，批量选择时保专注（删除入口在顶栏）
                 onEditModeChange = { bottomBarHidden = it },
                 darkTheme = darkTheme
             )

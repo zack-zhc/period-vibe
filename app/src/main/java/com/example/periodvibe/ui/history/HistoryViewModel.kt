@@ -2,17 +2,28 @@ package com.example.periodvibe.ui.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.RecordMode
+import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
+import com.example.periodvibe.domain.usecase.SaveRecordUseCase
+import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
-    private val getHistoryDataUseCase: GetHistoryDataUseCase
+    private val getHistoryDataUseCase: GetHistoryDataUseCase,
+    private val saveRecordUseCase: SaveRecordUseCase,
+    private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
     private val _historyData = MutableStateFlow<HistoryUiState>(HistoryUiState.Loading)
@@ -29,6 +40,10 @@ class HistoryViewModel @Inject constructor(
 
     private val _showEditDialog = MutableStateFlow<com.example.periodvibe.domain.model.DailyRecord?>(null)
     val showEditDialog: StateFlow<com.example.periodvibe.domain.model.DailyRecord?> = _showEditDialog.asStateFlow()
+
+    // 空态"去记录"就地弹的记录抽屉（不再回首页）
+    private val _showRecordSheet = MutableStateFlow(false)
+    val showRecordSheet: StateFlow<Boolean> = _showRecordSheet.asStateFlow()
 
     // 编辑模式状态
     private val _isEditMode = MutableStateFlow(false)
@@ -96,6 +111,39 @@ class HistoryViewModel @Inject constructor(
 
     fun hideEditDialog() {
         _showEditDialog.value = null
+    }
+
+    fun showRecordSheet() {
+        _showRecordSheet.value = true
+    }
+
+    fun hideRecordSheet() {
+        _showRecordSheet.value = false
+    }
+
+    /**
+     * 空态"去记录"保存：AUTO 模式——空态没有任何周期，use case 会先开新周期再落记录
+     * （与首页缺省记录路径同一条）。历史数据是 Flow 订阅，落库后列表自动刷新。
+     */
+    fun saveDailyRecord(
+        date: LocalDate,
+        flowLevel: FlowLevel?,
+        symptoms: Set<Symptom> = emptySet(),
+        mood: Mood? = null,
+        note: String? = null
+    ) {
+        viewModelScope.launch {
+            saveRecordUseCase(date, RecordMode.AUTO, flowLevel, symptoms, mood, note)
+                .onSuccess {
+                    hideRecordSheet()
+                    notificationScheduler.rescheduleAllNotifications()
+                }
+                .onFailure { e ->
+                    e.printStackTrace()
+                    hideRecordSheet()
+                    _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                }
+        }
     }
 
     fun deleteCycle(cycleId: Long) {
@@ -175,6 +223,10 @@ class HistoryViewModel @Inject constructor(
     fun deleteSelectedCycles() {
         viewModelScope.launch {
             val targets = _selectedCycles.value
+            // 这一轮会不会把历史删空：删空时"退出编辑态"要和"数据变空"落在同一帧，
+            // 否则历史页的退场层会先退回浏览态列表，读作"先到有数据再到无数据"
+            val willEmpty = historyData.value
+                .let { it is HistoryUiState.Success && it.cycles.isNotEmpty() && it.cycles.size == targets.size }
             try {
                 getHistoryDataUseCase.deleteCycles(targets.toList())
             } catch (e: Exception) {
@@ -182,6 +234,12 @@ class HistoryViewModel @Inject constructor(
                 _errorMessage.value = com.example.periodvibe.R.string.error_delete_failed
             }
             _selectedCycles.value = emptySet()
+            if (willEmpty) {
+                // 等数据流确认已经变空（正常只差几毫秒，超时也不卡住界面）
+                withTimeoutOrNull(300) {
+                    historyData.first { it is HistoryUiState.Success && !it.hasData }
+                }
+            }
             _isEditMode.value = false
             _showDeleteSelectedDialog.value = false
         }

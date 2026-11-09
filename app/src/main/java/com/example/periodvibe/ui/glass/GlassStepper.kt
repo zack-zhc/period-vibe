@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -110,24 +111,28 @@ private fun StepChip(
     val glyphColor = if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.30f)
     Box(
         modifier = Modifier
-            .size(29.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.45f
-            }
-            .clip(RoundedCornerShape(50))
-            .background(
-                colors.primary.copy(alpha = if (pressed) 0.16f else 0.10f)
-            )
-            .liquidGlassRim(LiquidGlassRim.button(dark))
+            // clickable 放在 minimumInteractiveComponentSize **之外**：命中区是补足到
+            // 48dp 的那块（视觉仍是 29dp 圆片，居中放置）——29dp 裸奔连 iOS 的 44 口径
+            // 都不够，更不提 Material 48dp 最小交互尺寸
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
-            ),
+            )
+            .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                alpha = if (enabled) 1f else 0.45f
+            }
+            .size(29.dp)
+            .clip(RoundedCornerShape(50))
+            .background(
+                colors.primary.copy(alpha = if (pressed) 0.16f else 0.10f)
+            )
+            .liquidGlassRim(LiquidGlassRim.button(dark)),
         contentAlignment = Alignment.Center
     ) {
         Text(

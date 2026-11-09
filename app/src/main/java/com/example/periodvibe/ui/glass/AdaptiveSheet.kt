@@ -36,6 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -209,6 +212,9 @@ fun AdaptiveSheet(
                 } else {
                     null
                 },
+                // 全屏档（fraction ≥ 1）：玻璃盖满整屏，内容让开状态栏
+                // （头部不钻进挖孔与时间图标下面；此档也不画顶部拖拽条）
+                fullscreenContent = portraitHeightFraction != null && portraitHeightFraction >= 1f,
                 content = { content(AdaptiveSheetContentScope(null, sheetState, scope)) }
             )
         }
@@ -263,6 +269,12 @@ private fun AdaptiveSheetPanel(
     docked: Boolean,
     /** 非空则面板高度锁到整窗的这个比例（竖屏固定档，见 AdaptiveSheet 的同名参数） */
     heightFraction: Float? = null,
+    /**
+     * 全屏档（[heightFraction] ≥ 1）：面板玻璃盖满整屏到顶，但内容（头部）
+     * 从状态栏之下开始——让开顶部 safeDrawing inset；此档不画顶部拖拽条（见下）。
+     * 矮档（62% 这类）够不到屏顶，传 false 不追加
+     */
+    fullscreenContent: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -301,6 +313,25 @@ private fun AdaptiveSheetPanel(
     // 故下面另铺一版同色平涂当面板面（zIndex = -1）：内层件取"比面板更靠后的源"拿到的
     // 就是它，玻璃按钮因此不必再垫不透明的 wash 实底。
     val panelSourceState = remember { HazeState() }
+
+    // 抽屉是**独立的 Dialog 窗口**：MainActivity 里关掉的 `isNavigationBarContrastEnforced`
+    // 只作用于 Activity 窗口，传不到这儿。不关的话，导航栏色为透明时系统会在手势条那一带
+    // 垫一层半透明白的对比度遮罩、且**画在窗口内容之上**——面板玻璃明明画到了屏幕最下沿，
+    // 实机却读成"玻璃没盖到底、最底下一条白"。这里给本窗口补上同一行（属性 API 29+，
+    // minSdk 31 无需版本判断；Android 15+ 强制 edge-to-edge、该属性被系统忽略，设了也无害）。
+    // 取窗口的方式与 IosAlert / IosFormSheet 一致：LocalView 指向 dialog 内部的
+    // AndroidComposeView，其 parent 才是实现 DialogWindowProvider 的那个 AbstractComposeView。
+    val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        dialogWindow?.isNavigationBarContrastEnforced = false
+        // 只关对比度遮罩不够：窗口自己的 navigationBarColor 若为不透明（Dialog 主题默认），
+        // 系统同样会把它画在窗口内容之上、盖住贴到屏底的玻璃——Activity 的 enableEdgeToEdge()
+        // 只透掉了 Activity 窗口，Dialog 窗口这里要一并透掉。
+        // API 35+ 该属性弃用且被系统忽略（强制 edge-to-edge），设了无害
+        @Suppress("DEPRECATION")
+        dialogWindow?.navigationBarColor = android.graphics.Color.TRANSPARENT
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -329,27 +360,48 @@ private fun AdaptiveSheetPanel(
             .clip(shape)
             // 面板登记为源：内部玻璃控件（tab 芯片 / 动作圆钮 / CTA）采样面板而不是页面
             .hazeSource(panelSourceState)
-            // 手势条（键盘同）安全区在**卡片内部**消费：内容让开系统手势条，玻璃照旧画到
-            // 屏幕最下沿（贴屏态下这一层就是"内容不压手势条、玻璃不被手势条切断"）
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
     ) {
         // 面板面兜底层（zIndex = -1）：面板内的玻璃件唯一的采样对象（见上）。
-        // 不参与定尺（matchParentSize），只按卡片形状平涂面板底色
+        // 不参与定尺（matchParentSize），只按卡片形状平涂面板底色。
+        // **铺满整卡（含底部手势条安全区）**：安全区让位放在内容 Column 上
+        // （见下）——之前挂在面板 Box 上会把这层 matchParentSize 的面板面一并缩进
+        // 安全区，底部手势带只剩玻璃压着被遮罩压暗的页面，读成"sheet 底部一条异色带"
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .hazeSource(panelSourceState, zIndex = -1f)
                 .background(colors.surface, shape)
         )
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                // 手势条（键盘同）安全区在**内容**上消费：内容让开系统手势条，
+                // 面板面与玻璃照旧画到屏幕最下沿（"内容不压手势条、玻璃不被切断"）
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                // 全屏档再让开状态栏：玻璃盖满整屏到顶，头部从状态栏之下开始
+                // （矮档够不到屏顶，不追加——条件在 AdaptiveSheet 里判定，见 fullscreenContent）
+                .then(
+                    if (fullscreenContent) {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
             // 拖拽条：两个分支都要显式居中——自绘胶囊是包裹宽度；
-            // M3 默认拖拽条同样是包裹宽度的 Surface（平台侧把它包在居中容器里）
-            when (handleStyle) {
-                SheetDragHandleStyle.Design ->
-                    AdaptiveSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
+            // M3 默认拖拽条同样是包裹宽度的 Surface（平台侧把它包在居中容器里）。
+            // 全屏档不画：面板已贴到状态栏下沿，没有"往上拖露出更多"的语义，
+            // 拖动直接下滑关闭，手柄只是噪音（记录/编辑抽屉即此档，fraction = 1）。
+            if (!fullscreenContent) {
+                when (handleStyle) {
+                    SheetDragHandleStyle.Design ->
+                        AdaptiveSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
 
-                SheetDragHandleStyle.Material ->
-                    BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                    SheetDragHandleStyle.Material ->
+                        BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
+                }
             }
             CompositionLocalProvider(LocalPageHazeState provides panelSourceState) { content() }
         }

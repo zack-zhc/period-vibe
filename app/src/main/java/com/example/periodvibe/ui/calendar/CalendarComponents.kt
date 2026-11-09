@@ -119,6 +119,10 @@ fun CalendarMonthHeader(
     // 预览/单测里没有源节点，玻璃退化为纯材质（不着色采样）
     hazeState: HazeState = rememberHazeState()
 ) {
+    // 头部玻璃件（翻月胶囊 / 今天 / 历史圆钮）的采样源 = 页面滚动体，由宿主经
+    // LocalPageHazeState 一并下发（见 CalendarScreen.FloatingMonthHeader，手法同 FrostedTopBar）：
+    // 单动作档会退化成只读该 CompositionLocal 的 GlassIconButton，没有这层下发它取到的
+    // 是 NavHost 兜底源（玻璃件画在该源内部，取不到祖先源）→ 读成一片实色。
     Row(
         modifier = modifier
             .fillMaxWidth()

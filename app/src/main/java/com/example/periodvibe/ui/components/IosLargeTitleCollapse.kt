@@ -2,14 +2,13 @@ package com.example.periodvibe.ui.components
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 // ============================================================================
-// iOS 大标题滚动收缩（首页/历史/统计/设置/设置子页/开发者选项同源公式，§1/§7）：
-// 随滚动视差上移（y×0.35 减去收尾 0.55）+ 等比缩小（64px 行程收 22%）+
-// 淡出（20px 起步、52px 行程）收进磨砂顶栏；左锚定缩放（transformOrigin 0,0.5）。
+// iOS 大标题滚动收起（首页/历史/统计/设置/设置子页/开发者选项同源公式，§1/§7）：
+// 随滚动视差上移（y×0.35 减去收尾 0.55）+ 淡出（20px 起步、52px 行程）收进磨砂顶栏。
+// **不缩放**：文字大小全程不变，滚动时直接渐隐——不要"变小收起"的读感。
 // 此前 6 个页面各持一份雷同 graphicsLayer 公式，收敛到本修饰符。
 // 底部过滚时页题需跟手上移：叠加 rubberBand.bottomOverPx 得等效滚动量
 // （见 ApplePageBody 的用法）。
@@ -41,15 +40,13 @@ fun Modifier.iosLargeTitleCollapse(
     applyLargeTitleCollapse(verticalScrollPx())
 }
 
-// 收缩公式本体（两入口共用）
+// 收缩公式本体（两入口共用）：只做视差上移 + 渐隐，不缩放（字号恒定，
+// 渐隐区间与顶栏居中小标题的淡入衔接）
 private fun androidx.compose.ui.graphics.GraphicsLayerScope.applyLargeTitleCollapse(y: Float) {
     val px64 = 64.dp.toPx()
     val px20 = 20.dp.toPx()
     val px52 = 52.dp.toPx()
     val t = (y / px64).coerceIn(0f, 1f)
     translationY = y * 0.35f - y * t * 0.55f
-    scaleX = 1f - t * 0.22f
-    scaleY = 1f - t * 0.22f
     alpha = 1f - ((y - px20) / px52).coerceIn(0f, 1f)
-    transformOrigin = TransformOrigin(0f, 0.5f)
 }

@@ -836,46 +836,55 @@ fun ApplePageBody(
             LocalSettingsMetrics provides metrics,
             LocalPageHazeState provides hazeState
         ) {
-            Column(
+            // 采样源 + 实心底色铺**整窗**（不是只盖 640dp 内容列）：
+            // 横屏/平板上内容列居中、两侧留白，而顶栏玻璃钮贴在屏边（返回钮离左边 12dp），
+            // 源不覆盖留白 → 玻璃钮采不到任何背景（通透档的色散会把"空采样"拆成纯绿，
+            // 见 LiquidGlassShader 的色散段）。留白本来就画不东西，让它进源只是把
+            // 页面底色一并交给玻璃采样，版式不变。
+            Box(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = metrics.subMaxWidth)
-                    // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
                     .fillMaxSize()
-                    // 玻璃返回钮采样源：源节点自带实心底色，保证静止（内容未滚到）时采样层不透明
                     .hazeSource(hazeState)
                     .background(MaterialTheme.colorScheme.surface)
-                    .iosRubberBandSource(rubberBand)
-                    .verticalScroll(scrollState)
-                    // 内容让开横向挖孔（顶栏材质不受影响）
-                    .horizontalCutoutInsets()
-                    .padding(
-                        start = 20.dp,
-                        // 静止时页题避开状态栏 + 46dp 导航带（预览 .content padding-top 100）
-                        top = metrics.subTopPadding(topInset),
-                        end = 20.dp,
-                        bottom = metrics.subBottomPadding(bottomInset)
-                    )
             ) {
-                // 页题（预览 .view-title 24px/700）：随滚动收缩淡出，收进磨砂顶栏
-                // （§7 空间一致，与历史页大标题同款视差公式）
                 Column(
                     modifier = Modifier
-                        .padding(start = 4.dp, bottom = metrics.viewTitleBottomPad)
-                        // 底部过滚跟手与收缩公式统一在共享修饰符内
-                        .iosLargeTitleCollapse(scrollState, rubberBand)
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = metrics.subMaxWidth)
+                        // 撑满视口：内容下方的空白区也属于滚动体，任意位置拖拽都有橡皮筋
+                        .fillMaxSize()
+                        .iosRubberBandSource(rubberBand)
+                        .verticalScroll(scrollState)
+                        // 内容让开横向挖孔（顶栏材质不受影响）
+                        .horizontalCutoutInsets()
+                        .padding(
+                            start = 20.dp,
+                            // 静止时页题避开状态栏 + 46dp 导航带（预览 .content padding-top 100）
+                            top = metrics.subTopPadding(topInset),
+                            end = 20.dp,
+                            bottom = metrics.subBottomPadding(bottomInset)
+                        )
                 ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = metrics.viewTitleSize,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.43).sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    // 页题（预览 .view-title 24px/700）：随滚动渐隐（不缩放），收进磨砂顶栏
+                    // （§7 空间一致，与历史页大标题同款视差公式）
+                    Column(
+                        modifier = Modifier
+                            .padding(start = 4.dp, bottom = metrics.viewTitleBottomPad)
+                            // 底部过滚跟手与收缩公式统一在共享修饰符内
+                            .iosLargeTitleCollapse(scrollState, rubberBand)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = metrics.viewTitleSize,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.43).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    content()
                 }
-                content()
             }
         }
         AppleSettingsNav(

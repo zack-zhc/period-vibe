@@ -2,11 +2,15 @@ package com.example.periodvibe.ui.glass
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -174,12 +178,10 @@ fun FrostedTopBar(
 ) {
     val density = LocalDensity.current
     val barHeightPx = with(density) { barHeight.toPx() }
-    // 材质渐显由真实滚动量 + 底部过滚量驱动：内容被拉离顶边时顶栏跟手渐显；
-    // 顶部下拉过滚不计入，顶栏保持隐藏（iOS 行为）
-    val y = scrollPx() + (rubberBand?.bottomOverPx ?: 0f)
-    val alpha = materialAlpha(y, barHeightPx)
-    val titleAlpha = barTitleAlpha(y, density)
-    // 清玻璃材质（无实底色）；材质外观一次录制，只有逐帧变化的渐显 alpha 走 graphicsLayer
+    // 滚动量只在绘制期读（graphicsLayer 的 lambda 里）：组合不再感知逐帧滚动，
+    // 顶栏随滚动渐显/大标题淡入都只重绘、不重组。底部过滚量（rubberBand.bottomOverPx）
+    // 底层是 mutableFloatStateOf，draw 阶段读取同样成立。
+    // 清玻璃材质一次录制；材质外观不变，逐帧变化的只有渐显 alpha。
     val blurStyle = rememberTopBarBlurMaterial()
 
     Box(modifier = modifier.fillMaxWidth()) {
@@ -188,7 +190,9 @@ fun FrostedTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(topInset + barHeight + blurExtension)
-                .graphicsLayer { this.alpha = alpha }
+                .graphicsLayer {
+                    alpha = materialAlpha(scrollPx() + (rubberBand?.bottomOverPx ?: 0f), barHeightPx)
+                }
                 .hazeBlur(
                     input = HazeInput.Sources(hazeState),
                     style = blurStyle
@@ -198,14 +202,16 @@ fun FrostedTopBar(
         // （模糊带可以铺到挖孔下面，但按钮压进挖孔区就点不到了；
         //  竖屏这一档 inset 为 0，行为不变）
         val cutoutInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-        // 2. 居中小标题（叠在槽位行下层，互不遮挡）
+        // 2. 居中小标题（叠在槽位行下层，互不遮挡）——淡入同在绘制期算
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(barHeight)
                 .offset(y = topInset)
                 .windowInsetsPadding(cutoutInsets)
-                .graphicsLayer { this.alpha = titleAlpha },
+                .graphicsLayer {
+                    alpha = barTitleAlpha(scrollPx() + (rubberBand?.bottomOverPx ?: 0f), density)
+                },
             contentAlignment = Alignment.Center
         ) {
             title()
@@ -777,17 +783,28 @@ fun GlassActionGroup(
     // 否则它按压缩小、返回钮按压放大，同一条工具栏上手感对不上
     if (visible.size == 1) {
         val action = visible.first()
-        GlassIconButton(
-            icon = action.icon,
-            contentDescription = action.contentDescription,
-            onClick = action.onClick,
-            variant = GlassButtonVariant.Plain,
-            tone = GlassButtonTone.Neutral,
-            modifier = modifier,
-            diameter = actionSize,
-            iconSize = action.iconSize ?: iconSize,
-            contentColor = action.tint ?: ink
-        )
+        // 单动作档退化成 [GlassIconButton]，而它只读 LocalPageHazeState——
+        // 本参数（显式传入的采样源）在这里必须原样下发下去，否则组在"没有祖先提供者"
+        // 的宿主里（如日历页自绘的头部）拿不到页面源，玻璃读成一片实色。
+        // hazeState 为 null 时**不要**下发 null：那会把祖先已有的提供者顶掉。
+        val single: @Composable () -> Unit = {
+            GlassIconButton(
+                icon = action.icon,
+                contentDescription = action.contentDescription,
+                onClick = action.onClick,
+                variant = GlassButtonVariant.Plain,
+                tone = GlassButtonTone.Neutral,
+                modifier = modifier,
+                diameter = actionSize,
+                iconSize = action.iconSize ?: iconSize,
+                contentColor = action.tint ?: ink
+            )
+        }
+        if (hazeState != null) {
+            CompositionLocalProvider(LocalPageHazeState provides hazeState) { single() }
+        } else {
+            single()
+        }
         return
     }
 
@@ -967,12 +984,23 @@ private fun NavGlassIconAction(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            // 按住时图标变浅一档（配合高光一起指出"按的是这一格"）
-            tint = tint.copy(alpha = tint.alpha * iconAlpha),
-            modifier = Modifier.size(iconSize)
-        )
+        // 图标换形（例如历史页编辑态的铅笔 ↔ 垃圾桶）在格子里原地交叉淡入，
+        // 不"啪"一下换掉：玻璃胶囊的几何不动，动的只是这一格的字形
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.72f)) togetherWith
+                    (fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.72f))
+            },
+            label = "glassActionIcon"
+        ) { vector ->
+            Icon(
+                imageVector = vector,
+                contentDescription = contentDescription,
+                // 按住时图标变浅一档（配合高光一起指出"按的是这一格"）
+                tint = tint.copy(alpha = tint.alpha * iconAlpha),
+                modifier = Modifier.size(iconSize)
+            )
+        }
     }
 }

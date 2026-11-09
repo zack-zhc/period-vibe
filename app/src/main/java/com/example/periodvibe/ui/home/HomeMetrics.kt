@@ -14,6 +14,7 @@ import com.example.periodvibe.ui.glass.AppFormFactorMetrics
 import com.example.periodvibe.ui.glass.appFormFactorFor
 import com.example.periodvibe.ui.glass.windowSizeClassFor
 import com.example.periodvibe.ui.theme.AppSpacing
+import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
@@ -115,7 +116,9 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
 
     // ---- 今日概览分组列表 ----
 
-    val listShape: Shape = cardShapeFor(isWide)
+    // 行式列表卡，圆角同设置组卡（ListCardShape 24，FlClash AppCorner.xl）；
+    // hero 环卡（heroShape）仍是内容卡的 34/32，两族各归各位
+    val listShape: Shape = ListCardShape
     val rowMinHeight: Dp = when (factor) {
         AppFormFactor.WideCompact -> 44.dp
         AppFormFactor.Tablet -> 56.dp
@@ -146,11 +149,20 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
     // ---- 空状态 ----
 
     val haloSize: Dp = if (isCompactHeight) 120.dp else 176.dp
-    val haloImageSize: Dp = if (isCompactHeight) 100.dp else 148.dp
+    // 相位绽放花（正方形插画，空状态 Hero，见 PhaseBloom.kt）
+    val bloomSize: Dp = if (isCompactHeight) 104.dp else 150.dp
     val emptyTitleFontSize: TextUnit = if (isCompactHeight) 18.sp else 22.sp
     val emptyTitleTopPad: Dp = if (isCompactHeight) 12.dp else AppSpacing.lg
     val emptyMsgFontSize: TextUnit = if (isCompactHeight) 12.5.sp else 13.sp
     val emptyMsgMaxWidth: Dp = if (isCompactHeight) 220.dp else 250.dp
+
+    // 空状态功能预告瓦卡（并列两卡，取代原两行列表）：瓦片比列表行大一档作卡锚点
+    val featureTileIconSize: Dp = if (isCompactHeight) 30.dp else 34.dp
+    val featureTileIconGlyphSize: Dp = if (isCompactHeight) 17.dp else 19.dp
+    val featureTilePadH: Dp = if (isCompactHeight) 14.dp else 16.dp
+    val featureTilePadV: Dp = if (isCompactHeight) 12.dp else 14.dp
+    val featureTileTitleFontSize: TextUnit = rowTextSize
+    val featureTileDescFontSize: TextUnit = if (isCompactHeight) 11.5.sp else 12.5.sp
 
     // ---- 抽屉 / form sheet：useCenteredFormSheet / bottomSheetMaxWidth 见 AppFormFactorMetrics ----
 

@@ -11,6 +11,7 @@ import com.example.periodvibe.ui.glass.AppFormFactor
 import com.example.periodvibe.ui.glass.AppFormFactorMetrics
 import com.example.periodvibe.ui.glass.appFormFactorFor
 import com.example.periodvibe.ui.theme.CardContentInset
+import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
@@ -138,11 +139,14 @@ class SetupMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
         isTabletForm -> 18.dp
         else -> 14.dp
     }
-    val groupShape: Shape = cardShapeFor(isWide)
+    /** 组卡 = 行式列表卡，圆角同设置/首页组卡（ListCardShape 24，FlClash AppCorner.xl）；
+     *  hero 卡（heroShape）仍是内容卡的 34/32 */
+    val groupShape: Shape = ListCardShape
 
     /**
-     * 组卡内容层的纵向内缩（[CardContentInset]：大圆角卡的光学边，8dp）。两档同值——
-     * 角的净空与圆角挂钩、与档位无关，矮高度档不缩就只剩 2.3dp（首行图标左上角）。
+     * 组卡内容层的纵向内缩（[CardContentInset]：光学边，8dp）。两档同值——角的净空与
+     * 圆角挂钩、与档位无关；组卡圆角已归到列表卡族的 24（见 groupShape），这 8dp 仍保留，
+     * 与首页 GroupedListCard 的内容层内缩同值。
      */
     val groupContentVPad: Dp = CardContentInset
 

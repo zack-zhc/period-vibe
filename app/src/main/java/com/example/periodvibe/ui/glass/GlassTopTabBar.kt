@@ -5,16 +5,13 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -36,27 +33,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.periodvibe.R
-import com.example.periodvibe.navigation.Screen
 import com.example.periodvibe.domain.model.Settings
-import com.example.periodvibe.ui.glass.GlassPaneStyle
-import com.example.periodvibe.ui.glass.LiquidGlassRim
-import com.example.periodvibe.ui.glass.LocalGlassTier
-import com.example.periodvibe.ui.glass.isLiquidGlassShaderSupported
-import com.example.periodvibe.ui.glass.liquidGlassPane
-import com.example.periodvibe.ui.glass.liquidGlassRim
-import com.example.periodvibe.ui.glass.liquidGlassShadow
-import com.example.periodvibe.ui.glass.rememberNavGlassStyle
-import com.example.periodvibe.ui.glass.rememberNavLensGlassStyle
-import com.example.periodvibe.ui.glass.rememberPressState
 import com.example.periodvibe.ui.theme.isDarkTheme
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
@@ -64,8 +48,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.launch
-import com.example.periodvibe.ui.glass.navGlassRim
-import com.example.periodvibe.ui.glass.GlassButton
+import kotlin.math.roundToInt
 
 // ============================================================================
 // 大屏顶栏（展开态折叠屏 / 平板 / 桌面）：按 iPad 稿件「Tab Bar - iPad」实现
@@ -252,7 +235,6 @@ private fun TopTabRow(
     isDark: Boolean,
     onSelect: (Int) -> Unit
 ) {
-    val density = LocalDensity.current
     val cellWidths = remember { mutableStateMapOf<Int, Float>() }
     val widths = items.indices.map { cellWidths[it] ?: 0f }
 
@@ -291,7 +273,19 @@ private fun TopTabRow(
                     translationX = lensX.value
                     alpha = if (lensReady) 1f else 0f
                 }
-                .width(with(density) { lensWidth.value.toDp() })
+                // 宽度动画留在**布局期**（Modifier.layout 里读 Animatable）：
+                // .width(lensWidth.value.toDp()) 是组合期读取，透镜滑动/张开的弹簧期间
+                // 会逐帧重组 TopTabRow；layout 版逐帧只失效测量与绘制（lensX 本就在
+                // graphicsLayer 的绘制期读）
+                .layout { measurable, constraints ->
+                    val w = lensWidth.value.roundToInt().coerceAtLeast(0)
+                    val placeable = measurable.measure(
+                        constraints.copy(minWidth = w, maxWidth = w)
+                    )
+                    layout(placeable.width, placeable.height) {
+                        placeable.placeRelative(0, 0)
+                    }
+                }
                 .height(TopTabItemHeight)
                 .clip(TopTabBarShape)
                 .hazeGlass(input = HazeInput.Sources(hazeState), style = lensStyle)

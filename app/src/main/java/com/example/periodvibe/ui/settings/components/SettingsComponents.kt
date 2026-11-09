@@ -104,7 +104,8 @@ import kotlin.math.roundToInt
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.extendedColors
 
-// 对话框/Sheet 统一 28dp 大圆角（与设置卡同族）
+// 对话框/Sheet 统一 28dp 圆角（弹层自有的一档，对应 FlClash 的 sheet 圆角 xxl=28；
+// 不随列表卡的 24，也不是内容卡的 34/32）
 private val DlgShape = RoundedCornerShape(28.dp)
 
 // ======================= Dialogs =======================

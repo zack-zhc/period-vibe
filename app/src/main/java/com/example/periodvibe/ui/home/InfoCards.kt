@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -46,7 +48,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.theme.CardContentInset
-import com.example.periodvibe.ui.theme.CardShape
+import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.phaseData
 import com.example.periodvibe.ui.theme.primaryInk
 
@@ -68,12 +70,12 @@ fun getTodayTipResArray(phase: CyclePhase): Int {
 // 行间发丝分隔线；可点击行按压整行缩放 0.98 + track 底。
 // ============================================================================
 
-// 分组列表卡容器：卡面（surfaceContainerLowest）+ 卡片圆角 token + 发丝描边
-// （形状由各机位的 metrics.listShape 传入，默认手机档）+ 内容层纵向内缩（大圆角卡的光学边）
+// 分组列表卡容器：卡面（surfaceContainerLowest）+ 列表卡圆角 token（24，全机位同值，
+// 由 metrics.listShape 传入）+ 发丝描边 + 内容层纵向内缩（圆角卡的光学边，见 CardContentInset）
 @Composable
 fun GroupedListCard(
     modifier: Modifier = Modifier,
-    shape: Shape = CardShape,
+    shape: Shape = ListCardShape,
     contentInset: Dp = CardContentInset,
     content: @Composable () -> Unit
 ) {
@@ -218,7 +220,9 @@ private fun Modifier.clickableRow(
 )
 
 // ============================================================================
-// 空状态功能预告区：eyebrow 小节标题 + 分组列表卡两行
+// 空状态功能预告区：eyebrow 小节标题 + 并列两张功能瓦卡
+// （原为分组列表两行：标题 + 15sp 值挤同一行，值被 maxLines=1 截断且读作设置页，
+// 这里按"卖点卡"重做——瓦片、标题、描述纵向排，两卡等宽等高、描述换行不截断）
 // ============================================================================
 @Composable
 fun FeaturePreviewCard(
@@ -246,31 +250,95 @@ fun FeaturePreviewCard(
             modifier = Modifier.padding(start = 6.dp)
         )
 
-        GroupedListCard(shape = metrics.listShape) {
-            GroupedRow(
+        Row(
+            // 等高两卡：IntrinsicSize.Min 取两卡内容的最小内在高（按各自实际宽换行），
+            // 矮卡随高卡撑齐，底边对齐而不是文字错位
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+        ) {
+            FeatureTile(
                 icon = Icons.Outlined.CalendarMonth,
                 iconTint = primaryIcon,
                 title = stringResource(R.string.home_feature_prediction),
-                value = stringResource(R.string.home_feature_prediction_desc),
-                minHeight = metrics.rowMinHeight,
-                textSize = metrics.rowTextSize,
-                iconTileSize = metrics.rowIconTileSize,
-                horizontalPadding = metrics.rowHPadding,
-                verticalPadding = metrics.rowVPadding,
-                contentSpacing = metrics.rowSpacing
+                description = stringResource(R.string.home_feature_prediction_desc),
+                metrics = metrics,
+                modifier = Modifier.weight(1f)
             )
-            GroupedRowDivider()
-            GroupedRow(
+            FeatureTile(
                 icon = Icons.Outlined.AutoAwesome,
                 iconTint = tipsAccent,
                 title = stringResource(R.string.home_feature_tips),
-                value = stringResource(R.string.home_feature_tips_desc),
-                minHeight = metrics.rowMinHeight,
-                textSize = metrics.rowTextSize,
-                iconTileSize = metrics.rowIconTileSize,
-                horizontalPadding = metrics.rowHPadding,
-                verticalPadding = metrics.rowVPadding,
-                contentSpacing = metrics.rowSpacing
+                description = stringResource(R.string.home_feature_tips_desc),
+                metrics = metrics,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+// 功能瓦卡：实底瓦片图标 + 半粗标题 + 可换行描述（Row 外层 IntrinsicSize.Min 等高，
+// 矮卡底部自然留白而不是顶部文字错位）
+@Composable
+private fun FeatureTile(
+    icon: ImageVector,
+    iconTint: Color,
+    title: String,
+    description: String,
+    metrics: HomeMetrics,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        shape = ListCardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = metrics.featureTilePadH,
+                    vertical = metrics.featureTilePadV
+                ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs + AppSpacing.xxs)
+        ) {
+            // 图标瓦片：实底系统色 + 白图标（与 GroupedRow / 设置页 AppleIconTile 同一档）
+            Box(
+                modifier = Modifier
+                    .size(metrics.featureTileIconSize)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconTint),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(metrics.featureTileIconGlyphSize)
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = metrics.featureTileTitleFontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.15).sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = metrics.featureTileDescFontSize,
+                    lineHeight = metrics.featureTileDescFontSize * 1.35f,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

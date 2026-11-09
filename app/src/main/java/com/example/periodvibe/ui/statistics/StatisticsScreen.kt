@@ -458,7 +458,7 @@ private fun TrendSection(
     }
 }
 
-// iOS 大标题 + 副标题：视差上移 + 收缩 + 淡出，由滚动量逐帧驱动（§1/§7，预览 chromeTick）。
+// iOS 大标题 + 副标题：视差上移 + 渐隐（不缩放），由滚动量逐帧驱动（§1/§7，预览 chromeTick）。
 // 宽屏左列静态常驻：调用方不传 scrollState 时不做视差（与 HistoryLargeTitle 同款拆分）
 @Composable
 private fun LargeTitle(

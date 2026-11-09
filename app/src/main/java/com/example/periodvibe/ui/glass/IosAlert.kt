@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,11 +122,24 @@ val IosAlertInnerRadius: Dp = 16.dp
 private const val AlertExitMillis = 160
 
 /**
- * 槽内按钮的退场编排：按钮经它包装 onClick（先播退场动画再回调真动作）。
+ * 槽内按钮的退场编排：按钮经 [exitThen] 包装 onClick（先播退场动画再回调真动作）。
  * 私有实现细节——仅在 [IosAlert] 的 actions 槽提供域内生效，槽外默认直通。
  */
-private val LocalIosAlertExit =
-    compositionLocalOf<(action: () -> Unit) -> Unit> { { action -> action() } }
+private class IosAlertExitOrchestrator(
+    private val requestExit: (action: () -> Unit) -> Unit
+) : IosAlertActionsScope {
+    override fun exitThen(action: () -> Unit) = requestExit(action)
+}
+
+/**
+ * [IosAlert] 的 actions 槽作用域：槽内按钮经 [exitThen] 编排退场——先播缩放/淡出
+ * 动画、动画完结才回调真动作。槽内的 [IosAlertActionButton] 已自动接上，只有
+ * 自绘动作按钮才需要手动包一层。
+ */
+interface IosAlertActionsScope {
+    /** 先播警示框退场动画（[AlertExitMillis]），完结后执行 [action] */
+    fun exitThen(action: () -> Unit)
+}
 
 
 /**
@@ -143,8 +155,9 @@ private val LocalIosAlertExit =
  * @param content 正文之下的自定义内容槽（左对齐，自带 14dp 水平内边距，与动作行同口径），可空
  * @param subheader 标题正下方的自定义槽（药丸行等）：与 [message] 二选一——
  *   关于弹窗那种"应用名 + 版本药丸"的头部用它，正文型警示框继续走 [message]
- * @param actions 动作按钮槽：槽内用 [IosAlertActionButton]（整行内缩 14dp 由本件统一给，
- *   2 个并排用 [IosAlertActionsPair]，3 个及以上纵向自动 8dp 间隔）；退场动画编排自动生效
+ * @param actions 动作按钮槽（[IosAlertActionsScope] 作用域）：槽内用 [IosAlertActionButton]
+ *   （整行内缩 14dp 由本件统一给，2 个并排用 [IosAlertActionsPair]，3 个及以上纵向自动
+ *   8dp 间隔）；退场动画编排自动生效
  */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
@@ -158,7 +171,7 @@ fun IosAlert(
     headerAlignment: Alignment.Horizontal = Alignment.Start,
     subheader: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
-    actions: (@Composable ColumnScope.() -> Unit)? = null
+    actions: (@Composable IosAlertActionsScope.() -> Unit)? = null
 ) {
     val isDark = isDarkTheme()
 
@@ -232,6 +245,12 @@ fun IosAlert(
             dialogWindow?.setBackgroundDrawable(
                 android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
             )
+            // 独立窗口同样吃不到 MainActivity 那行，屏底会浮一条系统对比度遮罩
+            // （详见 AdaptiveSheetPanel 的注释）
+            dialogWindow?.isNavigationBarContrastEnforced = false
+            // 导航栏色同样要透（详见 AdaptiveSheetPanel 注释）：不透的话屏底压一条实色带
+            @Suppress("DEPRECATION")
+            dialogWindow?.navigationBarColor = android.graphics.Color.TRANSPARENT
         }
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -376,20 +395,19 @@ fun IosAlert(
                         }
                         actions?.let { slot ->
                             // 动作行：整行左右内缩 14dp / 下 14dp（设计稿口径：药丸底离卡底 14）；
-                            // 槽内按钮经退场编排——先播缩放/淡出，动画完结才回调真动作。
-                            // 纵向多按钮时自动 8dp 间隔（并排由 IosAlertActionsPair 自带间距）
-                            CompositionLocalProvider(
-                                LocalIosAlertExit provides { action -> requestExit(action) }
+                            // 槽作用域给出退场编排（exitThen）——槽内按钮先播缩放/淡出，
+                            // 动画完结才回调真动作。纵向多按钮时自动 8dp 间隔
+                            // （并排由 IosAlertActionsPair 自带间距）
+                            Column(
+                                modifier = Modifier.padding(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    top = 14.dp,
+                                    bottom = 14.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(
-                                        start = 14.dp,
-                                        end = 14.dp,
-                                        top = 14.dp,
-                                        bottom = 14.dp
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) { slot() }
+                                with(IosAlertExitOrchestrator(::requestExit)) { slot() }
                             }
                         }
                     }
@@ -452,7 +470,8 @@ fun IosInfoAlert(
     /** 标题下的自定义槽（药丸行等）；传了就把 [message] 让出，见 [IosAlert] 的同名参数 */
     subheader: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
-    secondaryAction: (@Composable () -> Unit)? = null
+    /** 右侧首选动作槽（scope = actions 槽作用域，可用 [IosAlertActionsScope.exitThen]） */
+    secondaryAction: (@Composable IosAlertActionsScope.() -> Unit)? = null
 ) {
     IosAlert(
         title = title,
@@ -497,7 +516,7 @@ fun IosAlertHairline(modifier: Modifier = Modifier) {
  * 警示框动作按钮（actions 槽内专用）：动作样式直接落在 [GlassButton] 的两档上——
  * 主/首选 = **Filled 主色档**（饱和蓝 + 白字）、取消 = **Plain 中性档**（浅玻璃片 + 墨字）、
  * 破坏性 = **Filled 破坏性档**（饱和红 + 白字）。等宽药丸 48dp（设计稿实测），
- * 17sp SemiBold，经 [LocalIosAlertExit] 编排退场动画。
+ * 17sp SemiBold，经槽作用域的 [IosAlertActionsScope.exitThen] 编排退场动画。
  *
  * 破坏性档与设计稿不同：稿里它是"浅片红字"（只换字色不换底），本应用按产品决定改成
  * **实底红 + 白字**——对话框里它是唯一不可逆的那个动作，红底把强度拉满，
@@ -516,13 +535,12 @@ fun IosAlertHairline(modifier: Modifier = Modifier) {
  *    （`ElasticPress(pullPastEdges: true, panelOf: _surfaceRectIn)`），不是加在动作上。
  */
 @Composable
-fun IosAlertActionButton(
+fun IosAlertActionsScope.IosAlertActionButton(
     text: String,
     onClick: () -> Unit,
     role: IosAlertRole = IosAlertRole.Default,
     modifier: Modifier = Modifier
 ) {
-    val requestExit = LocalIosAlertExit.current
     val colors = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -551,7 +569,7 @@ fun IosAlertActionButton(
     )
 
     GlassButton(
-        onClick = { requestExit(onClick) },
+        onClick = { exitThen(onClick) },
         // 取消 = 浅玻璃片；首选 / 破坏性 = 实底（蓝 / 红）+ 白字
         variant = if (role == IosAlertRole.Cancel) {
             GlassButtonVariant.Plain
@@ -599,11 +617,12 @@ private const val PressedCancelWashAlpha = 0.12f
 private fun Color.pressedDeepen(factor: Float = 0.85f): Color =
     Color(red * factor, green * factor, blue * factor, alpha)
 
-/** 双按钮并排：左右等宽药丸 + 8dp 间距（整行内缩由 [IosAlert] 统一给） */
+/** 双按钮并排：左右等宽药丸 + 8dp 间距（整行内缩由 [IosAlert] 统一给）。
+ *  槽位继承 actions 槽的作用域——槽内 [IosAlertActionButton] 照常直呼 */
 @Composable
-fun IosAlertActionsPair(
-    first: @Composable () -> Unit,
-    second: @Composable () -> Unit
+fun IosAlertActionsScope.IosAlertActionsPair(
+    first: @Composable IosAlertActionsScope.() -> Unit,
+    second: @Composable IosAlertActionsScope.() -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),

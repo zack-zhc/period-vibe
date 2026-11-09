@@ -42,7 +42,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -200,7 +199,11 @@ private fun BackspaceKey(size: Dp, enabled: Boolean, pressTint: Color, onClick: 
             .size(size)
             .clip(CircleShape)
             .background(bgColor)
-            .scale(scale)
+            // 缩放读放绘制期（graphicsLayer）：按压动画期间只重绘、不重组
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -278,7 +281,12 @@ private fun PinDot(filled: Boolean) {
     Box(
         modifier = Modifier
             .size(15.dp)
-            .scale(scale.value)
+            // pop 缩放读放绘制期：点亮弹入的每帧只重绘本颗点、不重组整行
+            .graphicsLayer {
+                val s = scale.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(CircleShape)
             .background(if (filled) MaterialTheme.colorScheme.primary else Color.Transparent)
             .border(

@@ -34,8 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -281,7 +281,12 @@ fun PinSetupScreen(
                 Box(
                     modifier = Modifier
                         .size(54.dp)
-                        .scale(checkScale.value)
+                        // 弹入缩放读放绘制期：✓ 的入场弹簧每帧只重绘本格、不重组整段
+                        .graphicsLayer {
+                            val s = checkScale.value
+                            scaleX = s
+                            scaleY = s
+                        }
                         .background(sysGreen(), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {

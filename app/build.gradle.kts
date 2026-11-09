@@ -85,6 +85,9 @@ dependencies {
     // 自定义 Haze effect（液态玻璃 shader）要读 HazeEffectRuntimeDrawScope 与 InternalHazeApi：
     // 这两个符号在 haze-utils 里，平时只是运行时依赖，编译期拿不到
     implementation(libs.haze.utils)
+    // Baseline Profile 的安装器：Compose 传递依赖已带（1.4.0），显式声明钉住版本——
+    // src/main/baseline-prof.txt 的规则靠它在首次启动后落进 ART（AOT 编译冷启动路径）
+    implementation(libs.androidx.profileinstaller)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

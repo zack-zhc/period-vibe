@@ -3,7 +3,6 @@ package com.example.periodvibe.ui.glass
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -28,10 +27,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -39,19 +42,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.periodvibe.ui.glass.GlassPaneStyle
-import com.example.periodvibe.ui.glass.LiquidGlassRim
-import com.example.periodvibe.ui.glass.LocalPageHazeState
-import com.example.periodvibe.ui.glass.glassShadowLayer
-import com.example.periodvibe.ui.glass.hazeGlassButton
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import com.example.periodvibe.ui.setup.SetupMetrics
 import com.example.periodvibe.ui.theme.isDarkTheme
 import kotlin.math.abs
 import kotlin.math.round
@@ -136,6 +134,10 @@ fun GlassSlider(
             rim = LiquidGlassRim.button(dark)
         )
     }
+    // 已选段的品牌渐变（App 强调色；Figma 用 systemBlue）：brush 只跟主题色有关，缓存一份
+    val fillBrush = remember(cs.inversePrimary, cs.primary) {
+        Brush.horizontalGradient(listOf(cs.inversePrimary, cs.primary))
+    }
     // 拇指自身不接点击（整条轨道的手势在父层），交互源只为满足材质签名
     val knobInteraction = remember { MutableInteractionSource() }
     // 拇指的采样源：卡片面 + 轨道（见下方 ① 层）。拇指玻璃只认这一层，
@@ -160,15 +162,12 @@ fun GlassSlider(
         }
     }
 
-    val frac = ((posAnim.value - valueRange.first) / span).coerceIn(0f, 1f)
-    // 已选段：从轨道起点画到拇指中心（0 = 空）。拇指中心按 Figma 的行程算——
-    // 两端各内缩 knobInset；已选段仍按轨道全宽取 frac，两端与拇指中心最多差 16dp，
-    // 但拇指本身宽 38dp，差量始终落在拇指体内（视觉上连线不断），
-    // 且 0% 时不会留下一截 16dp 的"残根"
-    val fillWidthDp = with(density) { (trackWidthPx * frac).toDp() }
+    // 拇指位置与已选段宽都只在绘制期读（posAnim.value / pressAnim.value 不进组合）：
+    // settle 弹簧飞行期间整棵滑杆只重绘、不重组（刻度标签、采样源层全部跳过）
     val insetPx = with(density) { knobInset.toPx() }
-    val knobCenterDp = with(density) {
-        (insetPx + frac * (trackWidthPx - insetPx * 2).coerceAtLeast(0f)).toDp()
+    val knobCenterPx: () -> Float = {
+        val frac = ((posAnim.value - valueRange.first) / span).coerceIn(0f, 1f)
+        insetPx + frac * (trackWidthPx - insetPx * 2).coerceAtLeast(0f)
     }
 
     // 刻度值：短区间逐天（3/4/5/6/7 全标），长区间只标两端与中点（21/28/35）——
@@ -262,7 +261,12 @@ fun GlassSlider(
                 .hazeSource(sliderSource)
         ) {
             Box(Modifier.matchParentSize().background(cs.surfaceContainerLow))
-            // 轨道
+            // 轨道 + 已选段合为一个节点：两条都是纯绘制，且已选段宽随 posAnim 逐帧变，
+            // 画在 drawBehind 里让宽度读取落在绘制期（settle 弹簧期间不重组本层）。
+            // 已选段：从轨道起点画到拇指中心（0 = 空）。拇指中心按 Figma 的行程算——
+            // 两端各内缩 knobInset；已选段仍按轨道全宽取 frac，两端与拇指中心最多差 16dp，
+            // 但拇指本身宽 38dp，差量始终落在拇指体内（视觉上连线不断），
+            // 且 0% 时不会留下一截 16dp 的"残根"
             Box(
                 Modifier
                     .align(Alignment.TopStart)
@@ -270,17 +274,19 @@ fun GlassSlider(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(trackColor)
-            )
-            // 已选段：品牌渐变（App 强调色；Figma 用 systemBlue）
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = trackTop)
-                    .width(fillWidthDp)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(Brush.horizontalGradient(listOf(cs.inversePrimary, cs.primary)))
+                    .drawBehind {
+                        drawRect(color = trackColor)
+                        val frac =
+                            ((posAnim.value - valueRange.first) / span).coerceIn(0f, 1f)
+                        val fill = size.width * frac
+                        if (fill > 0f) {
+                            drawRect(
+                                brush = fillBrush,
+                                topLeft = Offset.Zero,
+                                size = Size(fill, size.height)
+                            )
+                        }
+                    }
             )
             // 刻度数值标签（每个刻度一枚；宽 16dp 的盒子以刻度为中心）
             marks.forEach { v ->
@@ -306,17 +312,21 @@ fun GlassSlider(
         // ≈1.5×1.65 并转半透明 + 0.5px 描边，读作"手指把这块玻璃捏起来"。
         // 玻璃采的是上面那层（卡片面 + 轨道）——已选段的红色会从拇指里透出来并被折射，
         // 这就是"放大镜"那一下。
-        val press = pressAnim.value
+        // 位置与按压形变全部在绘制期读（lambda offset / graphicsLayer）：
+        // 按压与 settle 弹簧期间拇指只重绘，不带动整棵滑杆重组。
         CompositionLocalProvider(LocalPageHazeState provides sliderSource) {
         Box(
             Modifier
                 .align(Alignment.TopStart)
-                .offset(
-                    x = knobCenterDp - knobWidth / 2,
-                    y = trackTop + 3.dp - knobHeight / 2
-                )
+                .offset {
+                    IntOffset(
+                        x = (knobCenterPx() - knobWidth.toPx() / 2).roundToInt(),
+                        y = (trackTop + 3.dp - knobHeight / 2).roundToPx()
+                    )
+                }
                 .size(knobWidth, knobHeight)
                 .graphicsLayer {
+                    val press = pressAnim.value
                     scaleX = 1f + 0.5f * press
                     scaleY = 1f + 0.65f * press
                 }
@@ -347,12 +357,19 @@ fun GlassSlider(
                     paneStyle = knobPaneStyle,
                     pressResponse = false
                 )
-                // 按压描边：原稿 0.5px 灰边（只在按下时出现）保留，画在玻璃之上
-                .border(
-                    width = 0.5.dp,
-                    color = Color(0xFFCCCCCC).copy(alpha = 0.60f * press),
-                    shape = SliderKnobShape
-                )
+                // 按压描边：原稿 0.5px 灰边（只在按下时出现）保留，画在玻璃之上；
+                // alpha 跟着按压弹簧走，也放绘制期
+                .drawWithContent {
+                    drawContent()
+                    val a = 0.60f * pressAnim.value
+                    if (a > 0.005f) {
+                        drawRoundRect(
+                            color = Color(0xFFCCCCCC).copy(alpha = a),
+                            cornerRadius = CornerRadius(size.height / 2f),
+                            style = Stroke(width = 0.5.dp.toPx())
+                        )
+                    }
+                }
         )
         }
     }

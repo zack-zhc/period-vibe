@@ -175,6 +175,12 @@ fun IosFormSheet(
         SideEffect {
             dialogWindow?.setDimAmount(0f)
             dialogWindow?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            // 与 AdaptiveSheetPanel 同一处修复：MainActivity 关掉的那行只作用于 Activity 窗口，
+            // 这里是独立窗口，得自己关一次导航栏对比度遮罩（详见那边注释）
+            dialogWindow?.isNavigationBarContrastEnforced = false
+            // 导航栏色同样要透（详见 AdaptiveSheetPanel 注释）：不透的话屏底压一条实色带
+            @Suppress("DEPRECATION")
+            dialogWindow?.navigationBarColor = android.graphics.Color.TRANSPARENT
         }
             // 结构镜像 IosAlert（真机验证过的 Dialog 浮窗形态）：
             // 全屏 BoxWithConstraints → 遮罩 Box（颜色 alpha 渐暗）contentAlignment 居中 → 卡片为其子。
