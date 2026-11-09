@@ -56,6 +56,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -221,11 +222,19 @@ private const val PullLimit = 7f / 32f
 private const val PullStretch = 0.5f
 private const val RubberSteepness = 0.55f
 
-/** 指下光晕：半径 28dp、摊开时长 3 倍、峰值 6%、七成摊平成整条栏的薄光 */
+/**
+ * 指下光晕：半径 28dp、摊开时长 3 倍、峰值 7%。
+ *
+ * 配比**不是** FlClash 的 7:3（七成摊平成整条栏的薄光）。原因：本应用浅色档栏体本身压在
+ * 243（页面 242），一层 4% 的加色白就能把整条栏顶到 254——按下去读成"一块白板"，
+ * 而不是"玻璃被点亮"。所以摊平那成活压到 18%（+3/255，只让整条栏微微暖一下），
+ * 亮度主要落在指下热点（中心 +14，28dp 内衰减完）：光留在手指底下才像光。
+ * 颜色仍是写死的白光——玻璃上的高光是白光，不跟主题走。
+ */
 private const val GlowReachDp = 28f
 private const val GlowGrowth = 3f
-private const val GlowPeak = 0.06f
-private const val GlowWash = 0.7f
+private const val GlowPeak = 0.07f
+private const val GlowWash = 0.18f
 
 /** 果冻输入：速度 3 格/秒拉满、刹车 25 格/秒² 压满（`_jellySpeed` / `_jellyBrake`） */
 private const val JellySpeed = 3f
@@ -504,12 +513,12 @@ fun GlassDock(
         GlassStyle {
             shape(CapsuleShape)
             backgroundColor(Color.Transparent)
-            // 透镜是**栏面之上另一片玻璃**：一点白 tint 让它在白栏上也读得出"多了一层"，
-            // 边缘再收一道内影——FlClash 那枚 lens 在实机上先看到的正是这道灰边，
-            // 而不是亮边（白压白时白 rim 等于没画，见 AGSL 的 rim 项）。
-            // 深色档那块透镜要让它在暗栏上仍然"抬起来"：它采的是**页面**（纯黑），
-            // 不垫这一点白就比栏体还暗，读成一块凹下去的洞；浅色档同样 0.10 即可。
-            tint(if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.10f))
+            // 透镜是**栏面之上另一片玻璃**：一点白 tint 让它在白栏上也读得出"多了一层"。
+            // 浅色档只留 3%：透镜背后就是 242 的浅页面，10% 白 + whitePoint 0.20 + 0.30 的
+            // specular 会把整片推到 254（实测），读成"贴了一块白片"而不是玻璃。
+            // 深色档仍要 24%：它采的是**页面**（纯黑），不垫这点白就比栏体还暗，
+            // 读成一块凹下去的洞。
+            tint(if (isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.03f))
             optics(
                 GlassOptics(
                     refractionStrength = 0f,
@@ -522,16 +531,22 @@ fun GlassDock(
                     refractionFoldStrength = 0f
                 )
             )
-            whitePoint(if (isDark) 0.10f else 0.20f)
+            // 白点：浅色档归零。透镜内部因此落到 ≈246（栏体同档），"像不像玻璃"
+            // 改由边缘（AGSL 发丝线 + 下面这层内影 + 外侧投影）承担，不再靠整片发白。
+            whitePoint(if (isDark) 0.10f else 0f)
             chromaMultiplier(1.2f)
-            contrast(0.05f)
-            edgeSoftness(1.4.dp)
-            specularIntensity(0.30f)
-            ambientResponse(0.20f)
-            // **edgeShadow 要显式关掉**：haze 的 GlassStyle 默认带一道贴边的内影（≈10% 黑），
-            // 抬起来的透镜四周就多一圈灰——实机看正是"玻璃边缘挂着一圈灰"。置成 Transparent
-            // 才是真的没有（不写这一行 ≠ 关掉）。浮起感交给下面 `.shadow(...)` 的投影。
-            edgeShadow(Color.Transparent)
+            contrast(if (isDark) 0.05f else 0f)
+            // 浅色档的边要硬一点：haze 默认 1.4dp 的羽化会把那圈发丝线也一起糊掉。
+            edgeSoftness(if (isDark) 1.4.dp else 0.8.dp)
+            // 浅色档的 specular / ambient 是另一路"整片提亮"：0.30 / 0.20 在纯色页面上
+            // 会均匀加亮 ≈6/255，和 tint、whitePoint 叠起来就是那块白片。收到 0.10 / 0.08，
+            // 只留一点点"玻璃有体"的暗示。
+            specularIntensity(if (isDark) 0.30f else 0.10f)
+            ambientResponse(if (isDark) 0.20f else 0.08f)
+            // 贴边内影：透镜是**栏面之上另一片玻璃**，靠这道窄影把它的轮廓从栏体上分出来。
+            // 早先按 haze 默认的 ≈10% 黑显式关掉过（那档在实机上是"透镜四周挂一圈灰"）；
+            // 浅色档收到 5%、深色档 15%，只做"收边"不做"发灰"。
+            edgeShadow(Color.Black.copy(alpha = if (isDark) 0.15f else 0.05f))
         }
     }
 
@@ -559,10 +574,8 @@ fun GlassDock(
     // 液态透镜（AGSL）：不支持（API 31/32）或编译失败时返回 null，下面落回自绘近似。
     // 两枚独立实例——同一份 AGSL 程序、两套 uniform（栏体那层 / 放大内容那层），
     // 同一个 shader 对象没法在一帧里同时持有两套值。
-    // 开发者选项里的 A/B 开关从 LocalLiquidLensEnabled 来，关掉时两枚都是 null。
-    val liquidLensOn = LocalLiquidLensEnabled.current
-    val barLens = rememberLiquidLens(enabled = liquidLensOn)
-    val lensForContent = rememberLiquidLens(enabled = liquidLensOn)
+    val barLens = rememberLiquidLens()
+    val lensForContent = rememberLiquidLens()
     // FlClash 里"透镜内那份内容再折一次"只在极致档（navigation_dock.dart 的 `warp: ultra`）：
     // 标准档没有那层透镜，改用提亮补回来。本应用对应成 contentLens = null。
     val contentLens = if (tier == Settings.GlassEffect.CLEAR) lensForContent else null
@@ -1013,6 +1026,18 @@ private fun DockSurface(
                                     style = lensGlassStyle
                                 )
                                 .clip(CapsuleShape)
+                                // 透镜的边：AGSL 那条发丝线在浅色档读不出来（白压白），
+                                // 这里补一道 Compose 自己画的贴边线——0.6dp、落在形状内侧，
+                                // 让"抬起的一块玻璃"有自己的轮廓，而不是靠整片发白来区分。
+                                .border(
+                                    width = 0.6.dp,
+                                    color = if (isDark) {
+                                        Color.White.copy(alpha = 0.10f)
+                                    } else {
+                                        Color.Black.copy(alpha = 0.08f)
+                                    },
+                                    shape = CapsuleShape
+                                )
                         } else {
                             Modifier
                                 .background(
@@ -1111,7 +1136,7 @@ private fun DockSurface(
                     }
             )
 
-            // 5) 指下光晕：七成摊平成整条的薄光 + 指下热点，加色叠在材质上、内容之下
+            // 5) 指下光晕：大半落在指下热点、一层很淡的薄光摊平整条栏，加色叠在材质上
             Box(
                 modifier = Modifier
                     .matchParentSize()
@@ -1123,9 +1148,19 @@ private fun DockSurface(
                         val reachPx = GlowReachDp * density * (1f + GlowGrowth * glowSpread.value)
                         // 栏体不再整块 clip，光晕得自己裁回胶囊：它是**材质上的光**，
                         // 溢出栏外就成了栏外的一团白光
-                        clipPath(dockCapsulePath(size, BarPadding.toPx())) {
+                        val capsulePad = BarPadding.toPx()
+                        clipPath(dockCapsulePath(size, capsulePad)) {
+                            // 摊平那层薄光要铺到**栏体胶囊的四边**：本层尺寸是栏体去掉
+                            // BarPadding 之后的内容框，直接 drawRect(默认 size) 只铺到内容框，
+                            // 栏沿那一圈（4dp）洗不到——按下去时就是"白底没铺满、边上一圈旧灰"。
+                            // 胶囊轮廓由 dockCapsulePath 按内容框外扩 pad 得到，填充矩形跟着外扩即可。
                             drawRect(
                                 color = Color.White.copy(alpha = peak * GlowWash),
+                                topLeft = Offset(-capsulePad, -capsulePad),
+                                size = Size(
+                                    size.width + capsulePad * 2f,
+                                    size.height + capsulePad * 2f
+                                ),
                                 blendMode = BlendMode.Plus
                             )
                             drawCircle(

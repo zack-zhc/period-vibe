@@ -18,9 +18,9 @@ data class Settings(
     // 玻璃基材档位：全站玻璃件（底栏 / 抽屉 / 动作组 / 按钮 / 警示框）统一读它，
     // 对应 haze 的两套内建材质 GlassStyle.regular / GlassStyle.clear
     val glassEffect: GlassEffect = GlassEffect.REGULAR,
-    // 底栏那枚"会放大内容的液态透镜"要不要走 AGSL shader（见 ui/components/LiquidLens.kt）。
-    // 默认开；关掉就退回本地的自绘近似（极淡底色 + 内缘亮线），用来 A/B 对比——
-    // 这个效果在浅色页面上偏微妙，能一键切换最容易判断它值不值
+    // 历史字段：曾是开发者选项里"液态透镜 shader"的 A/B 开关，现已撤掉那个 UI。
+    // 底栏按平台能力（API 33+ / AGSL 编译成功与否）自行取舍，没有任何读取方；
+    // 保留只为不动 `liquid_lens` 这一列（Room 删字段要迁移）。
     val liquidLensEnabled: Boolean = true,
     val appLockEnabled: Boolean = false,
     // 应用锁自动锁定时机（分钟）：0=立即，1=1分钟后，5=5分钟后

@@ -7,7 +7,6 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 
@@ -126,7 +125,7 @@ half4 main(float2 coord) {
   float facing = smoothstep(0.65, 0.95, abs(normal.y));
   float band = clamp(1.0 - max(inset - 1.0, 0.0) / max(uRim.y, 0.001), 0.0, 1.0);
   color = mix(color, float3(1.0), min(uRim.x * facing * band, 1.0));
-  // 发丝线：贴边一道暗线，把透镜的边收住
+  // 发丝线：贴边一道暗线，把透镜的边收住（FlClash 原值：1.2px 带宽）
   color *= 1.0 - uRim.z * clamp(1.0 - inset / 1.2, 0.0, 1.0);
 
   float4 lensed = float4(color * alpha, alpha);
@@ -193,25 +192,16 @@ class LiquidLens internal constructor(private val shader: RuntimeShader) {
 }
 
 /**
- * 底栏那枚液态透镜要不要走 AGSL（开发者选项里的 A/B 开关）。
- *
- * 注入点在 MainActivity（按设置值提供），消费点是底栏——关掉时底栏把两枚透镜 shader 都置空，
- * 落回自绘近似。默认开。
- */
-val LocalLiquidLensEnabled = staticCompositionLocalOf { true }
-
-/**
- * 取一枚液态透镜；[enabled] 关掉、或平台不支持（API < 33）、或 AGSL 编译失败时返回 null。
+ * 取一枚液态透镜；平台不支持（API < 33）或 AGSL 编译失败时返回 null，调用方落回自绘近似。
  *
  * 与 FlClash 的 `_GlassProgram` 同一个策略：**失败就记住、不再重试**——
  * 一次编译失败的程序会一直失败，而每次尝试都在 UI 线程上同步编译。
  */
 @Composable
-fun rememberLiquidLens(enabled: Boolean = true): LiquidLens? {
+fun rememberLiquidLens(): LiquidLens? {
     val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    return remember(enabled, supported) {
+    return remember(supported) {
         when {
-            !enabled -> null // 开发者选项里关掉了：静默退出（这是用户的选择，不是降级）
             !supported -> {
                 Log.i(TAG, "API < 33，液态透镜落回自绘近似")
                 null

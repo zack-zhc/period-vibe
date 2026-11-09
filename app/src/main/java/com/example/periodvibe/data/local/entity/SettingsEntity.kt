@@ -92,7 +92,8 @@ data class SettingsEntity(
     @ColumnInfo(name = "glass_appearance")
     val glassAppearance: String,
 
-    // 底栏液态透镜要不要走 AGSL shader（开发者选项里的 A/B 开关，见 Settings.liquidLensEnabled）
+    // 历史列：曾是开发者选项里"液态透镜 shader"的 A/B 开关（见 Settings.liquidLensEnabled）。
+    // UI 已撤，也没有读取方；列留着不动只为免去一次 Room 迁移。
     @ColumnInfo(name = "liquid_lens", defaultValue = "1")
     val liquidLens: Boolean = true,
 

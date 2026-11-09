@@ -28,10 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.periodvibe.domain.model.Settings
-import com.example.periodvibe.ui.glass.AppleSegmentedBlock
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +39,6 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
-import com.example.periodvibe.ui.settings.components.AppleSwitchRow
 import com.example.periodvibe.ui.theme.AppSpacing
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
@@ -65,8 +60,6 @@ fun DeveloperOptionsScreen(
     onResetOnboarding: () -> Unit,
     viewModel: DeveloperOptionsViewModel = hiltViewModel()
 ) {
-    val liquidLensEnabled by viewModel.liquidLensEnabled.collectAsStateWithLifecycle()
-
     // 悬浮顶栏 + iOS 橡皮筋过滚（与其余子页同源）
     val devScroll = rememberScrollState()
     val devBand = rememberIosRubberBand(devScroll)
@@ -186,16 +179,6 @@ fun DeveloperOptionsScreen(
                 description = stringResource(R.string.dev_privacy_mode_desc),
                 showChevron = false,
                 onClick = { viewModel.togglePrivacyMode(false) }
-            )
-        }
-
-        // 外观 A/B：底栏液态透镜的 AGSL 开关（玻璃基材档位已移到「设置 → 外观」）
-        AppleGroup(header = stringResource(R.string.set_group_appearance)) {
-            AppleSwitchRow(
-                label = stringResource(R.string.dev_liquid_lens),
-                description = stringResource(R.string.dev_liquid_lens_desc),
-                checked = liquidLensEnabled,
-                onCheckedChange = { viewModel.setLiquidLens(it) }
             )
         }
     }
