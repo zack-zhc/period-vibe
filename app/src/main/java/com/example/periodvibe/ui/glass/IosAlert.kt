@@ -152,9 +152,12 @@ interface IosAlertActionsScope {
  * @param headerIcon 标题上方的图标槽（如关于页应用图标），可空
  * @param headerAlignment 头部水平对齐：默认左对齐（参考稿 Alert 形态）；
  *   关于页那种"macOS 关于本机"式居中头传 [Alignment.CenterHorizontally]
+ * @param titleContent 标题槽：非空时用它**替换**默认的 [title] 文本行——
+ *   关于弹窗的应用名要 21sp 大字号（警示框标题口径是 17sp，两者不同档），
+ *   其余调用方仍走 [title] 文本
  * @param content 正文之下的自定义内容槽（左对齐，自带 14dp 水平内边距，与动作行同口径），可空
- * @param subheader 标题正下方的自定义槽（药丸行等）：与 [message] 二选一——
- *   关于弹窗那种"应用名 + 版本药丸"的头部用它，正文型警示框继续走 [message]
+ * @param subheader 标题正下方的自定义槽（标签行等）：与 [message] 二选一——
+ *   头部需要"标题 + 一行附加信息"分两档排版的弹窗用它，正文型警示框继续走 [message]
  * @param actions 动作按钮槽（[IosAlertActionsScope] 作用域）：槽内用 [IosAlertActionButton]
  *   （整行内缩 14dp 由本件统一给，2 个并排用 [IosAlertActionsPair]，3 个及以上纵向自动
  *   8dp 间隔）；退场动画编排自动生效
@@ -169,6 +172,7 @@ fun IosAlert(
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
     headerAlignment: Alignment.Horizontal = Alignment.Start,
+    titleContent: (@Composable () -> Unit)? = null,
     subheader: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
     actions: (@Composable IosAlertActionsScope.() -> Unit)? = null
@@ -354,16 +358,20 @@ fun IosAlert(
                                 icon()
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 17.sp,
-                                    letterSpacing = (-0.17).sp
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = titleAlign
-                            )
+                            if (titleContent != null) {
+                                titleContent()
+                            } else {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 17.sp,
+                                        letterSpacing = (-0.17).sp
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = titleAlign
+                                )
+                            }
                             if (message != null) {
                                 Text(
                                     text = message,
@@ -467,6 +475,8 @@ fun IosInfoAlert(
     width: Dp = 272.dp,
     headerIcon: (@Composable () -> Unit)? = null,
     headerAlignment: Alignment.Horizontal = Alignment.Start,
+    /** 标题槽：非空时替换默认的 [title] 文本行，见 [IosAlert.titleContent] */
+    titleContent: (@Composable () -> Unit)? = null,
     /** 标题下的自定义槽（药丸行等）；传了就把 [message] 让出，见 [IosAlert] 的同名参数 */
     subheader: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
@@ -481,6 +491,7 @@ fun IosInfoAlert(
         width = width,
         headerIcon = headerIcon,
         headerAlignment = headerAlignment,
+        titleContent = titleContent,
         subheader = subheader,
         content = content,
         actions = if (secondaryAction != null) {

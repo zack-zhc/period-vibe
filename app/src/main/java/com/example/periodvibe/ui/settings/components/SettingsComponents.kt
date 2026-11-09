@@ -62,7 +62,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -560,16 +562,19 @@ fun ExportFormatDialog(
 // ============================================================================
 // 应用介绍弹窗（设置 → 关于 → 应用介绍）
 //
-// 结构照着 FlClash 的 `AboutView`（lib/views/about.dart）搬：
-//   1. 图标装在一枚 raised surface 的圆角方片里（`_AboutHero` 的 DecoratedBox + inset）；
-//   2. 应用名；
-//   3. **两枚药丸**——版本号（主色实底 + 白字）与一句"本地存储"（raised surface + 二级字），
-//      这是 FlClash 那张关于页最容易认出来的头部元素，比原来那行"版本 1.51.0"灰字有信息密度；
-//   4. 一句话简介（居中、二级字、行高放宽）；
-//   5. 功能清单 = FlClash `generateSection` 的列表族：小节眉题 + 圆角分组，
-//      每行 **标题 + 一行说明**（FlClash 的 ListItem 也是 title/subtitle 两行），
-//      行间发丝分隔、行首对齐文本起点。
-// 外壳仍是本应用的 iOS 信息弹窗（[IosInfoAlert]），所以玻璃卡面、两层投影、按钮族都不变。
+// 一张"应用名片"式的卡，自上而下：
+//   1. 图标 —— 64dp（形随设备图标蒙版：圆形 / 方形），背后一层 96dp 的主色径向柔光
+//      （只做衬底，不占视觉重量）；
+//   2. 应用名（21sp Bold）+ 一行元信息「v1.53.0 · 本地存储」（12sp 二级字）。
+//      原先版本号与"本地存储"是两枚药丸（主色实底粉 + 浅灰底），一艳一淡、轻重不等，
+//      在 300dp 的卡里像两枚来路不同的标签；并成一行后头部只剩图标 / 名字 / 元信息三档；
+//   3. 一句话简介（居中、二级字、行高放宽）；
+//   4. 能力清单：小节眉题（与设置分组头同口径：大写、11sp、SemiBold、0.6 字距、三级标签色）
+//      + 圆角分组，每行 = 28dp 淡色瓷贴（同色 14% 底 + 同色字形）+ 标题 / 一句说明。
+//      原先瓷贴是系统色实底 + 白图标，四行四色整块铺开像调色盘，还和品牌粉对撞；
+//      改淡底同色字形后仍能靠颜色区分，但不抢内容的眼。
+// 外壳仍是本应用的 iOS 信息弹窗（[IosInfoAlert]），所以玻璃卡面、两层投影、动作药丸都不变；
+// 关闭钮沿用动作默认档（systemBlue 实底），不再在卡里另起第三种主色。
 // ============================================================================
 
 @Composable
@@ -588,8 +593,8 @@ fun AboutDialog(
     // Dialog 窗口会用自身 view context 覆盖本地化 LocalContext，窗口内 stringResource
     // 不跟随应用语言；文本在窗口外解析后再传入弹窗
     val appNameText = stringResource(R.string.app_name)
-    val versionPillText = stringResource(R.string.set_version_prefix, versionName)
-    val localPillText = stringResource(R.string.set_about_pill_local)
+    val metaText = stringResource(R.string.set_version_prefix, versionName) +
+        "  ·  " + stringResource(R.string.set_about_pill_local)
     val descriptionText = stringResource(R.string.set_about_description)
     val featuresTitle = stringResource(R.string.set_about_features)
     val cyclePredictionText = stringResource(R.string.set_feature_cycle_prediction)
@@ -604,42 +609,36 @@ fun AboutDialog(
 
     IosInfoAlert(
         title = appNameText,
-        // 版本不再走 message 行（那是 17sp 正文口径），改由下面两枚药丸承担
+        // 应用名改由 titleContent 承担（21sp 大字号，警示框标题口径是 17sp）
         message = null,
         dismissText = closeText,
         onDismiss = onDismiss,
-        width = 300.dp,
+        // 内容卡不是警示框（272dp），比它宽一档才放得下"标题 + 一句说明"两行
+        width = 320.dp,
         // 关于页保留"macOS 关于本机"式居中头（与居中简介同轴）；其余警示框走左对齐新样式
         headerAlignment = Alignment.CenterHorizontally,
-        headerIcon = { AboutIconTile(appIcon) },
-        subheader = { AboutPillRow(versionLabel = versionPillText, localLabel = localPillText) },
+        titleContent = {
+            AboutCardHeader(
+                icon = appIcon,
+                name = appNameText,
+                meta = metaText,
+                tagline = descriptionText
+            )
+        },
         content = {
             Column {
-                // 一句话简介：居中、二级字、行高 19（FlClash 的 desc 也是居中、二级色、1.5 行高）
+                // 小节眉题：与设置分组头同口径（大写、11sp、SemiBold、0.6 字距、三级标签色）
                 Text(
-                    text = descriptionText,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 16.dp)
-                )
-                // 小节眉题：FlClash `generateSection(title:)` 的那一行（12sp、二级色、左对齐）
-                Text(
-                    text = featuresTitle,
+                    text = featuresTitle.uppercase(),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = 0.6.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    color = textFaint(),
+                    modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 8.dp)
                 )
-                // 能力清单 = iOS inset 分组列表：系统色瓷贴图标 + 标题 / 说明两行 + 发丝分隔
+                // 能力清单 = iOS inset 分组列表：淡色瓷贴图标 + 标题 / 说明两行 + 发丝分隔
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -680,73 +679,84 @@ fun AboutDialog(
 }
 
 /**
- * 应用图标：装在一枚 raised surface 的圆角方片里（FlClash `_AboutHero` 同款——
- * 图标四周留一圈底色，图标是"嵌在卡片里"而不是直接贴在弹窗上）。
- * 外层 80dp / 内层 62dp / 内缩 9dp，圆角按外 22dp、内 14dp 递减，两弧才平行。
+ * 关于卡头部：[图标][应用名][元信息][一句话简介]，整体居中、与下方分组同轴。
+ *
+ * 图标外的 96dp 圈只画一层主色径向柔光（0.18α → 透明），图标本体仍是 64dp：
+ * 柔光把"名片"托起来，又不至于像一枚贴纸；不额外套灰底方片——
+ * 原先那圈 80dp 的 raised surface 会让图标看起来缩在一片灰框里。
  */
 @Composable
-private fun AboutIconTile(icon: ImageBitmap) {
-    Box(
-        modifier = Modifier
-            .size(80.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center
+private fun AboutCardHeader(
+    icon: ImageBitmap,
+    name: String,
+    meta: String,
+    tagline: String
+) {
+    val glow = MaterialTheme.colorScheme.primary
+    val iconShape = RoundedCornerShape(17.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Image(
-            bitmap = icon,
-            // 图标旁紧邻应用名文本，属装饰性元素，避免无障碍重复朗读
-            contentDescription = null,
+        Box(
             modifier = Modifier
-                .size(62.dp)
-                .clip(RoundedCornerShape(14.dp))
-        )
-    }
-}
-
-/** 头部药丸行：版本（主色实底 + 白字）+ 本地存储（raised surface + 二级字） */
-@Composable
-private fun AboutPillRow(versionLabel: String, localLabel: String) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        AboutPill(
-            text = versionLabel,
-            container = MaterialTheme.colorScheme.primary,
-            content = MaterialTheme.colorScheme.onPrimary
-        )
-        AboutPill(
-            text = localLabel,
-            container = MaterialTheme.colorScheme.surfaceContainerHigh,
-            content = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-// 单枚药丸：全圆角、12sp SemiBold、横向 10dp / 纵向 3dp（FlClash `_Pill` 同口径）
-@Composable
-private fun AboutPill(text: String, container: Color, content: Color) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(container)
-            .padding(horizontal = 10.dp, vertical = 3.dp)
-    ) {
+                .size(96.dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glow.copy(alpha = 0.18f), Color.Transparent),
+                            center = center,
+                            radius = size.minDimension / 2f
+                        )
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = icon,
+                // 图标旁紧邻应用名文本，属装饰性元素，避免无障碍重复朗读
+                contentDescription = null,
+                // 只裁圆角、不加描边：自适应图标本身已带设备图标蒙版（圆形/方形随桌面），
+                // 再套一圈自绘边框会在深色档露出一条与粉色图标不同形的方框
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(iconShape)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = text,
+            text = name,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.4).sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        // 元信息行：版本 + 本地存储，一个分隔点隔开（纯文本，不再是两枚药丸）
+        Text(
+            text = meta,
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp
+                letterSpacing = 0.1.sp
             ),
-            color = content,
-            maxLines = 1
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = tagline,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
     }
 }
 
-// 分组行：26dp 系统色瓷贴（白图标）+ 标题 / 一行说明（FlClash ListItem 的 title/subtitle 两行）
+// 分组行：28dp 淡色瓷贴（同色 14% 底 + 同色字形）+ 标题 / 一句说明
 @Composable
 private fun AboutFeatureItem(
     icon: ImageVector,
@@ -757,30 +767,34 @@ private fun AboutFeatureItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(tileColor),
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(tileColor.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(15.dp)
+                tint = tileColor,
+                modifier = Modifier.size(16.dp)
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Medium
+                ),
                 color = MaterialTheme.colorScheme.onSurface
             )
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
@@ -788,16 +802,18 @@ private fun AboutFeatureItem(
                     lineHeight = 16.sp
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                // 英文说明比中文长，允许折两行（原先单行会截成半句话）
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-// 分组内发丝分隔：前缘对齐文本起点（12 内边距 + 26 瓷贴 + 10 间距）
+// 分组内发丝分隔：前缘对齐文本起点（12 内边距 + 28 瓷贴 + 10 间距）
 @Composable
 private fun AboutFeatureSeparator() {
-    IosAlertHairline(modifier = Modifier.padding(start = 48.dp))
+    IosAlertHairline(modifier = Modifier.padding(start = 50.dp))
 }
 
 // ======================= 验证 PIN 抽屉 =======================
@@ -967,6 +983,20 @@ private fun VerifyPinContent(
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true, name = "应用介绍弹窗 - 原生样式", apiLevel = 34)
 @Composable
 private fun AboutDialogPreview() {
+    com.example.periodvibe.ui.theme.PeriodVibeTheme {
+        AboutDialog(onDismiss = { })
+    }
+}
+
+// 英文说明比中文长一截（能力清单的副题最容易挤成两行）：两种语言各留一张
+@androidx.compose.ui.tooling.preview.Preview(
+    showBackground = true,
+    name = "应用介绍弹窗 - 英文",
+    locale = "en",
+    apiLevel = 34
+)
+@Composable
+private fun AboutDialogEnglishPreview() {
     com.example.periodvibe.ui.theme.PeriodVibeTheme {
         AboutDialog(onDismiss = { })
     }

@@ -349,8 +349,6 @@
     <string name="set_glass_effect_regular">Regular</string>
     <string name="set_glass_effect_clear">Clear</string>
     <string name="set_glass_effect_description">Regular: evenly frosted, follows the page; Clear: a third stays sharp, edges part colors</string>
-    <string name="dev_liquid_lens">Liquid lens shader</string>
-    <string name="dev_liquid_lens_desc">The bottom bar\'s magnifying lens uses AGSL (turn off to fall back to the hand-drawn approximation, for A/B)</string>
     <string name="set_group_period">Period</string>
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>
@@ -576,10 +574,16 @@
     <string name="set_version_prefix">v%1$s</string>
     <string name="set_version_format">Version %1$s</string>
     <string name="set_about_description">A lightweight, simple period tracking tool</string>
+    <string name="set_about_pill_local">Local storage</string>
+    <string name="set_about_features">Features</string>
     <string name="set_feature_cycle_prediction">Cycle prediction</string>
+    <string name="set_feature_cycle_prediction_sub">Your next period and ovulation</string>
     <string name="set_feature_smart_reminders">Smart reminders</string>
+    <string name="set_feature_smart_reminders_sub">Gentle nudges before your period</string>
     <string name="set_feature_privacy">Privacy protection</string>
+    <string name="set_feature_privacy_sub">Stays on your device, lockable</string>
     <string name="set_feature_data_export">Data export</string>
+    <string name="set_feature_data_export_sub">Export or import CSV / JSON anytime</string>
 
     <!-- Import/export messages -->
     <string name="set_export_success">Exported %1$d cycles and %2$d daily records (%3$s format)</string>
