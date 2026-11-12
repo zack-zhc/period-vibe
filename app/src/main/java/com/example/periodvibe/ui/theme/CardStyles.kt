@@ -114,7 +114,7 @@ val ListCardShape: Shape = SuperellipseShape(ListCardCorner)
  * 不是它的几何边"）——它取横向 5 / 纵向 8。这里只搬纵向的 8：横向由行自己的 padding 承担，
  * 再把行缩窄会让分隔线与按压底色脱离卡边（iOS 列表不这么干）。
  *
- * **两族通用，不专属大圆角卡**：内容卡（34/32，如 CalendarDetailCard / HistoryScreen 周期卡）
+ * **两族通用，不专属大圆角卡**：内容卡（34/32，如 HistoryScreen 周期卡）
  * 与列表卡（24，如首页 GroupedListCard / 初始设置组卡）都用它把首末行内容推离角的圆弧段——
  * 圆弧会一直吃到首末行的高度里，圆角越大吃得越深，这 8dp 让首末行挪出圆弧。
  * 例外是设置页 AppleGroup：它的按压高亮按"整行 = 一整格"画，再内缩会在首末行高亮与卡沿

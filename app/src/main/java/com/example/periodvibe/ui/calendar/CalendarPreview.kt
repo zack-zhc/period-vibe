@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -17,9 +17,19 @@ import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
+import com.example.periodvibe.domain.usecase.CycleWithRecords
+import com.example.periodvibe.ui.history.HistoryMetrics
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.ui.theme.isDarkTheme
 import java.time.LocalDate
 import java.time.YearMonth
+
+// ============================================================================
+// 日历页预览（2026-11 改版后）：底部操作卡已撤，创建 / 修改 / 结束周期都在月头部
+// 右端的玻璃动作组里（单独一枚 + = 要记录；铅笔 + 停止方块 = 记录 + 结束周期）。
+// 这里按选中日的四种上下文各出一帧，动作组走与生产完全同一支映射
+// （calendarTopActions → calendarRecordActions），预览即真实行为。
+// ============================================================================
 
 // region Preview Data Helpers
 
@@ -32,11 +42,7 @@ private data class TestDayData(
     val isPredictedFertile: Boolean
 )
 
-private fun generateTestCalendarDays(yearMonth: YearMonth): List<CalendarDay> {
-    return generateTestCalendarDaysWithOptions(yearMonth)
-}
-
-private fun generateTestCalendarDaysWithOptions(
+private fun generateTestCalendarDays(
     yearMonth: YearMonth,
     periodRecordWithoutFlowLevelDays: List<Int> = listOf(10, 11)
 ): List<CalendarDay> {
@@ -52,7 +58,6 @@ private fun generateTestCalendarDaysWithOptions(
 
     for (day in 1..monthEnd.dayOfMonth) {
         val date = monthStart.withDayOfMonth(day)
-        val dayOfMonth = day
         val isToday = date == today
 
         val dayData = when {
@@ -109,7 +114,7 @@ private fun generateTestCalendarDaysWithOptions(
         days.add(
             CalendarDay.Data(
                 date = date,
-                dayOfMonth = dayOfMonth,
+                dayOfMonth = day,
                 record = dayData.record,
                 phase = dayData.phase,
                 dayType = dayData.dayType,
@@ -167,18 +172,33 @@ private fun generateTestCycle(): Cycle {
 
 // region Preview
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 默认状态")
+/** 预览页面骨架：月头部（含记录动作组）+ 月历网格 + 图例 + 本月记录卡（= 改版后的整页内容） */
 @Composable
-private fun CalendarScreenPreview_Default() {
-    PeriodVibeTheme {
-        val testYearMonth = YearMonth.now()
-        val testCalendarDays = generateTestCalendarDays(testYearMonth)
-        val selectedDate = LocalDate.now()
+private fun CalendarPreviewPage(
+    yearMonth: YearMonth = YearMonth.now(),
+    selectedDate: LocalDate?,
+    activeCycle: Cycle?,
+    // 离开当前月时，底部会浮起"回到今天"胶囊
+    showTodayButton: Boolean = false,
+    days: List<CalendarDay> = generateTestCalendarDays(yearMonth),
+    // 本月记录卡：本周期的记录（为空 = 这个月没有记录，底部不出卡）
+    monthRecords: List<CycleWithRecords> = emptyList()
+) {
+    // 顶栏记录动作 = 生产同一支映射（判定 + 图标语汇都与日历页一致）
+    val selectedDay = selectedDate?.let { date ->
+        days.filterIsInstance<CalendarDay.Data>().find { it.date == date }
+    }
+    val recordActions = calendarRecordActions(
+        actions = calendarTopActions(selectedDay, activeCycle),
+        date = selectedDay?.date,
+        onNewCycleClick = {},
+        onRecordClick = {},
+        onEditClick = {},
+        onEndCycleClick = {}
+    )
 
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
+    Scaffold(modifier = Modifier.fillMaxSize()) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -187,403 +207,108 @@ private fun CalendarScreenPreview_Default() {
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 CalendarMonthHeader(
-                    yearMonth = testYearMonth,
-                    onPreviousMonth = {},
-                    onNextMonth = {}
+                    yearMonth = yearMonth,
+                    recordActions = recordActions
                 )
 
                 CalendarGrid(
-                    yearMonth = testYearMonth,
-                    days = testCalendarDays,
+                    yearMonth = yearMonth,
+                    days = days,
                     selectedDate = selectedDate,
                     onDateClick = {}
                 )
 
                 CalendarLegend()
 
-                val selectedDay = testCalendarDays
-                    .filterIsInstance<CalendarDay.Data>()
-                    .find { it.date == selectedDate }
-                if (selectedDay != null) {
-                    CalendarDetailCard(
-                        day = selectedDay,
-                        activeCycle = generateTestCycle(),
-                        onRecordClick = {},
-                        onEndCycleClick = {},
-                        onNewCycleClick = {},
-                        onEditClick = {}
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 空选择状态")
-@Composable
-private fun CalendarScreenPreview_EmptySelection() {
-    PeriodVibeTheme {
-        val testYearMonth = YearMonth.now()
-        val testCalendarDays = generateTestCalendarDays(testYearMonth)
-
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CalendarMonthHeader(
-                    yearMonth = testYearMonth,
-                    onPreviousMonth = {},
-                    onNextMonth = {}
-                )
-
-                CalendarGrid(
-                    yearMonth = testYearMonth,
-                    days = testCalendarDays,
-                    selectedDate = null,
-                    onDateClick = {}
-                )
-
-                CalendarLegend()
-
-                CalendarDetailCard(
-                    day = null,
-                    activeCycle = null,
-                    onRecordClick = {},
-                    onEndCycleClick = {},
-                    onNewCycleClick = {},
-                    onEditClick = {}
+                // 本月记录卡（历史页同一张周期卡：默认展开、无编辑/删除圆钮）
+                CalendarMonthRecordCards(
+                    cycles = monthRecords,
+                    isDark = isDarkTheme(),
+                    historyMetrics = HistoryMetrics.Default
                 )
             }
-        }
-    }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 显示今天FAB")
-@Composable
-private fun CalendarScreenPreview_WithFAB() {
-    PeriodVibeTheme {
-        val testYearMonth = YearMonth.now().plusMonths(1)
-        val testCalendarDays = generateTestCalendarDays(testYearMonth)
-        val today = LocalDate.now()
-        val currentPageYearMonth = testYearMonth
-        val showToday = currentPageYearMonth != YearMonth.now()
-
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
-            Box(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Column(
+            // 离开当前月时浮在底部的"回到今天"胶囊（生产里浮在底栏之上）
+            if (showTodayButton) {
+                CalendarTodayButton(
+                    onClick = {},
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    CalendarMonthHeader(
-                        yearMonth = testYearMonth,
-                        onPreviousMonth = {},
-                        onNextMonth = {},
-                        showTodayButton = showToday,
-                        onTodayClick = {}
-                    )
-
-                    CalendarGrid(
-                        yearMonth = testYearMonth,
-                        days = testCalendarDays,
-                        selectedDate = today,
-                        onDateClick = {}
-                    )
-
-                    CalendarLegend()
-
-                    val selectedDay = testCalendarDays
-                        .filterIsInstance<CalendarDay.Data>()
-                        .find { it.date == today }
-                    if (selectedDay != null) {
-                        CalendarDetailCard(
-                            day = selectedDay,
-                            activeCycle = generateTestCycle(),
-                            onRecordClick = {},
-                            onEndCycleClick = {},
-                            onNewCycleClick = {},
-                            onEditClick = {}
-                        )
-                    }
-                }
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 24.dp)
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 选中有完整经期记录的日期")
+@Preview(showBackground = true, name = "日历 - 本月有记录（底部记录卡，默认展开）")
 @Composable
-private fun CalendarScreenPreview_PeriodRecordWithFlowLevel() {
+private fun CalendarScreenPreview_MonthRecords() {
     PeriodVibeTheme {
-        val testYearMonth = YearMonth.now()
-        val testCalendarDays = generateTestCalendarDaysWithOptions(testYearMonth)
-        val selectedDate = testYearMonth.atDay(6)
+        val yearMonth = YearMonth.now()
+        val days = generateTestCalendarDays(yearMonth)
+        // 预览用周期 = 本月那批测试记录（与网格上打勾/实底的经期日一致）
+        val sampleCycle = CycleWithRecords(
+            cycle = generateTestCycle(),
+            records = days
+                .filterIsInstance<CalendarDay.Data>()
+                .mapNotNull { it.record }
+                .sortedBy { it.date }
+        )
 
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CalendarMonthHeader(
-                    yearMonth = testYearMonth,
-                    onPreviousMonth = {},
-                    onNextMonth = {}
-                )
-
-                CalendarGrid(
-                    yearMonth = testYearMonth,
-                    days = testCalendarDays,
-                    selectedDate = selectedDate,
-                    onDateClick = {}
-                )
-
-                CalendarLegend()
-
-                val selectedDay = testCalendarDays
-                    .filterIsInstance<CalendarDay.Data>()
-                    .find { it.date == selectedDate }
-                if (selectedDay != null) {
-                    CalendarDetailCard(
-                        day = selectedDay,
-                        activeCycle = null,
-                        onRecordClick = {},
-                        onEndCycleClick = {},
-                        onNewCycleClick = {},
-                        onEditClick = {}
-                    )
-                }
-            }
-        }
+        CalendarPreviewPage(
+            yearMonth = yearMonth,
+            selectedDate = yearMonth.atDay(6),
+            activeCycle = generateTestCycle(),
+            days = days,
+            monthRecords = listOf(sampleCycle)
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 选中有经期记录但无flowLevel的日期")
-@Composable
-private fun CalendarScreenPreview_PeriodRecordWithoutFlowLevel() {
-    PeriodVibeTheme {
-        val testYearMonth = YearMonth.now()
-        val testCalendarDays = generateTestCalendarDaysWithOptions(testYearMonth)
-        val selectedDate = testYearMonth.atDay(10)
-
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CalendarMonthHeader(
-                    yearMonth = testYearMonth,
-                    onPreviousMonth = {},
-                    onNextMonth = {}
-                )
-
-                CalendarGrid(
-                    yearMonth = testYearMonth,
-                    days = testCalendarDays,
-                    selectedDate = selectedDate,
-                    onDateClick = {}
-                )
-
-                CalendarLegend()
-
-                val selectedDay = testCalendarDays
-                    .filterIsInstance<CalendarDay.Data>()
-                    .find { it.date == selectedDate }
-                if (selectedDay != null) {
-                    CalendarDetailCard(
-                        day = selectedDay,
-                        activeCycle = null,
-                        onRecordClick = {},
-                        onEndCycleClick = {},
-                        onNewCycleClick = {},
-                        onEditClick = {}
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 选中在活跃周期内且有记录的日期")
+@Preview(showBackground = true, name = "日历 - 选中经期日（编辑 + 结束周期）")
 @Composable
 private fun CalendarScreenPreview_InCycleWithRecord() {
     PeriodVibeTheme {
-        val testYearMonth = YearMonth.now()
-        val testCalendarDays = generateTestCalendarDaysWithOptions(testYearMonth)
-        val selectedDate = testYearMonth.atDay(6)
-        val activeCycle = generateTestCycle()
-
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CalendarMonthHeader(
-                    yearMonth = testYearMonth,
-                    onPreviousMonth = {},
-                    onNextMonth = {}
-                )
-
-                CalendarGrid(
-                    yearMonth = testYearMonth,
-                    days = testCalendarDays,
-                    selectedDate = selectedDate,
-                    onDateClick = {}
-                )
-
-                CalendarLegend()
-
-                val selectedDay = testCalendarDays
-                    .filterIsInstance<CalendarDay.Data>()
-                    .find { it.date == selectedDate }
-                if (selectedDay != null) {
-                    CalendarDetailCard(
-                        day = selectedDay,
-                        activeCycle = activeCycle,
-                        onRecordClick = {},
-                        onEndCycleClick = {},
-                        onNewCycleClick = {},
-                        onEditClick = {}
-                    )
-                }
-            }
-        }
+        CalendarPreviewPage(
+            selectedDate = YearMonth.now().atDay(6),
+            activeCycle = generateTestCycle()
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 选中在活跃周期内但无记录的日期")
+@Preview(showBackground = true, name = "日历 - 选中周期内无记录日（铅笔 + 结束周期）")
 @Composable
 private fun CalendarScreenPreview_InCycleWithoutRecord() {
     PeriodVibeTheme {
-        val testYearMonth = YearMonth.now()
-        val testCalendarDays = generateTestCalendarDaysWithOptions(testYearMonth)
-        val selectedDate = testYearMonth.atDay(12)
-        val activeCycle = generateTestCycle()
-
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CalendarMonthHeader(
-                    yearMonth = testYearMonth,
-                    onPreviousMonth = {},
-                    onNextMonth = {}
-                )
-
-                CalendarGrid(
-                    yearMonth = testYearMonth,
-                    days = testCalendarDays,
-                    selectedDate = selectedDate,
-                    onDateClick = {}
-                )
-
-                CalendarLegend()
-
-                val selectedDay = testCalendarDays
-                    .filterIsInstance<CalendarDay.Data>()
-                    .find { it.date == selectedDate }
-                if (selectedDay != null) {
-                    CalendarDetailCard(
-                        day = selectedDay,
-                        activeCycle = activeCycle,
-                        onRecordClick = {},
-                        onEndCycleClick = {},
-                        onNewCycleClick = {},
-                        onEditClick = {}
-                    )
-                }
-            }
-        }
+        CalendarPreviewPage(
+            selectedDate = YearMonth.now().atDay(13),
+            activeCycle = generateTestCycle()
+        )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(showBackground = true, name = "日历页面 - 选中有经期记录的日期")
+@Preview(showBackground = true, name = "日历 - 周期外无记录（开始周期 +）")
 @Composable
-private fun CalendarScreenPreview_WithPeriodRecord() {
+private fun CalendarScreenPreview_OutOfCycle() {
     PeriodVibeTheme {
-        val testYearMonth = YearMonth.now()
-        val testCalendarDays = generateTestCalendarDays(testYearMonth)
-        val selectedDate = testYearMonth.atDay(6)
+        CalendarPreviewPage(
+            selectedDate = YearMonth.now().atDay(20),
+            activeCycle = null
+        )
+    }
+}
 
-        androidx.compose.material3.Scaffold(
-            modifier = Modifier.fillMaxSize()
-        ) { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                CalendarMonthHeader(
-                    yearMonth = testYearMonth,
-                    onPreviousMonth = {},
-                    onNextMonth = {}
-                )
-
-                CalendarGrid(
-                    yearMonth = testYearMonth,
-                    days = testCalendarDays,
-                    selectedDate = selectedDate,
-                    onDateClick = {}
-                )
-
-                CalendarLegend()
-
-                val selectedDay = testCalendarDays
-                    .filterIsInstance<CalendarDay.Data>()
-                    .find { it.date == selectedDate }
-                if (selectedDay != null) {
-                    CalendarDetailCard(
-                        day = selectedDay,
-                        activeCycle = generateTestCycle(),
-                        onRecordClick = {},
-                        onEndCycleClick = {},
-                        onNewCycleClick = {},
-                        onEditClick = {}
-                    )
-                }
-            }
-        }
+@Preview(showBackground = true, name = "日历 - 未选中日期（顶栏不出记录动作）")
+@Composable
+private fun CalendarScreenPreview_NoSelection() {
+    PeriodVibeTheme {
+        CalendarPreviewPage(
+            yearMonth = YearMonth.now().plusMonths(1),
+            selectedDate = null,
+            activeCycle = null,
+            showTodayButton = true
+        )
     }
 }
 

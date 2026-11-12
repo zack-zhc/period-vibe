@@ -59,6 +59,8 @@ fun DailyRecordRow(
     onDeleteClick: () -> Unit,
     darkTheme: Boolean = isDarkTheme(),
     verticalPadding: Dp = 7.dp,
+    /** 是否给出行尾的"编辑 / 删除"两枚圆钮：日历页的只读展示卡传 false（记录行只读） */
+    showActions: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -138,27 +140,30 @@ fun DailyRecordRow(
                 }
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 预览 .icon-btn：32dp 圆钮 track 底 + 二级字色；danger = 红 12% 底 + destructive
-                RecordIconButton(
-                    icon = Icons.Rounded.Edit,
-                    contentDescription = stringResource(R.string.history_edit),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    background = MaterialTheme.colorScheme.surfaceVariant,
-                    onClick = onEditClick
-                )
-                RecordIconButton(
-                    icon = Icons.Rounded.Delete,
-                    contentDescription = stringResource(R.string.history_delete),
-                    tint = MaterialTheme.colorScheme.error,
-                    background = MaterialTheme.colorScheme.error.copy(
-                        alpha = if (darkTheme) 0.18f else 0.12f
-                    ),
-                    onClick = onDeleteClick
-                )
+            // 只读档（日历页本月记录卡）连这一组圆钮一起省掉：记录行的横向空间全给内容
+            if (showActions) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // 预览 .icon-btn：32dp 圆钮 track 底 + 二级字色；danger = 红 12% 底 + destructive
+                    RecordIconButton(
+                        icon = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.history_edit),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        background = MaterialTheme.colorScheme.surfaceVariant,
+                        onClick = onEditClick
+                    )
+                    RecordIconButton(
+                        icon = Icons.Rounded.Delete,
+                        contentDescription = stringResource(R.string.history_delete),
+                        tint = MaterialTheme.colorScheme.error,
+                        background = MaterialTheme.colorScheme.error.copy(
+                            alpha = if (darkTheme) 0.18f else 0.12f
+                        ),
+                        onClick = onDeleteClick
+                    )
+                }
             }
         }
 

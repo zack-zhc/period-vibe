@@ -2,7 +2,10 @@ package com.example.periodvibe.ui.calendar
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -27,6 +30,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.offset
@@ -53,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -62,6 +66,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.CalendarDay
+import com.example.periodvibe.domain.usecase.CycleWithRecords
+import com.example.periodvibe.ui.history.HistoryMetrics
+import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -75,7 +82,6 @@ import com.example.periodvibe.ui.home.NewCycleConfirmationDialog
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
 import com.example.periodvibe.ui.home.RecordSheetHeightFraction
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -89,6 +95,7 @@ import com.example.periodvibe.ui.glass.LocalPageHazeState
 import com.example.periodvibe.ui.glass.FrostedTopBar
 import com.example.periodvibe.ui.glass.GlassMenu
 import com.example.periodvibe.ui.glass.GlassMenuItem
+import com.example.periodvibe.ui.glass.GlassAction
 import com.example.periodvibe.ui.glass.AppTopBarHeight
 import com.example.periodvibe.ui.glass.NavGlassActionSize
 
@@ -112,10 +119,13 @@ fun CalendarScreen(
     val activeCycle by viewModel.activeCycle.collectAsStateWithLifecycle()
     val showEndCycleDialog by viewModel.showEndCycleDialog.collectAsStateWithLifecycle()
     val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
+    // 底部"本月记录"卡的数据源：历史页同一份周期 + 记录
+    val historyCycles by viewModel.historyCycles.collectAsStateWithLifecycle()
     var showRecordSheet by rememberSaveable { mutableStateOf(false) }
     var recordDate by rememberSaveable { mutableStateOf(java.time.LocalDate.now()) }
     var recordMode by rememberSaveable { mutableStateOf(RecordMode.AUTO) }
-    // 月头部右端的 3 点菜单（与首页同一套玻璃钮 + 悬浮菜单）：只装"设置"一项
+    // 月头部右端的 3 点菜单（与首页同一套玻璃钮 + 悬浮菜单）：
+    // 装"历史"与"设置"两项（历史从头部圆钮挪进来，见下方 GlassMenu）
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     // 离开日历页（切 tab / 进二级页）时收起：它挂在日历页组合上，不收起会带着
@@ -161,13 +171,16 @@ fun CalendarScreen(
         pageCount = { totalMonths }
     )
 
-    val coroutineScope = rememberCoroutineScope()
-
     // 当前页面显示的 YearMonth
     val currentPageYearMonth by remember {
         derivedStateOf {
             startMonth.plusMonths(pagerState.currentPage.toLong())
         }
+    }
+
+    // 底部"本月记录"卡：按 pager 当前页取子集（跟着手指翻页即时切换，不等停稳）
+    val monthRecords = remember(historyCycles, currentPageYearMonth) {
+        cyclesWithRecordsInMonth(historyCycles, currentPageYearMonth)
     }
 
     // 获取选中日期的记录
@@ -225,6 +238,11 @@ fun CalendarScreen(
         val windowSizeClass = calculateWindowSizeClass(activity)
         val metrics = remember(windowSizeClass) { CalendarMetrics.forWindowSizeClass(windowSizeClass) }
         val twoPane = metrics.twoPane
+        // 本月记录卡就是历史页那张周期卡：度量也走历史页同一档（同一整窗 WSC，
+        // 圆角/内边距/字号与历史页逐像素一致）
+        val historyMetrics = remember(windowSizeClass) {
+            HistoryMetrics.forWindowSizeClass(windowSizeClass)
+        }
         // 页面级 haze 采样源（顶栏进度模糊 + 记录抽屉玻璃面板共用一份）：
         // 抽屉是独立窗口，靠 CompositionLocal 把源送进去
         val hazeState = rememberHazeState()
@@ -246,26 +264,9 @@ fun CalendarScreen(
                 calendarPages = calendarPages,
                 selectedDate = selectedDate,
                 activeCycle = activeCycle,
-                showTodayButton = !isCurrentMonth,
-                onTodayClick = { viewModel.navigateToToday() },
-                onNavigateToHistory = onNavigateToHistory,
                 onDateClick = { date ->
                     viewModel.selectDate(date)
                     onDateClick(date)
-                },
-                onPreviousMonth = {
-                    coroutineScope.launch {
-                        if (pagerState.currentPage > 0) {
-                            pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                        }
-                    }
-                },
-                onNextMonth = {
-                    coroutineScope.launch {
-                        if (pagerState.currentPage < totalMonths - 1) {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                        }
-                    }
                 },
                 onRecordClick = { date ->
                     recordDate = date
@@ -287,7 +288,13 @@ fun CalendarScreen(
                 // 3 点浮层钮的槽位：浮层圆钮画在页面浮层里（展开后就是菜单本体），
                 // 头部行只负责撑出这枚槽，保证两者同一条竖线
                 trailingSlotWidth = NavGlassActionSize,
-                contentBottomInset = contentPadding.calculateBottomPadding()
+                // 底部"本月记录"：当前月的周期卡（历史页同一张卡、同一份数据）
+                monthRecords = monthRecords,
+                historyMetrics = historyMetrics,
+                isDark = isDarkTheme(),
+                // "回到今天"胶囊浮在内容之上：滚动体底部同步留出它的身位
+                contentBottomInset = contentPadding.calculateBottomPadding() +
+                    if (!isCurrentMonth) CalendarTodayButtonReservedSpace else 0.dp
             )
         }
 
@@ -339,14 +346,56 @@ fun CalendarScreen(
                 .padding(bottom = 24.dp + LocalBottomBarInset.current)
         )
 
+        // "回到今天"：离开当前月时，在底栏之上浮起一枚浅蓝玻璃胶囊（白字 "今天 / Today"）。
+        // 原先是月头部右端那枚日历图标钮——那位置现在归"记录动作组"，
+        // 而"回到今天"是**页面级**的导航动作，落在拇指区更好按。
+        // 内容区底部同步留出它的身位（见下方 contentBottomInset），滚到末尾不会压在卡上。
+        //
+        // 进出场**不给图层挂 alpha**（`AnimatedVisibility` 的 fadeOut / `Modifier.alpha` 都算）：
+        // 外层图层透明会把玻璃那块 RenderEffect 先合成进上层图层再整体淡化，
+        // 形状在那几帧会塌成小圆角矩形（胶囊"先变方再消失"，实机可复现）。
+        // 现在淡出走材质自己的 `presence`（玻璃图层 alpha + 白字 + 柔影），
+        // 位移照旧用 translationY——玻璃的尺寸与圆角全程不变。
+        val todayShown = !isCurrentMonth
+        val todayPresence by animateFloatAsState(
+            targetValue = if (todayShown) 1f else 0f,
+            animationSpec = tween(if (todayShown) 200 else 150),
+            label = "calendarTodayPresence"
+        )
+        val todayRise by animateDpAsState(
+            targetValue = if (todayShown) 0.dp else 14.dp,
+            animationSpec = tween(if (todayShown) 220 else 150),
+            label = "calendarTodayRise"
+        )
+        if (todayPresence > 0.01f) {
+            CalendarTodayButton(
+                onClick = { viewModel.navigateToToday() },
+                presence = todayPresence,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = LocalBottomBarInset.current + CalendarTodayButtonBottomGap)
+                    .graphicsLayer { translationY = todayRise.toPx() }
+            )
+        }
+
         // 3 点玻璃钮 + 悬浮菜单（与首页同一组件、同一条 morph）：
         // 收起时就是月头部右端那枚圆钮（槽位由头部行用 Spacer 撑出），
-        // 展开后是同一枚长成的玻璃菜单；玻璃采样源 = 页面滚动体
+        // 展开后是同一枚长成的玻璃菜单；玻璃采样源 = 页面滚动体。
+        // 两项：历史（原月头部的圆钮，收进菜单后头部整条留给月名 / 记录动作）
+        // 与设置（子页面压栈）
         CompositionLocalProvider(LocalPageHazeState provides hazeState) {
             GlassMenu(
                 expanded = showOverflowMenu,
                 onExpandedChange = { showOverflowMenu = it },
                 items = listOf(
+                    GlassMenuItem(
+                        label = stringResource(R.string.history_title),
+                        icon = Icons.Rounded.History,
+                        onClick = {
+                            showOverflowMenu = false
+                            onNavigateToHistory()
+                        }
+                    ),
                     GlassMenuItem(
                         label = stringResource(R.string.set_title),
                         icon = Icons.Rounded.Settings,
@@ -401,12 +450,7 @@ private fun CalendarContent(
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: java.time.LocalDate?,
     activeCycle: com.example.periodvibe.domain.model.Cycle?,
-    showTodayButton: Boolean,
-    onTodayClick: () -> Unit,
-    onNavigateToHistory: () -> Unit,
     onDateClick: (java.time.LocalDate) -> Unit,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
     onRecordClick: (java.time.LocalDate) -> Unit,
     onEndCycleClick: () -> Unit,
     onNewCycleClick: (java.time.LocalDate) -> Unit,
@@ -414,12 +458,16 @@ private fun CalendarContent(
     hazeState: HazeState,
     // 3 点浮层钮的槽位（浮层由页面画，这里只撑出位置）
     trailingSlotWidth: Dp = 0.dp,
-    contentBottomInset: androidx.compose.ui.unit.Dp = 0.dp
+    contentBottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    // 底部"本月记录"卡：当前月里有记录的周期（为空 = 这个月没有记录，整块不出现）
+    monthRecords: List<CycleWithRecords> = emptyList(),
+    historyMetrics: HistoryMetrics = HistoryMetrics.Default,
+    isDark: Boolean = false
 ) {
     val currentUiState = calendarPages[currentPageYearMonth]
-    val hasData = (currentUiState as? CalendarUiState.Success)?.hasData ?: true
 
-    // 选中的日期在当前月才显示操作卡；否则显示空状态卡，避免翻页过渡时空白
+    // 选中日在当前月缓存里的那一格：顶栏的记录动作只对它生效
+    //（翻页时 VM 会清掉选中日，所以它通常就是"当前月里选中的那天"）
     val selectedDayInMonth = if (currentUiState is CalendarUiState.Success && selectedDate != null) {
         currentUiState.days
             .filterIsInstance<CalendarDay.Data>()
@@ -427,6 +475,20 @@ private fun CalendarContent(
     } else {
         null
     }
+
+    // 顶栏右端的记录动作组（页面主操作的家，原底部的操作卡已撤）：
+    // 要记录 → + 圆钮；要记录 + 要结束 → 铅笔 + 停止方块的玻璃胶囊；未选中日期 → 不出
+    val topActions = remember(selectedDayInMonth, activeCycle) {
+        calendarTopActions(selectedDayInMonth, activeCycle)
+    }
+    val recordActions = calendarRecordActions(
+        actions = topActions,
+        date = selectedDayInMonth?.date,
+        onNewCycleClick = onNewCycleClick,
+        onRecordClick = onRecordClick,
+        onEditClick = onEditClick,
+        onEndCycleClick = onEndCycleClick
+    )
 
     // 数据未就绪时整页留白（不再叠加 Bloom Loading），
     // 就绪后（双栏为两栏整体、单栏为整列）随过渡一起入场，避免下方卡片先于日历出现
@@ -530,15 +592,11 @@ private fun CalendarContent(
                         verticalArrangement = Arrangement.spacedBy(metrics.sideColumnGap)
                     ) {
                         CalendarLegend(metrics = metrics)
-                        CalendarDetailCard(
-                            day = selectedDayInMonth,
-                            hasData = hasData,
-                            activeCycle = activeCycle,
-                            onRecordClick = { selectedDayInMonth?.let { onRecordClick(it.date) } },
-                            onEndCycleClick = onEndCycleClick,
-                            onNewCycleClick = { selectedDayInMonth?.let { onNewCycleClick(it.date) } },
-                            onEditClick = { selectedDayInMonth?.let { onEditClick(it.date) } },
-                            metrics = metrics
+                        // 本月记录：这个月有记录的周期卡（只读、默认展开）
+                        CalendarMonthRecordCards(
+                            cycles = monthRecords,
+                            isDark = isDark,
+                            historyMetrics = historyMetrics
                         )
                     }
                 }
@@ -547,11 +605,7 @@ private fun CalendarContent(
                 FloatingMonthHeader(
                     yearMonth = currentPageYearMonth,
                     pageOffsetFraction = pagerState.currentPageOffsetFraction,
-                    showTodayButton = showTodayButton,
-                    onPreviousMonth = onPreviousMonth,
-                    onNextMonth = onNextMonth,
-                    onTodayClick = onTodayClick,
-                    onHistoryClick = onNavigateToHistory,
+                    recordActions = recordActions,
                     trailingSlotWidth = trailingSlotWidth,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
@@ -597,26 +651,17 @@ private fun CalendarContent(
                         modifier = Modifier.padding(horizontal = 22.dp, vertical = 0.dp),
                         metrics = metrics
                     )
-                    CalendarDetailCard(
-                        day = selectedDayInMonth,
-                        hasData = hasData,
-                        activeCycle = activeCycle,
-                        onRecordClick = { selectedDayInMonth?.let { onRecordClick(it.date) } },
-                        onEndCycleClick = onEndCycleClick,
-                        onNewCycleClick = { selectedDayInMonth?.let { onNewCycleClick(it.date) } },
-                        onEditClick = { selectedDayInMonth?.let { onEditClick(it.date) } },
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        metrics = metrics
+                    // 本月记录：这个月有记录的周期卡（只读、默认展开；卡片自带 20dp 横内边距）
+                    CalendarMonthRecordCards(
+                        cycles = monthRecords,
+                        isDark = isDark,
+                        historyMetrics = historyMetrics
                     )
                 }
                 FloatingMonthHeader(
                     yearMonth = currentPageYearMonth,
                     pageOffsetFraction = pagerState.currentPageOffsetFraction,
-                    showTodayButton = showTodayButton,
-                    onPreviousMonth = onPreviousMonth,
-                    onNextMonth = onNextMonth,
-                    onTodayClick = onTodayClick,
-                    onHistoryClick = onNavigateToHistory,
+                    recordActions = recordActions,
                     trailingSlotWidth = trailingSlotWidth,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
@@ -637,11 +682,8 @@ private fun CalendarContent(
 private fun FloatingMonthHeader(
     yearMonth: YearMonth,
     pageOffsetFraction: Float,
-    showTodayButton: Boolean,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onTodayClick: () -> Unit,
-    onHistoryClick: () -> Unit,
+    // 记录动作组（+ / 铅笔 + 停止方块）：由页面按选中日算好（见 calendarTopActions）
+    recordActions: List<GlassAction> = emptyList(),
     // 3 点浮层钮的槽位（浮层由页面画，这里只撑出位置）
     trailingSlotWidth: Dp = 0.dp,
     hazeState: HazeState,
@@ -681,15 +723,11 @@ private fun FloatingMonthHeader(
             CompositionLocalProvider(LocalPageHazeState provides hazeState) {
             CalendarMonthHeader(
                 yearMonth = yearMonth,
-                onPreviousMonth = onPreviousMonth,
-                onNextMonth = onNextMonth,
                 pageOffsetFraction = pageOffsetFraction,
-                showTodayButton = showTodayButton,
-                onTodayClick = onTodayClick,
-                onHistoryClick = onHistoryClick,
+                recordActions = recordActions,
                 trailingSlotWidth = trailingSlotWidth,
                 metrics = metrics,
-                // 头部玻璃钮（翻月/今天/历史）与模糊带共用页面采样源
+                // 头部玻璃件（记录动作组）与模糊带共用页面采样源
                 hazeState = hazeState,
                 modifier = Modifier
                     .fillMaxWidth()

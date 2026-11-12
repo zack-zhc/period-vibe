@@ -89,6 +89,15 @@ data class GlassPaneStyle(
     val contrast: Float = 0.4f,
     /** 按压光；跟着手指动，故调用方会逐帧 copy 一份新的（见 liquidGlassPane） */
     val glow: GlassGlow = GlassGlow.none,
+    /**
+     * 整片玻璃的"在场度"（0..1）：淡入 / 淡出**只走这一档**，不要给子树挂动态 alpha。
+     *
+     * 实现上由 [liquidGlassPane] 在落笔时对整块玻璃图层乘 alpha（见其说明），
+     * shader 的 uniform 与形状都不受影响——于是胶囊淡出全程还是胶囊，
+     * 不会出现"先变方再消失"（外层图层 alpha 会把 RenderEffect 的合成次序打乱，
+     * 圆角在那几帧塌成小圆角矩形）。
+     */
+    val opacity: Float = 1f,
     /** 边：暗线 + 高光，和 Compose 版共用同一份规格 */
     val rim: LiquidGlassRim = LiquidGlassRim.button(false)
 ) {

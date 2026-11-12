@@ -195,6 +195,14 @@ fun GlassButton(
     pressResponse: Boolean = true,
     elastic: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    /**
+     * 整件玻璃的"在场度"（0..1）：**淡入 / 淡出请走这一档**，不要用 `Modifier.alpha` /
+     * `graphicsLayer { alpha }` / `AnimatedVisibility` 的 `fadeOut` 去淡化玻璃件——
+     * 外层图层 alpha 会让 AGSL 玻璃的形状在过渡帧塌掉（胶囊先"变方"再消失）。
+     *
+     * 这一档由材质自己落笔：玻璃图层乘 alpha、字色与柔影一起淡（见 [hazeGlassButton]）。
+     */
+    presence: Float = 1f,
     content: @Composable RowScope.() -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -232,6 +240,15 @@ fun GlassButton(
             GlassButtonTone.Destructive -> colors.error
         }
     }
+    // 在场度：玻璃图层、字色、柔影一起按它落笔（不走图层 alpha，见参数说明）
+    val shown = presence.coerceIn(0f, 1f)
+    val fadedContent = if (shown >= 0.999f) {
+        resolvedContent
+    } else {
+        resolvedContent.copy(alpha = resolvedContent.alpha * shown)
+    }
+    val fadedElevation = if (shown >= 0.999f) elevation else elevation * shown
+
     // 按压变换（两套物理二选一，且都在最外层：投影 / 玻璃面跟着一起动）
     val pressModifier = if (elastic) {
         Modifier
@@ -249,12 +266,12 @@ fun GlassButton(
         modifier = modifier
             .then(pressModifier)
             .then(
-                if (elevation > 0.dp) {
+                if (fadedElevation > 0.dp) {
                     // 投影只落在玻璃**外面**：玻璃半透、haze 又采它自己下面那片场景，
                     // 用 Modifier.shadow 会把影子的内部一起采进玻璃里（小圆钮下半部一团灰，
                     // 见 liquidGlassShadow 的说明）。FlClash 同样只画形状外的影。
                     Modifier.liquidGlassShadow(
-                        elevation = elevation,
+                        elevation = fadedElevation,
                         shape = shape,
                         color = if (dark) {
                             Color.Black.copy(alpha = 0.22f)
@@ -282,7 +299,8 @@ fun GlassButton(
                 } else {
                     LiquidGlassRim.tinted(dark)
                 },
-                paneStyle = paneStyle
+                paneStyle = paneStyle,
+                opacity = shown
             )
             .clickable(
                 interactionSource = source,
@@ -294,7 +312,7 @@ fun GlassButton(
             .padding(contentPadding),
         contentAlignment = Alignment.Center
     ) {
-        CompositionLocalProvider(LocalGlassButtonContentColor provides resolvedContent) {
+        CompositionLocalProvider(LocalGlassButtonContentColor provides fadedContent) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -326,7 +344,9 @@ fun GlassIconButton(
     contentColor: Color? = null,
     pressScale: Float = CirclePressScale,
     elastic: Boolean = true,
-    interactionSource: MutableInteractionSource? = null
+    interactionSource: MutableInteractionSource? = null,
+    /** 在场度：淡入 / 淡出走材质（见 [GlassButton.presence]），别用图层 alpha */
+    presence: Float = 1f
 ) {
     GlassButton(
         onClick = onClick,
@@ -343,7 +363,8 @@ fun GlassIconButton(
         pressScale = pressScale,
         pressAnimationSpec = CirclePressAnimationSpec,
         elastic = elastic,
-        interactionSource = interactionSource
+        interactionSource = interactionSource,
+        presence = presence
     ) {
         // 图标换形（编辑态的铅笔 ↔ 垃圾桶、返回 ↔ 关闭）在原地交叉淡入，不"啪"一下换掉：
         // 圆钮的几何不变，换的只是里面那枚字形
@@ -391,7 +412,9 @@ fun GlassTextButton(
     elevation: Dp = 0.dp,
     pressScale: Float = 0.96f,
     elastic: Boolean = true,
-    interactionSource: MutableInteractionSource? = null
+    interactionSource: MutableInteractionSource? = null,
+    /** 在场度：淡入 / 淡出走材质（见 [GlassButton.presence]），别用图层 alpha */
+    presence: Float = 1f
 ) {
     GlassButton(
         onClick = onClick,
@@ -407,7 +430,8 @@ fun GlassTextButton(
         elevation = elevation,
         pressScale = pressScale,
         elastic = elastic,
-        interactionSource = interactionSource
+        interactionSource = interactionSource,
+        presence = presence
     ) {
         leadingIcon?.let { icon ->
             Icon(

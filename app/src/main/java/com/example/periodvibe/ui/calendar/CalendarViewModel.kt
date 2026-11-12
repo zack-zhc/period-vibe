@@ -9,6 +9,7 @@ import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.usecase.GetCalendarDataUseCase
+import com.example.periodvibe.domain.usecase.CycleWithRecords
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ import javax.inject.Inject
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     private val getCalendarDataUseCase: GetCalendarDataUseCase,
+    private val getHistoryDataUseCase: com.example.periodvibe.domain.usecase.GetHistoryDataUseCase,
     private val cycleRepository: CycleRepository,
     private val saveRecordUseCase: com.example.periodvibe.domain.usecase.SaveRecordUseCase,
     private val endCycleUseCase: com.example.periodvibe.domain.usecase.EndCycleUseCase
@@ -55,6 +57,13 @@ class CalendarViewModel @Inject constructor(
     private val _activeCycle = MutableStateFlow<com.example.periodvibe.domain.model.Cycle?>(null)
     val activeCycle: StateFlow<com.example.periodvibe.domain.model.Cycle?> = _activeCycle.asStateFlow()
 
+    // 历史页同一份"周期 + 记录"数据（含按下一周期开始日算出的周期长度）：
+    // 日历页底部的本月记录卡直接复用它，两处读到的同一个周期永远是同一份数字。
+    // 月份过滤放在页面侧（按 pager 当前页算）——卡片跟着手指翻页即时切换，
+    // 不必等 pager 停稳把月份回灌给 VM 才更新
+    private val _historyCycles = MutableStateFlow<List<CycleWithRecords>>(emptyList())
+    val historyCycles: StateFlow<List<CycleWithRecords>> = _historyCycles.asStateFlow()
+
     // 错误消息资源 ID，用于 Snackbar 反馈
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
@@ -76,6 +85,12 @@ class CalendarViewModel @Inject constructor(
         loadActiveCycle()
         // 初始加载当前月及前后各2个月的数据
         loadMonthsAround(YearMonth.now())
+        // 本月记录卡的数据源：历史页同一支用例（Room Flow，落库/删除后自动刷新）
+        viewModelScope.launch {
+            getHistoryDataUseCase().collect { data ->
+                _historyCycles.value = data.cycles
+            }
+        }
     }
 
     private fun monthDistance(from: YearMonth, to: YearMonth): Int =

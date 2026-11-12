@@ -202,7 +202,9 @@ private class LiquidGlassRenderer : HazeEffectRenderer<GlassPaneStyle> {
         }.coerceIn(0f, shortest * 0.5f)
 
         val key = EffectKey(
-            style = style,
+            // 「在场度」不进缓存键：它只影响落笔时的图层 alpha，跟 shader 的 uniform 无关。
+            // 进键的话淡出期间每帧都会重新编译一次 RenderEffect。
+            style = style.copy(opacity = 1f),
             width = size.width.roundToInt(),
             height = size.height.roundToInt(),
             padding = padding,
@@ -223,6 +225,12 @@ private class LiquidGlassRenderer : HazeEffectRenderer<GlassPaneStyle> {
             effectKey = key
         }
         target.renderEffect = effect?.asComposeRenderEffect()
+        // 材质自己的"在场度"：整片玻璃（折射 / tint / 边光）跟着这一个 alpha 落笔。
+        // **不靠外层图层的 alpha**——给子树挂动态 alpha 时，Android 会把这块 RenderEffect
+        // 先合成进上层图层再整体淡化，玻璃的圆角在那几帧会塌成小圆角矩形
+        // （胶囊"先变方再消失"，实测可复现）。这里 alpha 挂在我们自己这层玻璃上，
+        // 外面的裁剪与 shader 的尺寸/圆角都不参与，形状全程不变。
+        target.alpha = style.opacity.coerceIn(0f, 1f)
 
         val outline = Path().apply {
             addRoundRect(
@@ -244,7 +252,9 @@ private class LiquidGlassRenderer : HazeEffectRenderer<GlassPaneStyle> {
             style.cornerRadius.toPx()
         }
         drawRoundRect(
-            color = style.tint.copy(alpha = maxOf(style.tint.alpha, 0.72f)),
+            color = style.tint.copy(
+                alpha = maxOf(style.tint.alpha, 0.72f) * style.opacity.coerceIn(0f, 1f)
+            ),
             cornerRadius = CornerRadius(radius)
         )
     }

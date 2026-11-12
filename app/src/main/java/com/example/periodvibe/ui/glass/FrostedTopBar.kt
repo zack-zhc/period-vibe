@@ -722,26 +722,49 @@ fun Modifier.hazeGlassButton(
      * 只对 **haze 近似**那条路有效：AGSL 那条的 shader 是静态的，按压反馈仍由外层的
      * [elasticPress] / wash 动画给（两条路的按压观感因此一致）。
      */
-    pressResponse: Boolean = true
+    pressResponse: Boolean = true,
+    /**
+     * 整片玻璃的"在场度"（0..1）：淡入 / 淡出的**唯一正确入口**。
+     *
+     * 别用外层图层的 alpha（`Modifier.alpha` / `graphicsLayer{alpha}` / AnimatedVisibility 的
+     * `fadeOut`）淡化玻璃件——那会让 AGSL 那块 RenderEffect 先被合成进上层图层再整体淡化，
+     * 玻璃的形状在那几帧会塌掉（胶囊先"变方"再消失，实机可复现）。
+     * 这一档改由材质自己在落笔时乘 alpha（见 [liquidGlassPane] / [GlassPaneStyle.opacity]），
+     * shader 的尺寸与圆角全程不变。
+     *
+     * 三条材质路径都认它：AGSL（图层 alpha）、haze 近似（wash/rim 一起淡）、
+     * 无采样源兜底（实底 wash 一起淡）。
+     */
+    opacity: Float = 1f
 ): Modifier {
     val hazeState = LocalPageHazeState.current
     val base = appGlassBase()
     val dark = isDarkTheme()
     val ultra = LocalGlassTier.current == Settings.GlassEffect.CLEAR
     val resolvedRim = rim ?: LiquidGlassRim.button(dark)
+    val presence = opacity.coerceIn(0f, 1f)
+    // 近似路径没有"整片 alpha"，只能把 wash 自己压淡；完全淡出时连收边一起收，
+    // 否则最后会剩一圈细线（实底 wash 淡到 0 时它还在）。
+    val fadedWash = if (presence >= 0.999f) wash else wash.copy(alpha = wash.alpha * presence)
 
-    val style = remember(base, shape, wash, dark, ultra) {
-        liquidGlassBody(base, shape, wash, dark, ultra)
+    val style = remember(base, shape, fadedWash, dark, ultra) {
+        liquidGlassBody(base, shape, fadedWash, dark, ultra)
     }
     if (hazeState == null) {
         // 拿不到采样源（应用锁这类整屏流程、或没登记源层）：落回 wash 实底，几何与内容不变。
         // 这一档没有折射可倚，浅片的 54% 会淡得像没画，故补到 72%（实底按钮本就 ≥82%，
         // 不受影响）——降级路径要"读得出这是个按钮"，而不是"复刻玻璃"。
-        val fallbackWash = wash.copy(alpha = maxOf(wash.alpha, 0.72f))
+        val fallbackWash = wash.copy(alpha = maxOf(wash.alpha, 0.72f) * presence)
         return this
             .clip(shape)
             .background(fallbackWash)
-            .liquidGlassRim(resolvedRim, cornerRadius = rimRadius)
+            .then(
+                if (presence >= 0.999f) {
+                    Modifier.liquidGlassRim(resolvedRim, cornerRadius = rimRadius)
+                } else {
+                    Modifier
+                }
+            )
     }
     if (paneStyle != null && isLiquidGlassShaderSupported) {
         // 真 shader：背景逐像素折射 / 色散 / 边光 / 按压光（见 LiquidGlassShader）。
@@ -754,7 +777,8 @@ fun Modifier.hazeGlassButton(
             .clip(shape)
             .liquidGlassPane(
                 hazeState = hazeState,
-                style = paneStyle,
+                // 在场度进材质：由 renderer 在落笔时乘到整块玻璃上
+                style = if (presence >= 0.999f) paneStyle else paneStyle.copy(opacity = presence),
                 interactionSource = if (pressResponse) interactionSource else null
             )
     }
@@ -769,7 +793,13 @@ fun Modifier.hazeGlassButton(
             interactionReducedMotionPolicy = GlassReducedMotionPolicy.System
         )
         .clip(shape)
-        .liquidGlassRim(resolvedRim, cornerRadius = rimRadius)
+        .then(
+            if (presence >= 0.999f) {
+                Modifier.liquidGlassRim(resolvedRim, cornerRadius = rimRadius)
+            } else {
+                Modifier
+            }
+        )
 }
 
 // ----------------------------------------------------------------------------

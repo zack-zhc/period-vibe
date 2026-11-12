@@ -2,7 +2,6 @@ package com.example.periodvibe.ui.calendar
 
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -10,8 +9,6 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.ui.glass.AppFormFactor
 import com.example.periodvibe.ui.glass.AppFormFactorMetrics
 import com.example.periodvibe.ui.glass.appFormFactorFor
-import com.example.periodvibe.ui.theme.AppSpacing
-import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
 // 日历页自适应度量（design-preview/calendar-adaptive-preview.html WSC 驱动方案）：
@@ -158,38 +155,8 @@ class CalendarMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
     }
     val legendDotSize: Dp = if (isCompactHeight) 8.dp else 9.dp
 
-    // ---- 选中日详情卡 ----
-
-    val cardShape: Shape = cardShapeFor(isWide)
-    val headHPadding: Dp = if (isCompactHeight) 14.dp else 18.dp
-    val headTopPadding: Dp = if (isCompactHeight) 13.dp else 16.dp
-    val headBottomPadding: Dp = if (isCompactHeight) 3.dp else 8.dp
-    val detailDateFontSize: TextUnit = when {
-        isTabletForm -> 22.sp
-        isCompactHeight -> 17.sp
-        else -> 20.sp
-    }
-    val detailSubFontSize: TextUnit = if (isCompactHeight) 12.sp else 13.sp
-
-    // ---- 详情卡操作区（纵向大按钮，取代原分组列表行） ----
-    // 按钮高沿用原行最小高；字号/图标盒沿用原行档（视觉份量与原行同档）
-    val rowMinHeight: Dp = when {
-        isTabletForm -> 56.dp
-        isCompactHeight -> 44.dp
-        else -> 52.dp
-    }
-    val rowTextSize: TextUnit = if (isCompactHeight) 14.sp else 15.sp
-    val rowIconTileSize: Dp = if (isCompactHeight) 28.dp else 30.dp
-
-    /** 操作区水平内边距：与卡头对齐（原行内边距同档） */
-    val actionAreaHPadding: Dp = if (isCompactHeight) 14.dp else 18.dp
-    /** 头 → 操作区 / 操作区 → 卡底的纵向留白（原行内边距上下档） */
-    val actionAreaTopPadding: Dp = if (isCompactHeight) 9.dp else 12.dp
-    val actionAreaBottomPadding: Dp = if (isCompactHeight) 9.dp else 12.dp
-    val emptyPadV: Dp = if (isCompactHeight) 18.dp else 26.dp
-    val emptyPadH: Dp = if (isCompactHeight) 14.dp else 20.dp
-    val emptyTitleFontSize: TextUnit = if (isCompactHeight) 15.sp else 16.sp
-    val emptyHintFontSize: TextUnit = if (isCompactHeight) 12.sp else 13.sp
+    // 选中日详情卡 / 操作卡区的度量已随卡片一起撤掉（创建/修改进了顶栏，见 CalendarTopActions）：
+    // 顶栏动作组的尺寸与间距走全站档（NavGlassActionSize / NavGlassActionGap），不再单列一套。
 
     // ---- 记录抽屉 / form sheet ----
 

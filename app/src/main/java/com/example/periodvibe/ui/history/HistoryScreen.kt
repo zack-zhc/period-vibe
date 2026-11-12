@@ -1421,16 +1421,19 @@ private val CardBlockGap = 12.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CycleCard(
+fun CycleCard(
     cycleWithRecords: CycleWithRecords,
     isExpanded: Boolean,
     isEditMode: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onRecordEditClick: (DailyRecord) -> Unit,
-    onRecordDeleteClick: (Long) -> Unit,
+    /** 长按（浏览态进多选）：null = 这张卡没有长按语义（日历页的本月记录卡就是这样） */
+    onLongClick: (() -> Unit)? = null,
+    onRecordEditClick: (DailyRecord) -> Unit = {},
+    onRecordDeleteClick: (Long) -> Unit = {},
     isDark: Boolean,
+    /** 展开后的记录行是否带"编辑 / 删除"圆钮：历史页 true；日历页只读展示 false */
+    showRecordActions: Boolean = true,
     metrics: HistoryMetrics = HistoryMetrics.Default,
     modifier: Modifier = Modifier
 ) {
@@ -1714,7 +1717,9 @@ private fun CycleCard(
                                 darkTheme = isDark,
                                 verticalPadding = metrics.recRowVPadding,
                                 onEditClick = { onRecordEditClick(record) },
-                                onDeleteClick = { onRecordDeleteClick(record.id) }
+                                onDeleteClick = { onRecordDeleteClick(record.id) },
+                                // 只读展示档（日历页）不出行尾的编辑/删除圆钮
+                                showActions = showRecordActions
                             )
                         }
                     }

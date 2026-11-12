@@ -35,10 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -109,7 +105,7 @@ val CALENDAR_HEADER_BLUR_EXTENSION = 12.dp
  *  = 日历网格的 gridHPadding，三处同档后各页顶栏右端的圆钮与内容列才在同一条竖线上。 */
 val CalendarHeaderHPadding = 12.dp
 
-/** 头部行内相邻件（翻月胶囊 / 月名 / 动作胶囊）的间距：预览 .cal-header 的 4dp。
+/** 头部行内相邻件（月名 / 动作胶囊）的间距：预览 .cal-header 的 4dp。
  *  3 点浮层钮不走本档——它与相邻动作胶囊的距离按全站顶栏档 [NavGlassActionGap] 留，
  *  见 [CalendarMonthHeader] 的槽位宽度。 */
 private val CalendarHeaderItemGap = 4.dp
@@ -122,60 +118,48 @@ private val CalendarHeaderItemGap = 4.dp
 @Composable
 fun CalendarMonthHeader(
     yearMonth: YearMonth,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
     modifier: Modifier = Modifier,
     // 翻页偏移（-1..1）：月名随偏移交叉淡入 + 平移（预览 §7 空间一致）
     pageOffsetFraction: Float = 0f,
-    showTodayButton: Boolean = false,
-    onTodayClick: () -> Unit = {},
-    // 历史入口：顶栏移除后收纳到月头部右端（与"下一月/今天"同组，见下）
-    onHistoryClick: (() -> Unit)? = null,
+    /**
+     * 记录动作组（+ / 铅笔 + 停止方块）：由页面按选中日算好再传进来
+     * （见 [calendarTopActions] 与 [calendarRecordActions]）。
+     *
+     * 空列表 = 不出这枚玻璃件（未选中日期时顶栏只留月名 / 3 点菜单）；
+     * 单动作档组会自动退化成与返回钮同款的圆钮，两动作档是一枚玻璃胶囊。
+     * 历史入口已收进 3 点悬浮菜单，不再占头部行。
+     */
+    recordActions: List<GlassAction> = emptyList(),
     /**
      * 右端预留的浮层槽位宽：3 点钮是**页面浮层**里画的（它展开后就是整张菜单，
      * 不能困在这条 header 行里），这里只撑出位置，保证浮层圆钮与行内动作同一条竖线
      */
     trailingSlotWidth: Dp = 0.dp,
     metrics: CalendarMetrics = CalendarMetrics.Default,
-    // 玻璃导航件（翻月钮 / 今天 / 历史）的采样源：页面滚动体。缺省自建——
+    // 玻璃件（记录动作组）的采样源：页面滚动体。缺省自建——
     // 预览/单测里没有源节点，玻璃退化为纯材质（不着色采样）
     hazeState: HazeState = rememberHazeState()
 ) {
-    // 头部玻璃件（翻月胶囊 / 今天 / 历史圆钮）的采样源 = 页面滚动体，由宿主经
+    // 头部玻璃件（记录动作组）的采样源 = 页面滚动体，由宿主经
     // LocalPageHazeState 一并下发（见 CalendarScreen.FloatingMonthHeader，手法同 FrostedTopBar）：
     // 单动作档会退化成只读该 CompositionLocal 的 GlassIconButton，没有这层下发它取到的
     // 是 NavHost 兜底源（玻璃件画在该源内部，取不到祖先源）→ 读成一片实色。
     Row(
         modifier = modifier
             .fillMaxWidth()
-            // 横屏时挖孔转到侧边、正压在这一行的高度上：翻月钮 / 今天 / 历史 统统内缩让开
+            // 横屏时挖孔转到侧边、正压在这一行的高度上：月名 / 记录动作组 统统内缩让开
             // （竖屏横向 inset 为 0，行为不变）。模糊材质层不在这里，仍然通栏。
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = CalendarHeaderHPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CalendarHeaderItemGap)
     ) {
-        // 翻月：上/下月箭头是一对，合并进同一枚玻璃胶囊（GlassActionGroup），留在月名左侧
-        GlassActionGroup(
-            hazeState = hazeState,
-            iconSize = CalendarChevronIconSize,
-            actions = listOf(
-                GlassAction(
-                    icon = Icons.Rounded.ChevronLeft,
-                    contentDescription = stringResource(R.string.cal_prev_month),
-                    onClick = onPreviousMonth
-                ),
-                GlassAction(
-                    icon = Icons.Rounded.ChevronRight,
-                    contentDescription = stringResource(R.string.cal_next_month),
-                    onClick = onNextMonth
-                )
-            )
-        )
+        // 翻月箭头组已撤（头部左侧只剩月名）：换月交给月历本身的横滑手势
+        // （CalendarScreen 的 HorizontalPager，整个网格区域都可以拖）。
 
         // 月名 + 年份基线行：24sp Bold 负字距 + 15sp SemiBold 浅色。
-        // 窄屏（右端多了 3 点钮的槽位）先让年份退场，月份才是主信息；
-        // 月份给 weight(fill=false)，真到极限也是自己省略，不会横向压到右端的玻璃钮、
+        // 窄屏先让年份退场，月份才是主信息；月份给 weight(fill=false)，
+        // 真到极限也是自己省略，不会横向压到右端的玻璃钮、
         // 也不会把年份挤成竖排（此前年份没有 maxLines，被压窄后逐字换行）
         val fade = (1f - kotlin.math.abs(pageOffsetFraction) * 1.4f).coerceIn(0f, 1f)
         BoxWithConstraints(
@@ -185,17 +169,22 @@ fun CalendarMonthHeader(
                     alpha = fade
                     translationX = -pageOffsetFraction * 26f.dp.toPx()
                 }
-                .padding(start = 4.dp)
         ) {
-            // 完整标题行约 160dp：低于这个宽度年份先隐藏
+            // 标题的让步阶梯（空间不够时逐级退，保证月名永远读得完整）：
+            // 1) 完整标题行约 165dp 以下 → 年份先退场；
+            // 2) 再窄（约 124dp 以下）→ 月名改用缩写（"November" → "Nov"）。
+            //    翻月钮与"今天"都撤走后，360dp 机型正常放得下全名；这一级只在小屏
+            //    同时挂着两枚记录动作时兜底。
+            //    中文缩写与全名同为"11月"，这一级在中文下自然不产生变化。
             val showYear = maxWidth >= 165.dp
+            val shortMonth = maxWidth < 124.dp
             Row(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text(
                     text = yearMonth.month.getDisplayName(
-                        TextStyle.FULL,
+                        if (shortMonth) TextStyle.SHORT else TextStyle.FULL,
                         LocalConfiguration.current.locales[0]
                     ),
                     style = MaterialTheme.typography.headlineSmall.copy(
@@ -226,29 +215,14 @@ fun CalendarMonthHeader(
             }
         }
 
-        // 动作组：今天 / 历史 合并进另一枚玻璃胶囊（月名右侧）。
-        // 两项都不可用时整组不出现（避免留一枚空玻璃壳）
-        if (showTodayButton || onHistoryClick != null) {
-            GlassActionGroup(
-                hazeState = hazeState,
-                actions = listOfNotNull(
-                    // 今天：离开当前月时出现。组内不保留占位（预留空槽会在玻璃中央留一个洞），
-                    // 由组统一做横向展开/收拢；箭头在另一枚胶囊里，位置完全不受影响
-                    GlassAction(
-                        icon = Icons.Rounded.Today,
-                        contentDescription = stringResource(R.string.cal_today),
-                        onClick = onTodayClick,
-                        visible = showTodayButton
-                    ),
-                    onHistoryClick?.let { onClick ->
-                        GlassAction(
-                            icon = Icons.Rounded.History,
-                            contentDescription = stringResource(R.string.history_title),
-                            onClick = onClick
-                        )
-                    }
-                )
-            )
+        // "回到今天"已从头部撤走：改成一枚悬浮在底栏之上的玻璃胶囊（见 CalendarScreen），
+        // 这里只剩右端的「记录动作组 + 3 点」。
+
+        // 记录动作组（页面主操作的家：创建 / 修改 / 结束周期）：
+        // 紧贴右端的 3 点浮层钮（下面那个槽位），与首页顶栏
+        // "动作胶囊 + 8dp + 圆钮"同一条几何；未选中日期时为空 → 整枚不出现
+        if (recordActions.isNotEmpty()) {
+            GlassActionGroup(hazeState = hazeState, actions = recordActions)
         }
 
         // 3 点浮层钮的位置（浮层由页面画，这里只留空）。
@@ -264,10 +238,6 @@ fun CalendarMonthHeader(
         }
     }
 }
-
-// 翻月 chevron 的绘制尺寸：Material chevron 的 glyph 只占 viewport 的 ~1/3，
-// 玻璃钮里用 28dp viewport 才得到 iOS 档的箭头大小（原自绘 path 为 11x18）
-private val CalendarChevronIconSize = 28.dp
 
 // ==================== 日历网格 ====================
 
