@@ -85,6 +85,7 @@ import com.example.periodvibe.ui.applock.PinKeyboard
 import com.example.periodvibe.ui.applock.pinDotShake
 import com.example.periodvibe.ui.applock.rememberPinDotShake
 import com.example.periodvibe.ui.glass.AdaptiveSheet
+import com.example.periodvibe.ui.glass.AppFormFactor
 import com.example.periodvibe.ui.glass.IosTwoChoiceSegmented
 import com.example.periodvibe.ui.glass.SheetDragHandleStyle
 import com.example.periodvibe.ui.glass.SheetGlassCloseButton
@@ -97,6 +98,7 @@ import com.example.periodvibe.ui.glass.IosAlertInnerRadius
 import com.example.periodvibe.ui.glass.IosAlertRole
 import com.example.periodvibe.ui.glass.IosConfirmAlert
 import com.example.periodvibe.ui.glass.IosInfoAlert
+import com.example.periodvibe.ui.home.RecordSheetHeightFraction
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.theme.AppSpacing
 import kotlinx.coroutines.launch
@@ -821,8 +823,8 @@ private fun AboutFeatureSeparator() {
 /**
  * 验证当前 PIN（关闭应用锁场景）。验证通过回调 [onVerified]，失败提示并清空可重试。
  * 与 PIN 设置抽屉同族（design-preview/settings-adaptive-preview.html）：竖屏底部抽屉 /
- * 横屏限宽 600 / 平板居中 form sheet 三形态；面板题 + 点阵 + 裸键盘 + 取消胶囊，
- * 内容包裹高度不撑满全屏（遮罩与圆角顶可见）。
+ * 横屏限宽 600 / 平板居中 form sheet 三形态；面板题 + 点阵 + 裸键盘 + 取消胶囊。
+ * 竖屏高度与记录抽屉同档（满高，面板顶端停在状态栏下沿），表头贴顶、键盘沉卡底。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -836,7 +838,9 @@ fun VerifyPinSheet(
         onDismissRequest = onDismiss,
         metrics = metrics,
         // 手柄走记录弹窗同档（60×4 中性灰、贴卡顶 6dp）
-        dragHandleStyle = SheetDragHandleStyle.Design
+        dragHandleStyle = SheetDragHandleStyle.Design,
+        // 竖屏高度与记录抽屉同档（满高）
+        phoneHeightFraction = RecordSheetHeightFraction
     ) { sheetScope ->
         VerifyPinContent(
             metrics = metrics,
@@ -863,6 +867,11 @@ private fun VerifyPinContent(
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
 
+    // 满高竖屏档（与 AdaptiveSheet 的竖屏固定档同一判定）：✕ 钉在卡左上角不参与居中，
+    // 表头 + 点阵 + 键盘整体在卡内竖直居中
+    val pinnedClose = metrics.factor == AppFormFactor.Portrait
+    // 抽屉满高档：手机贴屏态（竖屏 / 横屏矮窗）都取记录抽屉那一档，内容按满高铺开
+    val fillSheetHeight = pinnedClose || metrics.pinHorizontalLayout
     // 头部（面板题 + 点阵 + 错误位）在竖排 / 横排两种构图中复用，
     // 与 PinSetupScreen 同结构：横屏左文右键盘一行放尽，竖屏/平板纵向堆叠
     val pinHead = @Composable { horizontal: Boolean ->
@@ -871,7 +880,7 @@ private fun VerifyPinContent(
             horizontalAlignment = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
         ) {
             // 标题：竖屏 = 与左上角玻璃关闭钮同排、标题居中（记录弹窗同款抬头）；
-            // 横屏 = 表头在左列竖排居中的窄列里，✕ 不跟着居中，由外层钉在抽屉左上角（见下）
+            // 横屏 / 满高竖屏 = ✕ 不跟着居中，由外层钉在抽屉左上角，这里只放标题
             if (horizontal) {
                 Text(
                     text = stringResource(R.string.set_verify_pin_title),
@@ -882,6 +891,19 @@ private fun VerifyPinContent(
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Start
+                )
+            } else if (pinnedClose) {
+                // ✕ 已在外层角上：标题按整宽居中（不再需要左右占位配平）
+                Text(
+                    text = stringResource(R.string.set_verify_pin_title),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
                 )
             } else {
                 Row(
@@ -955,26 +977,47 @@ private fun VerifyPinContent(
         )
     }
 
-    Column(
+    // 满高竖屏：外层补一层满高 Box，✕ 浮在卡左上角（不占居中块的高度）；
+    // 其余档位 Box 按内容包裹
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .then(if (fillSheetHeight) Modifier.fillMaxHeight() else Modifier)
     ) {
-        // 横屏（矮高度）：关闭钮钉在抽屉左上角——表头在左列竖排居中，
-        // ✕ 跟着表头会浮在中间，读不出"角上的关闭钮"
-        if (metrics.pinHorizontalLayout) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (fillSheetHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+        ) {
+            // 横屏（矮高度）：关闭钮钉在抽屉左上角——表头在左列竖排居中，
+            // ✕ 跟着表头会浮在中间，读不出"角上的关闭钮"
+            if (metrics.pinHorizontalLayout) {
+                SheetGlassCloseButton(
+                    onClick = onCancel,
+                    contentDescription = stringResource(R.string.set_cancel)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+            // 横排/竖排容器（共享组件）。贴屏抽屉满高（竖屏 / 横屏矮窗，与 PIN 设置抽屉
+            // 同一档，见 AdaptiveSheet 的 phoneHeightFraction）：整块竖直居中
+            PinGateLayout(
+                horizontal = metrics.pinHorizontalLayout,
+                head = pinHead,
+                keyboard = keyboard,
+                fillHeight = fillSheetHeight
+            )
+        }
+        if (pinnedClose) {
+            // 关掉抽屉的 ✕ 固定在卡左上角，不随居中的表头一起下移
             SheetGlassCloseButton(
                 onClick = onCancel,
-                contentDescription = stringResource(R.string.set_cancel)
+                contentDescription = stringResource(R.string.set_cancel),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 24.dp, top = 8.dp)
             )
-            Spacer(modifier = Modifier.height(10.dp))
         }
-        // 横排/竖排容器（共享组件）
-        PinGateLayout(
-            horizontal = metrics.pinHorizontalLayout,
-            head = pinHead,
-            keyboard = keyboard
-        )
     }
 }
 

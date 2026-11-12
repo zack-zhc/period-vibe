@@ -13,6 +13,8 @@ import com.example.periodvibe.ui.glass.AppFormFactor
 import com.example.periodvibe.ui.glass.AppFormFactorMetrics
 import com.example.periodvibe.ui.glass.appFormFactorFor
 import com.example.periodvibe.ui.glass.windowSizeClassFor
+import com.example.periodvibe.ui.theme.CardCorner
+import com.example.periodvibe.ui.theme.CardCornerWide
 import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
@@ -109,7 +111,18 @@ class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics 
     /** 卡片横向内边距：竖屏 20（现状）/ 宽屏 0（列已给足留白） */
     val cardHPadding: Dp = if (isWide) 0.dp else 20.dp
 
-    val cycleCardShape: Shape = cardShapeFor(isWide)
+    /**
+     * 浏览态卡片圆角：与全站卡片同一档（手机 34 / 宽屏 32，见 theme/CardStyles 的 CardCorner）。
+     */
+    val cycleCardCorner: Dp = if (isWide) CardCornerWide else CardCorner
+
+    /**
+     * 编辑行圆角：编辑态卡片会矮掉约四分之一（内容从"图标 + 标题 + 筹码行"收成"标题 + 副题"），
+     * 同一个半径占卡片高度的比例因此变大——34dp 落在 74dp 高的行上，两端弧几乎吃满整高，
+     * 读起来就成了一枚胶囊。按"编辑行高 / 浏览卡高 ≈ 0.74"收一档，
+     * 两种状态的**视觉圆度**才对得上。圆角随编辑态进度插值（见 HistoryScreen 的 cardShape）。
+     */
+    val cycleCardEditCorner: Dp = cycleCardCorner * 0.74f
 
     val cardHeadTopPadding: Dp = when {
         isCompactHeight -> 10.dp
@@ -176,26 +189,8 @@ class HistoryMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics 
         isTabletForm -> 280.dp
         else -> 250.dp
     }
-    val emptyCtaWidth: Dp = when {
-        isCompactHeight -> 200.dp
-        isTabletForm -> 280.dp
-        else -> 260.dp
-    }
-    val emptyCtaHeight: Dp = when {
-        isCompactHeight -> 48.dp
-        isTabletForm -> 56.dp
-        else -> 54.dp
-    }
-    val emptyCtaFontSize: TextUnit = if (isCompactHeight) 14.5.sp else 15.5.sp
 
-    /** 空态 CTA 与文案间距：竖屏 30 / 横屏 20 / 平板 22 */
-    val emptyCtaTopPadding: Dp = when {
-        isCompactHeight -> 20.dp
-        isTabletForm -> 22.dp
-        else -> 30.dp
-    }
-
-    /** 宽屏空态双列（环左 / 文案+CTA 右）间距：横屏 40 / 平板 64 */
+    /** 宽屏空态双列（环左 / 文案右）间距：横屏 40 / 平板 64 */
     val emptyColumnGap: Dp = if (isTabletForm) 64.dp else 40.dp
 
     // ---- 编辑记录抽屉 / form sheet：useCenteredFormSheet / bottomSheetMaxWidth 见 AppFormFactorMetrics ----

@@ -136,6 +136,8 @@
     <string name="home_ovulation_date">Predicted ovulation %1$s</string>
     <string name="home_fab_record">Record</string>
     <string name="home_fab_start">Start</string>
+    <string name="home_more">More</string>
+    <string name="home_menu_close">Close menu</string>
     <string name="home_overview_title">TODAY AT A GLANCE</string>
     <string name="home_next_period">Next period</string>
     <string name="home_next_period_value">%1$s · in %2$d days</string>
@@ -511,6 +513,7 @@
     <!-- Navigation -->
     <string name="nav_home">Home</string>
     <string name="nav_calendar">Calendar</string>
+    <string name="nav_analysis">Analytics</string>
     <string name="nav_settings">Settings</string>
     <string name="set_dev_options">Developer options</string>
 

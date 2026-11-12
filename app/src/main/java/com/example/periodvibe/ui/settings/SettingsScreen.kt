@@ -31,8 +31,12 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlin.math.roundToInt
@@ -56,16 +60,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.Settings
+import com.example.periodvibe.utils.AppUtils
 import com.example.periodvibe.ui.glass.AppleSegmentedBlock
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.settings.components.AboutDialog
 import com.example.periodvibe.ui.settings.components.AppleGroup
 import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
 import com.example.periodvibe.ui.settings.components.AppleSegmentedRow
 import com.example.periodvibe.ui.settings.components.AppleSettingsNav
+import com.example.periodvibe.ui.settings.components.AppleStaticRow
 import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.settings.components.LocalSettingsMetrics
 import com.example.periodvibe.ui.settings.components.sysBlue
@@ -83,8 +90,9 @@ import com.example.periodvibe.ui.glass.FrostedTopBar
 
 // ============================================================================
 // 设置主页（design-preview/settings-adaptive-preview.html）：iOS 分组列表——
-// 大标题滚动收进悬浮导航，四组白卡分组（周期/个性化/数据与隐私/通用），
+// 大标题滚动收进悬浮导航，四组白卡分组（周期 / 个性化 / 数据与隐私 / 关于），
 // 行 = 30dp 系统色图标瓷贴 + 标签 + chevron，组内发丝分隔，底部隐私承诺脚注。
+// "关于"是原独立子页整块并进来的（版本行 + 应用介绍 + 能力清单脚注），不再是二级页。
 // 横屏/大屏：根页双列（左 = 大标题+前两组 / 右 = 后两组+脚注），横屏一屏放尽、
 // 平板限宽 760 居中 + 顶部留白光学居中；度量由 SettingsMetrics 四档提供。
 // ============================================================================
@@ -95,7 +103,11 @@ fun SettingsScreen(
     onNavigateToReminders: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
-    onNavigateToAbout: () -> Unit,
+    // 关于已并进本页（独立子页已撤）：只剩"版本行连点 10 次"这个隐藏入口要去开发者选项
+    onNavigateToDeveloperOptions: () -> Unit,
+    // 设置已从底栏移除、改为从首页/日历 3 点菜单压栈进入的子页面：
+    // 传入返回回调即在顶栏左侧出玻璃返回钮（宽屏 list/detail 的列表栏里自动隐藏）
+    onNavigateBack: (() -> Unit)? = null,
     // edge-to-edge：Scaffold insets 交给滚动体 padding，不在外层裁剪视口
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
@@ -118,7 +130,8 @@ fun SettingsScreen(
                 onNavigateToReminders = onNavigateToReminders,
                 onNavigateToPrivacy = onNavigateToPrivacy,
                 onNavigateToDataManagement = onNavigateToDataManagement,
-                onNavigateToAbout = onNavigateToAbout,
+                onNavigateToDeveloperOptions = onNavigateToDeveloperOptions,
+                onNavigateBack = onNavigateBack,
                 glassEffect = (state as SettingsUiState.Success).glassEffect,
                 onGlassEffectChange = viewModel::setGlassEffect,
                 contentPadding = contentPadding,
@@ -135,7 +148,8 @@ private fun SettingsContent(
     onNavigateToReminders: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
-    onNavigateToAbout: () -> Unit,
+    onNavigateToDeveloperOptions: () -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
     glassEffect: Settings.GlassEffect = Settings.GlassEffect.REGULAR,
     onGlassEffectChange: (Settings.GlassEffect) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -149,6 +163,15 @@ private fun SettingsContent(
     val rubberBand = rememberIosRubberBand(scrollState)
     // 顶栏进度模糊的采样源：本页滚动体（见下方内容列与玻璃返回钮的共用 state）
     val hazeState = rememberHazeState()
+
+    // ---- 关于（原独立子页，现并进本页末尾）----
+    val context = LocalContext.current
+    val versionName = remember { AppUtils.getVersionName(context) }
+    // "应用介绍"弹窗（关于卡：图标 / 版本 / 简介 / 能力清单）
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+    // 版本行的隐藏入口：8 秒内连点 10 次进开发者选项（原彩蛋，位置随关于行一起搬到根页）
+    var versionClickCount by remember { mutableIntStateOf(0) }
+    var versionFirstClickAt by remember { mutableLongStateOf(0L) }
 
     // 大标题滚动收起（预览 large-title-wrap：视差上移 + 渐隐，不缩放）；
     // 宽屏根页大标题移入左列常驻，不参与滚动收缩（同 StatisticsScreen 处理）。
@@ -234,15 +257,53 @@ private fun SettingsContent(
                 )
             }
         }
-        val generalGroup = @Composable {
-            AppleGroup(header = stringResource(R.string.set_group_general)) {
+        // 关于：原独立子页整块并进根页末尾（不再有"关于 App"二级页）——
+        // 版本行（隐藏的开发者选项入口）+ 应用介绍（弹关于卡）+ 一句能力清单脚注
+        val aboutGroup = @Composable {
+            AppleGroup(header = stringResource(R.string.set_about)) {
+                // 版本行：8 秒内连点 10 次进入开发者选项（隐藏入口，保留原彩蛋）
+                AppleStaticRow(
+                    label = stringResource(R.string.set_version_info),
+                    value = stringResource(R.string.set_version_prefix, versionName),
+                    onClick = {
+                        val now = System.currentTimeMillis()
+                        if (versionFirstClickAt == 0L) {
+                            versionClickCount = 1
+                            versionFirstClickAt = now
+                        } else if (now - versionFirstClickAt > 8000) {
+                            versionClickCount = 1
+                            versionFirstClickAt = now
+                        } else {
+                            versionClickCount++
+                        }
+                        if (versionClickCount >= 10) {
+                            versionClickCount = 1
+                            versionFirstClickAt = now
+                            onNavigateToDeveloperOptions()
+                        }
+                    }
+                )
+                AppleRowDivider(insetStart = metrics.tileDividerInset)
                 AppleNavRow(
-                    label = stringResource(R.string.set_about),
+                    label = stringResource(R.string.set_app_intro),
                     icon = Icons.Default.Info,
-                    iconTint = sysGreen(),
-                    onClick = onNavigateToAbout
+                    iconTint = sysIndigo(),
+                    onClick = { showAboutDialog = true }
                 )
             }
+        }
+        val aboutFootnote = @Composable {
+            // 一句话简介 + 能力清单（预览 about.foot）：与关于卡同一份文案，
+            // 卡里能看到每项的一句话说明，这里只留在页面上的一行摘要
+            AppleGroupFootnote(
+                icon = Icons.Default.Info,
+                iconTint = sysIndigo(),
+                text = stringResource(R.string.set_about_description) + " · " +
+                    stringResource(R.string.set_feature_cycle_prediction) + " / " +
+                    stringResource(R.string.set_feature_smart_reminders) + " / " +
+                    stringResource(R.string.set_feature_privacy) + " / " +
+                    stringResource(R.string.set_feature_data_export)
+            )
         }
         val privacyFootnote = @Composable {
             // 隐私承诺脚注（预览 .gfoot：盾牌 + 弱文本）
@@ -328,7 +389,8 @@ private fun SettingsContent(
                                 .padding(top = metrics.columnBTopPad)
                         ) {
                             dataGroup()
-                            generalGroup()
+                            aboutGroup()
+                            aboutFootnote()
                             privacyFootnote()
                         }
                     }
@@ -338,13 +400,15 @@ private fun SettingsContent(
                     cycleGroup()
                     appearanceGroup()
                     dataGroup()
-                    generalGroup()
+                    aboutGroup()
+                    aboutFootnote()
                     privacyFootnote()
                 }
             }
         }
 
-        // 悬浮导航层：不透明纯色材质与标题随滚动渐显（无返回钮，顶级页）；
+        // 悬浮导航层：不透明纯色材质与标题随滚动渐显（顶部级 tab 根页无返回钮，
+        // 从首页/日历 3 点菜单压栈进来时出玻璃返回钮）；
         // 宽屏材质通栏铺满内容区（预览 html.wide .nav），竖屏维持 640 限宽
         AppleSettingsNav(
             scrollY = scrollState.value,
@@ -352,6 +416,8 @@ private fun SettingsContent(
             title = title,
             hazeState = hazeState,
             rubberBand = rubberBand,
+            // 双栏的列表栏里不出返回钮（与设置子页同一约定：返回语义交给详情栏与系统返回）
+            onBack = if (LocalSettingsListDetailPane.current) null else onNavigateBack,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .then(
@@ -362,6 +428,11 @@ private fun SettingsContent(
                     }
                 )
         )
+    }
+
+    // 关于卡（"应用介绍"行触发）：内容是独立窗口，文案在窗口外解析后再传入（见 AboutDialog）
+    if (showAboutDialog) {
+        AboutDialog(onDismiss = { showAboutDialog = false })
     }
 }
 
@@ -375,7 +446,7 @@ private fun SettingsScreenPreview() {
             onNavigateToReminders = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
-            onNavigateToAbout = { }
+            onNavigateToDeveloperOptions = { }
         )
     }
 }
@@ -389,7 +460,7 @@ private fun SettingsScreenLandscapePreview() {
             onNavigateToReminders = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
-            onNavigateToAbout = { }
+            onNavigateToDeveloperOptions = { }
         )
     }
 }
@@ -403,7 +474,7 @@ private fun SettingsScreenTabletPreview() {
             onNavigateToReminders = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
-            onNavigateToAbout = { }
+            onNavigateToDeveloperOptions = { }
         )
     }
 }
@@ -417,7 +488,7 @@ private fun SettingsScreenTabletDarkPreview() {
             onNavigateToReminders = { },
             onNavigateToPrivacy = { },
             onNavigateToDataManagement = { },
-            onNavigateToAbout = { }
+            onNavigateToDeveloperOptions = { }
         )
     }
 }
@@ -436,7 +507,7 @@ private fun SettingsScreenListPanePreview() {
                 onNavigateToReminders = { },
                 onNavigateToPrivacy = { },
                 onNavigateToDataManagement = { },
-                onNavigateToAbout = { }
+                onNavigateToDeveloperOptions = { }
             )
         }
     }

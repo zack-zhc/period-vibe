@@ -154,7 +154,6 @@ private fun HistoryScreenPreview_Empty() {
             }
         ) { paddingValues ->
             EmptyState(
-                onRecordClick = { },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
@@ -278,7 +277,6 @@ private fun HistoryScreenPreview_Tablet() {
 private fun HistoryScreenPreview_Empty_Landscape() {
     PeriodVibeTheme {
         EmptyState(
-            onRecordClick = { },
             metrics = HistoryMetrics.forWindowSize(DpSize(844.dp, 390.dp)),
             modifier = Modifier.fillMaxSize()
         )
@@ -295,7 +293,6 @@ private fun HistoryScreenPreview_Empty_Landscape() {
 private fun HistoryScreenPreview_Empty_Tablet() {
     PeriodVibeTheme {
         EmptyState(
-            onRecordClick = { },
             metrics = HistoryMetrics.forWindowSize(DpSize(1180.dp, 820.dp)),
             modifier = Modifier.fillMaxSize()
         )

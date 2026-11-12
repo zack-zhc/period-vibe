@@ -10,8 +10,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.example.periodvibe.ui.glass.rememberPressState
 import com.example.periodvibe.ui.glass.IosSegmented
 import com.example.periodvibe.ui.components.StatTile
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
@@ -41,17 +39,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +64,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -83,15 +84,27 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CycleStatistics
+import com.example.periodvibe.ui.glass.AdaptiveSheet
+import com.example.periodvibe.ui.glass.AppTopBarHeight
 import com.example.periodvibe.ui.glass.FrostedTopBar
+import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.IosRubberBandState
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
+import com.example.periodvibe.ui.home.RecordBottomSheetContent
+import com.example.periodvibe.ui.home.RecordSheetHeightFraction
+import com.example.periodvibe.ui.glass.GlassAction
+import com.example.periodvibe.ui.glass.GlassActionGroup
 import com.example.periodvibe.ui.glass.GlassIconButton
+import com.example.periodvibe.ui.glass.GlassMenu
+import com.example.periodvibe.ui.glass.GlassMenuItem
+import com.example.periodvibe.ui.glass.LocalPageHazeState
+import com.example.periodvibe.ui.glass.NavGlassActionGap
 import com.example.periodvibe.ui.glass.NavGlassActionIconSize
 import com.example.periodvibe.ui.glass.NavGlassActionSize
+import com.example.periodvibe.ui.glass.SheetDragHandleStyle
 import com.example.periodvibe.ui.glass.GlassButtonVariant
 import com.example.periodvibe.ui.glass.GlassButtonTone
 import com.example.periodvibe.ui.displayNameRes
@@ -143,28 +156,57 @@ enum class TrendRange(val count: Int?) {
     ALL(null)
 }
 
-@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+@OptIn(
+    ExperimentalMaterial3WindowSizeClassApi::class,
+    // AdaptiveSheet 的 ModalBottomSheet 外壳（记录抽屉）仍属实验 API
+    ExperimentalMaterial3Api::class
+)
 @Composable
 fun StatisticsScreen(
-    onNavigateBack: () -> Unit,
-    onNavigateHomeToRecord: () -> Unit = {},
+    // 本页是底部导航栏的顶部级 tab（无可返回的上级页）：默认不出返回钮。
+    // 传非空回调时按"压栈子页面"渲染（顶栏左侧玻璃返回钮），供需要时复用
+    onNavigateBack: (() -> Unit)? = null,
+    // 顶栏 3 点菜单里的"设置"：与首页/日历同一路径（设置作为子页面压栈）
+    onNavigateToSettings: () -> Unit = {},
     darkTheme: Boolean = isDarkTheme(),
     modifier: Modifier = Modifier,
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.statisticsData.collectAsStateWithLifecycle()
+    // 空态（还没有足够周期）：顶栏那枚"去记录"的 + 只在空态出现（与历史页同一约定）
+    val loadedState = uiState as? StatisticsUiState.Success
+    val isEmpty = loadedState != null && !loadedState.hasData
+    // 空态"去记录"抽屉：就地弹（与首页/历史/日历同一张记录抽屉），不再跳回首页
+    val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
+    // 保存失败提示（共享副作用组件，收值不收流）
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    ErrorSnackbarEffect(
+        errorMessageRes = errorMessageRes,
+        snackbarHostState = snackbarHostState,
+        onConsumed = { viewModel.consumeError() }
+    )
+    // 记录抽屉按**整窗** WSC 取档（模态抽屉盖满全窗，与页面内容度量不是一套）
+    val sheetWindowClass = calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+    val sheetMetrics = remember(sheetWindowClass) {
+        StatisticsMetrics.forWindowSizeClass(sheetWindowClass)
+    }
     // 滚动偏移同时驱动大标题收缩与导航材质渐显（预览 chromeTick）
     val scrollState = rememberScrollState()
     // iOS 橡皮筋过滚（共享组件）
     val rubberBand = rememberIosRubberBand(scrollState)
-    // 玻璃返回钮的采样源：本页滚动体（见两个内容分支的 hazeSource）
+    // 玻璃件（返回钮 / 动作组 / 3 点圆钮 / 悬浮菜单）的采样源：本页滚动体
+    // （见两个内容分支的 hazeSource）
     val hazeState = rememberHazeState()
+    // 3 点悬浮菜单的展开态（页面常驻状态：收起态它就是顶栏右端那枚圆钮）
+    var showOverflowMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
         // 悬浮底栏占位并进内容 inset：滚动体 padding 自动让位，
         // 内容从玻璃下滚过、滚到末尾不被胶囊永久遮挡
-        contentWindowInsets = bottomBarContentWindowInsets()
+        contentWindowInsets = bottomBarContentWindowInsets(),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { paddingValues ->
         // 顶部 inset 不再在外层裁掉：材质层与模糊带上延覆盖状态栏区，
         // 屏幕顶部与导航行成为同一条连续材质（消除两段底色之间的接缝）
@@ -224,7 +266,6 @@ fun StatisticsScreen(
                         )
                     } else {
                         StatisticsEmptyState(
-                            onNavigateHomeToRecord = onNavigateHomeToRecord,
                             scrollState = scrollState,
                             band = rubberBand,
                             contentTopInset = topInset,
@@ -253,15 +294,18 @@ fun StatisticsScreen(
                 hazeState = hazeState,
                 rubberBand = drivingBand,
                 leading = {
-                    GlassIconButton(
-                        variant = GlassButtonVariant.Plain,
-                        tone = GlassButtonTone.Neutral,
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.stat_back),
-                        onClick = onNavigateBack,
-                        diameter = NavGlassActionSize,
-                        iconSize = NavGlassActionIconSize
-                    )
+                    // tab 根页没有上级页：不画返回钮（切回首页交给底栏/系统返回）
+                    onNavigateBack?.let { back ->
+                        GlassIconButton(
+                            variant = GlassButtonVariant.Plain,
+                            tone = GlassButtonTone.Neutral,
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.stat_back),
+                            onClick = back,
+                            diameter = NavGlassActionSize,
+                            iconSize = NavGlassActionIconSize
+                        )
+                    }
                 },
                 title = {
                     Text(
@@ -273,8 +317,85 @@ fun StatisticsScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                },
+                trailing = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(NavGlassActionGap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // 空态才出现的"去记录"（与历史页同一约定：有数据后收起）。
+                        // 分析页是只读的，常驻 + 会被读成这一页的主操作；空态时它补上
+                        // "为什么空 → 去哪补数据"的动线，**就地**弹本页的记录抽屉
+                        GlassActionGroup(
+                            hazeState = hazeState,
+                            actions = listOf(
+                                GlassAction(
+                                    icon = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.history_go_record),
+                                    onClick = { viewModel.showRecordSheet() },
+                                    visible = isEmpty
+                                )
+                            )
+                        )
+                        // 3 点的槽位：那枚圆钮由下面的 [GlassMenu] 画（它展开后就是菜单本体，
+                        // 不能困在 46dp 高的顶栏行里），这里只负责撑出位置
+                        Spacer(modifier = Modifier.width(NavGlassActionSize))
+                    }
                 }
             )
+
+            // 3 点玻璃钮 + 悬浮菜单（与首页/日历同一组件、同一条 morph）：
+            // 收起时是本页顶栏右端那枚圆钮，展开后是同一枚长成的玻璃菜单；
+            // 玻璃采样源 = 本页滚动体（与顶栏材质、返回钮同一份）
+            CompositionLocalProvider(LocalPageHazeState provides hazeState) {
+                GlassMenu(
+                    expanded = showOverflowMenu,
+                    onExpandedChange = { showOverflowMenu = it },
+                    items = listOf(
+                        GlassMenuItem(
+                            label = stringResource(R.string.set_title),
+                            icon = Icons.Rounded.Settings,
+                            onClick = {
+                                showOverflowMenu = false
+                                onNavigateToSettings()
+                            }
+                        )
+                    ),
+                    // 与首页/日历同一条标准导航带：圆钮在 46dp 行里垂直居中
+                    // （上沿 = 顶部 inset + (46 − 44) / 2），右端留白 = 槽位行内边距 12dp
+                    anchorTop = topInset + (AppTopBarHeight - NavGlassActionSize) * 0.5f,
+                    icon = Icons.Rounded.MoreVert,
+                    iconDescription = stringResource(R.string.home_more),
+                    closeDescription = stringResource(R.string.home_menu_close)
+                )
+            }
+        }
+    }
+
+    if (showRecordSheet) {
+        // 空态"去记录"：就地弹记录抽屉（与首页/历史/日历同一张 RecordBottomSheetContent）。
+        // 空态必然还没有任何周期 → hasCurrentCycle = false（标题读"开始新周期"），
+        // 保存走 AUTO 模式（use case 先开新周期再落记录）；统计是 Flow 订阅，
+        // 落库后本页自动从空态切到有数据，不需要跳回首页
+        CompositionLocalProvider(LocalPageHazeState provides hazeState) {
+            AdaptiveSheet(
+                onDismissRequest = { viewModel.hideRecordSheet() },
+                metrics = sheetMetrics,
+                dragHandleStyle = SheetDragHandleStyle.Design,
+                phoneHeightFraction = RecordSheetHeightFraction
+            ) { sheetScope ->
+                RecordBottomSheetContent(
+                    hasCurrentCycle = false,
+                    onDismiss = {
+                        sheetScope.dismissAfterAnimation { viewModel.hideRecordSheet() }
+                    },
+                    onSave = { date, flowLevel, symptoms, mood, note ->
+                        sheetScope.dismissAfterAnimation {
+                            viewModel.saveDailyRecord(date, flowLevel, symptoms, mood, note)
+                        }
+                    }
+                )
+            }
         }
     }
 }
@@ -944,7 +1065,6 @@ private fun LegendDash(
 
 @Composable
 internal fun StatisticsEmptyState(
-    onNavigateHomeToRecord: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
@@ -955,42 +1075,22 @@ internal fun StatisticsEmptyState(
     val entered = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered.value = true }
 
-    // 入场编排（历史页空态族语的统计版翻译，预览 statistics-apple-preview）：
-    // 卡片 materialize → 图标圆底轻过冲落位 → 三柱从基线依次生长 → 标题/文案/CTA 依次上浮
+    // 入场只做两件事：整块淡入上浮一次，三根柱从基线依次长出。
+    // （原先"卡片升起 → 圆底过冲 → 文案逐条排队"是模板化空态的写法，这里收掉）
     val riseEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val growEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f) // back-out：生长带一点过冲
-    val cardRise by animateFloatAsState(
+    val blockRise by animateFloatAsState(
         targetValue = if (entered.value) 1f else 0f,
-        animationSpec = tween(600, 60, riseEasing),
-        label = "statEmptyCardRise"
-    )
-    val iconPop by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0.6f,
-        animationSpec = tween(500, 200, growEasing),
-        label = "statEmptyIconPop"
+        animationSpec = tween(520, 40, riseEasing),
+        label = "statEmptyBlockRise"
     )
     val barProgress = (0 until 3).map { index ->
         animateFloatAsState(
             targetValue = if (entered.value) 1f else 0f,
-            animationSpec = tween(450, 340 + index * 110, growEasing),
+            animationSpec = tween(480, 120 + index * 90, growEasing),
             label = "statEmptyBar$index"
         )
     }
-    val titleRise by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0f,
-        animationSpec = tween(600, 640, riseEasing),
-        label = "statEmptyTitleRise"
-    )
-    val messageRise by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0f,
-        animationSpec = tween(600, 790, riseEasing),
-        label = "statEmptyMessageRise"
-    )
-    val ctaRise by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0f,
-        animationSpec = tween(600, 940, riseEasing),
-        label = "statEmptyCtaRise"
-    )
 
     // 内容不足一屏时保持垂直居中，高于一屏自然滚动（与历史页空状态同款）
     val density = LocalDensity.current
@@ -1004,7 +1104,7 @@ internal fun StatisticsEmptyState(
             // 与有数据页同一套：接橡皮筋，内容不足一屏时仍可拖拽过滚回弹
             .iosRubberBandSource(band)
             .verticalScroll(scrollState)
-            // edge-to-edge：顶部预留顶栏高度（状态栏 + 46dp），卡片不钻到顶栏下；
+            // edge-to-edge：顶部预留顶栏高度（状态栏 + 46dp），内容不钻到顶栏下；
             // 底部 inset 挂进 verticalScroll 之后的 padding，视口延伸到屏幕底边
             .padding(
                 start = metrics.screenHPadding,
@@ -1019,156 +1119,97 @@ internal fun StatisticsEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            shape = metrics.cardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+        // 空态正文直接铺在页面底色上：没有引导卡、没有色底圆、没有光晕投影。
+        // 空态是这一页的留白，不是一张贴在页面中央的模板化卡片
+        Column(
             modifier = Modifier
-                // 宽屏横排卡抱住内容宽再整体居中（预览 width:auto）；拉满限宽会让
-                // 图标+文案靠左堆、右半卡留死空间。竖屏维持通栏限宽 400 居中
-                .then(if (metrics.isWide) Modifier else Modifier.fillMaxWidth())
-                .widthIn(max = metrics.emptyCardMaxWidth)
-                .alpha(cardRise)
-                .offset(y = 18.dp * (1f - cardRise))
+                .widthIn(max = metrics.emptyContentMaxWidth)
+                .graphicsLayer {
+                    alpha = blockRise
+                    translationY = 14.dp.toPx() * (1f - blockRise)
+                },
+            horizontalAlignment = if (metrics.isWide) Alignment.Start else Alignment.CenterHorizontally
         ) {
-            // 宽屏横排（图标左 / 文案+CTA 右，预览 statistics-adaptive 空态横排卡）；
-            // 竖屏维持纵向居中卡——入场编排两形态共用
-            val icon: @Composable () -> Unit = {
-                // tint-soft 圆底 + 主色三柱图标（iOS 色彩语言：色彩承载在实底上）；圆底轻过冲落位
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                    modifier = Modifier
-                        .size(metrics.emptyIconSize)
-                        .graphicsLayer { scaleX = iconPop; scaleY = iconPop }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        EmptyStatBars(
-                            progress = barProgress.map { it.value },
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(metrics.emptyIconInnerSize)
-                        )
-                    }
-                }
-            }
-            val info: @Composable (Alignment.Horizontal) -> Unit = { align ->
-                Column(horizontalAlignment = align) {
-                    Text(
-                        text = stringResource(R.string.stat_empty_title),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = metrics.emptyTitleFontSize,
-                            letterSpacing = (-0.44).sp
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .padding(top = metrics.emptyTitleTopPadding)
-                            .alpha(titleRise)
-                            .offset(y = 16.dp * (1f - titleRise))
-                    )
-                    Spacer(modifier = Modifier.height(metrics.emptyMsgTopPadding))
-                    Text(
-                        text = stringResource(R.string.stat_empty_message),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = metrics.emptyMsgFontSize,
-                            lineHeight = metrics.emptyMsgFontSize * 1.5f,
-                            letterSpacing = 0.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = if (metrics.isWide) TextAlign.Start else TextAlign.Center,
-                        modifier = Modifier
-                            .widthIn(max = metrics.emptyMsgMaxWidth)
-                            .alpha(messageRise)
-                            .offset(y = 16.dp * (1f - messageRise))
-                    )
-                    Spacer(modifier = Modifier.height(metrics.emptyCtaTopPadding))
-                    // CTA：主色胶囊 + 粉色光晕（与历史页空态 CTA 同款，预览 .empty-cta）
-                    val ctaInteraction = remember { MutableInteractionSource() }
-                    val ctaPressed = rememberPressState(ctaInteraction)
-                    val ctaScale by animateFloatAsState(
-                        targetValue = if (ctaPressed) 0.96f else 1f,
-                        animationSpec = tween(100),
-                        label = "statEmptyCtaScale"
-                    )
-                    Button(
-                        onClick = onNavigateHomeToRecord,
-                        interactionSource = ctaInteraction,
-                        shape = PillShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(
-                            defaultElevation = 0.dp,
-                            pressedElevation = 0.dp
-                        ),
-                        modifier = Modifier
-                            .width(metrics.emptyCtaWidth)
-                            .graphicsLayer { scaleX = ctaScale; scaleY = ctaScale }
-                            .shadow(
-                                elevation = 6.dp,
-                                shape = PillShape,
-                                ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                                clip = false
-                            )
-                            .height(metrics.emptyCtaHeight)
-                            .alpha(ctaRise)
-                            .offset(y = 16.dp * (1f - ctaRise))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.history_go_record),
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = metrics.emptyCtaFontSize,
-                                letterSpacing = (-0.15).sp
-                            ),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
             if (metrics.isWide) {
+                // 宽屏：三柱在左、文案在右（同一块内容横排，仍然不套卡片）
                 Row(
-                    modifier = Modifier.padding(
-                        start = metrics.emptyCardHPadding,
-                        end = metrics.emptyCardHPadding,
-                        top = metrics.emptyCardTopPadding,
-                        bottom = metrics.emptyCardBottomPadding
-                    ),
                     horizontalArrangement = Arrangement.spacedBy(metrics.emptyColumnGap),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    icon()
-                    info(Alignment.Start)
+                    EmptyStatArt(metrics = metrics, progress = barProgress.map { it.value })
+                    EmptyStatTexts(
+                        metrics = metrics,
+                        horizontalAlignment = Alignment.Start,
+                        textAlign = TextAlign.Start
+                    )
                 }
             } else {
-                Column(
-                    modifier = Modifier.padding(
-                        start = metrics.emptyCardHPadding,
-                        end = metrics.emptyCardHPadding,
-                        top = metrics.emptyCardTopPadding,
-                        bottom = metrics.emptyCardBottomPadding
-                    ),
+                EmptyStatArt(metrics = metrics, progress = barProgress.map { it.value })
+                Spacer(modifier = Modifier.height(metrics.emptyTitleTopPadding))
+                EmptyStatTexts(
+                    metrics = metrics,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    icon()
-                    info(Alignment.CenterHorizontally)
-                }
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
 }
 
 /**
- * 空态图标的三根柱条：从基线依次向上"生长"（历史页四弧 draw-in 的统计版翻译）。
+ * 空态图形：三柱 + 基线直接画在页面底色上（主色、无圆底、无投影）。
+ * 柱条从基线依次长出，入场只此一处动效。
+ */
+@Composable
+private fun EmptyStatArt(
+    metrics: StatisticsMetrics,
+    progress: List<Float>
+) {
+    EmptyStatBars(
+        progress = progress,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(metrics.emptyArtSize)
+    )
+}
+
+/**
+ * 空态文案：标题 + 一句说明（讲清"为什么空、什么时候会有"）。
+ * "去记录"不放在正文里：入口是顶栏右上角那枚只在空态出现的 +（与历史页同一条约定），
+ * 页面正文不再重复第二个添加入口。
+ */
+@Composable
+private fun EmptyStatTexts(
+    metrics: StatisticsMetrics,
+    horizontalAlignment: Alignment.Horizontal,
+    textAlign: TextAlign
+) {
+    Column(horizontalAlignment = horizontalAlignment) {
+        Text(
+            text = stringResource(R.string.stat_empty_title),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = metrics.emptyTitleFontSize,
+                letterSpacing = (-0.44).sp
+            ),
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(metrics.emptyMsgTopPadding))
+        Text(
+            text = stringResource(R.string.stat_empty_message),
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = metrics.emptyMsgFontSize,
+                lineHeight = metrics.emptyMsgFontSize * 1.5f,
+                letterSpacing = 0.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = textAlign,
+            modifier = Modifier.widthIn(max = metrics.emptyMsgMaxWidth)
+        )
+    }
+}
+
+/**
+ * 空态图形：三根柱条从基线依次向上"生长"（历史页四弧 draw-in 的统计版翻译）。
  * 几何与预览 .empty-icon 的 svg 同构（24×24 视口：基线 y=20.4，三柱 x/高 = 5.4/6.2、10.3/10.6、15.2/8.4）；
  * 用圆头线绘制，柱底圆帽与基线圆帽底缘对齐，生长过冲时顶部自然越过原位。
  */

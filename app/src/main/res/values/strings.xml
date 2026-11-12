@@ -136,6 +136,8 @@
     <string name="home_ovulation_date">预计排卵日 %1$s</string>
     <string name="home_fab_record">记录</string>
     <string name="home_fab_start">开始</string>
+    <string name="home_more">更多</string>
+    <string name="home_menu_close">关闭菜单</string>
     <string name="home_overview_title">今日概览</string>
     <string name="home_next_period">下次经期</string>
     <string name="home_next_period_value">%1$s · 还有 %2$d 天</string>
@@ -511,6 +513,7 @@
     <!-- 导航 -->
     <string name="nav_home">首页</string>
     <string name="nav_calendar">日历</string>
+    <string name="nav_analysis">分析</string>
     <string name="nav_settings">设置</string>
     <string name="set_dev_options">开发者选项</string>
 

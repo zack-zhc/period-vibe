@@ -81,8 +81,10 @@ class CalendarMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
 
     // ---- 悬浮月份头部 ----
 
-    /** 头部行高（状态栏 inset 之下）：横屏压到 44 为网格让路 / Fold 58 / 平板 74
-     * （预览 .cal-header 高减状态栏：74−30 / 92−34 / 108−34）；竖屏 52（现状） */
+    /** 头部**材质带**高度（状态栏 inset 之下，决定网格起点）：横屏压到 44 为网格让路 /
+     *  Fold 58 / 平板 74（预览 .cal-header 高减状态栏：74−30 / 92−34 / 108−34）；竖屏 52（现状）。
+     *  行内玻璃件与 3 点浮层钮不在这个高度里居中，而是走全站标准导航带 AppTopBarHeight，
+     *  本值多出的部分全部落成月名下方留白 */
     val headerHeight: Dp = when (factor) {
         AppFormFactor.WideCompact -> 44.dp
         AppFormFactor.Wide -> 58.dp

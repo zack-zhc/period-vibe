@@ -8,6 +8,8 @@ import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
 import com.example.periodvibe.domain.usecase.HistoryData
+import com.example.periodvibe.domain.usecase.SaveRecordUseCase
+import com.example.periodvibe.utils.NotificationScheduler
 import io.mockk.every
 import io.mockk.mockk
 import java.time.LocalDate
@@ -27,12 +29,17 @@ import org.junit.Test
 class StatisticsViewModelTest {
 
     private lateinit var getHistoryDataUseCase: GetHistoryDataUseCase
+    // 空态"去记录"抽屉新增的两条依赖：本测试只验统计状态机，保存路径不打桩
+    private lateinit var saveRecordUseCase: SaveRecordUseCase
+    private lateinit var notificationScheduler: NotificationScheduler
     private val dispatcher = StandardTestDispatcher()
 
     @Before
     fun setup() {
         Dispatchers.setMain(dispatcher)
         getHistoryDataUseCase = mockk()
+        saveRecordUseCase = mockk(relaxed = true)
+        notificationScheduler = mockk(relaxed = true)
     }
 
     @After
@@ -86,7 +93,7 @@ class StatisticsViewModelTest {
             )
         )
 
-        StatisticsViewModel(getHistoryDataUseCase).statisticsData.test {
+        StatisticsViewModel(getHistoryDataUseCase, saveRecordUseCase, notificationScheduler).statisticsData.test {
             // StateFlow 首个发射是初始 Loading 态，先消费再推进协程
             assertEquals(StatisticsUiState.Loading, awaitItem())
             dispatcher.scheduler.advanceUntilIdle()
@@ -116,7 +123,7 @@ class StatisticsViewModelTest {
             )
         )
 
-        StatisticsViewModel(getHistoryDataUseCase).statisticsData.test {
+        StatisticsViewModel(getHistoryDataUseCase, saveRecordUseCase, notificationScheduler).statisticsData.test {
             assertEquals(StatisticsUiState.Loading, awaitItem())
             dispatcher.scheduler.advanceUntilIdle()
             val state = awaitItem()

@@ -38,7 +38,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
@@ -98,6 +100,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
@@ -128,12 +131,14 @@ import com.example.periodvibe.ui.glass.LocalPageHazeState
 import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
 import com.example.periodvibe.ui.glass.GlassAction
 import com.example.periodvibe.ui.glass.GlassActionGroup
+import com.example.periodvibe.ui.glass.AppTopBarHeight
+import com.example.periodvibe.ui.glass.GlassMenu
+import com.example.periodvibe.ui.glass.GlassMenuItem
+import com.example.periodvibe.ui.glass.navGlassActionGroupWidth
 import com.example.periodvibe.ui.glass.GlassButton
-import com.example.periodvibe.ui.glass.GlassButtonTone
 import com.example.periodvibe.ui.glass.GlassButtonVariant
-import com.example.periodvibe.ui.glass.NavGlassActionIconSize
+import com.example.periodvibe.ui.glass.NavGlassActionGap
 import com.example.periodvibe.ui.glass.NavGlassActionSize
-import com.example.periodvibe.ui.glass.GlassIconButton
 import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
 import androidx.compose.foundation.layout.PaddingValues
 
@@ -143,10 +148,8 @@ fun HomeScreen(
     onCalendarClick: () -> Unit,
     onHistoryClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    showRecordSheetOnStart: Boolean = false,
-    // 一次性请求已兑现的回执：宿主（NavHost）据此清掉"待弹出记录抽屉"标志。
-    // 不清的话，下次组合（切回首页 / 从二级页弹回）会把它当成新请求再弹一次
-    onRecordSheetRequestHandled: () -> Unit = {},
+    /** 首页条目当前是否在最上层（宿主按当前目的地算）：离开时收起临时浮层（3 点菜单） */
+    isCurrent: Boolean = true,
     // edge-to-edge：顶部/底部系统 inset 交给滚动体 padding，横屏无底栏时内容可滑到手势条后方
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
@@ -162,6 +165,14 @@ fun HomeScreen(
     val existingRecord by viewModel.existingRecord.collectAsStateWithLifecycle()
 
     var showPhaseDetail by rememberSaveable { mutableStateOf(false) }
+    // 顶栏 3 点菜单（FlClash 顶栏 3 点同款）：只装"设置"一项
+    var showOverflowMenu by remember { mutableStateOf(false) }
+
+    // 离开首页（切 tab / 进二级页）时收起菜单：它挂在首页组合上，不收起会带着
+    // "已展开 + 返回键被它吃掉"的状态回到别的页面
+    LaunchedEffect(isCurrent) {
+        if (!isCurrent) showOverflowMenu = false
+    }
 
     val hasCurrentCycle = when (val state = homeData) {
         is HomeUiState.Success -> state.hasCurrentCycle
@@ -183,18 +194,8 @@ fun HomeScreen(
         onConsumed = { viewModel.consumeError() }
     )
 
-    // 宿主投来的一次性记录请求（底栏/顶栏的记录动作、历史·统计空态的"去记录"）：
-    // 按当前有无周期决定弹记录抽屉还是新周期抽屉，兑现后回执让宿主清掉请求
-    LaunchedEffect(showRecordSheetOnStart) {
-        if (showRecordSheetOnStart) {
-            if (hasCurrentCycle) {
-                viewModel.showRecordSheet()
-            } else {
-                viewModel.showNewCycleSheet()
-            }
-            onRecordSheetRequestHandled()
-        }
-    }
+    // 宿主投来的一次性记录请求已撤：各页（历史/日历/分析）都就地弹自己的记录抽屉，
+    // 不再需要"回首页根部再弹"这条跨 tab 路径
 
     // 机位形态由整窗 Material Window Size Class 决定（design-preview WSC 驱动方案）：
     // 宽 Compact → 竖屏单列；宽 Medium → 双列；宽 Expanded → 平板放大限宽；
@@ -261,6 +262,37 @@ fun HomeScreen(
                 .padding(bottom = LocalBottomBarInset.current)
         )
 
+        // 顶栏标题恒居中（全站一致），但右端动作组在窄屏会压到它：给标题算出让位量。
+        // 让位后"居中标题的右沿 = 动作组左沿 − 8dp"，即
+        //   (W − p + titleW) / 2 = W − (12dp 槽位边距 + 动作组宽 + 8dp 间隙)
+        // → p = titleW + 2 × (12 + groupW + 8) − W；宽屏自然为 0（标题照旧屏幕居中）。
+        // 标题宽度按实际字形量，不写死："Period Vibe" 在 Quicksand 17sp 下约 92dp
+        val barTitleText = stringResource(R.string.app_name)
+        val baseTitleStyle = MaterialTheme.typography.titleMedium
+        val barTitleStyle = remember(baseTitleStyle) {
+            baseTitleStyle.copy(
+                fontSize = 17.sp,
+                letterSpacing = (-0.17).sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        val textMeasurer = rememberTextMeasurer()
+        val barTitleWidthPx = remember(barTitleText, barTitleStyle) {
+            textMeasurer.measure(
+                text = barTitleText,
+                style = barTitleStyle,
+                maxLines = 1,
+                softWrap = false
+            ).size.width
+        }
+        val barTitleEndInset = with(LocalDensity.current) {
+            // 右端占位 = 动作组（有周期 2 枚 / 无周期 1 枚）+ 间隙 + 单独的 3 点圆钮
+            val groupWidth = navGlassActionGroupWidth(if (hasCurrentCycle) 2 else 1)
+            val trailingWidth = groupWidth + NavGlassActionGap + NavGlassActionSize
+            (barTitleWidthPx.toDp() + (12.dp + trailingWidth + 8.dp) * 2 - maxWidth)
+                .coerceAtLeast(0.dp)
+        }
+
         // 悬浮顶栏：滚动时渐显进度模糊材质（haze progressive blur），居中标题接替收缩的大标题
         FrostedTopBar(
             scrollState = homeScroll,
@@ -270,54 +302,84 @@ fun HomeScreen(
             modifier = Modifier.align(Alignment.TopCenter),
             title = {
                 Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 17.sp,
-                        letterSpacing = (-0.17).sp
-                    ),
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = barTitleText,
+                    style = barTitleStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    // 窄屏让开右端动作组（见 barTitleEndInset）；宽屏为 0、保持屏幕居中
+                    modifier = Modifier.padding(end = barTitleEndInset)
                 )
             },
             // 顶栏右端的主操作（记录动作的家，原先挂在底栏/大屏顶栏的胶囊上）：
             // 无数据 = "+"（记录第一条 / 开始新周期）；有数据 = 铅笔（编辑今天的记录）+
-            // ■ 结束周期——两个相邻动作合并成一枚玻璃胶囊（GlassActionGroup，与日历页
-            // 翻月钮同构；单动作档它就是原来那枚圆钮）。结束图标取"停止方块"：
-            // 与空态 CTA 的 ▶ 开始同一套媒体语汇；✕ 在本应用是"关闭/取消"，
-            // 放右上角会被读成关页面
+            // ■ 结束周期——相邻动作合并成一枚玻璃胶囊（GlassActionGroup，与日历页
+            // 翻月钮同构）。结束图标取"停止方块"：与空态 CTA 的 ▶ 开始同一套媒体语汇；
+            // ✕ 在本应用是"关闭/取消"，放右上角会被读成关页面。
+            // 末尾**留出 3 点的槽位**（Spacer）：那枚圆钮由 [GlassMenu] 自己画在页面浮层里，
+            // 因为它展开后就是菜单本体（同一个节点长成卡片，FlClash 的按钮变身），
+            // 不能困在 46dp 高的顶栏行里
             trailing = {
-                if (hasCurrentCycle) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NavGlassActionGap),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     GlassActionGroup(
                         hazeState = hazeState,
-                        actions = listOf(
-                            GlassAction(
-                                icon = Icons.Rounded.Edit,
-                                contentDescription = stringResource(R.string.cal_edit_record),
-                                onClick = { viewModel.showRecordSheet() }
-                            ),
-                            GlassAction(
-                                icon = Icons.Rounded.Stop,
-                                contentDescription = stringResource(R.string.cal_end_cycle),
-                                onClick = { viewModel.showEndCycleMenu() },
-                                // 停止方块的字形画幅只有盒的 0.5（28dp 盒实画 13.9dp），
-                                // 跟铅笔（20.5dp）并排会明显小一号——单枚补到 36dp 盒
-                                iconSize = 36.dp
+                        actions = if (hasCurrentCycle) {
+                            listOf(
+                                GlassAction(
+                                    icon = Icons.Rounded.Edit,
+                                    contentDescription = stringResource(R.string.cal_edit_record),
+                                    onClick = { viewModel.showRecordSheet() }
+                                ),
+                                GlassAction(
+                                    icon = Icons.Rounded.Stop,
+                                    contentDescription = stringResource(R.string.cal_end_cycle),
+                                    onClick = { viewModel.showEndCycleMenu() },
+                                    // 停止方块的字形画幅只有盒的 0.5（28dp 盒实画 13.9dp），
+                                    // 跟铅笔（20.5dp）并排会明显小一号——单枚补到 36dp 盒
+                                    iconSize = 36.dp
+                                )
                             )
-                        )
+                        } else {
+                            listOf(
+                                GlassAction(
+                                    icon = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.home_fab_record),
+                                    onClick = { viewModel.showNewCycleSheet() }
+                                )
+                            )
+                        }
                     )
-                } else {
-                    GlassIconButton(
-                        icon = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.home_fab_record),
-                        variant = GlassButtonVariant.Plain,
-                        tone = GlassButtonTone.Neutral,
-                        onClick = { viewModel.showNewCycleSheet() },
-                        diameter = NavGlassActionSize,
-                        iconSize = NavGlassActionIconSize
-                    )
+                    // 3 点的占位：上面那枚玻璃钮由 GlassMenu 画，这里只负责撑出槽位
+                    Spacer(modifier = Modifier.width(NavGlassActionSize))
                 }
             }
         )
+
+        // 3 点玻璃钮 + 悬浮菜单（**同一个组件、同一条 morph**）：
+        // 收起时就是顶栏右端那枚圆钮，按下即开始长成菜单；玻璃采样源 = 页面滚动体
+        CompositionLocalProvider(LocalPageHazeState provides hazeState) {
+            GlassMenu(
+                expanded = showOverflowMenu,
+                onExpandedChange = { showOverflowMenu = it },
+                items = listOf(
+                    GlassMenuItem(
+                        label = stringResource(R.string.set_title),
+                        icon = Icons.Rounded.Settings,
+                        onClick = {
+                            showOverflowMenu = false
+                            onSettingsClick()
+                        }
+                    )
+                ),
+                // 圆钮在 46dp 的顶栏行里垂直居中：上沿 = 栏行上沿 + (46 − 44) / 2
+                anchorTop = contentTopInset +
+                    (AppTopBarHeight - NavGlassActionSize) * 0.5f,
+                icon = Icons.Rounded.MoreVert,
+                iconDescription = stringResource(R.string.home_more),
+                closeDescription = stringResource(R.string.home_menu_close)
+            )
+        }
 
         if (showRecordSheet || showNewCycleSheet) {
             val hideSheetState: () -> Unit = {
@@ -333,10 +395,10 @@ fun HomeScreen(
                     metrics = metrics,
                     // 手柄走 Figma 稿（60×4 中性灰、贴卡顶 6dp）
                     dragHandleStyle = SheetDragHandleStyle.Design,
-                    // 竖屏固定占整窗 80%（iOS large detent 口径）：内容只有三节时
+                    // 竖屏满高（占满状态栏以下，iOS large detent 口径）：内容只有三节时
                     // 按包裹会缩成半屏、且随窗口宽度在 45%~55% 间跳；定档后高度稳定，
                     // 多出来的高度由内容滚动列吃掉（内容仍顶部对齐）
-                    portraitHeightFraction = RecordSheetHeightFraction
+                    phoneHeightFraction = RecordSheetHeightFraction
                 ) { sheetScope ->
                     RecordBottomSheetContent(
                         initialDate = selectedDate,
@@ -1655,8 +1717,8 @@ private fun PhaseDetailSheet(
         metrics = sheetMetrics,
         dragHandleStyle = SheetDragHandleStyle.Design,
         // 与记录抽屉同一竖屏高度档：首页这两张抽屉并排看要有同一个"展开高度"，
-        // 否则记录抽屉摊到 62%、详情抽屉却只贴着底一条，来回切会跳
-        portraitHeightFraction = RecordSheetHeightFraction
+        // 否则记录抽屉占满状态栏以下、详情抽屉却只贴着底一条，来回切会跳
+        phoneHeightFraction = RecordSheetHeightFraction
     ) { sheetScope ->
         detailContent { sheetScope.dismissAfterAnimation { onDismiss() } }
     }

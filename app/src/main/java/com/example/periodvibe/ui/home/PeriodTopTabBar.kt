@@ -40,5 +40,5 @@ fun topTabBarInset(statusBarInset: Dp): Dp = GlassTopTabBarInset(statusBarInset)
 private val TopTabItems = listOf(
     BottomNavItem.Home,
     BottomNavItem.Calendar,
-    BottomNavItem.Settings
+    BottomNavItem.Analysis
 )

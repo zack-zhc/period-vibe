@@ -26,6 +26,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -84,6 +87,10 @@ import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.periodvibe.ui.glass.LocalPageHazeState
 import com.example.periodvibe.ui.glass.FrostedTopBar
+import com.example.periodvibe.ui.glass.GlassMenu
+import com.example.periodvibe.ui.glass.GlassMenuItem
+import com.example.periodvibe.ui.glass.AppTopBarHeight
+import com.example.periodvibe.ui.glass.NavGlassActionSize
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -92,6 +99,8 @@ fun CalendarScreen(
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onDateClick: (java.time.LocalDate) -> Unit,
+    /** 日历页当前是否在最上层（宿主按当前目的地算）：离开时收起临时浮层（3 点菜单） */
+    isCurrent: Boolean = true,
     // edge-to-edge：Scaffold insets 交给滚动体 contentPadding 与 FAB 避让，不在外层裁剪视口
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
@@ -106,6 +115,14 @@ fun CalendarScreen(
     var showRecordSheet by rememberSaveable { mutableStateOf(false) }
     var recordDate by rememberSaveable { mutableStateOf(java.time.LocalDate.now()) }
     var recordMode by rememberSaveable { mutableStateOf(RecordMode.AUTO) }
+    // 月头部右端的 3 点菜单（与首页同一套玻璃钮 + 悬浮菜单）：只装"设置"一项
+    var showOverflowMenu by remember { mutableStateOf(false) }
+
+    // 离开日历页（切 tab / 进二级页）时收起：它挂在日历页组合上，不收起会带着
+    // "已展开 + 返回键被它吃掉"的状态回到别的页面
+    LaunchedEffect(isCurrent) {
+        if (!isCurrent) showOverflowMenu = false
+    }
 
     val hasCurrentCycle = activeCycle?.isCurrentCycle == true
 
@@ -267,6 +284,9 @@ fun CalendarScreen(
                     showRecordSheet = true
                 },
                 hazeState = hazeState,
+                // 3 点浮层钮的槽位：浮层圆钮画在页面浮层里（展开后就是菜单本体），
+                // 头部行只负责撑出这枚槽，保证两者同一条竖线
+                trailingSlotWidth = NavGlassActionSize,
                 contentBottomInset = contentPadding.calculateBottomPadding()
             )
         }
@@ -283,8 +303,8 @@ fun CalendarScreen(
                 metrics = metrics,
                 // 与首页/历史同一张记录抽屉：手柄走 Figma 稿（60×4 中性灰）
                 dragHandleStyle = SheetDragHandleStyle.Design,
-                // 与首页记录抽屉同档（竖屏 80%，见 RecordSheetHeightFraction）
-                portraitHeightFraction = RecordSheetHeightFraction
+                // 与首页记录抽屉同档（竖屏占满状态栏以下，见 RecordSheetHeightFraction）
+                phoneHeightFraction = RecordSheetHeightFraction
             ) { sheetScope ->
                 RecordBottomSheetContent(
                     initialDate = recordDate,
@@ -318,6 +338,36 @@ fun CalendarScreen(
                 // 悬浮底栏不裁剪页面视口：Snackbar 抬到玻璃胶囊之上
                 .padding(bottom = 24.dp + LocalBottomBarInset.current)
         )
+
+        // 3 点玻璃钮 + 悬浮菜单（与首页同一组件、同一条 morph）：
+        // 收起时就是月头部右端那枚圆钮（槽位由头部行用 Spacer 撑出），
+        // 展开后是同一枚长成的玻璃菜单；玻璃采样源 = 页面滚动体
+        CompositionLocalProvider(LocalPageHazeState provides hazeState) {
+            GlassMenu(
+                expanded = showOverflowMenu,
+                onExpandedChange = { showOverflowMenu = it },
+                items = listOf(
+                    GlassMenuItem(
+                        label = stringResource(R.string.set_title),
+                        icon = Icons.Rounded.Settings,
+                        onClick = {
+                            showOverflowMenu = false
+                            onNavigateToSettings()
+                        }
+                    )
+                ),
+                // 圆钮在**标准导航带**里垂直居中：上沿 = 导航带上沿 + (46 − 44) / 2。
+                // 与首页 FrostedTopBar 的槽位行同一套几何（那条栏也是 46dp 高），
+                // 于是同一个圆钮在首页/日历切 tab 时不会上下跳
+                anchorTop = contentPadding.calculateTopPadding() +
+                    (AppTopBarHeight - NavGlassActionSize) * 0.5f,
+                // 与头部行的水平内边距同档（见 CalendarHeaderHPadding）
+                anchorEndInset = CalendarHeaderHPadding,
+                icon = Icons.Rounded.MoreVert,
+                iconDescription = stringResource(R.string.home_more),
+                closeDescription = stringResource(R.string.home_menu_close)
+            )
+        }
     }
 
     if (showEndCycleDialog) {
@@ -362,6 +412,8 @@ private fun CalendarContent(
     onNewCycleClick: (java.time.LocalDate) -> Unit,
     onEditClick: (java.time.LocalDate) -> Unit,
     hazeState: HazeState,
+    // 3 点浮层钮的槽位（浮层由页面画，这里只撑出位置）
+    trailingSlotWidth: Dp = 0.dp,
     contentBottomInset: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val currentUiState = calendarPages[currentPageYearMonth]
@@ -500,6 +552,7 @@ private fun CalendarContent(
                     onNextMonth = onNextMonth,
                     onTodayClick = onTodayClick,
                     onHistoryClick = onNavigateToHistory,
+                    trailingSlotWidth = trailingSlotWidth,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
                     blurExtension = metrics.headerBlurExtension,
@@ -564,6 +617,7 @@ private fun CalendarContent(
                     onNextMonth = onNextMonth,
                     onTodayClick = onTodayClick,
                     onHistoryClick = onNavigateToHistory,
+                    trailingSlotWidth = trailingSlotWidth,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
                     blurExtension = metrics.headerBlurExtension,
@@ -588,6 +642,8 @@ private fun FloatingMonthHeader(
     onNextMonth: () -> Unit,
     onTodayClick: () -> Unit,
     onHistoryClick: () -> Unit,
+    // 3 点浮层钮的槽位（浮层由页面画，这里只撑出位置）
+    trailingSlotWidth: Dp = 0.dp,
     hazeState: HazeState,
     topInset: Dp = 0.dp,
     headerHeight: Dp = CALENDAR_HEADER_HEIGHT,
@@ -631,13 +687,18 @@ private fun FloatingMonthHeader(
                 showTodayButton = showTodayButton,
                 onTodayClick = onTodayClick,
                 onHistoryClick = onHistoryClick,
+                trailingSlotWidth = trailingSlotWidth,
                 metrics = metrics,
                 // 头部玻璃钮（翻月/今天/历史）与模糊带共用页面采样源
                 hazeState = hazeState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .offset(y = topInset)
-                    .height(headerHeight)
+                    // 槽位行吃**标准导航带**高度而不是整条 band（HeaderHeight 含月名下方的
+                    // 留白，平板 74 / Fold 58 / 竖屏 52 各不相同）：行高统一 46 后，行内玻璃件
+                    // 与页面浮层里的 3 点钮（锚点同 46 档）始终同一条竖线，且与首页顶栏逐像素一致。
+                    // band 高度不变 → 模糊带与下方网格的位置都不动，多出来的高度落成标题下方留白
+                    .height(AppTopBarHeight)
             )
             }
         }

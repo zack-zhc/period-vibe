@@ -45,7 +45,7 @@ private const val SettingsPaneRoleKey = "com.example.periodvibe.navigation.Setti
 fun settingsListPaneMetadata(): Map<String, Any> =
     mapOf(SettingsPaneRoleKey to SettingsPaneRole.List)
 
-/** 设置详情栏入口 metadata（5 个设置子页：周期参数 / 提醒 / 隐私 / 数据管理 / 关于） */
+/** 设置详情栏入口 metadata（4 个设置子页：周期参数 / 提醒 / 隐私 / 数据管理） */
 fun settingsDetailPaneMetadata(): Map<String, Any> =
     mapOf(SettingsPaneRoleKey to SettingsPaneRole.Detail)
 

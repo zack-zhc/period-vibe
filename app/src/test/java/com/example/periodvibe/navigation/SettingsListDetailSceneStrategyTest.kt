@@ -14,15 +14,14 @@ import org.junit.Test
  */
 class SettingsListDetailSceneStrategyTest {
 
-    /** 入口构造：设置根页带列表栏 metadata，5 个设置子页带详情栏 metadata，其余不带 metadata */
+    /** 入口构造：设置根页带列表栏 metadata，4 个设置子页带详情栏 metadata，其余不带 metadata */
     private fun navEntry(screen: Screen): NavEntry<Screen> {
         val metadata = when (screen) {
             Screen.Settings -> settingsListPaneMetadata()
             Screen.CycleParameters,
             Screen.Reminders,
             Screen.Privacy,
-            Screen.DataManagement,
-            Screen.About -> settingsDetailPaneMetadata()
+            Screen.DataManagement -> settingsDetailPaneMetadata()
             else -> emptyMap()
         }
         return NavEntry(key = screen, metadata = metadata) { }
@@ -81,9 +80,9 @@ class SettingsListDetailSceneStrategyTest {
 
     @Test
     fun `列表栏与详情之间插入其他页面时不接管（整页单栏展示）`() {
-        // 关于 → 开发者选项：开发者选项不属于本组，整页推入
+        // 设置 → 历史 → 周期参数：历史不属于本组，整页推入
         assertNull(
-            calculate(Screen.Home, Screen.Settings, Screen.About, Screen.DeveloperOptions).second
+            calculate(Screen.Home, Screen.Settings, Screen.History, Screen.CycleParameters).second
         )
     }
 

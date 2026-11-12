@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Button
@@ -51,8 +50,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,10 +71,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.displayNameRes
-import com.example.periodvibe.ui.settings.components.AboutDialog
 import com.example.periodvibe.ui.settings.components.AppleCheckRow
 import com.example.periodvibe.ui.settings.components.AppleGroup
-import com.example.periodvibe.ui.settings.components.AppleGroupFootnote
 import com.example.periodvibe.ui.settings.components.AppleNavRow
 import com.example.periodvibe.ui.settings.components.AppleRowDivider
 import com.example.periodvibe.ui.glass.AppleSegmentedBlock
@@ -1083,93 +1078,11 @@ private fun DataManagementContent(
     }
 }
 
-// ==================== 关于页面 ====================
-@Composable
-fun AboutScreen(
-    onNavigateBack: () -> Unit,
-    onNavigateToDeveloperOptions: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AboutContent(
-        onNavigateBack = onNavigateBack,
-        onNavigateToDeveloperOptions = onNavigateToDeveloperOptions,
-        modifier = modifier
-    )
-}
+// ==================== 关于 ====================
+// 独立"关于 App"子页已撤：版本行 / 应用介绍（关于卡）/ 能力清单脚注整块并进
+// 设置根页末尾的「关于」分组（见 SettingsScreen 的 aboutGroup / aboutFootnote），
+// 开发者选项的隐藏入口（版本行连点 10 次）随之一并留在根页。
 
-@Composable
-private fun AboutContent(
-    onNavigateBack: () -> Unit,
-    onNavigateToDeveloperOptions: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val versionName = remember { com.example.periodvibe.utils.AppUtils.getVersionName(context) }
-
-    var showDialog by rememberSaveable { mutableStateOf(false) }
-    var clickCount by remember { mutableIntStateOf(0) }
-    var firstClickTime by remember { mutableLongStateOf(0L) }
-
-    AppleSubPage(
-        title = stringResource(R.string.set_about),
-        onBack = onNavigateBack,
-        modifier = modifier
-    ) {
-        AppleGroup {
-            // 版本行：8 秒内连点 10 次进入开发者选项（隐藏入口，保留原彩蛋）
-            AppleStaticRow(
-                label = stringResource(R.string.set_version_info),
-                value = stringResource(R.string.set_version_prefix, versionName),
-                onClick = {
-                    val currentTime = System.currentTimeMillis()
-
-                    if (firstClickTime == 0L) {
-                        firstClickTime = currentTime
-                        clickCount = 1
-                    } else {
-                        val elapsedTime = currentTime - firstClickTime
-                        if (elapsedTime > 8000) {
-                            clickCount = 1
-                            firstClickTime = currentTime
-                        } else {
-                            clickCount++
-                        }
-                    }
-
-                    if (clickCount >= 10) {
-                        clickCount = 1
-                        firstClickTime = currentTime
-                        onNavigateToDeveloperOptions()
-                    }
-                }
-            )
-            AppleRowDivider(insetStart = tileDividerInset())
-            AppleNavRow(
-                label = stringResource(R.string.set_app_intro),
-                icon = Icons.Default.Info,
-                iconTint = sysIndigo(),
-                onClick = { showDialog = true }
-            )
-        }
-
-        // 页脚注：应用一句话介绍 + 特性清单（预览 about.foot）
-        AppleGroupFootnote(
-            icon = Icons.Default.Shield,
-            iconTint = sysGreen(),
-            text = stringResource(R.string.set_about_description) + " · " +
-                stringResource(R.string.set_feature_cycle_prediction) + " / " +
-                stringResource(R.string.set_feature_smart_reminders) + " / " +
-                stringResource(R.string.set_feature_privacy) + " / " +
-                stringResource(R.string.set_feature_data_export)
-        )
-    }
-
-    if (showDialog) {
-        AboutDialog(
-            onDismiss = { showDialog = false }
-        )
-    }
-}
 
 // ==================== Previews ====================
 
@@ -1344,17 +1257,6 @@ private fun DataManagementScreenPreview() {
             onImportDataClick = { },
             onClearDataClick = { },
             snackbarHostState = remember { SnackbarHostState() }
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "关于页面")
-@Composable
-private fun AboutScreenPreview() {
-    PeriodVibeTheme {
-        AboutContent(
-            onNavigateBack = { },
-            onNavigateToDeveloperOptions = { }
         )
     }
 }

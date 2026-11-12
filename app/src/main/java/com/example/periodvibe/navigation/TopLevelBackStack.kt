@@ -109,8 +109,16 @@ class TopLevelBackStack<T : NavKey>(
      *
      * 若目标栈为空（如被 [replaceWith] / [resetTo] / [restoreCurrentStack] 清空过），
      * 则重新放入自身作为根，保证 NavDisplay 始终有内容可渲染。
+     *
+     * 传入非顶部级路由（不在 [TopLevelScreens] 里的页面，如 [Screen.Settings]）时
+     * 退化为 [navigateToDetail]：把 topLevelKey 改成一个没有返回栈的键会让当前栈
+     * 整体失效（页面不出现、导航项全部失去选中态），压栈至少语义正确、能返回。
      */
     fun navigateToTopLevel(key: T) {
+        if (key !in backStacks) {
+            navigateToDetail(key)
+            return
+        }
         topLevelKey = key
         backStacks[key]?.takeIf { it.isEmpty() }?.add(key)
     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.extendedColors
 import com.example.periodvibe.ui.glass.SheetGlassCloseButton
 import com.example.periodvibe.ui.components.PinGateLayout
+import com.example.periodvibe.ui.glass.AppFormFactor
 
 /** PIN 设置模式：SETUP=首次设置，CHANGE=修改（先验证当前 PIN） */
 enum class PinSetupMode { SETUP, CHANGE }
@@ -181,6 +183,12 @@ fun PinSetupScreen(
         )
     }
     // 横屏矮高度抽屉：左文右键盘横排一行放尽（预览 landscape .pin-body）；
+    // 满高竖屏档（与 AdaptiveSheet 的竖屏固定档同一判定）：✕ 钉在卡左上角不参与居中，
+    // 表头 + 点阵 + 键盘整体在卡内竖直居中
+    val pinnedClose = metrics.factor == AppFormFactor.Portrait
+    // 抽屉满高档：手机贴屏态（竖屏 / 横屏矮窗）都取记录抽屉那一档，
+    // 内容按满高铺开；平板 form sheet / 宽屏浮起卡片仍按内容包裹
+    val fillSheetHeight = pinnedClose || metrics.pinHorizontalLayout
     // 竖屏 / 平板 form sheet：纵向堆叠包裹高度（预览竖屏 .sheet）
     val pinHead = @Composable { horizontal: Boolean ->
         Column(
@@ -188,7 +196,7 @@ fun PinSetupScreen(
             horizontalAlignment = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
         ) {
             // 标题：竖屏 = 与左上角玻璃关闭钮同排、标题居中（记录弹窗同款抬头）；
-            // 横屏 = 表头在左列竖排居中的窄列里，✕ 不跟着居中，由外层钉在抽屉左上角（见下）
+            // 横屏 / 满高竖屏 = ✕ 不跟着居中，由外层钉在抽屉左上角，这里只放标题
             if (horizontal) {
                 Text(
                     text = stageTitle,
@@ -199,6 +207,19 @@ fun PinSetupScreen(
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Start
+                )
+            } else if (pinnedClose) {
+                // ✕ 已在外层角上：标题按整宽居中（不再需要左右占位配平）
+                Text(
+                    text = stageTitle,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
                 )
             } else {
                 Row(
@@ -256,13 +277,16 @@ fun PinSetupScreen(
 
     Box(modifier = Modifier.fillMaxWidth()) {
         if (showSuccess) {
-            // 成功态（预览 finish()）：绿色面板题 + 绿勾 pop，键盘/点阵/取消全部隐藏，
-            // 抽屉包裹高度自然收缩
+            // 成功态（预览 finish()）：绿色面板题 + 绿勾 pop，键盘/点阵/取消全部隐藏。
+            // 抽屉现在满高（与记录抽屉同档），内容按满高竖直居中——
+            // 否则绿勾会孤零零挂在卡顶、下面一大片空玻璃
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .fillMaxHeight()
                     .padding(horizontal = 24.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = if (mode == PinSetupMode.CHANGE) {
@@ -300,26 +324,49 @@ fun PinSetupScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         } else {
-            Column(
+            // 满高贴屏档（竖屏 / 横屏矮窗）：外层补一层满高 Box，竖屏的 ✕ 浮在卡左上角
+            // （不占居中块的高度，内容才是真正居中）；其余档位 Box 按内容包裹
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .then(if (fillSheetHeight) Modifier.fillMaxHeight() else Modifier)
             ) {
-                // 横屏（矮高度）：关闭钮钉在抽屉左上角——表头在左列竖排居中，
-                // ✕ 跟着表头会浮在中间，读不出"角上的关闭钮"
-                if (metrics.pinHorizontalLayout) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (fillSheetHeight) Modifier.fillMaxHeight() else Modifier)
+                        .padding(horizontal = 24.dp, vertical = 8.dp)
+                ) {
+                    // 横屏（矮高度）：关闭钮钉在抽屉左上角——表头在左列竖排居中，
+                    // ✕ 跟着表头会浮在中间，读不出"角上的关闭钮"
+                    if (metrics.pinHorizontalLayout) {
+                        SheetGlassCloseButton(
+                            onClick = onCancel,
+                            contentDescription = stringResource(R.string.set_cancel)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                    // 横排/竖排容器（共享组件）。贴屏抽屉满高（与记录抽屉同档，见
+                    // AdaptiveSheet 的 phoneHeightFraction）：表头 + 点阵 + 键盘
+                    // 整块竖直居中；平板 form sheet / 宽屏浮起卡片仍按内容包裹
+                    PinGateLayout(
+                        horizontal = metrics.pinHorizontalLayout,
+                        head = pinHead,
+                        keyboard = keyboard,
+                        fillHeight = fillSheetHeight
+                    )
+                }
+                if (pinnedClose) {
+                    // 关掉抽屉的 ✕ 固定在卡左上角（与记录抽屉的 SheetHeader 同位置），
+                    // 不随居中的表头一起下移
                     SheetGlassCloseButton(
                         onClick = onCancel,
-                        contentDescription = stringResource(R.string.set_cancel)
+                        contentDescription = stringResource(R.string.set_cancel),
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 24.dp, top = 8.dp)
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
                 }
-                // 横排/竖排容器（共享组件）
-                PinGateLayout(
-                    horizontal = metrics.pinHorizontalLayout,
-                    head = pinHead,
-                    keyboard = keyboard
-                )
             }
         }
     }

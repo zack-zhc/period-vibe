@@ -3,6 +3,7 @@ package com.example.periodvibe.ui.history
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -59,12 +60,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -110,7 +110,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.Color
@@ -148,6 +147,7 @@ import com.example.periodvibe.ui.theme.CardContentInset
 import com.example.periodvibe.ui.theme.OnCalendarPeriodDark
 import com.example.periodvibe.ui.theme.OnCalendarPeriodLight
 import com.example.periodvibe.ui.theme.PillShape
+import com.example.periodvibe.ui.theme.SuperellipseShape
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -159,9 +159,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.periodvibe.ui.glass.LocalPageHazeState
-import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
-import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
-import com.example.periodvibe.ui.glass.GlassButton
 import com.example.periodvibe.ui.glass.GlassButtonVariant
 import com.example.periodvibe.ui.glass.GlassIconButton
 import com.example.periodvibe.ui.glass.NavGlassActionIconSize
@@ -225,6 +222,12 @@ private val editMorphDpSpec: AnimationSpec<Dp> = spring(
 /** 整页交接时长（两层驻留时间与它同长） */
 private const val DataRevealMillis = 560
 
+/**
+ * 加载指示的登场延迟：短于这个时长的加载**不画任何指示**，只留页面底色。
+ * Room 的首个快照通常几十毫秒就到，先冒一朵加载花再被数据顶掉，读作"闪了一下空态"。
+ */
+private const val LoadingIndicatorDelayMillis = 200L
+
 private val dataRevealSpec: AnimationSpec<Float> = tween(
     durationMillis = DataRevealMillis,
     // 标准 ease-in-out：交接是"镜头移动"，不是"点一下就换"——起收都留一点余量，
@@ -278,7 +281,6 @@ private fun Modifier.stageOut(
 @Composable
 fun HistoryScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToStatistics: () -> Unit = {},
     /** 多选编辑态变化上报：宿主据此把底栏下滑收起，批量选择时保专注（删除入口在顶栏） */
     onEditModeChange: (Boolean) -> Unit = {},
     darkTheme: Boolean = isDarkTheme(),
@@ -329,31 +331,14 @@ fun HistoryScreen(
         is HistoryUiState.Success -> state.hasData
         else -> false
     }
+    // 顶栏 + 号的在场判定：Loading 期间 hasData 也是 false，但那时页面还没有空态，
+    // 直接拿 hasData 会让 + 号在加载那一帧闪一下就换形——要求状态已落定为 Success 且无数据
+    val isEmptyLoaded = historyData is HistoryUiState.Success && !hasData
 
-    // 空态 ⇄ 有数据的整页交接进度：0 = 空态在场、1 = 有数据在场。
-    val reveal = animateFloatAsState(
-        targetValue = if (hasData) 1f else 0f,
-        animationSpec = dataRevealSpec,
-        label = "historyDataReveal"
-    )
-    // 绘制期读取器：各家只在 graphicsLayer / Modifier 里调用，组合期不解引用 ——
-    // 逐帧推进的只是绘制层，整页（尤其列表）不重组
-    val revealProgress: () -> Float = remember { { reveal.value } }
-    // 过渡期两层都留在组合里（退场那层靠 alpha 让位），走完再拆——
-    // 直接用 if (hasData) 二选一会在切换的那一帧先空一屏
-    var showDataBody by remember { mutableStateOf(hasData) }
-    var showEmptyBody by remember { mutableStateOf(!hasData) }
-    LaunchedEffect(hasData) {
-        if (hasData) {
-            showDataBody = true
-            delay(DataRevealMillis.toLong())
-            showEmptyBody = false
-        } else {
-            showEmptyBody = true
-            delay(DataRevealMillis.toLong())
-            showDataBody = false
-        }
-    }
+    // 空态 ⇄ 有数据的整页交接（reveal / showDataBody / showEmptyBody）整体搬进
+    // HistoryUiState.Success 分支：进度必须在**首次拿到真实状态的那一帧**就从目标值起步。
+    // 放在这里的话，Loading 期间 hasData 恒为 false，初值/main 目标会被钉在"空态"，
+    // 数据一到再播一遍"空态 → 有数据"的交接——进页面先冒一朵花，正是要修的现象。
     // 反向交接（删到没有数据）时，退场那一层要画**最后一份有数据的样子**，而且
     // **编辑态也要按"删除前那一眼"冻住**：ViewModel 删除后会把 isEditMode 置 false，
     // 退场层若跟着退出编辑态，画面会先闪一屏有数据的浏览态列表——读作"先到有数据再到无数据"。
@@ -395,12 +380,25 @@ fun HistoryScreen(
         ) {
             when (val state = historyData) {
                 is HistoryUiState.Loading -> {
-                    LoadingState(
+                    // 加载指示**延迟登场**：Room 的首个快照通常几十毫秒就到，先进页面先冒
+                    // 一朵加载花、再被数据页顶掉，读起来同样是"闪了一下空态"。
+                    // 所以前 [LoadingIndicatorDelayMillis] 只铺底色，真的慢才出那朵花。
+                    var showLoadingIndicator by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(LoadingIndicatorDelayMillis)
+                        showLoadingIndicator = true
+                    }
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .horizontalCutoutInsets()
                             .padding(top = paddingValues.calculateTopPadding())
-                    )
+                            .background(MaterialTheme.colorScheme.surface)
+                    ) {
+                        if (showLoadingIndicator) {
+                            LoadingState(modifier = Modifier.fillMaxSize())
+                        }
+                    }
                 }
                 is HistoryUiState.Success -> {
                     // 退场那一层画"最后一份有数据的样子"（见 lastDataSnapshot / lastEditMode）
@@ -408,6 +406,32 @@ fun HistoryScreen(
                         (lastDataSnapshot as? HistoryUiState.Success) ?: state
                     }
                     val shownEditMode = if (state.hasData) isEditMode else lastEditMode
+                    // 整页交接进度：0 = 空态在场、1 = 有数据在场。
+                    // 初值直接取**首个真实状态**（Loading 期间本分支根本不组合），所以进页面时
+                    // 有数据就已经是 1（有数据那一层落位、空态层不参与），不再从空态那一帧开始播；
+                    // 只有在本页里真的发生 空 ⇄ 有数据（第一次记录 / 删到没有）才 animateTo。
+                    val reveal = remember { Animatable(if (state.hasData) 1f else 0f) }
+                    // 绘制期读取器：各家只在 graphicsLayer / Modifier 里调用，组合期不解引用 ——
+                    // 逐帧推进的只是绘制层，整页（尤其列表）不重组
+                    val revealProgress: () -> Float = remember { { reveal.value } }
+                    // 过渡期两层都留在组合里（退场那层靠 alpha 让位），走完再拆——
+                    // 直接用 if (state.hasData) 二选一会在切换的那一帧先空一屏
+                    var showDataBody by remember { mutableStateOf(state.hasData) }
+                    var showEmptyBody by remember { mutableStateOf(!state.hasData) }
+                    LaunchedEffect(state.hasData) {
+                        val target = if (state.hasData) 1f else 0f
+                        // 首次就位（或已经在位）：不播动画，两层标记也已按初值摆好
+                        if (reveal.value == target) return@LaunchedEffect
+                        if (state.hasData) {
+                            showDataBody = true
+                            reveal.animateTo(target, dataRevealSpec)
+                            showEmptyBody = false
+                        } else {
+                            showEmptyBody = true
+                            reveal.animateTo(target, dataRevealSpec)
+                            showDataBody = false
+                        }
+                    }
                     // 空态 ⇄ 有数据：两套 body 在过渡期**同时在位**，由同一支进度 reveal 交接。
                     //
                     // 层序 = 退场那层在下、进场那层在上，且**只有进场那层带 alpha**：
@@ -416,8 +440,6 @@ fun HistoryScreen(
                     // 两端各自多留一帧（showXxx 标记），过渡走完再把退场层拆掉。
                     val emptyBody: @Composable () -> Unit = {
                         EmptyState(
-                            // 空态"去记录"：就地弹记录抽屉（不再路由回首页）
-                            onRecordClick = { viewModel.showRecordSheet() },
                             scrollState = emptyScroll,
                             band = emptyBand,
                             contentTopInset = paddingValues.calculateTopPadding(),
@@ -551,12 +573,14 @@ fun HistoryScreen(
                     GlassActionGroup(
                         hazeState = hazeState,
                         actions = listOf(
+                            // 空状态"去记录"：页面中央那枚主色 CTA 已撤，入口上移到顶栏右上角——
+                            // 与工具栏其它动作同一物件（空态只有这一枚动作，组自动退化成圆形玻璃钮）。
+                            // 功能不变：就地弹新建记录抽屉（viewModel.showRecordSheet）
                             GlassAction(
-                                icon = Icons.Rounded.BarChart,
-                                contentDescription = stringResource(R.string.stat_title),
-                                onClick = onNavigateToStatistics,
-                                // 空状态无趋势可看（统计页也只剩空态），隐藏；有数据才出现
-                                visible = hasData && !isEditMode
+                                icon = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.history_go_record),
+                                onClick = { viewModel.showRecordSheet() },
+                                visible = isEmptyLoaded
                             ),
                             // 编辑/删除：同一枚图标动作随编辑态换形（铅笔 ↔ 垃圾桶）；
                             // 空状态无内容可编辑，隐藏。编辑态的删除图标走破坏性红
@@ -650,8 +674,8 @@ fun HistoryScreen(
             metrics = metrics,
             // 与首页/日历同一张记录抽屉：手柄走 Figma 稿（60×4 中性灰）
             dragHandleStyle = SheetDragHandleStyle.Design,
-            // 与首页/日历记录抽屉同一高度档（竖屏 62%，见 RecordSheetHeightFraction）
-            portraitHeightFraction = RecordSheetHeightFraction
+            // 与首页/日历记录抽屉同一高度档（竖屏占满状态栏以下，见 RecordSheetHeightFraction）
+            phoneHeightFraction = RecordSheetHeightFraction
         ) { sheetScope ->
             RecordBottomSheetContent(
                 initialDate = showEditDialog!!.date,
@@ -685,7 +709,7 @@ fun HistoryScreen(
                 onDismissRequest = { viewModel.hideRecordSheet() },
                 metrics = metrics,
                 dragHandleStyle = SheetDragHandleStyle.Design,
-                portraitHeightFraction = RecordSheetHeightFraction
+                phoneHeightFraction = RecordSheetHeightFraction
             ) { sheetScope ->
                 RecordBottomSheetContent(
                     hasCurrentCycle = false,
@@ -1140,7 +1164,6 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun EmptyState(
-    onRecordClick: () -> Unit,
     scrollState: ScrollState = rememberScrollState(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
@@ -1154,7 +1177,8 @@ internal fun EmptyState(
     val entered = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered.value = true }
 
-    // 入场动线：绽放花由 0.82 缩放淡入"绽开"，随后标题、文案、CTA 依次上浮
+    // 入场动线：绽放花由 0.82 缩放淡入"绽开"，随后标题、文案依次上浮
+    // （新建记录的入口已上移到顶栏右上角的玻璃 + 号，空态正文不再有 CTA）
     val drawEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val bloomRise by animateFloatAsState(
         targetValue = if (entered.value) 1f else 0f,
@@ -1171,15 +1195,10 @@ internal fun EmptyState(
         animationSpec = tween(600, 590, drawEasing),
         label = "emptyMessageRise"
     )
-    val ctaRise by animateFloatAsState(
-        targetValue = if (entered.value) 1f else 0f,
-        animationSpec = tween(600, 750, drawEasing),
-        label = "emptyCtaRise"
-    )
 
     if (metrics.isWide) {
         // 宽屏空态同样双列（预览横屏/平板空态）：绽放花 + 标题居左，
-        // 引导文案 + CTA 居右垂直居中；花缩至 120（横屏）/ 放大 190（平板）
+        // 引导文案居右垂直居中；花缩至 120（横屏）/ 放大 190（平板）
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -1196,7 +1215,7 @@ internal fun EmptyState(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(metrics.emptyColumnGap)
             ) {
-                // 退场错峰：花先被"顶"上去，文案与 CTA 随后（与竖屏同一条分段）
+                // 退场错峰：花先被"顶"上去，文案随后（与竖屏同一条分段）
                 Box(modifier = Modifier.stageOut(reveal, 0f, 0.46f)) {
                     EmptyBloomBlock(
                         metrics = metrics,
@@ -1208,8 +1227,6 @@ internal fun EmptyState(
                     EmptyInfoBlock(
                         metrics = metrics,
                         messageRise = messageRise,
-                        ctaRise = ctaRise,
-                        onRecordClick = onRecordClick,
                         horizontalAlignment = Alignment.Start,
                         textAlign = TextAlign.Start
                     )
@@ -1247,7 +1264,7 @@ internal fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // 退场错峰：花先让位（0→0.46 段），文案 + CTA 随后（0.06→0.58）——
+        // 退场错峰：花先让位（0→0.46 段），文案随后（0.06→0.58）——
         // 两段叠着走，读作有数据的内容把空态"顶"上去，而不是整页原地消失
         Box(modifier = Modifier.stageOut(reveal, 0f, 0.46f, lift = 30.dp)) {
             EmptyBloomBlock(
@@ -1263,8 +1280,6 @@ internal fun EmptyState(
             EmptyInfoBlock(
                 metrics = metrics,
                 messageRise = messageRise,
-                ctaRise = ctaRise,
-                onRecordClick = onRecordClick,
                 horizontalAlignment = Alignment.CenterHorizontally,
                 textAlign = TextAlign.Center
             )
@@ -1312,13 +1327,12 @@ private fun EmptyBloomBlock(
     }
 }
 
-// 空态引导文案 + CTA（竖屏居中堆叠 / 宽屏右列左对齐，预览空态双列）
+// 空态引导文案（竖屏居中 / 宽屏右列左对齐，预览空态双列）。
+// "去记录"的 CTA 已撤：入口改到顶栏右上角的玻璃 + 号（见 HistoryScreen 的 GlassActionGroup）
 @Composable
 private fun EmptyInfoBlock(
     metrics: HistoryMetrics,
     messageRise: Float,
-    ctaRise: Float,
-    onRecordClick: () -> Unit,
     horizontalAlignment: Alignment.Horizontal,
     textAlign: TextAlign
 ) {
@@ -1341,53 +1355,6 @@ private fun EmptyInfoBlock(
                     translationY = 16.dp.toPx() * (1f - messageRise)
                 }
         )
-
-        Spacer(modifier = Modifier.height(metrics.emptyCtaTopPadding))
-
-        // CTA：260×54 主色胶囊 + 粉色光晕（预览 .empty-cta，按机位缩放）
-        // 按压反馈交给组件的弹性档（缺省）：这里**不再叠一层缩放**——此前外层 ctaScale 0.96
-        // 与组件内 pressScale 0.96 是同档叠两遍（净 0.92），按住时文字明显往里缩
-        GlassButton(
-            onClick = onRecordClick,
-            variant = GlassButtonVariant.Filled,
-            shape = PillShape,
-            height = metrics.emptyCtaHeight,
-            wash = MaterialTheme.colorScheme.primary.copy(alpha = FilledGlassWashAlpha),
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier
-                .width(metrics.emptyCtaWidth)
-                .shadow(
-                    elevation = 6.dp,
-                    shape = PillShape,
-                    ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                    clip = false
-                )
-                // CTA 的 rise 同样放绘制期（shadow 之后的 graphicsLayer 连阴影一起淡入浮起）
-                .graphicsLayer {
-                    alpha = ctaRise
-                    translationY = 16.dp.toPx() * (1f - ctaRise)
-                }
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                // 实底胶囊上取 GlassButton 算出的字色（White）——不写就走 LocalContentColor
-                // 的墨色，读成"黑字压在饱和粉上"
-                tint = LocalGlassButtonContentColor.current,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.history_go_record),
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = metrics.emptyCtaFontSize,
-                    letterSpacing = (-0.15).sp
-                ),
-                color = LocalGlassButtonContentColor.current,
-                fontWeight = FontWeight.Bold
-            )
-        }
     }
 }
 
@@ -1496,6 +1463,12 @@ private fun CycleCard(
     )
     val browse = 1f - morph
 
+    // 卡片轮廓：编辑态变矮时圆角跟着收一档（34 → ≈25dp），否则同一个半径在矮卡上
+    // 会读成胶囊——两侧弧几乎吃满卡片高度，与浏览态那张大卡"不是一种角"。
+    val cardShape = remember(morph, metrics) {
+        SuperellipseShape(lerp(metrics.cycleCardCorner, metrics.cycleCardEditCorner, morph))
+    }
+
     val arrowRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
         animationSpec = spring(
@@ -1573,7 +1546,7 @@ private fun CycleCard(
                     onClick = onClick,
                     onLongClick = if (isEditMode) null else onLongClick
                 ),
-            shape = metrics.cycleCardShape,
+            shape = cardShape,
             color = cardColor,
             border = BorderStroke(1.dp, borderColor),
             tonalElevation = 0.dp,

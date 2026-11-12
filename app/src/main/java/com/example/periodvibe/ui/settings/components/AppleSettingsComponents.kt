@@ -121,7 +121,7 @@ val LocalSettingsMetrics = staticCompositionLocalOf { SettingsMetrics.Default }
 
 /**
  * 设置页是否运行在 list/detail 双栏场景（仅 Tablet 档常规大屏，由 PeriodVibeNavHost 提供）：
- * - 列表栏 = 设置根页（SettingsContent），详情栏 = 5 个设置子页（AppleSubPage）
+ * - 列表栏 = 设置根页（SettingsContent），详情栏 = 4 个设置子页（AppleSubPage）
  * - 为 true 时两侧面板按**面板自身**宽高取档（SettingsMetrics.forPaneSize），
  *   而非整窗 WSC——双栏面板宽远小于窗口，整窗档会把平板度量塞进 ~400dp 窄栏
  * - 详情栏不再显示返回箭头（Material list/detail 约定：返回交给列表栏与系统返回）

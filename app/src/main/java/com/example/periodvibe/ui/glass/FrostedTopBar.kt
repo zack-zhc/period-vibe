@@ -139,6 +139,14 @@ fun rememberTopBarBlurMaterial(): HazeBlurStyle {
 /** 顶栏模糊半径：内容滚过时糊开的程度（iOS 顶栏按屏宽比例约 24dp） */
 private val TopBarBlurRadius = 24.dp
 
+/**
+ * 顶栏导航行高（状态栏 inset **之下**那一行，各页同一档）。
+ *
+ * 公开成常量是因为它不只属于本栏：要"贴在顶栏下沿"的悬浮件（首页 3 点菜单）
+ * 得按同一档算下沿位置，写死 46dp 会在改栏高时对不上。
+ */
+val AppTopBarHeight = 46.dp
+
 /** 栏下内容向页面底色溶解的强度（随 progressive 渐隐，栏顶最强） */
 private const val TopBarDissolveAlpha = 0.5f
 
@@ -167,7 +175,7 @@ fun FrostedTopBar(
     topInset: Dp,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 46.dp,
+    barHeight: Dp = AppTopBarHeight,
     // 模糊带下探高度：模糊区 = 状态栏 + 导航行 + 本值（渐进模糊有足够的过渡高度，
     // 不再贴着导航行下沿急收）；只影响材质带、不参与任何页面布局留白
     blurExtension: Dp = 28.dp,
@@ -249,7 +257,7 @@ fun FrostedTopBar(
     topInset: Dp,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 46.dp,
+    barHeight: Dp = AppTopBarHeight,
     blurExtension: Dp = 28.dp,
     rubberBand: IosRubberBandState? = null,
     leading: @Composable () -> Unit = {},
@@ -275,7 +283,7 @@ fun FrostedTopBar(
     topInset: Dp,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
-    barHeight: Dp = 46.dp,
+    barHeight: Dp = AppTopBarHeight,
     blurExtension: Dp = 28.dp,
     rubberBand: IosRubberBandState? = null,
     leading: @Composable () -> Unit = {},
@@ -381,6 +389,15 @@ val NavGlassActionSize = 44.dp
  */
 val NavGlassActionIconSize = 28.dp
 
+/**
+ * 顶栏相邻玻璃件之间的间距 = **8dp**（动作胶囊 ↔ 3 点圆钮 / 倒序返回钮 ↔ 动作组）。
+ *
+ * 两颗独立玻璃并排时留的缝：4dp 时各自的圆角与描边几乎贴在一起，读成一整块被切开的玻璃；
+ * 8dp 才读得出"两枚按钮"。全站顶栏同档（首页/日历/分析的 3 点钮与相邻动作组之间都是这一档），
+ * 切 tab 时右端按钮的间距不会变。
+ */
+val NavGlassActionGap = 8.dp
+
 /** 按住时图标压到多浅（配合高光读出"按的是这一格"） */
 private const val PressedIconAlpha = 0.55f
 
@@ -408,6 +425,19 @@ private val GroupElasticGrowth = 5.dp
  */
 private val NavGlassGroupPadding = 2.dp
 private val NavGlassGroupGap = 6.dp
+
+/**
+ * 动作组在 [count] 个可见动作时的外框宽度（端部 ×2 + 槽位 ×count + 槽间 ×(count−1)）。
+ *
+ * 给"顶栏右端被动作组占掉多少"这类排版判断用：首页的居中标题在窄屏会被
+ * 3 枚动作的胶囊压到，需要按本值精确让位（见 HomeScreen 的 barTitleEndInset）。
+ */
+fun navGlassActionGroupWidth(count: Int): Dp =
+    if (count <= 0) {
+        0.dp
+    } else {
+        NavGlassGroupPadding * 2 + NavGlassActionSize * count + NavGlassGroupGap * (count - 1)
+    }
 
 /**
  * 交互响应（示例 playgroundInteractionStyle 同款参数）：hover 轻亮、press 全亮 + 折射上浮 +
@@ -668,6 +698,14 @@ fun Modifier.hazeGlassButton(
      */
     rim: LiquidGlassRim? = null,
     /**
+     * haze 近似路径（以及无采样源兜底路径）描边用的圆角。
+     *
+     * 缺省 `Dp.Unspecified` = 药丸件（圆钮 / 动作胶囊，半径取短边一半）。
+     * **圆角矩形卡面必须传实际圆角**：否则描边按药丸半径画，卡的四角会被描成半圆。
+     * （AGSL 路径用 [paneStyle] 里的 `cornerRadius`，不走这里。）
+     */
+    rimRadius: Dp = Dp.Unspecified,
+    /**
      * AGSL 液态玻璃的参数（tint / 折射 / 斜面 / 色散 / 边）。
      *
      * 传了且设备支持 `RuntimeShader` → 走 [liquidGlassPane] 的**真 shader**（背景逐像素折射、
@@ -703,7 +741,7 @@ fun Modifier.hazeGlassButton(
         return this
             .clip(shape)
             .background(fallbackWash)
-            .liquidGlassRim(resolvedRim)
+            .liquidGlassRim(resolvedRim, cornerRadius = rimRadius)
     }
     if (paneStyle != null && isLiquidGlassShaderSupported) {
         // 真 shader：背景逐像素折射 / 色散 / 边光 / 按压光（见 LiquidGlassShader）。
@@ -731,7 +769,7 @@ fun Modifier.hazeGlassButton(
             interactionReducedMotionPolicy = GlassReducedMotionPolicy.System
         )
         .clip(shape)
-        .liquidGlassRim(resolvedRim)
+        .liquidGlassRim(resolvedRim, cornerRadius = rimRadius)
 }
 
 // ----------------------------------------------------------------------------

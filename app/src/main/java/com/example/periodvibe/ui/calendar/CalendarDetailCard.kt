@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Card
@@ -85,48 +84,30 @@ fun CalendarDetailCard(
         )
     ) {
         if (day == null) {
-            // 未选中：引导行（.empty-detail）
-            Row(
+            // 未选中：引导行（.empty-detail）——左侧日历图标已撤，只留标题 + 提示文案
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = metrics.emptyPadV, horizontal = metrics.emptyPadH),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(vertical = metrics.emptyPadV, horizontal = metrics.emptyPadH)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CalendarMonth,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Column {
-                    Text(
-                        text = stringResource(R.string.cal_empty_title),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = metrics.emptyTitleFontSize,
-                            letterSpacing = (-0.15).sp
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.cal_empty_hint),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = metrics.emptyHintFontSize,
-                            letterSpacing = 0.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.cal_empty_title),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = metrics.emptyTitleFontSize,
+                        letterSpacing = (-0.15).sp
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.cal_empty_hint),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = metrics.emptyHintFontSize,
+                        letterSpacing = 0.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
             }
             return@Card
         }

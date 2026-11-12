@@ -296,17 +296,13 @@ class StatisticsMetrics(
     val moodEmojiFontSize: TextUnit = if (isCompactHeight) 15.sp else 16.sp
     val emptyHintFontSize: TextUnit = if (isCompactHeight) 13.sp else 13.5.sp
 
-    // ---- 空状态（竖屏纵向卡 / 宽屏横排卡） ----
+    // ---- 空状态（贴页面底色：竖排居中 / 宽屏横排，无引导卡） ----
 
-    val emptyIconSize: Dp = when {
-        isCompactHeight -> 72.dp
-        isTabletForm -> 108.dp
-        else -> 96.dp
-    }
-    val emptyIconInnerSize: Dp = when {
-        isCompactHeight -> 36.dp
-        isTabletForm -> 54.dp
-        else -> 48.dp
+    /** 空态图形（三柱 + 基线）的画幅：没有色底圆包着，直接铺在页面底色上 */
+    val emptyArtSize: Dp = when {
+        isCompactHeight -> 56.dp
+        isTabletForm -> 88.dp
+        else -> 72.dp
     }
     val emptyTitleFontSize: TextUnit = when {
         isCompactHeight -> 19.sp
@@ -323,56 +319,23 @@ class StatisticsMetrics(
         isTabletForm -> 300.dp
         else -> 260.dp
     }
-    val emptyCtaWidth: Dp = when {
-        isCompactHeight -> 210.dp
-        isTabletForm -> 280.dp
-        else -> 260.dp
-    }
-    val emptyCtaHeight: Dp = when {
-        isCompactHeight -> 48.dp
-        isTabletForm -> 56.dp
-        else -> 54.dp
-    }
-    val emptyCtaFontSize: TextUnit = if (isCompactHeight) 14.5.sp else 15.5.sp
 
-    /** 引导卡内边距：竖屏 40/32/36 / 横屏 26/30 / 平板 44/48 */
-    val emptyCardTopPadding: Dp = when {
-        isCompactHeight -> 26.dp
-        isTabletForm -> 44.dp
-        else -> 40.dp
-    }
-    val emptyCardHPadding: Dp = when {
-        isCompactHeight -> 30.dp
-        isTabletForm -> 48.dp
-        else -> 32.dp
-    }
-    val emptyCardBottomPadding: Dp = when {
-        isCompactHeight -> 26.dp
-        isTabletForm -> 44.dp
-        else -> 36.dp
-    }
-
-    /** 引导卡限宽：竖屏 400（现状）/ 宽屏横排 640 / 平板 680 */
-    val emptyCardMaxWidth: Dp = when {
+    /** 空态内容列限宽：竖屏 400（现状）/ 宽屏横排 640 / 平板 680 */
+    val emptyContentMaxWidth: Dp = when {
         isCompactHeight -> 640.dp
         isTabletForm -> 680.dp
         else -> 400.dp
     }
 
-    /** 宽屏横排：图标与文案列间距（横屏 26 / 平板 44） */
+    /** 宽屏横排：图形与文案列间距（横屏 26 / 平板 44） */
     val emptyColumnGap: Dp = if (isTabletForm) 44.dp else 26.dp
 
-    /** 文案列内部间距：竖屏纵向 24/12/26；宽屏横排收紧 */
+    /** 竖排：图形与标题的间距（宽屏横排不需要，图与文案并排） */
     val emptyTitleTopPadding: Dp = if (isWide) 0.dp else 24.dp
     val emptyMsgTopPadding: Dp = when {
         isCompactHeight -> 6.dp
         isTabletForm -> 10.dp
         else -> 12.dp
-    }
-    val emptyCtaTopPadding: Dp = when {
-        isCompactHeight -> 16.dp
-        isTabletForm -> 22.dp
-        else -> 26.dp
     }
 
     companion object {

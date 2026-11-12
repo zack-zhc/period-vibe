@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.periodvibe.ui.glass.rememberPressState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -60,6 +62,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
@@ -78,6 +82,7 @@ import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.glass.rememberPressScale
 import com.example.periodvibe.ui.glass.GlassAction
 import com.example.periodvibe.ui.glass.GlassActionGroup
+import com.example.periodvibe.ui.glass.NavGlassActionGap
 import com.example.periodvibe.ui.glass.rememberTopBarBlurMaterial
 import com.example.periodvibe.ui.glass.FrostedTopBar
 
@@ -92,10 +97,22 @@ import com.example.periodvibe.ui.glass.FrostedTopBar
 // 间隔环：背景色 gap 2dp + 主色环（今天 1.5dp / 选中 2dp / 今天且选中 2.5dp）
 private val RING_GAP = 2.dp
 
-// 月份头部高度（悬浮材质层；预览 .cal-header 内容区）
+// 月份头部的**材质带**高度（悬浮层；预览 .cal-header 内容区）：状态栏 inset 之下
+// 从屏顶一直到网格上方。行内玻璃件与 3 点浮层钮走标准导航带 AppTopBarHeight（46），
+// 本值多出来的部分只是月名下方的留白——网格起点按它算，故不随行高变化
 // 与模糊带下探高度（原底缘渐隐带高度，预览 ::after 12px）：渐隐并入进度模糊带
 val CALENDAR_HEADER_HEIGHT = 52.dp
 val CALENDAR_HEADER_BLUR_EXTENSION = 12.dp
+
+/** 月头部行的水平内边距（头部玻璃件到屏边的留白）：3 点浮层钮的锚点按同一档对齐。
+ *  取 12dp = FrostedTopBar 槽位行的内边距（首页/历史/统计等页玻璃钮的同一道留白）
+ *  = 日历网格的 gridHPadding，三处同档后各页顶栏右端的圆钮与内容列才在同一条竖线上。 */
+val CalendarHeaderHPadding = 12.dp
+
+/** 头部行内相邻件（翻月胶囊 / 月名 / 动作胶囊）的间距：预览 .cal-header 的 4dp。
+ *  3 点浮层钮不走本档——它与相邻动作胶囊的距离按全站顶栏档 [NavGlassActionGap] 留，
+ *  见 [CalendarMonthHeader] 的槽位宽度。 */
+private val CalendarHeaderItemGap = 4.dp
 
 // 头部材质 = FrostedTopBar.rememberTopBarBlurMaterial 的清玻璃条（无实底色），
 // 见 CalendarScreen.FloatingMonthHeader
@@ -114,6 +131,11 @@ fun CalendarMonthHeader(
     onTodayClick: () -> Unit = {},
     // 历史入口：顶栏移除后收纳到月头部右端（与"下一月/今天"同组，见下）
     onHistoryClick: (() -> Unit)? = null,
+    /**
+     * 右端预留的浮层槽位宽：3 点钮是**页面浮层**里画的（它展开后就是整张菜单，
+     * 不能困在这条 header 行里），这里只撑出位置，保证浮层圆钮与行内动作同一条竖线
+     */
+    trailingSlotWidth: Dp = 0.dp,
     metrics: CalendarMetrics = CalendarMetrics.Default,
     // 玻璃导航件（翻月钮 / 今天 / 历史）的采样源：页面滚动体。缺省自建——
     // 预览/单测里没有源节点，玻璃退化为纯材质（不着色采样）
@@ -129,9 +151,9 @@ fun CalendarMonthHeader(
             // 横屏时挖孔转到侧边、正压在这一行的高度上：翻月钮 / 今天 / 历史 统统内缩让开
             // （竖屏横向 inset 为 0，行为不变）。模糊材质层不在这里，仍然通栏。
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = CalendarHeaderHPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(CalendarHeaderItemGap)
     ) {
         // 翻月：上/下月箭头是一对，合并进同一枚玻璃胶囊（GlassActionGroup），留在月名左侧
         GlassActionGroup(
@@ -151,43 +173,57 @@ fun CalendarMonthHeader(
             )
         )
 
-        // 月名 + 年份基线行：24sp Bold 负字距 + 15sp SemiBold 浅色
+        // 月名 + 年份基线行：24sp Bold 负字距 + 15sp SemiBold 浅色。
+        // 窄屏（右端多了 3 点钮的槽位）先让年份退场，月份才是主信息；
+        // 月份给 weight(fill=false)，真到极限也是自己省略，不会横向压到右端的玻璃钮、
+        // 也不会把年份挤成竖排（此前年份没有 maxLines，被压窄后逐字换行）
         val fade = (1f - kotlin.math.abs(pageOffsetFraction) * 1.4f).coerceIn(0f, 1f)
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .graphicsLayer {
                     alpha = fade
                     translationX = -pageOffsetFraction * 26f.dp.toPx()
                 }
-                .padding(start = 4.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                .padding(start = 4.dp)
         ) {
-            Text(
-                text = yearMonth.month.getDisplayName(
-                    TextStyle.FULL,
-                    LocalConfiguration.current.locales[0]
-                ),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = metrics.monthTitleFontSize,
-                    lineHeight = 28.sp,
-                    letterSpacing = (-0.45).sp
-                ),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-            Text(
-                text = yearMonth.year.toString(),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = metrics.monthYearFontSize,
-                    letterSpacing = 0.sp
-                ),
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
+            // 完整标题行约 160dp：低于这个宽度年份先隐藏
+            val showYear = maxWidth >= 165.dp
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(
+                    text = yearMonth.month.getDisplayName(
+                        TextStyle.FULL,
+                        LocalConfiguration.current.locales[0]
+                    ),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = metrics.monthTitleFontSize,
+                        lineHeight = 28.sp,
+                        letterSpacing = (-0.45).sp
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (showYear) {
+                    Text(
+                        text = yearMonth.year.toString(),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = metrics.monthYearFontSize,
+                            letterSpacing = 0.sp
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+            }
         }
 
         // 动作组：今天 / 历史 合并进另一枚玻璃胶囊（月名右侧）。
@@ -211,6 +247,18 @@ fun CalendarMonthHeader(
                             onClick = onClick
                         )
                     }
+                )
+            )
+        }
+
+        // 3 点浮层钮的位置（浮层由页面画，这里只留空）。
+        // 槽位比圆钮本身宽出"全站档 − 本行间距"这一条缝：3 点钮按屏边绝对定位
+        // （见 CalendarScreen 的 GlassMenu），槽位只是替它占位，与相邻动作胶囊的距离
+        // 只能由槽宽补——补足后与首页右端"动作胶囊 + 8dp + 圆钮"逐像素同档
+        if (trailingSlotWidth > 0.dp) {
+            Spacer(
+                modifier = Modifier.width(
+                    trailingSlotWidth + (NavGlassActionGap - CalendarHeaderItemGap)
                 )
             )
         }

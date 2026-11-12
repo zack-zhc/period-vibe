@@ -1,9 +1,9 @@
 package com.example.periodvibe.ui.home
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -15,11 +15,14 @@ import com.example.periodvibe.ui.glass.GlassDockItem
 import dev.chrisbanes.haze.HazeState
 
 /**
- * 首页/日历/设置共用的一条底部玻璃栏（业务壳）。
+ * 首页/日历/分析共用的一条底部玻璃栏（业务壳）。
  *
  * 视觉与交互（玻璃材质、选中透镜、指下光晕、拖拽/点击换页的弹簧位移）全部在
  * `ui/glass/GlassDock.kt` 里；这里只做"导航项 → GlassDockItem"的映射与选中态换算，
  * 于是换导航图、加 tab、改文案都只在这一层动，不碰玻璃代码。
+ *
+ * 设置页**不在**这里：它已从底栏移除，改由首页/日历顶栏的 3 点菜单进入
+ * （`Screen.Settings` 作为子页面压栈，见 PeriodVibeNavHost）。
  */
 @Composable
 fun PeriodBottomNavigation(
@@ -53,7 +56,7 @@ fun PeriodBottomNavigation(
 private val BottomNavItems = listOf(
     BottomNavItem.Home,
     BottomNavItem.Calendar,
-    BottomNavItem.Settings
+    BottomNavItem.Analysis
 )
 
 /**
@@ -76,9 +79,9 @@ sealed class BottomNavItem(
         labelRes = R.string.nav_calendar,
         selectedIcon = Icons.Rounded.CalendarMonth
     )
-    object Settings : BottomNavItem(
-        screen = Screen.Settings,
-        labelRes = R.string.nav_settings,
-        selectedIcon = Icons.Rounded.Settings
+    object Analysis : BottomNavItem(
+        screen = Screen.Statistics,
+        labelRes = R.string.nav_analysis,
+        selectedIcon = Icons.Rounded.BarChart
     )
 }

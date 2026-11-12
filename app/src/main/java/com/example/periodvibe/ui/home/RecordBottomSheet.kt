@@ -80,14 +80,18 @@ private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entrie
 private val RecordChipGap = 10.dp
 
 /**
- * 记录抽屉在手机竖屏下的高度档（占整窗比例，iOS detent 口径）。
+ * 表单类抽屉在手机竖屏下的高度档（占整窗比例，iOS detent 口径）。
  *
- * **全屏（1f）**：记录 / 新建周期 / 编辑共用这张表单，产品定档摊满整屏。
+ * **满高（1f）**：记录 / 新建周期 / 编辑共用这张表单，产品定档占满竖向空间。
  * 动作（✕ / ✓ 保存）都在 [SheetHeader] 顶部常驻，内容三节顶部对齐、富余高度
- * 由滚动列吃掉，不需要底部 CTA；面板玻璃盖满整屏到顶，内容从状态栏之下开始
- * （AdaptiveSheet 全屏档自动让位，见那边的注释）。
+ * 由滚动列吃掉，不需要底部 CTA。
+ * PIN 键盘抽屉（设置 PIN / 验证 PIN）也取这一档：同一族的表单抽屉只有一种高度，
+ * 那两个抽屉的内容按满高铺开（表头贴顶、键盘沉卡底，见 PinGateLayout 的 fillHeight）。
  *
- * 之前是 0.62 定档（"内容只有三节、再高留大片空白"）；改全屏后空白是表单的呼吸。
+ * 1f 不等于"盖满整屏"：面板顶端停在顶部安全区（状态栏）下沿，玻璃不画进状态栏区域，
+ * 卡顶的两个圆角与拖拽条都露在安全区之下（见 AdaptiveSheet 的 belowTopSafeArea）。
+ *
+ * 之前是 0.62 定档（"内容只有三节、再高留大片空白"）；改满高后空白是表单的呼吸。
  */
 val RecordSheetHeightFraction = 1f
 

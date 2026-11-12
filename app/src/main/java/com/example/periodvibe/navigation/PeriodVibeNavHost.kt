@@ -79,10 +79,10 @@ import com.example.periodvibe.ui.calendar.CalendarScreen
 import com.example.periodvibe.ui.home.HomeScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
 import com.example.periodvibe.ui.home.PeriodTopTabBar
+import com.example.periodvibe.ui.home.RecordSheetHeightFraction
 import com.example.periodvibe.ui.home.topTabBarInset
 import com.example.periodvibe.ui.history.HistoryScreen
 import com.example.periodvibe.ui.onboarding.OnboardingScreen
-import com.example.periodvibe.ui.settings.AboutScreen
 import com.example.periodvibe.ui.settings.CycleParametersScreen
 import com.example.periodvibe.ui.settings.DataManagementScreen
 import com.example.periodvibe.ui.settings.DeveloperOptionsScreen
@@ -205,11 +205,6 @@ fun PeriodVibeNavHost(
     var pinSetupMode by remember { mutableStateOf(PinSetupMode.SETUP) }
     // 锁定发生前的当前返回栈（含二级页面），解锁后恢复到原位置
     var preLockBackStack by rememberSaveable { mutableStateOf<List<Screen>?>(null) }
-    // 记录抽屉的一次性请求：底栏/顶栏的记录动作、历史与统计空态的"去记录"都投一次到这里，
-    // 由首页条目消费（HomeScreen 按 showRecordSheetOnStart 弹出抽屉）。
-    // 用"待消费布尔"而不是计数器：计数器没有消费语义——离开首页再回来时同一个值会再次触发
-    // LaunchedEffect，用户没点记录抽屉也会自己弹出来
-    var pendingRecordSheet by rememberSaveable { mutableStateOf(false) }
     val pinSetupViewModel: PinSetupViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
 
@@ -365,16 +360,8 @@ fun PeriodVibeNavHost(
         navState.resetTo(screen)
     }
 
-    // 记录动作：底栏/顶栏那枚记录钮与历史·统计空态的"去记录"共用一条路径。
-    // 投一次请求 + 回首页**根部**——记录抽屉挂在首页条目上，且首页栈里若还停着
-    // 二级页（历史/统计）时抽屉无处可弹；其它栈的历史保留（不整栈重置）
-    val requestRecordSheet: () -> Unit = {
-        pendingRecordSheet = true
-        navState.navigateToTopLevelRoot(Screen.Home)
-    }
-
     // ==================== 设置页 list/detail 双栏（自适应 skill §3.1） ====================
-    // 列表栏 = 设置根页（Screen.Settings），详情栏 = 5 个设置子页（见下方 entry metadata）。
+    // 列表栏 = 设置根页（Screen.Settings），详情栏 = 4 个设置子页（见下方 entry metadata）。
     // 分栏门限 = Tablet 档（宽 ≥840dp 且高 ≥600dp 的常规大屏，见 supportsListDetailPanes）：
     // - Medium 档（600~839dp，典型书本式折叠展开 773dp）并排两栏后放不下
     //   360dp 列表 + 360dp 详情，分栏只会让详情比现状整页推入更挤，故不分栏；
@@ -469,10 +456,11 @@ fun PeriodVibeNavHost(
                     HomeScreen(
                         onCalendarClick = { navigateToTopLevel(Screen.Calendar) },
                         onHistoryClick = { navigateToDetail(Screen.History) },
+                        // 顶栏 3 点菜单里的"设置"：设置已从底栏移除，这里作为子页面压栈
+                        // （返回即回首页），不再是切 tab
                         onSettingsClick = { navigateToDetail(Screen.Settings) },
-                        showRecordSheetOnStart = pendingRecordSheet,
-                        // 兑现回执：抽屉弹出后清掉请求，避免下次组合重放
-                        onRecordSheetRequestHandled = { pendingRecordSheet = false },
+                        // 首页在最上层时才是"当前"：离开时首页要收起自己挂的临时浮层
+                        isCurrent = navState.currentDestination == Screen.Home,
                         // edge-to-edge：纵向 inset 交给页面内滚动体做 contentPadding，不在外层裁剪视口；
                         // 底部扣的是宿主消费后的余量：有底栏时为 0（可滑到导航栏上沿被遮不裁），
                         // 宽屏无底栏时为系统手势条 inset（内容可滑到屏幕底边）
@@ -494,8 +482,11 @@ fun PeriodVibeNavHost(
                 CalendarScreen(
                     onNavigateToHome = { navigateToTopLevel(Screen.Home) },
                     onNavigateToHistory = { navigateToDetail(Screen.History) },
-                    onNavigateToSettings = { navigateToTopLevel(Screen.Settings) },
+                    // 同首页 3 点菜单：设置作为子页面压在当前栈上，返回回日历
+                    onNavigateToSettings = { navigateToDetail(Screen.Settings) },
                     onDateClick = {},
+                    // 日历页在最上层时才是"当前"：离开时页面要收起自己挂的临时浮层
+                    isCurrent = navState.currentDestination == Screen.Calendar,
                     // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = paddingValues
@@ -503,9 +494,12 @@ fun PeriodVibeNavHost(
             }
         }
 
-        // 顶部级路由 - 设置（iOS 大标题在页面内滚动收起，不设 TopAppBar）
-        // list/detail 的列表栏：宽屏分栏且未选中设置项时，详情栏显示占位
-        entry<Screen.Settings>(metadata = settingsListPaneMetadata()) {
+        // 子页面 - 设置（iOS 大标题在页面内滚动收起，不设 TopAppBar）
+        // 设置已从底栏移除：由首页/日历的 3 点菜单压栈进入，窄窗整页滑入（顶栏带返回钮），
+        // 返回回来源页；宽屏仍走 list/detail——本页是列表栏，未选中设置项时详情栏显示占位
+        entry<Screen.Settings>(
+            metadata = settingsListPaneMetadata() + SlideInFromRightMetadata
+        ) {
             // 底部导航栏由宿主层常驻提供；inset 仍交给页面内滚动体 contentPadding
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
@@ -518,7 +512,10 @@ fun PeriodVibeNavHost(
                         onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
                         onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
                         onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
-                        onNavigateToAbout = { navigateToDetail(Screen.About) },
+                        // 关于已并进本页：只剩版本行连点 10 次的隐藏入口去开发者选项
+                        onNavigateToDeveloperOptions = { navigateToDetail(Screen.DeveloperOptions) },
+                        // 双栏列表栏里不出返回钮（返回语义交给详情栏与系统返回）
+                        onNavigateBack = goBack,
                         // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = paddingValues
@@ -531,9 +528,8 @@ fun PeriodVibeNavHost(
         entry<Screen.History>(metadata = SlideInFromRightMetadata) {
             HistoryScreen(
                 onNavigateBack = goBack,
-                // 空态 CTA"去记录"改为历史页内就地弹记录抽屉（HistoryViewModel.showRecordSheet），
-                // 不再路由回首页，故此处不再传记录回调
-                onNavigateToStatistics = { navigateToDetail(Screen.Statistics) },
+                // 空态"去记录"改为历史页内就地弹记录抽屉（HistoryViewModel.showRecordSheet，
+                // 入口在顶栏右上角的玻璃 + 号），不再路由回首页，故此处不再传记录回调
                 // 多选编辑态：宿主底栏下滑收起，批量选择时保专注（删除入口在顶栏）
                 onEditModeChange = { bottomBarHidden = it },
                 darkTheme = darkTheme
@@ -542,12 +538,14 @@ fun PeriodVibeNavHost(
             DisposableEffect(Unit) { onDispose { bottomBarHidden = false } }
         }
 
-        // 子页面 - 统计（带滑动动画）
-        entry<Screen.Statistics>(metadata = SlideInFromRightMetadata) {
+        // 顶部级路由 - 分析（底栏第三个 tab）
+        // 作为 tab 根页不再有返回钮（返回手势由 TopLevelBackStack.goBack 切回首页），
+        // 故不带 SlideInFromRight 动画：切 tab 是横向换栈，不是页面压栈
+        entry<Screen.Statistics> {
             StatisticsScreen(
-                onNavigateBack = goBack,
-                // 空态 CTA"去记录"：与历史页同款，同一条请求路径
-                onNavigateHomeToRecord = requestRecordSheet,
+                // 顶栏 3 点菜单里的"设置"：与首页/日历同一条路径（设置作为子页面压栈，
+                // 返回回分析页——分析是 tab 根页，设置不占它的栈根）
+                onNavigateToSettings = { navigateToDetail(Screen.Settings) },
                 darkTheme = darkTheme
             )
         }
@@ -616,28 +614,20 @@ fun PeriodVibeNavHost(
                 )
             }
         }
-
-        // 子页面 - 关于（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
-        entry<Screen.About>(
-            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
-        ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
-                AboutScreen(
-                    onNavigateBack = goBack,
-                    onNavigateToDeveloperOptions = { navigateToDetail(Screen.DeveloperOptions) }
-                )
-            }
-        }
     }
 
     // 导航栏常驻（ChromeHiddenScreens = 加载/引导/初始设置/应用锁除外）：
     // 大屏 = **顶部悬浮胶囊**（iPad 稿件「Tab Bar - iPad」：位置挪到屏幕顶部、
     // 离状态栏一档悬浮，见 PeriodTopTabBar）；
     // 手机 = 底栏（竖屏常规档 / 手机横屏紧凑档，见 PeriodBottomNavigation）；
-    // 进入二级页面不再隐藏，仅全屏流程页收起。
+    // 进入二级页面不再隐藏，仅全屏流程页收起；**设置流程**（设置页及其子页）另收起底栏
+    // （见 BottomBarHiddenScreens：设置自带返回钮，底栏在那儿点亮不了任何 tab）
     val currentDest = navState.backStack.lastOrNull()
     val chromeVisible = currentDest !in ChromeHiddenScreens
     val showTopTabBar = largeScreenChrome && chromeVisible
+    val showBottomBar = !largeScreenChrome &&
+        chromeVisible &&
+        currentDest !in BottomBarHiddenScreens
     // 顶栏占位（状态栏 + 间隙 + 胶囊）：页面内容从胶囊下沿开始（胶囊仍悬浮在页面之上）
     val statusBarTop = WindowInsets.statusBars
         .asPaddingValues()
@@ -655,21 +645,20 @@ fun PeriodVibeNavHost(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             bottomBar = {
-                if (!largeScreenChrome && chromeVisible) {
-                    // 编辑态收起：只做**淡入淡出**（占位随动画归零，页面内容接管这块空间）
-                    AnimatedVisibility(
-                        visible = !bottomBarHidden,
-                        enter = fadeIn(animationSpec = tween(200)),
-                        exit = fadeOut(animationSpec = tween(200))
-                    ) {
-                        PeriodBottomNavigation(
-                            currentTopLevel = navState.topLevelKey,
-                            onNavigate = navigateToTopLevel,
-                            hazeState = bottomBarHazeState,
-                            // 手机横屏 / 矮窗 = 紧凑档（图标 + 文案横排的悬浮胶囊）
-                            compact = compactBottomBar
-                        )
-                    }
+                // 收起的四种来源，统一走淡入淡出（占位随动画归零，页面内容接管这块空间）：
+                // 大屏顶栏档 / 全屏流程页 / 设置流程 / 历史页多选编辑态
+                AnimatedVisibility(
+                    visible = showBottomBar && !bottomBarHidden,
+                    enter = fadeIn(animationSpec = tween(200)),
+                    exit = fadeOut(animationSpec = tween(200))
+                ) {
+                    PeriodBottomNavigation(
+                        currentTopLevel = navState.topLevelKey,
+                        onNavigate = navigateToTopLevel,
+                        hazeState = bottomBarHazeState,
+                        // 手机横屏 / 矮窗 = 紧凑档（图标 + 文案横排的悬浮胶囊）
+                        compact = compactBottomBar
+                    )
                 }
             }
         ) { bottomBarPadding ->
@@ -784,7 +773,9 @@ fun PeriodVibeNavHost(
                     onDismissRequest = dismissSheet,
                     metrics = pinMetrics,
                     // 手柄走记录弹窗同档（60×4 中性灰、贴卡顶 6dp）
-                    dragHandleStyle = SheetDragHandleStyle.Design
+                    dragHandleStyle = SheetDragHandleStyle.Design,
+                    // 竖屏高度与记录抽屉同档（满高：面板顶端停在状态栏下沿）
+                    phoneHeightFraction = RecordSheetHeightFraction
                 ) { sheetScope ->
                 PinSetupScreen(
                     onPinSet = {

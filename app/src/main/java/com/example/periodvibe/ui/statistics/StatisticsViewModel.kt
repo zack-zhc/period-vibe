@@ -4,8 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.DailyRecord
+import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.RecordMode
+import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
+import com.example.periodvibe.domain.usecase.SaveRecordUseCase
+import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,11 +21,21 @@ import kotlinx.coroutines.launch
 
 @HiltViewModel
 class StatisticsViewModel @Inject constructor(
-    private val getHistoryDataUseCase: GetHistoryDataUseCase
+    private val getHistoryDataUseCase: GetHistoryDataUseCase,
+    private val saveRecordUseCase: SaveRecordUseCase,
+    private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
     private val _statisticsData = MutableStateFlow<StatisticsUiState>(StatisticsUiState.Loading)
     val statisticsData: StateFlow<StatisticsUiState> = _statisticsData.asStateFlow()
+
+    /** 空态顶栏那枚"去记录"的抽屉：就地弹，不再跳回首页（与历史页空态同一路径） */
+    private val _showRecordSheet = MutableStateFlow(false)
+    val showRecordSheet: StateFlow<Boolean> = _showRecordSheet.asStateFlow()
+
+    /** 保存失败提示（共享 ErrorSnackbarEffect 消费） */
+    private val _errorMessage = MutableStateFlow<Int?>(null)
+    val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
     init {
         loadStatisticsData()
@@ -50,6 +67,43 @@ class StatisticsViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    fun showRecordSheet() {
+        _showRecordSheet.value = true
+    }
+
+    fun hideRecordSheet() {
+        _showRecordSheet.value = false
+    }
+
+    /**
+     * 空态"去记录"保存：AUTO 模式——分析页空态必然还没有周期，use case 会先开新周期再落记录
+     * （与首页/历史空态同一条路径）。统计是 Flow 订阅，落库后本页自动从空态切到有数据。
+     */
+    fun saveDailyRecord(
+        date: LocalDate,
+        flowLevel: FlowLevel?,
+        symptoms: Set<Symptom> = emptySet(),
+        mood: Mood? = null,
+        note: String? = null
+    ) {
+        viewModelScope.launch {
+            saveRecordUseCase(date, RecordMode.AUTO, flowLevel, symptoms, mood, note)
+                .onSuccess {
+                    hideRecordSheet()
+                    notificationScheduler.rescheduleAllNotifications()
+                }
+                .onFailure { e ->
+                    e.printStackTrace()
+                    hideRecordSheet()
+                    _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                }
+        }
+    }
+
+    fun consumeError() {
+        _errorMessage.value = null
     }
 }
 
