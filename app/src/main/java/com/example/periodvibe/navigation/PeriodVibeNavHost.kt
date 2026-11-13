@@ -256,7 +256,13 @@ fun PeriodVibeNavHost(
     // 切后台立即锁定：导航在后台即切换到锁屏，
     // 回前台时锁屏已就位，避免"先闪旧页面再出锁屏"。
     // 系统文件选择器打开期间豁免（返回后不要求重新解锁）
-    LifecycleStartEffect(settingsUpdated, isUnlocked) {
+    //
+    // 键必须稳定，不能拿 isUnlocked / settings 当键：LifecycleStartEffect 在键变化时
+    // 会先 dispose（等价于走一遍 onStopOrDispose）再重启——解锁（isUnlocked=true）或
+    // 改任一设置（settings 重新发射）都会被当成"切到后台"，立刻把 isUnlocked 打回
+    // false，于是解锁即重锁、回到锁屏页空白。回调里读的都是快照状态，调用时取到的
+    // 已是最新值，不需要用键驱动重启。
+    LifecycleStartEffect(Unit) {
         // 从文件选择器返回时清除豁免标记（launcher 回调清除作为双保险），
         // 确定选择器打开期间再次切后台仍会正常锁定
         AppLockGuard.isSystemPickerActive = false
