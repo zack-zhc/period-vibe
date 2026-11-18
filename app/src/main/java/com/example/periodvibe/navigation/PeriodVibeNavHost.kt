@@ -82,6 +82,7 @@ import com.example.periodvibe.ui.home.PeriodTopTabBar
 import com.example.periodvibe.ui.home.RecordSheetHeightFraction
 import com.example.periodvibe.ui.home.topTabBarInset
 import com.example.periodvibe.ui.history.HistoryScreen
+import com.example.periodvibe.ui.onboarding.OnboardingM3Screen
 import com.example.periodvibe.ui.onboarding.OnboardingScreen
 import com.example.periodvibe.ui.settings.CycleParametersM3Screen
 import com.example.periodvibe.ui.settings.CycleParametersScreen
@@ -99,6 +100,7 @@ import com.example.periodvibe.ui.settings.SettingsDetailPlaceholder
 import com.example.periodvibe.ui.settings.SettingsViewModel
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
+import com.example.periodvibe.ui.setup.InitialSetupM3Screen
 import com.example.periodvibe.ui.setup.InitialSetupScreen
 import com.example.periodvibe.ui.statistics.StatisticsScreen
 import com.example.periodvibe.ui.viewmodel.MainViewModel
@@ -429,7 +431,8 @@ fun PeriodVibeNavHost(
         }
 
         entry<Screen.Onboarding> {
-            OnboardingScreen(
+            // 引导页 = M3 Expressive 版（原 iOS 玻璃分页版 OnboardingScreen.kt 保留，可回滚）
+            OnboardingM3Screen(
                 onGetStarted = {
                     mainViewModel.markOnboardingCompleted()
                 },
@@ -441,7 +444,8 @@ fun PeriodVibeNavHost(
         }
 
         entry<Screen.InitialSetup> {
-            InitialSetupScreen(
+            // 初始设置 = M3 Expressive 版（原 iOS 玻璃表单版 InitialSetupScreen.kt 保留）
+            InitialSetupM3Screen(
                 onComplete = {
                     resetTo(Screen.Home)
                 },
