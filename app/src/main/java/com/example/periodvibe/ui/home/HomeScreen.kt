@@ -94,13 +94,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
@@ -126,18 +126,16 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import com.example.periodvibe.utils.AppDateFormats
+import com.example.periodvibe.ui.components.CycleActionRow
+import com.example.periodvibe.ui.components.CyclePrimaryButton
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.glass.LocalPageHazeState
 import com.example.periodvibe.ui.glass.FilledGlassWashAlpha
-import com.example.periodvibe.ui.glass.GlassAction
-import com.example.periodvibe.ui.glass.GlassActionGroup
 import com.example.periodvibe.ui.glass.AppTopBarHeight
 import com.example.periodvibe.ui.glass.GlassMenu
 import com.example.periodvibe.ui.glass.GlassMenuItem
-import com.example.periodvibe.ui.glass.navGlassActionGroupWidth
 import com.example.periodvibe.ui.glass.GlassButton
 import com.example.periodvibe.ui.glass.GlassButtonVariant
-import com.example.periodvibe.ui.glass.NavGlassActionGap
 import com.example.periodvibe.ui.glass.NavGlassActionSize
 import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
 import androidx.compose.foundation.layout.PaddingValues
@@ -165,7 +163,7 @@ fun HomeScreen(
     val existingRecord by viewModel.existingRecord.collectAsStateWithLifecycle()
 
     var showPhaseDetail by rememberSaveable { mutableStateOf(false) }
-    // 顶栏 3 点菜单（FlClash 顶栏 3 点同款）：只装"设置"一项
+    // 顶栏 3 点菜单（FlClash 顶栏 3 点同款）：设置 + （有当前周期时）结束周期
     var showOverflowMenu by remember { mutableStateOf(false) }
 
     // 离开首页（切 tab / 进二级页）时收起菜单：它挂在首页组合上，不收起会带着
@@ -178,7 +176,9 @@ fun HomeScreen(
         is HomeUiState.Success -> state.hasCurrentCycle
         else -> false
     }
-
+    // 今天是否已有记录：决定动作组里"记录"那一枚是 ＋（新建）还是铅笔（编辑）。
+    // 顶栏时代这枚图标就在传达"今天记过没有"，交到底栏后这层信息不能丢
+    val hasTodayRecord = (homeData as? HomeUiState.Success)?.hasTodayRecord == true
 
     val snackbarHostState = remember { SnackbarHostState() }
     // 悬浮顶栏 + iOS 橡皮筋过滚（与统计/历史/设置/日历同源）
@@ -237,11 +237,17 @@ fun HomeScreen(
                     daysUntilPeriod = state.daysUntilPeriod,
                     phase = state.phase,
                     hasCurrentCycle = state.hasCurrentCycle,
+                    hasTodayRecord = state.hasTodayRecord,
                     cycleLength = state.cycleLength,
                     periodLength = state.periodLength,
                     ovulationDate = state.ovulationDate,
                     overdueDays = state.overdueDays,
                     onPhaseClick = { showPhaseDetail = true },
+                    // 周期动作住在内容里（Hero 卡底部），不在顶栏也不在底栏：
+                    // 记录 / 编辑是每天要点的那个，结束周期是同一张卡上的次要动作
+                    onRecordClick = { viewModel.showRecordSheet() },
+                    onStartCycleClick = { viewModel.showNewCycleSheet() },
+                    onEndCycleClick = { viewModel.showEndCycleMenu() },
                     contentTopInset = contentTopInset,
                     contentBottomInset = contentBottomInset,
                     metrics = metrics,
@@ -262,11 +268,9 @@ fun HomeScreen(
                 .padding(bottom = LocalBottomBarInset.current)
         )
 
-        // 顶栏标题恒居中（全站一致），但右端动作组在窄屏会压到它：给标题算出让位量。
-        // 让位后"居中标题的右沿 = 动作组左沿 − 8dp"，即
-        //   (W − p + titleW) / 2 = W − (12dp 槽位边距 + 动作组宽 + 8dp 间隙)
-        // → p = titleW + 2 × (12 + groupW + 8) − W；宽屏自然为 0（标题照旧屏幕居中）。
-        // 标题宽度按实际字形量，不写死："Period Vibe" 在 Quicksand 17sp 下约 92dp
+        // 顶栏标题恒居中（全站一致）：右端只剩 3 点一枚圆钮，"Period Vibe"（17sp ≈ 92dp）
+        // 在任何真实机宽下都够不到它，标题不必再算让位量（原先为动作组留的那套字宽测量已随
+        // 动作组一起撤掉）
         val barTitleText = stringResource(R.string.app_name)
         val baseTitleStyle = MaterialTheme.typography.titleMedium
         val barTitleStyle = remember(baseTitleStyle) {
@@ -275,22 +279,6 @@ fun HomeScreen(
                 letterSpacing = (-0.17).sp,
                 fontWeight = FontWeight.SemiBold
             )
-        }
-        val textMeasurer = rememberTextMeasurer()
-        val barTitleWidthPx = remember(barTitleText, barTitleStyle) {
-            textMeasurer.measure(
-                text = barTitleText,
-                style = barTitleStyle,
-                maxLines = 1,
-                softWrap = false
-            ).size.width
-        }
-        val barTitleEndInset = with(LocalDensity.current) {
-            // 右端占位 = 动作组（有周期 2 枚 / 无周期 1 枚）+ 间隙 + 单独的 3 点圆钮
-            val groupWidth = navGlassActionGroupWidth(if (hasCurrentCycle) 2 else 1)
-            val trailingWidth = groupWidth + NavGlassActionGap + NavGlassActionSize
-            (barTitleWidthPx.toDp() + (12.dp + trailingWidth + 8.dp) * 2 - maxWidth)
-                .coerceAtLeast(0.dp)
         }
 
         // 悬浮顶栏：滚动时渐显进度模糊材质（haze progressive blur），居中标题接替收缩的大标题
@@ -304,55 +292,16 @@ fun HomeScreen(
                 Text(
                     text = barTitleText,
                     style = barTitleStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    // 窄屏让开右端动作组（见 barTitleEndInset）；宽屏为 0、保持屏幕居中
-                    modifier = Modifier.padding(end = barTitleEndInset)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             },
-            // 顶栏右端的主操作（记录动作的家，原先挂在底栏/大屏顶栏的胶囊上）：
-            // 无数据 = "+"（记录第一条 / 开始新周期）；有数据 = 铅笔（编辑今天的记录）+
-            // ■ 结束周期——相邻动作合并成一枚玻璃胶囊（GlassActionGroup，与日历页
-            // 翻月钮同构）。结束图标取"停止方块"：与空态 CTA 的 ▶ 开始同一套媒体语汇；
-            // ✕ 在本应用是"关闭/取消"，放右上角会被读成关页面。
-            // 末尾**留出 3 点的槽位**（Spacer）：那枚圆钮由 [GlassMenu] 自己画在页面浮层里，
+            // 顶栏右端**只留 3 点**：周期动作（记录 / 编辑 / 结束周期）住在 Hero 卡底部
+            // 那格动作槽里（见 MainStatusCard），本栏只装应用级菜单（设置）。
+            // 槽位里这 44dp 是 3 点圆钮的占位：那枚圆钮由 [GlassMenu] 自己画在页面浮层里，
             // 因为它展开后就是菜单本体（同一个节点长成卡片，FlClash 的按钮变身），
             // 不能困在 46dp 高的顶栏行里
             trailing = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(NavGlassActionGap),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GlassActionGroup(
-                        hazeState = hazeState,
-                        actions = if (hasCurrentCycle) {
-                            listOf(
-                                GlassAction(
-                                    icon = Icons.Rounded.Edit,
-                                    contentDescription = stringResource(R.string.cal_edit_record),
-                                    onClick = { viewModel.showRecordSheet() }
-                                ),
-                                GlassAction(
-                                    icon = Icons.Rounded.Stop,
-                                    contentDescription = stringResource(R.string.cal_end_cycle),
-                                    onClick = { viewModel.showEndCycleMenu() },
-                                    // 停止方块的字形画幅只有盒的 0.5（28dp 盒实画 13.9dp），
-                                    // 跟铅笔（20.5dp）并排会明显小一号——单枚补到 36dp 盒
-                                    iconSize = 36.dp
-                                )
-                            )
-                        } else {
-                            listOf(
-                                GlassAction(
-                                    icon = Icons.Rounded.Add,
-                                    contentDescription = stringResource(R.string.home_fab_record),
-                                    onClick = { viewModel.showNewCycleSheet() }
-                                )
-                            )
-                        }
-                    )
-                    // 3 点的占位：上面那枚玻璃钮由 GlassMenu 画，这里只负责撑出槽位
-                    Spacer(modifier = Modifier.width(NavGlassActionSize))
-                }
+                Spacer(modifier = Modifier.width(NavGlassActionSize))
             }
         )
 
@@ -362,16 +311,20 @@ fun HomeScreen(
             GlassMenu(
                 expanded = showOverflowMenu,
                 onExpandedChange = { showOverflowMenu = it },
-                items = listOf(
-                    GlassMenuItem(
-                        label = stringResource(R.string.set_title),
-                        icon = Icons.Rounded.Settings,
-                        onClick = {
-                            showOverflowMenu = false
-                            onSettingsClick()
-                        }
+                items = buildList {
+                    add(
+                        GlassMenuItem(
+                            label = stringResource(R.string.set_title),
+                            icon = Icons.Rounded.Settings,
+                            onClick = {
+                                showOverflowMenu = false
+                                onSettingsClick()
+                            }
+                        )
                     )
-                ),
+                    // 这里只有"应用级"的设置一项：周期动作（记录 / 编辑 / 结束周期）
+                    // 全在那枚右下角的动作组里，不拆到两个角上
+                },
                 // 圆钮在 46dp 的顶栏行里垂直居中：上沿 = 栏行上沿 + (46 − 44) / 2
                 anchorTop = contentTopInset +
                     (AppTopBarHeight - NavGlassActionSize) * 0.5f,
@@ -453,11 +406,15 @@ private fun HomeContent(
     daysUntilPeriod: Int,
     phase: CyclePhase,
     hasCurrentCycle: Boolean,
+    hasTodayRecord: Boolean = false,
     cycleLength: Int,
     periodLength: Int,
     ovulationDate: LocalDate?,
     overdueDays: Int? = null,
     onPhaseClick: () -> Unit = {},
+    onRecordClick: () -> Unit = {},
+    onStartCycleClick: () -> Unit = {},
+    onEndCycleClick: () -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
     band: IosRubberBandState = rememberIosRubberBand(scrollState),
     contentTopInset: Dp = 0.dp,
@@ -578,10 +535,14 @@ private fun HomeContent(
                             daysUntilPeriod = daysUntilPeriod,
                             phase = phase,
                             hasCurrentCycle = hasCurrentCycle,
+                            hasTodayRecord = hasTodayRecord,
                             cycleLength = cycleLength,
                             periodLength = periodLength,
                             previewing = previewing,
                             scrubState = scrubState,
+                            onRecordClick = onRecordClick,
+                            onStartCycleClick = onStartCycleClick,
+                            onEndCycleClick = onEndCycleClick,
                             metrics = metrics,
                             ringSize = wideRingSize,
                             fillWidth = false,
@@ -655,10 +616,14 @@ private fun HomeContent(
                     daysUntilPeriod = daysUntilPeriod,
                     phase = phase,
                     hasCurrentCycle = hasCurrentCycle,
+                    hasTodayRecord = hasTodayRecord,
                     cycleLength = cycleLength,
                     periodLength = periodLength,
                     previewing = previewing,
                     scrubState = scrubState,
+                    onRecordClick = onRecordClick,
+                    onStartCycleClick = onStartCycleClick,
+                    onEndCycleClick = onEndCycleClick,
                     metrics = metrics,
                     modifier = heroEnterModifier
                 )
@@ -807,6 +772,11 @@ private fun MainStatusCard(
     previewing: Boolean,
     scrubState: CycleRingScrubState?,
     modifier: Modifier = Modifier,
+    /** 今天是否已有记录：决定记录钮是 ＋（新建）还是铅笔（编辑） */
+    hasTodayRecord: Boolean = false,
+    onRecordClick: () -> Unit = {},
+    onStartCycleClick: () -> Unit = {},
+    onEndCycleClick: () -> Unit = {},
     metrics: HomeMetrics = HomeMetrics.Default,
     // 宽屏：环形取机位固定尺寸；竖屏仍按列宽 92% 收缩
     ringSize: Dp? = null,
@@ -947,8 +917,13 @@ private fun MainStatusCard(
 
             // 回到今天：偏离今天时弹簧入场（scale 0.8→1 + 淡入），
             // 用弹簧而非 AnimatedVisibility 的固定时长补间：途中可被抓取反向（§3 可中断）。
-            // 常驻插槽（§2 直接操控）：胶囊在固定高度的槽内进出，擦洗跨过"今天"时
-            // 卡片高度不变——否则下方卡片会在手指还按着的时候整体跳一下（§11 帧级品质）
+            // 卡片底部的动作槽（§2 直接操控：槽高固定，内容进出时不改变卡片高度）。
+            // 两个状态互斥：
+            // - 擦洗预览中 → 「回到今天」胶囊（暂时偏离今天时的返回入口）
+            // - 平时 → 周期动作：主操作「记录今日」（无当前周期时是「开始周期」）
+            //   + 有活动周期时并排一枚次要的「结束周期」
+            // 动作住在这里而不是顶栏/底栏：它在拇指够得到的地方，又不占用导航带
+            // （HIG：tab bar 只做导航）
             val scrubbable = scrubState != null
             val backVisible = previewing && scrubbable
             val backAlpha by animateFloatAsState(
@@ -964,12 +939,11 @@ private fun MainStatusCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 只有可擦洗（存在当前周期）时才占位：预测模式下胶囊永不出现，卡片维持
-                    // 原高度；占位/释放发生在换周期这类非手势时刻，拖拽中依旧零位移
-                    .heightIn(min = if (scrubbable) metrics.backToTodaySlotH else 0.dp),
-                contentAlignment = Alignment.BottomCenter
+                    // 常驻占位：动作槽一直在，擦洗进出时卡片高度不变
+                    .heightIn(min = metrics.backToTodaySlotH),
+                contentAlignment = Alignment.Center
             ) {
-                if (scrubbable) {
+                if (backVisible) {
                     Surface(
                         shape = PillShape,
                         color = backInk.copy(alpha = 0.10f),
@@ -991,6 +965,28 @@ private fun MainStatusCard(
                             modifier = Modifier.padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm)
                         )
                     }
+                } else {
+                    if (hasCurrentCycle) {
+                        CycleActionRow(
+                            primaryLabel = stringResource(
+                                if (hasTodayRecord) R.string.cal_edit_record
+                                else R.string.cal_record_today
+                            ),
+                            primaryIcon = if (hasTodayRecord) Icons.Rounded.Edit else Icons.Rounded.Add,
+                            onPrimaryClick = onRecordClick,
+                            showEndCycle = true,
+                            onEndCycleClick = onEndCycleClick,
+                            height = metrics.heroActionHeight
+                        )
+                    } else {
+                        // 没有当前周期：只有「开始周期」单枚
+                        CyclePrimaryButton(
+                            label = stringResource(R.string.cal_start_cycle),
+                            icon = Icons.Rounded.PlayArrow,
+                            height = metrics.heroActionHeight,
+                            onClick = onStartCycleClick
+                        )
+                    }
                 }
             }
         }
@@ -999,6 +995,7 @@ private fun MainStatusCard(
 
 // 环心文案的系统字号放大上限（环为固定直径图形，见 RingCenter 注释）
 private const val RING_TEXT_FONT_SCALE_CAP = 1.3f
+
 
 // 圆环中心三段式文案：周期进度 / 「第 X 天」(数字加粗放大) / 共 N 天
 @Composable
@@ -1217,9 +1214,9 @@ private fun TodayOverviewCard(
 }
 
 // ---------------------------------------------------------------------------
-// 记录入口：已迁进宿主 chrome（底栏胶囊右端的记录圆钮 / 大屏顶栏的纯图标记录动作，
-// 见 ui/home/PeriodBottomNavigation.kt 与 navigation/PeriodVibeNavHost.kt）——
-// 页面里不再放记录 CTA。空状态欢迎卡内的"开始"按钮是首次引导的一部分，保留。
+// 记录入口：Hero 卡底部那格动作槽（记录今日 / 开始周期 + 结束周期，见 MainStatusCard）——
+// 动作在内容里、拇指够得到，顶栏与底栏都不掺和（底栏只做导航）。
+// 空状态欢迎卡内的"开始"按钮是首次引导的一部分，另行保留。
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -1541,36 +1538,21 @@ private fun EmptyHaloHero(
                 .widthIn(max = metrics.emptyMsgMaxWidth)
         )
 
-        // 开始按钮：主题色全宽胶囊 CTA（通用玻璃按钮 Filled 主色档）；入场缩放叠在组件之外
-        GlassButton(
+        // 开始按钮：与 Hero 卡里那几枚周期动作**同一枚组件、同一句文案**（[CyclePrimaryButton]）——
+        // "空态开始"和"预测模式开始新一轮"调的是同一个动作（showNewCycleSheet），
+        // 只是语境不同，视觉与措辞都不该分家。入场缩放叠在组件之外
+        CyclePrimaryButton(
+            label = stringResource(R.string.cal_start_cycle),
+            icon = Icons.Rounded.PlayArrow,
+            height = metrics.heroActionHeight,
             onClick = onStartClick,
-            variant = GlassButtonVariant.Filled,
             modifier = Modifier
                 .padding(top = AppSpacing.lg + AppSpacing.xxs)
-                .fillMaxWidth()
                 .graphicsLayer {
                     scaleX = buttonScale.value
                     scaleY = buttonScale.value
-                },
-            shape = PillShape,
-            height = metrics.ctaHeight,
-            wash = MaterialTheme.colorScheme.primary.copy(alpha = FilledGlassWashAlpha),
-            contentPadding = PaddingValues(0.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = null,
-                tint = LocalGlassButtonContentColor.current,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.home_fab_start),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = metrics.ctaFontSize),
-                fontWeight = FontWeight.SemiBold,
-                color = LocalGlassButtonContentColor.current
-            )
-        }
+                }
+        )
     }
 }
 

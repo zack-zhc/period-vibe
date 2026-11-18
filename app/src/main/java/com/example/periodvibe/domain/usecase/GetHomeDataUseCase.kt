@@ -111,7 +111,9 @@ class GetHomeDataUseCase @Inject constructor(
                 nextPhase = phaseInfo?.nextPhase,
                 daysUntilNextPhase = phaseInfo?.let { it.endDay - (cycleInfo?.dayInCycle ?: 1) + 1 } ?: 0,
                 ovulationDate = ovulationDate,
-                overdueDays = overdueDays
+                overdueDays = overdueDays,
+                // 今天是否已有记录：首页悬浮记录钮据此在 +（新建）/ 铅笔（编辑）之间换形
+                hasTodayRecord = records.any { it.date == today }
             )
         }
     }
@@ -281,6 +283,8 @@ class GetHomeDataUseCase @Inject constructor(
         val daysUntilNextPhase: Int,
         val ovulationDate: LocalDate?,
         // 预测已过经期开始日但仍未记录新周期的推迟天数（>0 有效，null 表示未推迟）
-        val overdueDays: Int? = null
+        val overdueDays: Int? = null,
+        // 今天是否已有日常记录（首页记录入口的图标状态用）
+        val hasTodayRecord: Boolean = false
     )
 }

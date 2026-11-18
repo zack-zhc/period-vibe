@@ -84,7 +84,8 @@ class HomeViewModel @Inject constructor(
                         daysUntilNextPhase = data.daysUntilNextPhase,
                         nextPhase = data.nextPhase,
                         ovulationDate = data.ovulationDate,
-                        overdueDays = data.overdueDays
+                        overdueDays = data.overdueDays,
+                        hasTodayRecord = data.hasTodayRecord
                     )
                 } else {
                     HomeUiState.NoData
@@ -254,6 +255,8 @@ sealed class HomeUiState {
         val nextPhase: com.example.periodvibe.domain.model.CyclePhase?,
         val ovulationDate: java.time.LocalDate?,
         // 预测已过经期开始日的推迟天数（>0 有效）
-        val overdueDays: Int? = null
+        val overdueDays: Int? = null,
+        // 今天是否已有记录（记录入口的图标据此在 + / 铅笔之间换形）
+        val hasTodayRecord: Boolean = false
     ) : HomeUiState()
 }

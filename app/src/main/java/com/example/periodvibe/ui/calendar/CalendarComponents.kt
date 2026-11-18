@@ -76,9 +76,6 @@ import java.util.Locale
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import com.example.periodvibe.ui.glass.rememberPressScale
-import com.example.periodvibe.ui.glass.GlassAction
-import com.example.periodvibe.ui.glass.GlassActionGroup
-import com.example.periodvibe.ui.glass.NavGlassActionGap
 import com.example.periodvibe.ui.glass.rememberTopBarBlurMaterial
 import com.example.periodvibe.ui.glass.FrostedTopBar
 
@@ -105,9 +102,8 @@ val CALENDAR_HEADER_BLUR_EXTENSION = 12.dp
  *  = 日历网格的 gridHPadding，三处同档后各页顶栏右端的圆钮与内容列才在同一条竖线上。 */
 val CalendarHeaderHPadding = 12.dp
 
-/** 头部行内相邻件（月名 / 动作胶囊）的间距：预览 .cal-header 的 4dp。
- *  3 点浮层钮不走本档——它与相邻动作胶囊的距离按全站顶栏档 [NavGlassActionGap] 留，
- *  见 [CalendarMonthHeader] 的槽位宽度。 */
+/** 头部行内相邻件（月名 / 年份）的间距：预览 .cal-header 的 4dp。
+ *  动作胶囊已经不在头部（搬到网格下方的动作条），右端只剩 3 点浮层钮的槽位。 */
 private val CalendarHeaderItemGap = 4.dp
 
 // 头部材质 = FrostedTopBar.rememberTopBarBlurMaterial 的清玻璃条（无实底色），
@@ -122,22 +118,12 @@ fun CalendarMonthHeader(
     // 翻页偏移（-1..1）：月名随偏移交叉淡入 + 平移（预览 §7 空间一致）
     pageOffsetFraction: Float = 0f,
     /**
-     * 记录动作组（+ / 铅笔 + 停止方块）：由页面按选中日算好再传进来
-     * （见 [calendarTopActions] 与 [calendarRecordActions]）。
-     *
-     * 空列表 = 不出这枚玻璃件（未选中日期时顶栏只留月名 / 3 点菜单）；
-     * 单动作档组会自动退化成与返回钮同款的圆钮，两动作档是一枚玻璃胶囊。
-     * 历史入口已收进 3 点悬浮菜单，不再占头部行。
-     */
-    recordActions: List<GlassAction> = emptyList(),
-    /**
      * 右端预留的浮层槽位宽：3 点钮是**页面浮层**里画的（它展开后就是整张菜单，
-     * 不能困在这条 header 行里），这里只撑出位置，保证浮层圆钮与行内动作同一条竖线
+     * 不能困在这条 header 行里），这里只撑出位置，保证浮层圆钮与行内元素同一条竖线
      */
     trailingSlotWidth: Dp = 0.dp,
     metrics: CalendarMetrics = CalendarMetrics.Default,
-    // 玻璃件（记录动作组）的采样源：页面滚动体。缺省自建——
-    // 预览/单测里没有源节点，玻璃退化为纯材质（不着色采样）
+    // 头部玻璃件的采样源：页面滚动体（本行已无玻璃动作，保留给将来的行内件）
     hazeState: HazeState = rememberHazeState()
 ) {
     // 头部玻璃件（记录动作组）的采样源 = 页面滚动体，由宿主经
@@ -215,26 +201,14 @@ fun CalendarMonthHeader(
             }
         }
 
-        // "回到今天"已从头部撤走：改成一枚悬浮在底栏之上的玻璃胶囊（见 CalendarScreen），
-        // 这里只剩右端的「记录动作组 + 3 点」。
+        // 头部右端**只剩 3 点**（与首页顶栏同构）：记录动作已经下沉到网格下方的
+        // 「选中日动作条」（见 CalendarScreen 的 SelectedDayActions）——
+        // 头部是整屏最远的地方，而"记录某天 / 结束周期"是对选中格的操作，
+        // 应该挨着网格、够得到。
 
-        // 记录动作组（页面主操作的家：创建 / 修改 / 结束周期）：
-        // 紧贴右端的 3 点浮层钮（下面那个槽位），与首页顶栏
-        // "动作胶囊 + 8dp + 圆钮"同一条几何；未选中日期时为空 → 整枚不出现
-        if (recordActions.isNotEmpty()) {
-            GlassActionGroup(hazeState = hazeState, actions = recordActions)
-        }
-
-        // 3 点浮层钮的位置（浮层由页面画，这里只留空）。
-        // 槽位比圆钮本身宽出"全站档 − 本行间距"这一条缝：3 点钮按屏边绝对定位
-        // （见 CalendarScreen 的 GlassMenu），槽位只是替它占位，与相邻动作胶囊的距离
-        // 只能由槽宽补——补足后与首页右端"动作胶囊 + 8dp + 圆钮"逐像素同档
+        // 3 点浮层钮的位置（浮层由页面画，这里只留空）
         if (trailingSlotWidth > 0.dp) {
-            Spacer(
-                modifier = Modifier.width(
-                    trailingSlotWidth + (NavGlassActionGap - CalendarHeaderItemGap)
-                )
-            )
+            Spacer(modifier = Modifier.width(trailingSlotWidth))
         }
     }
 }

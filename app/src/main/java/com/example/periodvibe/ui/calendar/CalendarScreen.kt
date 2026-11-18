@@ -30,6 +30,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.periodvibe.ui.components.CycleActionRow
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
@@ -95,7 +100,6 @@ import com.example.periodvibe.ui.glass.LocalPageHazeState
 import com.example.periodvibe.ui.glass.FrostedTopBar
 import com.example.periodvibe.ui.glass.GlassMenu
 import com.example.periodvibe.ui.glass.GlassMenuItem
-import com.example.periodvibe.ui.glass.GlassAction
 import com.example.periodvibe.ui.glass.AppTopBarHeight
 import com.example.periodvibe.ui.glass.NavGlassActionSize
 
@@ -476,19 +480,11 @@ private fun CalendarContent(
         null
     }
 
-    // 顶栏右端的记录动作组（页面主操作的家，原底部的操作卡已撤）：
-    // 要记录 → + 圆钮；要记录 + 要结束 → 铅笔 + 停止方块的玻璃胶囊；未选中日期 → 不出
-    val topActions = remember(selectedDayInMonth, activeCycle) {
+    // 选中日的周期动作（网格下方那行动作条；未选中日期 → 整条不出）：
+    // 要记录 → ＋记录这天；那天已有经期记录 → 铅笔（编辑）；选中日落在活动周期内 → 追加 ■ 结束周期
+    val selectedDayActions = remember(selectedDayInMonth, activeCycle) {
         calendarTopActions(selectedDayInMonth, activeCycle)
     }
-    val recordActions = calendarRecordActions(
-        actions = topActions,
-        date = selectedDayInMonth?.date,
-        onNewCycleClick = onNewCycleClick,
-        onRecordClick = onRecordClick,
-        onEditClick = onEditClick,
-        onEndCycleClick = onEndCycleClick
-    )
 
     // 数据未就绪时整页留白（不再叠加 Bloom Loading），
     // 就绪后（双栏为两栏整体、单栏为整列）随过渡一起入场，避免下方卡片先于日历出现
@@ -575,6 +571,13 @@ private fun CalendarContent(
                         horizontalArrangement = Arrangement.spacedBy(columnGap),
                         verticalAlignment = Alignment.Top
                     ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(max = metrics.calendarColumnMaxWidth),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(CalendarDayActionGap)
+                    ) {
                     CalendarPagerArea(
                         pagerState = pagerState,
                         startMonth = startMonth,
@@ -583,10 +586,18 @@ private fun CalendarContent(
                         selectedDate = selectedDate,
                         onDateClick = onDateClick,
                         metrics = metrics,
-                        modifier = Modifier
-                            .weight(1f)
-                            .widthIn(max = metrics.calendarColumnMaxWidth)
+                        modifier = Modifier.fillMaxWidth()
                     )
+                    // 选中日动作条：贴着网格下沿（大屏也在左栏网格下方，与手机同构）
+                    SelectedDayActions(
+                        actions = selectedDayActions,
+                        date = selectedDayInMonth?.date,
+                        onNewCycleClick = onNewCycleClick,
+                        onRecordClick = onRecordClick,
+                        onEditClick = onEditClick,
+                        onEndCycleClick = onEndCycleClick
+                    )
+                    }
                     Column(
                         modifier = Modifier.width(sidePanelWidth),
                         verticalArrangement = Arrangement.spacedBy(metrics.sideColumnGap)
@@ -605,7 +616,6 @@ private fun CalendarContent(
                 FloatingMonthHeader(
                     yearMonth = currentPageYearMonth,
                     pageOffsetFraction = pagerState.currentPageOffsetFraction,
-                    recordActions = recordActions,
                     trailingSlotWidth = trailingSlotWidth,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
@@ -647,6 +657,16 @@ private fun CalendarContent(
                         onDateClick = onDateClick,
                         metrics = metrics
                     )
+                    // 选中日动作条：网格正下方（内容里、拇指够得到）——
+                    // 未选中日期时整条不出，不占位
+                    SelectedDayActions(
+                        actions = selectedDayActions,
+                        date = selectedDayInMonth?.date,
+                        onNewCycleClick = onNewCycleClick,
+                        onRecordClick = onRecordClick,
+                        onEditClick = onEditClick,
+                        onEndCycleClick = onEndCycleClick
+                    )
                     CalendarLegend(
                         modifier = Modifier.padding(horizontal = 22.dp, vertical = 0.dp),
                         metrics = metrics
@@ -661,7 +681,6 @@ private fun CalendarContent(
                 FloatingMonthHeader(
                     yearMonth = currentPageYearMonth,
                     pageOffsetFraction = pagerState.currentPageOffsetFraction,
-                    recordActions = recordActions,
                     trailingSlotWidth = trailingSlotWidth,
                     topInset = topInset,
                     headerHeight = metrics.headerHeight,
@@ -682,8 +701,6 @@ private fun CalendarContent(
 private fun FloatingMonthHeader(
     yearMonth: YearMonth,
     pageOffsetFraction: Float,
-    // 记录动作组（+ / 铅笔 + 停止方块）：由页面按选中日算好（见 calendarTopActions）
-    recordActions: List<GlassAction> = emptyList(),
     // 3 点浮层钮的槽位（浮层由页面画，这里只撑出位置）
     trailingSlotWidth: Dp = 0.dp,
     hazeState: HazeState,
@@ -724,7 +741,6 @@ private fun FloatingMonthHeader(
             CalendarMonthHeader(
                 yearMonth = yearMonth,
                 pageOffsetFraction = pageOffsetFraction,
-                recordActions = recordActions,
                 trailingSlotWidth = trailingSlotWidth,
                 metrics = metrics,
                 // 头部玻璃件（记录动作组）与模糊带共用页面采样源
@@ -779,5 +795,77 @@ private fun CalendarPagerArea(
                 Box(Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 选中日动作条：贴在月历网格下沿的一行周期动作
+//
+// 与首页 Hero 卡的动作槽同一套语汇（同一个 CycleActionRow）：主操作「记录这天 / 编辑记录 /
+// 开始周期」，有活动周期时并排一枚「结束周期」。位置从悬浮月头部搬到这里，理由和首页一样：
+// 动作要对准它作用的对象（选中的那一格），并且落在拇指够得到的地方——
+// 头部是整屏最远的位置，底栏则只做导航。
+//
+// 未选中日期 = 整条不出（没有"对象"就没有动作），也不占位。
+// ---------------------------------------------------------------------------
+
+/** 动作条按钮高度：与首页 Hero 动作槽同档（44dp，已达 HIG 最小可点区） */
+private val CalendarDayActionHeight = 44.dp
+
+/** 动作条与网格的间距 */
+private val CalendarDayActionGap = 12.dp
+
+@Composable
+internal fun SelectedDayActions(
+    actions: Set<CalendarTopAction>,
+    date: java.time.LocalDate?,
+    onNewCycleClick: (java.time.LocalDate) -> Unit,
+    onRecordClick: (java.time.LocalDate) -> Unit,
+    onEditClick: (java.time.LocalDate) -> Unit,
+    onEndCycleClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (date == null || actions.isEmpty()) return
+
+    // 主操作随选中日的状态换：周期外且没记录 → 开始周期；已有经期记录 → 编辑；其余 → 记录这天。
+    // 图标语汇沿用旧顶栏那套：单独出现时是 ＋（要记录），与 ■ 同组时记录那枚是铅笔。
+    val label: String
+    val icon: ImageVector
+    val onPrimaryClick: () -> Unit
+    val hasStop = CalendarTopAction.STOP in actions
+    when {
+        CalendarTopAction.NEW_CYCLE in actions -> {
+            label = stringResource(R.string.cal_start_cycle)
+            icon = Icons.Rounded.PlayArrow
+            onPrimaryClick = { onNewCycleClick(date) }
+        }
+
+        CalendarTopAction.EDIT in actions -> {
+            label = stringResource(R.string.cal_edit_record)
+            icon = Icons.Rounded.Edit
+            onPrimaryClick = { onEditClick(date) }
+        }
+
+        else -> {
+            label = stringResource(R.string.cal_record_selected_day)
+            icon = if (hasStop) Icons.Rounded.Edit else Icons.Rounded.Add
+            onPrimaryClick = { onRecordClick(date) }
+        }
+    }
+
+    // 居中：网格是通栏的，动作条按内容宽居中在网格下沿，
+    // 与首页 Hero 卡里的动作槽同一读法（不需要跟着网格的行列走）
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        CycleActionRow(
+            primaryLabel = label,
+            primaryIcon = icon,
+            onPrimaryClick = onPrimaryClick,
+            showEndCycle = hasStop,
+            onEndCycleClick = onEndCycleClick,
+            height = CalendarDayActionHeight
+        )
     }
 }

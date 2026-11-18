@@ -658,6 +658,8 @@ fun PeriodVibeNavHost(
                     enter = fadeIn(animationSpec = tween(200)),
                     exit = fadeOut(animationSpec = tween(200))
                 ) {
+                    // 底栏只做导航（HIG：tab bar 是导航容器，不承载动作）：
+                    // 首页的记录 / 结束周期在内容区的卡片里，见 HomeScreen 的 MainStatusCard
                     PeriodBottomNavigation(
                         currentTopLevel = navState.topLevelKey,
                         onNavigate = navigateToTopLevel,

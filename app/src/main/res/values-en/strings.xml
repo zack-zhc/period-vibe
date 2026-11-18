@@ -18,6 +18,7 @@
     <string name="cal_cycle_day_phase">Cycle day %1$d · %2$s</string>
     <string name="cal_current_phase">Currently in %1$s</string>
     <string name="cal_record_today">Record today</string>
+    <string name="cal_record_selected_day">Record this day</string>
     <string name="cal_edit_record">Edit record</string>
     <string name="cal_end_cycle">End cycle</string>
     <string name="cal_start_cycle">Start cycle</string>
@@ -134,8 +135,6 @@
     <string name="home_chip_cycle_len">%1$d-day cycle</string>
     <string name="home_chip_next_phase">%1$s in %2$d days</string>
     <string name="home_ovulation_date">Predicted ovulation %1$s</string>
-    <string name="home_fab_record">Record</string>
-    <string name="home_fab_start">Start</string>
     <string name="home_more">More</string>
     <string name="home_menu_close">Close menu</string>
     <string name="home_overview_title">TODAY AT A GLANCE</string>
@@ -288,7 +287,6 @@
     <string name="history_delete_record_message">Delete this record? This action cannot be undone.</string>
     <string name="history_empty_title">No records yet</string>
     <string name="history_empty_message">Record your first cycle to start understanding your body\'s rhythm.</string>
-    <string name="history_go_record">Go to log</string>
     <string name="history_daily_records">Daily records</string>
     <string name="history_expand">Expand</string>
     <string name="history_collapse">Collapse</string>

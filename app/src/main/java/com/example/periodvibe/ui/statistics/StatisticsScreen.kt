@@ -11,6 +11,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import com.example.periodvibe.ui.glass.IosSegmented
+import com.example.periodvibe.ui.components.CyclePrimaryButton
 import com.example.periodvibe.ui.components.StatTile
 import com.example.periodvibe.ui.components.iosLargeTitleCollapse
 import androidx.compose.foundation.layout.Arrangement
@@ -95,13 +96,10 @@ import com.example.periodvibe.ui.components.iosRubberBandSource
 import com.example.periodvibe.ui.components.rememberIosRubberBand
 import com.example.periodvibe.ui.home.RecordBottomSheetContent
 import com.example.periodvibe.ui.home.RecordSheetHeightFraction
-import com.example.periodvibe.ui.glass.GlassAction
-import com.example.periodvibe.ui.glass.GlassActionGroup
 import com.example.periodvibe.ui.glass.GlassIconButton
 import com.example.periodvibe.ui.glass.GlassMenu
 import com.example.periodvibe.ui.glass.GlassMenuItem
 import com.example.periodvibe.ui.glass.LocalPageHazeState
-import com.example.periodvibe.ui.glass.NavGlassActionGap
 import com.example.periodvibe.ui.glass.NavGlassActionIconSize
 import com.example.periodvibe.ui.glass.NavGlassActionSize
 import com.example.periodvibe.ui.glass.SheetDragHandleStyle
@@ -140,6 +138,11 @@ private const val DEFAULT_RANGE_COUNT = 12
 private const val MIN_POINTS_FOR_REGULARITY = 3
 private const val MIN_POINTS_FOR_RANGE_SWITCH = 6
 
+// 空态 CTA：与首页 Hero 动作槽、日历选中日动作条同一档（44dp ≥ HIG 最小可点区），
+// 与正文之间留一档间距
+private val StatisticsEmptyCtaHeight = 44.dp
+private val StatisticsEmptyCtaGap = 20.dp
+
 // 规律性评分（五级）映射到 1-5 的实心圆点数
 private val REGULARITY_DOTS = mapOf(
     CycleStatistics.RegularityScore.VERY_REGULAR to 5,
@@ -175,7 +178,6 @@ fun StatisticsScreen(
     val uiState by viewModel.statisticsData.collectAsStateWithLifecycle()
     // 空态（还没有足够周期）：顶栏那枚"去记录"的 + 只在空态出现（与历史页同一约定）
     val loadedState = uiState as? StatisticsUiState.Success
-    val isEmpty = loadedState != null && !loadedState.hasData
     // 空态"去记录"抽屉：就地弹（与首页/历史/日历同一张记录抽屉），不再跳回首页
     val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
     // 保存失败提示（共享副作用组件，收值不收流）
@@ -271,6 +273,9 @@ fun StatisticsScreen(
                             contentTopInset = topInset,
                             contentBottomInset = paddingValues.calculateBottomPadding(),
                             metrics = metrics,
+                            // 空态的"去记录"就在正文里（与首页空态同一枚 CTA）：
+                            // 顶栏不再挂动作，全站顶栏统一成"标题 + 3 点"
+                            onRecordClick = { viewModel.showRecordSheet() },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .hazeSource(hazeState)
@@ -319,28 +324,11 @@ fun StatisticsScreen(
                     )
                 },
                 trailing = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(NavGlassActionGap),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 空态才出现的"去记录"（与历史页同一约定：有数据后收起）。
-                        // 分析页是只读的，常驻 + 会被读成这一页的主操作；空态时它补上
-                        // "为什么空 → 去哪补数据"的动线，**就地**弹本页的记录抽屉
-                        GlassActionGroup(
-                            hazeState = hazeState,
-                            actions = listOf(
-                                GlassAction(
-                                    icon = Icons.Rounded.Add,
-                                    contentDescription = stringResource(R.string.history_go_record),
-                                    onClick = { viewModel.showRecordSheet() },
-                                    visible = isEmpty
-                                )
-                            )
-                        )
-                        // 3 点的槽位：那枚圆钮由下面的 [GlassMenu] 画（它展开后就是菜单本体，
-                        // 不能困在 46dp 高的顶栏行里），这里只负责撑出位置
-                        Spacer(modifier = Modifier.width(NavGlassActionSize))
-                    }
+                    // 3 点的槽位：那枚圆钮由下面的 [GlassMenu] 画（它展开后就是菜单本体，
+                    // 不能困在 46dp 高的顶栏行里），这里只负责撑出位置。
+                    // 空态的"去记录"已经移进正文（见 StatisticsEmptyState），
+                    // 顶栏不再挂页面动作——与首页/日历同一条规矩
+                    Spacer(modifier = Modifier.width(NavGlassActionSize))
                 }
             )
 
@@ -1070,6 +1058,7 @@ internal fun StatisticsEmptyState(
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
     metrics: StatisticsMetrics = StatisticsMetrics.Default,
+    onRecordClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val entered = remember { mutableStateOf(false) }
@@ -1152,6 +1141,16 @@ internal fun StatisticsEmptyState(
                     textAlign = TextAlign.Center
                 )
             }
+
+            // 空态的动作：与首页/日历同一枚 [CyclePrimaryButton]（主色药丸、15sp、18dp 图标）。
+            // 就地弹本页的记录抽屉——"为什么空 → 去哪补数据"这条动线不用去顶栏找了
+            Spacer(modifier = Modifier.height(StatisticsEmptyCtaGap))
+            CyclePrimaryButton(
+                label = stringResource(R.string.home_cta_record),
+                icon = Icons.Rounded.Add,
+                height = StatisticsEmptyCtaHeight,
+                onClick = onRecordClick
+            )
         }
     }
 }
@@ -1174,8 +1173,8 @@ private fun EmptyStatArt(
 
 /**
  * 空态文案：标题 + 一句说明（讲清"为什么空、什么时候会有"）。
- * "去记录"不放在正文里：入口是顶栏右上角那枚只在空态出现的 +（与历史页同一条约定），
- * 页面正文不再重复第二个添加入口。
+ * "去记录"现在就在正文下方（[StatisticsEmptyState] 里那枚 CTA）：顶栏不挂页面动作，
+ * 与首页/日历同一条规矩——动作挨着它要解决的问题，而不是躲在屏幕最上缘。
  */
 @Composable
 private fun EmptyStatTexts(

@@ -18,6 +18,7 @@
     <string name="cal_cycle_day_phase">周期第 %1$d 天 · %2$s</string>
     <string name="cal_current_phase">当前处于 %1$s</string>
     <string name="cal_record_today">记录今日</string>
+    <string name="cal_record_selected_day">记录这天</string>
     <string name="cal_edit_record">编辑记录</string>
     <string name="cal_end_cycle">结束周期</string>
     <string name="cal_start_cycle">开始周期</string>
@@ -134,8 +135,6 @@
     <string name="home_chip_cycle_len">周期 %1$d 天</string>
     <string name="home_chip_next_phase">%1$s还有 %2$d 天</string>
     <string name="home_ovulation_date">预计排卵日 %1$s</string>
-    <string name="home_fab_record">记录</string>
-    <string name="home_fab_start">开始</string>
     <string name="home_more">更多</string>
     <string name="home_menu_close">关闭菜单</string>
     <string name="home_overview_title">今日概览</string>
@@ -288,7 +287,6 @@
     <string name="history_delete_record_message">确定要删除这条记录吗？此操作无法撤销。</string>
     <string name="history_empty_title">暂无记录</string>
     <string name="history_empty_message">记录您的第一个周期，开始了解身体的节奏</string>
-    <string name="history_go_record">去记录</string>
     <string name="history_daily_records">每日记录</string>
     <string name="history_expand">展开</string>
     <string name="history_collapse">收起</string>

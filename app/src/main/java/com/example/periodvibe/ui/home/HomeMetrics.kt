@@ -96,6 +96,14 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
      *  常驻占位，胶囊进出不改变卡片高度（擦洗跨过"今天"时下方卡片不跳，§2 直接操控） */
     val backToTodaySlotH: Dp = if (isCompactHeight) 40.dp else 46.dp
 
+    /**
+     * Hero 卡底部动作槽里的按钮高度。
+     *
+     * 那格槽同时装「回到今天」和周期动作（记录 / 开始 / 结束）：按钮比槽矮一点点，
+     * 槽高不变，于是"擦洗中 ↔ 平时"切换时卡片高度、下方卡片位置都不动。
+     */
+    val heroActionHeight: Dp = if (isCompactHeight) 38.dp else 44.dp
+
     // ---- 环心文案 ----
 
     val bigNumberFontSize: TextUnit = when {
@@ -134,17 +142,8 @@ class HomeMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics {
     val listHeaderPadBottom: Dp = if (isCompactHeight) 4.dp else 6.dp
 
     // ---- CTA ----
-
-    val ctaHeight: Dp = when (factor) {
-        AppFormFactor.WideCompact -> 48.dp
-        AppFormFactor.Tablet -> 56.dp
-        else -> 54.dp
-    }
-    val ctaFontSize: TextUnit = when (factor) {
-        AppFormFactor.WideCompact -> 15.sp
-        AppFormFactor.Tablet -> 16.5.sp
-        else -> 16.sp
-    }
+    // 首页所有周期主操作（开始 / 记录 / 编辑）共用 [heroActionHeight] 这一档，
+    // 不再有"空态 CTA 高 54/56、卡片内动作 44"两套尺寸（见 HomeScreen 的 CyclePrimaryButton）
 
     // ---- 空状态 ----
 

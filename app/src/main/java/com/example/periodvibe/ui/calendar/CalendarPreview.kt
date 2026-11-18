@@ -188,15 +188,6 @@ private fun CalendarPreviewPage(
     val selectedDay = selectedDate?.let { date ->
         days.filterIsInstance<CalendarDay.Data>().find { it.date == date }
     }
-    val recordActions = calendarRecordActions(
-        actions = calendarTopActions(selectedDay, activeCycle),
-        date = selectedDay?.date,
-        onNewCycleClick = {},
-        onRecordClick = {},
-        onEditClick = {},
-        onEndCycleClick = {}
-    )
-
     Scaffold(modifier = Modifier.fillMaxSize()) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -207,8 +198,7 @@ private fun CalendarPreviewPage(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 CalendarMonthHeader(
-                    yearMonth = yearMonth,
-                    recordActions = recordActions
+                    yearMonth = yearMonth
                 )
 
                 CalendarGrid(
@@ -216,6 +206,16 @@ private fun CalendarPreviewPage(
                     days = days,
                     selectedDate = selectedDate,
                     onDateClick = {}
+                )
+
+                // 选中日动作条（与页面同一件：网格下沿的一行周期动作）
+                SelectedDayActions(
+                    actions = calendarTopActions(selectedDay, activeCycle),
+                    date = selectedDay?.date,
+                    onNewCycleClick = {},
+                    onRecordClick = {},
+                    onEditClick = {},
+                    onEndCycleClick = {}
                 )
 
                 CalendarLegend()

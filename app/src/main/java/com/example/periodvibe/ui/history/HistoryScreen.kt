@@ -27,6 +27,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import com.example.periodvibe.ui.glass.AdaptiveSheet
 import com.example.periodvibe.ui.glass.SheetDragHandleStyle
+import com.example.periodvibe.ui.components.CyclePrimaryButton
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.StatTile
 import com.example.periodvibe.ui.glass.IosConfirmAlert
@@ -333,7 +334,6 @@ fun HistoryScreen(
     }
     // 顶栏 + 号的在场判定：Loading 期间 hasData 也是 false，但那时页面还没有空态，
     // 直接拿 hasData 会让 + 号在加载那一帧闪一下就换形——要求状态已落定为 Success 且无数据
-    val isEmptyLoaded = historyData is HistoryUiState.Success && !hasData
 
     // 空态 ⇄ 有数据的整页交接（reveal / showDataBody / showEmptyBody）整体搬进
     // HistoryUiState.Success 分支：进度必须在**首次拿到真实状态的那一帧**就从目标值起步。
@@ -445,6 +445,9 @@ fun HistoryScreen(
                             contentTopInset = paddingValues.calculateTopPadding(),
                             contentBottomInset = paddingValues.calculateBottomPadding(),
                             metrics = metrics,
+                            // 空态的"去记录"就在正文里（全站同一枚 CTA）：
+                            // 顶栏不再挂空态动作，只剩返回 / 编辑
+                            onRecordClick = { viewModel.showRecordSheet() },
                             // 空态这一侧的错峰：花先让位、引导文案随后（几何在绘制期算）。
                             // 只在"退场"时吃进度；它作为进场方时保持静止，动的是它自己的入场动线
                             reveal = if (state.hasData) revealProgress else { { 0f } },
@@ -573,18 +576,9 @@ fun HistoryScreen(
                     GlassActionGroup(
                         hazeState = hazeState,
                         actions = listOf(
-                            // 空状态"去记录"：页面中央那枚主色 CTA 已撤，入口上移到顶栏右上角——
-                            // 与工具栏其它动作同一物件（空态只有这一枚动作，组自动退化成圆形玻璃钮）。
-                            // 功能不变：就地弹新建记录抽屉（viewModel.showRecordSheet）
-                            GlassAction(
-                                icon = Icons.Rounded.Add,
-                                contentDescription = stringResource(R.string.history_go_record),
-                                onClick = { viewModel.showRecordSheet() },
-                                visible = isEmptyLoaded
-                            ),
-                            // 编辑/删除：同一枚图标动作随编辑态换形（铅笔 ↔ 垃圾桶）；
-                            // 空状态无内容可编辑，隐藏。编辑态的删除图标走破坏性红
-                            // （工具栏"显眼动作"档）；0 选中时不弹确认框（会读成"删除 0 个周期"）
+                            // 编辑/删除：同一枚图标动作随编辑态换形（铅笔 ↔ 垃圾桶）。
+                            // 空态的"去记录"已经移进正文（见 EmptyState），顶栏不再挂空态动作——
+                            // 与首页/日历/分析同一条规矩：动作挨着它要解决的问题
                             GlassAction(
                                 icon = if (isEditMode) Icons.Rounded.Delete else Icons.Rounded.Edit,
                                 contentDescription = stringResource(
@@ -1169,6 +1163,8 @@ internal fun EmptyState(
     contentTopInset: Dp = 0.dp,
     contentBottomInset: Dp = 0.dp,
     metrics: HistoryMetrics = HistoryMetrics.Default,
+    /** 空态的"去记录"：与首页/分析空态同一枚 CTA，就地弹本页的新建记录抽屉 */
+    onRecordClick: () -> Unit = {},
     // 空态 ⇄ 有数据的整页交接进度（绘制期读取）：空态这一侧按"花先让位、文案随后"退场。
     // 缺省 0 = 空态在位（预览/单测不跑交接）
     reveal: () -> Float = { 0f },
@@ -1177,8 +1173,7 @@ internal fun EmptyState(
     val entered = remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered.value = true }
 
-    // 入场动线：绽放花由 0.82 缩放淡入"绽开"，随后标题、文案依次上浮
-    // （新建记录的入口已上移到顶栏右上角的玻璃 + 号，空态正文不再有 CTA）
+    // 入场动线：绽放花由 0.82 缩放淡入"绽开"，随后标题、文案、动作依次上浮
     val drawEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val bloomRise by animateFloatAsState(
         targetValue = if (entered.value) 1f else 0f,
@@ -1194,6 +1189,12 @@ internal fun EmptyState(
         targetValue = if (entered.value) 1f else 0f,
         animationSpec = tween(600, 590, drawEasing),
         label = "emptyMessageRise"
+    )
+    // 动作最后出场（比文案再晚一档）：花 → 标题 → 文案 → 按钮
+    val actionRise by animateFloatAsState(
+        targetValue = if (entered.value) 1f else 0f,
+        animationSpec = tween(520, 760, drawEasing),
+        label = "emptyActionRise"
     )
 
     if (metrics.isWide) {
@@ -1224,12 +1225,16 @@ internal fun EmptyState(
                     )
                 }
                 Box(modifier = Modifier.stageOut(reveal, 0.06f, 0.58f)) {
-                    EmptyInfoBlock(
-                        metrics = metrics,
-                        messageRise = messageRise,
-                        horizontalAlignment = Alignment.Start,
-                        textAlign = TextAlign.Start
-                    )
+                    Column(horizontalAlignment = Alignment.Start) {
+                        EmptyInfoBlock(
+                            metrics = metrics,
+                            messageRise = messageRise,
+                            horizontalAlignment = Alignment.Start,
+                            textAlign = TextAlign.Start
+                        )
+                        Spacer(modifier = Modifier.height(EmptyActionGap))
+                        EmptyActionCta(onRecordClick = onRecordClick, actionRise = actionRise)
+                    }
                 }
             }
         }
@@ -1277,14 +1282,47 @@ internal fun EmptyState(
         Spacer(modifier = Modifier.height(26.dp))
 
         Box(modifier = Modifier.stageOut(reveal, 0.06f, 0.58f)) {
-            EmptyInfoBlock(
-                metrics = metrics,
-                messageRise = messageRise,
-                horizontalAlignment = Alignment.CenterHorizontally,
-                textAlign = TextAlign.Center
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                EmptyInfoBlock(
+                    metrics = metrics,
+                    messageRise = messageRise,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(EmptyActionGap))
+                EmptyActionCta(onRecordClick = onRecordClick, actionRise = actionRise)
+            }
         }
     }
+}
+
+/** 空态动作与文案的间距 */
+private val EmptyActionGap = 24.dp
+
+/** 空态动作按钮高度：与首页 / 日历 / 分析同一档（44dp ≥ HIG 最小可点区） */
+private val EmptyCtaHeight = 44.dp
+
+/**
+ * 空态的"去记录"：全站同一枚 [CyclePrimaryButton]。
+ *
+ * 淡入走材质的 `presence`（不能用图层 alpha，玻璃形状会在过渡帧塌掉）；
+ * 位移用 graphicsLayer 的 translationY，不影响玻璃的渲染。
+ */
+@Composable
+private fun EmptyActionCta(
+    onRecordClick: () -> Unit,
+    actionRise: Float
+) {
+    CyclePrimaryButton(
+        label = stringResource(R.string.home_cta_record),
+        icon = Icons.Rounded.Add,
+        height = EmptyCtaHeight,
+        onClick = onRecordClick,
+        presence = actionRise,
+        modifier = Modifier.graphicsLayer {
+            translationY = 12.dp.toPx() * (1f - actionRise)
+        }
+    )
 }
 
 // 绽放花插画块：PhaseBloomFlower（与首页空态同款四相位水彩花）+ 花下标题。
