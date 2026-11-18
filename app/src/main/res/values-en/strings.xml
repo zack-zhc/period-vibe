@@ -353,6 +353,16 @@
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>
     <string name="set_large_sub">Your rhythm, defined by you</string>
+    <!-- M3 Expressive settings page (SettingsExpressiveScreen) -->
+    <string name="set_cycle_overview">Cycle overview</string>
+    <string name="set_cycle_overview_desc">Predictions and reminders follow these values</string>
+    <string name="set_days_unit_short">d</string>
+    <string name="set_state_on">On</string>
+    <string name="set_state_off">Off</string>
+    <string name="set_app_lock_on">App lock on</string>
+    <string name="set_app_lock_off">App lock off</string>
+    <string name="set_privacy_mode_on">Privacy mode on</string>
+    <string name="set_data_management_summary">Export / import / clear data</string>
     <string name="set_detail_placeholder_title">Select a setting</string>
     <string name="set_detail_placeholder_desc">Settings details will appear here</string>
     <string name="set_group_lock">Lock</string>

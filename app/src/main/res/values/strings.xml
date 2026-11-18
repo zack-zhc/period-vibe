@@ -353,6 +353,16 @@
     <string name="set_group_fertility">排卵与易孕</string>
     <string name="set_title">设置</string>
     <string name="set_large_sub">你的节奏，你来定义</string>
+    <!-- M3 Expressive 设置页（SettingsExpressiveScreen） -->
+    <string name="set_cycle_overview">周期概览</string>
+    <string name="set_cycle_overview_desc">预测与提醒都按这组参数推算</string>
+    <string name="set_days_unit_short">天</string>
+    <string name="set_state_on">已开启</string>
+    <string name="set_state_off">未开启</string>
+    <string name="set_app_lock_on">应用锁已开启</string>
+    <string name="set_app_lock_off">应用锁已关闭</string>
+    <string name="set_privacy_mode_on">隐私模式已开启</string>
+    <string name="set_data_management_summary">导出 / 导入 / 清除数据</string>
     <string name="set_detail_placeholder_title">选择一个设置项</string>
     <string name="set_detail_placeholder_desc">设置项详情会显示在这里</string>
     <string name="set_group_lock">锁定</string>

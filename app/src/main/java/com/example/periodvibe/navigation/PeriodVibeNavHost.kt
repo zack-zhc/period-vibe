@@ -88,6 +88,7 @@ import com.example.periodvibe.ui.settings.DataManagementScreen
 import com.example.periodvibe.ui.settings.DeveloperOptionsScreen
 import com.example.periodvibe.ui.settings.PrivacyScreen
 import com.example.periodvibe.ui.settings.RemindersScreen
+import com.example.periodvibe.ui.settings.SettingsExpressiveScreen
 import com.example.periodvibe.ui.settings.SettingsScreen
 import com.example.periodvibe.ui.settings.SettingsDetailPlaceholder
 import com.example.periodvibe.ui.settings.SettingsViewModel
@@ -513,7 +514,9 @@ fun PeriodVibeNavHost(
                 contentWindowInsets = bottomBarContentWindowInsets()
             ) { paddingValues ->
                 CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
-                    SettingsScreen(
+                    // 设置主页 = M3 Expressive 版（实验性重构）。原 iOS 分组列表版
+                    // SettingsScreen.kt 仍保留在仓库内，回滚只需把下面这行换回 SettingsScreen
+                    SettingsExpressiveScreen(
                         onNavigateToCycleParameters = { navigateToDetail(Screen.CycleParameters) },
                         onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
                         onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
