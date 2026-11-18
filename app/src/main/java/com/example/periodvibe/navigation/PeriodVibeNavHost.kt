@@ -83,10 +83,15 @@ import com.example.periodvibe.ui.home.RecordSheetHeightFraction
 import com.example.periodvibe.ui.home.topTabBarInset
 import com.example.periodvibe.ui.history.HistoryScreen
 import com.example.periodvibe.ui.onboarding.OnboardingScreen
+import com.example.periodvibe.ui.settings.CycleParametersM3Screen
 import com.example.periodvibe.ui.settings.CycleParametersScreen
+import com.example.periodvibe.ui.settings.DataManagementM3Screen
 import com.example.periodvibe.ui.settings.DataManagementScreen
+import com.example.periodvibe.ui.settings.DeveloperOptionsM3Screen
 import com.example.periodvibe.ui.settings.DeveloperOptionsScreen
+import com.example.periodvibe.ui.settings.PrivacyM3Screen
 import com.example.periodvibe.ui.settings.PrivacyScreen
+import com.example.periodvibe.ui.settings.RemindersM3Screen
 import com.example.periodvibe.ui.settings.RemindersScreen
 import com.example.periodvibe.ui.settings.SettingsExpressiveScreen
 import com.example.periodvibe.ui.settings.SettingsScreen
@@ -561,8 +566,8 @@ fun PeriodVibeNavHost(
 
         // 子页面 - 开发者选项（带滑动动画；磨砂顶栏在页面内）
         entry<Screen.DeveloperOptions>(metadata = SlideInFromRightMetadata) {
-            DeveloperOptionsScreen(
-                // edge-to-edge：inset 交给页面内滚动体与磨砂顶栏，不在外层裁剪视口
+            DeveloperOptionsM3Screen(
+                // edge-to-edge：inset 交给页面自身的 Scaffold（M3 顶栏 + 滚动体）
                 modifier = Modifier.fillMaxSize(),
                 onNavigateBack = goBack,
                 onResetOnboarding = {
@@ -578,7 +583,7 @@ fun PeriodVibeNavHost(
             metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
-                CycleParametersScreen(
+                CycleParametersM3Screen(
                     onNavigateBack = goBack
                 )
             }
@@ -589,7 +594,7 @@ fun PeriodVibeNavHost(
             metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
-                RemindersScreen(
+                RemindersM3Screen(
                     onNavigateBack = goBack
                 )
             }
@@ -600,7 +605,7 @@ fun PeriodVibeNavHost(
             metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
-                PrivacyScreen(
+                PrivacyM3Screen(
                     onNavigateBack = goBack,
                     onNavigateToPinSetup = { mode ->
                         // ViewModel 跨 Sheet 存活：清掉上次会话残留的 PinSet 终态与已输 PIN，
@@ -618,7 +623,7 @@ fun PeriodVibeNavHost(
             metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
-                DataManagementScreen(
+                DataManagementM3Screen(
                     onNavigateBack = goBack
                 )
             }

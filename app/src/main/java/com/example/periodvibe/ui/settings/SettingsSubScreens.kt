@@ -356,13 +356,13 @@ fun RemindersScreen(
 }
 
 /** 系统通知设置页（应用级通知开关）意图 */
-private fun appNotificationSettingsIntent(context: Context): Intent =
+internal fun appNotificationSettingsIntent(context: Context): Intent =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     }
 
 /** 通知能否真正送达：应用通知总开关（含 Android 13+ 权限）+ 提醒渠道开关 */
-private fun areNotificationsDeliverable(context: Context): Boolean =
+internal fun areNotificationsDeliverable(context: Context): Boolean =
     NotificationPermissions.areNotificationsEnabled(context) &&
         !NotificationPermissions.isChannelBlocked(context)
 
@@ -371,7 +371,7 @@ private fun areNotificationsDeliverable(context: Context): Boolean =
  * 初值即查询，回到前台（用户从系统设置返回）重新查询。
  */
 @Composable
-private fun rememberSystemStateOnResume(query: () -> Boolean): MutableState<Boolean> {
+internal fun rememberSystemStateOnResume(query: () -> Boolean): MutableState<Boolean> {
     val lifecycleOwner = LocalLifecycleOwner.current
     val state = remember { mutableStateOf(query()) }
     DisposableEffect(lifecycleOwner) {
@@ -1265,7 +1265,7 @@ private fun DataManagementScreenPreview() {
  * 生成导出备份文件名（SAF CreateDocument 建议名）。
  * 顶层函数：仅在导出格式确认回调里调用，时间戳取调用时刻，不参与组合。
  */
-private fun generateExportFileName(format: ExportFormat): String {
+internal fun generateExportFileName(format: ExportFormat): String {
     val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
     val timestamp = LocalDateTime.now().format(formatter)
     return "period_vibe_backup_$timestamp.${format.extension}"

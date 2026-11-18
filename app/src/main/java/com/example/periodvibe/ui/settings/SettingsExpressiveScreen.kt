@@ -202,12 +202,8 @@ private fun SettingsExpressiveContent(
     // 高度紧凑的窗口（手机横屏等）不放大标题栏
     val compactHeight = LocalConfiguration.current.screenHeightDp < 520
     // 大屏 chrome（宽 ≥600dp 且高 ≥480dp，见 MainActivity）把导航收在顶部悬浮胶囊里：
-    // 本页的 M3 顶栏要让到胶囊下沿，否则（大标题收起后）标题会钻到胶囊底下。
-    // list/detail 的列表栏里胶囊由宿主让位，这里不再重复让。
-    val reserveTopTabBar = !listDetailPane &&
-        LocalConfiguration.current.screenWidthDp >= 600 &&
-        LocalConfiguration.current.screenHeightDp >= 480
-    val topBarExtraTop = if (reserveTopTabBar) topTabBarInset(0.dp) else 0.dp
+    // 本页的 M3 顶栏要让到胶囊下沿，否则大标题收起后标题会钻到胶囊底下。
+    val topBarExtraTop = com.example.periodvibe.ui.settings.components.settingsTopBarExtraTop()
     val backIcon: @Composable () -> Unit = {
         if (onNavigateBack != null && !listDetailPane) {
             IconButton(onClick = onNavigateBack) {
