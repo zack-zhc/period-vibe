@@ -363,8 +363,6 @@
     <string name="set_app_lock_off">App lock off</string>
     <string name="set_privacy_mode_on">Privacy mode on</string>
     <string name="set_data_management_summary">Export / import / clear data</string>
-    <string name="m3_stepper_decrease">Decrease</string>
-    <string name="m3_stepper_increase">Increase</string>
     <string name="set_manual_values_title">Manual values</string>
     <string name="set_manual_disabled_hint">These manual values are ignored while auto-calculate is on</string>
     <string name="set_group_privacy">Privacy</string>

@@ -26,29 +26,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DataObject
 import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -81,6 +78,7 @@ import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.ui.home.topTabBarInset
 import com.example.periodvibe.ui.settings.ImportMode
 import com.example.periodvibe.ui.theme.ListCardShape
+import kotlin.math.roundToInt
 
 // ============================================================================
 // 设置流程的 M3 组件库（根页 SettingsExpressiveScreen 与各子页共用）。
@@ -411,94 +409,74 @@ fun M3SwitchRow(
 }
 
 /**
- * 步进器行：−/+ 两枚 FilledTonalIconButton 夹住数值。
+ * 数值滑杆行：标签 + 当前值在上一行，整宽离散 Slider 在下一行。
  *
- * M3 没有 stepper 组件；这里用系统按钮 + 系统形状拼出来，按下/禁用/聚焦
- * 状态与图标按钮完全一致，读屏经 Role.Button 与数值文本得到"减少/增加"。
+ * 为什么是 Slider 而不是 ± 步进器：Material 3 没有 stepper 组件，一个"在小区间里取值"的
+ * 数字属于 range 语义——离散 Slider（steps）就是 M3 的对应控件。它同时只占一个焦点
+ * （读屏可用"调整"手势按步进走），比两枚 40dp 图标钮更容易点中；精确值由右侧常显的
+ * [valueText] 兜住，拖动时 1:1 跟手、松手才落库（[onValueChangeFinished]）。
+ *
+ * @param onValueChange 拖动过程中的实时值（只改本地显示）
+ * @param onValueChangeFinished 松手/键盘调整结束：调用方在这里持久化，避免每滑一格写一次库
  */
 @Composable
-fun M3StepperRow(
+fun M3SliderRow(
     label: String,
     value: Int,
     range: IntRange,
     valueText: String,
     onValueChange: (Int) -> Unit,
+    onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
     enabled: Boolean = true
 ) {
     val contentAlpha = if (enabled) 1f else 0.38f
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)
-            )
-            if (description != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-                    modifier = Modifier.padding(top = 1.dp)
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha)
                 )
-            }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            FilledTonalIconButton(
-                onClick = { onValueChange((value - 1).coerceIn(range)) },
-                enabled = enabled && value > range.first,
-                modifier = Modifier.size(40.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Remove,
-                    contentDescription = stringResource(R.string.m3_stepper_decrease),
-                    modifier = Modifier.size(18.dp)
-                )
+                if (description != null) {
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                        modifier = Modifier.padding(top = 1.dp)
+                    )
+                }
             }
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold
-                ),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-                modifier = Modifier.widthIn(min = 56.dp),
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier.padding(start = 12.dp)
             )
-            FilledTonalIconButton(
-                onClick = { onValueChange((value + 1).coerceIn(range)) },
-                enabled = enabled && value < range.last,
-                modifier = Modifier.size(40.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.m3_stepper_increase),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
         }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.roundToInt()) },
+            onValueChangeFinished = onValueChangeFinished,
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            // 两端之外每格一个停靠点：拖动按"天"吸附，读屏也按步进朗读
+            steps = (range.last - range.first - 1).coerceAtLeast(0),
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+        )
     }
 }
 

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,7 +58,7 @@ import com.example.periodvibe.ui.settings.components.M3SettingDivider
 import com.example.periodvibe.ui.settings.components.M3SettingRow
 import com.example.periodvibe.ui.settings.components.M3SettingsPage
 import com.example.periodvibe.ui.settings.components.M3SettingsSection
-import com.example.periodvibe.ui.settings.components.M3StepperRow
+import com.example.periodvibe.ui.settings.components.M3SliderRow
 import com.example.periodvibe.ui.settings.components.M3SwitchRow
 import com.example.periodvibe.ui.settings.components.M3WarningBanner
 import com.example.periodvibe.ui.settings.components.NotificationTimeDialog
@@ -120,31 +121,45 @@ fun CycleParametersM3Screen(
         }
 
         M3SettingsSection(title = stringResource(R.string.set_manual_values_title)) {
-            M3StepperRow(
+            // 滑杆的实时值先落在本地，松手才写库：拖动时 1:1 跟手，
+            // 又不会每滑一格触发一次数据库写入
+            var cycleDraft by remember(state.cycleLengthDefault) {
+                mutableIntStateOf(state.cycleLengthDefault)
+            }
+            var periodDraft by remember(state.periodLengthDefault) {
+                mutableIntStateOf(state.periodLengthDefault)
+            }
+            var lutealDraft by remember(state.lutealPhaseDefault) {
+                mutableIntStateOf(state.lutealPhaseDefault)
+            }
+            M3SliderRow(
                 label = stringResource(R.string.set_avg_cycle_days),
-                value = state.cycleLengthDefault,
+                value = cycleDraft,
                 range = state.cycleLengthRange,
-                valueText = stringResource(R.string.set_days_with_space, state.cycleLengthDefault),
-                onValueChange = { viewModel.updateCycleLength(it) },
+                valueText = stringResource(R.string.set_days_with_space, cycleDraft),
+                onValueChange = { cycleDraft = it },
+                onValueChangeFinished = { viewModel.updateCycleLength(cycleDraft) },
                 enabled = !state.autoCalculateCycle
             )
             M3SettingDivider(startInset = 16.dp)
-            M3StepperRow(
+            M3SliderRow(
                 label = stringResource(R.string.set_avg_period_days),
-                value = state.periodLengthDefault,
+                value = periodDraft,
                 range = state.periodLengthRange,
-                valueText = stringResource(R.string.set_days_with_space, state.periodLengthDefault),
-                onValueChange = { viewModel.updatePeriodLength(it) },
+                valueText = stringResource(R.string.set_days_with_space, periodDraft),
+                onValueChange = { periodDraft = it },
+                onValueChangeFinished = { viewModel.updatePeriodLength(periodDraft) },
                 enabled = !state.autoCalculateCycle
             )
             M3SettingDivider(startInset = 16.dp)
-            M3StepperRow(
+            M3SliderRow(
                 label = stringResource(R.string.set_luteal_phase_short),
                 description = stringResource(R.string.set_luteal_phase_desc),
-                value = state.lutealPhaseDefault,
+                value = lutealDraft,
                 range = 10..16,
-                valueText = stringResource(R.string.set_days_with_space, state.lutealPhaseDefault),
-                onValueChange = { viewModel.updateLutealPhase(it) },
+                valueText = stringResource(R.string.set_days_with_space, lutealDraft),
+                onValueChange = { lutealDraft = it },
+                onValueChangeFinished = { viewModel.updateLutealPhase(lutealDraft) },
                 enabled = !state.autoCalculateCycle
             )
         }
@@ -323,12 +338,16 @@ fun RemindersM3Screen(
                 enabled = masterOn
             )
             M3SettingDivider()
-            M3StepperRow(
+            var daysBeforeDraft by remember(state.notificationDaysBefore) {
+                mutableIntStateOf(state.notificationDaysBefore)
+            }
+            M3SliderRow(
                 label = stringResource(R.string.set_days_before),
-                value = state.notificationDaysBefore,
+                value = daysBeforeDraft,
                 range = 1..7,
-                valueText = stringResource(R.string.set_days_with_space, state.notificationDaysBefore),
-                onValueChange = { viewModel.updateNotificationDaysBefore(it) },
+                valueText = stringResource(R.string.set_days_with_space, daysBeforeDraft),
+                onValueChange = { daysBeforeDraft = it },
+                onValueChangeFinished = { viewModel.updateNotificationDaysBefore(daysBeforeDraft) },
                 enabled = masterOn && state.periodNotificationEnabled
             )
             M3SettingDivider()
@@ -366,15 +385,18 @@ fun RemindersM3Screen(
                 enabled = masterOn
             )
             M3SettingDivider()
-            M3StepperRow(
+            var ovulationDaysDraft by remember(state.ovulationNotificationDaysBefore) {
+                mutableIntStateOf(state.ovulationNotificationDaysBefore)
+            }
+            M3SliderRow(
                 label = stringResource(R.string.set_days_before),
-                value = state.ovulationNotificationDaysBefore,
+                value = ovulationDaysDraft,
                 range = 1..7,
-                valueText = stringResource(
-                    R.string.set_days_with_space,
-                    state.ovulationNotificationDaysBefore
-                ),
-                onValueChange = { viewModel.updateOvulationDaysBefore(it) },
+                valueText = stringResource(R.string.set_days_with_space, ovulationDaysDraft),
+                onValueChange = { ovulationDaysDraft = it },
+                onValueChangeFinished = {
+                    viewModel.updateOvulationDaysBefore(ovulationDaysDraft)
+                },
                 enabled = masterOn && state.ovulationNotificationEnabled
             )
             M3SettingDivider()
@@ -845,12 +867,13 @@ private fun CycleParametersM3Preview() {
                 )
             }
             M3SettingsSection(title = "手动值") {
-                M3StepperRow(
+                M3SliderRow(
                     label = "平均周期天数",
                     value = 28,
                     range = 21..35,
                     valueText = "28 天",
                     onValueChange = {},
+                    onValueChangeFinished = {},
                     enabled = false
                 )
             }

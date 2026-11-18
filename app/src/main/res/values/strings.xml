@@ -363,8 +363,6 @@
     <string name="set_app_lock_off">应用锁已关闭</string>
     <string name="set_privacy_mode_on">隐私模式已开启</string>
     <string name="set_data_management_summary">导出 / 导入 / 清除数据</string>
-    <string name="m3_stepper_decrease">减少</string>
-    <string name="m3_stepper_increase">增加</string>
     <string name="set_manual_values_title">手动值</string>
     <string name="set_manual_disabled_hint">自动计算开启时，这三个手动值不生效</string>
     <string name="set_group_privacy">隐私</string>

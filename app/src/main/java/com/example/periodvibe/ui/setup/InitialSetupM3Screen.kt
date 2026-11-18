@@ -35,7 +35,9 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +54,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.settings.components.M3SettingDivider
 import com.example.periodvibe.ui.settings.components.M3SettingRow
 import com.example.periodvibe.ui.settings.components.M3SettingsSection
-import com.example.periodvibe.ui.settings.components.M3StepperRow
+import com.example.periodvibe.ui.settings.components.M3SliderRow
 import com.example.periodvibe.ui.setup.components.formatSetupDate
 import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
@@ -110,8 +112,10 @@ fun InitialSetupM3Screen(
             ) {
                 val wide = maxWidth >= 600.dp
                 val compactHeight = maxHeight < 480.dp
-                val cycle = setupData.cycleLength ?: DEFAULT_CYCLE
-                val period = setupData.periodLength ?: DEFAULT_PERIOD
+                // 滑杆的实时值：拖动只改本地（预测卡跟着变），松手才写库——
+                // 一页里拖动几十次而每次都落库没有必要
+                var cycle by remember { mutableIntStateOf(setupData.cycleLength ?: DEFAULT_CYCLE) }
+                var period by remember { mutableIntStateOf(setupData.periodLength ?: DEFAULT_PERIOD) }
                 val selectedDate = setupData.lastPeriodStartDate
                 val dateText = selectedDate?.let {
                     formatSetupDate(it, LocalConfiguration.current.locales[0])
@@ -151,8 +155,10 @@ fun InitialSetupM3Screen(
                                 period = period,
                                 onDateClick = { showDatePicker = true },
                                 onClearDate = { viewModel.clearLastPeriodStartDate() },
-                                onCycleChange = viewModel::updateCycleLength,
-                                onPeriodChange = viewModel::updatePeriodLength
+                                onCycleChange = { cycle = it },
+                                onCycleCommit = viewModel::updateCycleLength,
+                                onPeriodChange = { period = it },
+                                onPeriodCommit = viewModel::updatePeriodLength
                             )
                             SetupCta(onComplete = viewModel::onComplete)
                         }
@@ -185,8 +191,10 @@ fun InitialSetupM3Screen(
                                 period = period,
                                 onDateClick = { showDatePicker = true },
                                 onClearDate = { viewModel.clearLastPeriodStartDate() },
-                                onCycleChange = viewModel::updateCycleLength,
-                                onPeriodChange = viewModel::updatePeriodLength
+                                onCycleChange = { cycle = it },
+                                onCycleCommit = viewModel::updateCycleLength,
+                                onPeriodChange = { period = it },
+                                onPeriodCommit = viewModel::updatePeriodLength
                             )
                             SetupCta(onComplete = viewModel::onComplete)
                         }
@@ -322,7 +330,9 @@ private fun SetupForm(
     onDateClick: () -> Unit,
     onClearDate: () -> Unit,
     onCycleChange: (Int) -> Unit,
-    onPeriodChange: (Int) -> Unit
+    onCycleCommit: (Int) -> Unit,
+    onPeriodChange: (Int) -> Unit,
+    onPeriodCommit: (Int) -> Unit
 ) {
     val unit = stringResource(R.string.setup_unit_days)
     M3SettingsSection {
@@ -337,20 +347,22 @@ private fun SetupForm(
             onClick = onDateClick
         )
         M3SettingDivider()
-        M3StepperRow(
+        M3SliderRow(
             label = stringResource(R.string.setup_cycle_length_label),
             value = cycle,
             range = 21..35,
             valueText = "$cycle $unit",
-            onValueChange = onCycleChange
+            onValueChange = onCycleChange,
+            onValueChangeFinished = { onCycleCommit(cycle) }
         )
         M3SettingDivider()
-        M3StepperRow(
+        M3SliderRow(
             label = stringResource(R.string.setup_period_length_label),
             value = period,
             range = 3..7,
             valueText = "$period $unit",
-            onValueChange = onPeriodChange
+            onValueChange = onPeriodChange,
+            onValueChangeFinished = { onPeriodCommit(period) }
         )
     }
     Text(
