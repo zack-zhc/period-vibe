@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -66,7 +63,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -75,7 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.data.exportimport.ExportFormat
-import com.example.periodvibe.ui.home.topTabBarInset
+import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.settings.ImportMode
 import com.example.periodvibe.ui.theme.ListCardShape
 import kotlin.math.roundToInt
@@ -112,16 +108,11 @@ fun M3SettingIcon(
 }
 
 /**
- * 大屏 chrome（顶部悬浮胶囊）占用的高度：宽 ≥600dp 且高 ≥480dp 时，页面的顶栏要让到
- * 胶囊下沿——大屏导航胶囊是**整窗**浮层，list/detail 的列表栏与详情栏同样在它下面，
- * 所以这里不区分面板，统一让位（否则小顶栏会与胶囊同排）。
+ * 顶部 chrome 占位：宽屏已改为左侧导航轨，顶部不再有悬浮胶囊（恒为 0）。
+ * 设置根页与各子页共用同一个入口，将来若恢复顶部 chrome 只需改这里。
  */
 @Composable
-fun settingsTopBarExtraTop(): androidx.compose.ui.unit.Dp {
-    val config = LocalConfiguration.current
-    val reserve = config.screenWidthDp >= 600 && config.screenHeightDp >= 480
-    return if (reserve) topTabBarInset(0.dp) else 0.dp
-}
+fun settingsTopBarExtraTop(): androidx.compose.ui.unit.Dp = LocalTopBarInset.current
 
 /**
  * 设置子页脚手架：M3 小顶栏（返回 + 页题）+ 单列内容（限宽 640dp）。

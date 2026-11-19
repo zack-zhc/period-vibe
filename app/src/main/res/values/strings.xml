@@ -29,6 +29,7 @@
     <string name="cal_empty_hint">点击日历中的任意日期，查看详情并记录</string>
     <string name="cal_cycle_start_hint">选择下方操作开始记录</string>
     <string name="cal_legend_title">图例说明</string>
+    <string name="cal_month_records">本月记录</string>
     <string name="cal_legend_today_selected">今天 / 已选中</string>
     <string name="cal_legend_recorded_period">已记录经期</string>
     <string name="cal_legend_predicted_period">预测经期</string>
@@ -145,6 +146,14 @@
     <string name="home_ovulation_day">预计排卵日</string>
     <string name="home_current_phase">当前阶段</string>
     <string name="home_current_phase_value">%1$s · 第 %2$d 天</string>
+    <!-- 首页 M3 Expressive 版 -->
+    <string name="home_expressive_glance">今日概览</string>
+    <string name="home_expressive_late">已推迟</string>
+    <string name="home_expressive_ovulation">预计排卵</string>
+    <string name="home_expressive_not_yet">暂未估算</string>
+    <string name="home_expressive_passed">已过</string>
+    <string name="home_expressive_preview">预览</string>
+    <string name="home_expressive_days_unit">天</string>
     <string name="home_cta_record">记录今日状态</string>
     <string name="home_back_to_today">回到今天</string>
     <string name="home_pill_preview">预览 · %1$s（第 %2$d 天）</string>
@@ -294,6 +303,7 @@
     <string name="history_unit_count">个</string>
     <string name="history_avg_cycle">平均周期</string>
     <string name="history_avg_period">平均经期</string>
+    <string name="history_avg_period_short">平均经期</string>
     <string name="history_cycle_range">周期区间</string>
     <string name="history_unit_days">天</string>
     <string name="history_period_days">%1$d 天</string>
@@ -303,6 +313,16 @@
     <string name="history_flow_light">量少</string>
     <string name="history_flow_medium">量中等</string>
     <string name="history_flow_heavy">量多</string>
+    <string name="history_selected_count">已选择 %1$d 个</string>
+    <string name="history_overview_title">周期概览</string>
+    <string name="history_cycles_count_format">%1$d 个周期</string>
+    <string name="history_rhythm_recent_format">最近 %1$d 个周期</string>
+    <string name="history_cycle_length_label">周期长度</string>
+    <string name="history_period_days_chip">经期 %1$d 天</string>
+    <string name="history_record_count_format">%1$d 条记录</string>
+    <string name="history_expanded_state">已展开</string>
+    <string name="history_collapsed_state">已收起</string>
+    <string name="history_record_actions">记录操作</string>
 
     <!-- 统计 -->
     <string name="stat_title">分析</string>
@@ -317,8 +337,13 @@
     <string name="stat_regularity_somewhat_regular">基本规律</string>
     <string name="stat_regularity_irregular">不够规律</string>
     <string name="stat_regularity_very_irregular">很不规律</string>
+    <string name="stat_regularity_score_format">%1$d / %2$d</string>
+    <string name="stat_hero_basis_format">基于 %1$d 个周期</string>
+    <string name="stat_metrics_title">关键指标</string>
     <string name="stat_trend_title">周期长度趋势</string>
-    <string name="stat_trend_hint">按住图表左右拖动擦洗，轻扫可快速切换</string>
+    <string name="stat_trend_hint">按住图表左右拖动，查看每个周期的长度</string>
+    <string name="stat_trend_avg_format">平均 %1$d 天</string>
+    <string name="stat_range_title">时间范围</string>
     <string name="stat_range_last_6">最近6个</string>
     <string name="stat_range_last_12">最近12个</string>
     <string name="stat_range_all">全部</string>
@@ -330,6 +355,9 @@
     <string name="stat_empty_title">暂无统计数据</string>
     <string name="stat_empty_message">记录满两个周期后，这里会展示周期长度趋势</string>
     <string name="stat_chart_description">周期长度趋势图，横轴为周期开始日期，纵轴为周期天数</string>
+    <string name="stat_chart_band_hint">灰色带为 21–35 天的常见范围</string>
+    <string name="stat_chart_previous">上一个周期</string>
+    <string name="stat_chart_next">下一个周期</string>
     <string name="stat_symptom_title">症状统计</string>
     <string name="stat_symptom_subtitle">%1$d 天记录 · 其中 %2$d 天有症状</string>
     <string name="stat_symptom_empty">记录症状后，这里会显示你最常出现的症状</string>
@@ -344,11 +372,6 @@
     <string name="set_group_personalize">个性化</string>
     <string name="set_group_data">数据与隐私</string>
     <string name="set_group_general">通用</string>
-    <string name="set_group_appearance">外观</string>
-    <string name="set_glass_effect">玻璃效果</string>
-    <string name="set_glass_effect_regular">普通</string>
-    <string name="set_glass_effect_clear">通透</string>
-    <string name="set_glass_effect_description">普通：整片霜化、跟着页面走；通透：留三成清晰 + 边缘拆色</string>
     <string name="set_group_period">经期</string>
     <string name="set_group_fertility">排卵与易孕</string>
     <string name="set_title">设置</string>

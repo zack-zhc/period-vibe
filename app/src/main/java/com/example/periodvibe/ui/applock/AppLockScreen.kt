@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -50,7 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.periodvibe.R
-import com.example.periodvibe.ui.glass.IosConfirmAlert
+import com.example.periodvibe.ui.components.ConfirmDialog
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.utils.AppLockGuard
@@ -369,7 +368,7 @@ fun AppLockScreen(
 
             // 忘记 PIN 破坏性确认（iOS 经典居中 alert，§16 确认只用于真不可逆）
             if (showForgot) {
-                IosConfirmAlert(
+                ConfirmDialog(
                     title = stringResource(R.string.applock_forgot_alert_title),
                     message = stringResource(R.string.applock_forgot_alert_message),
                     confirmText = stringResource(R.string.applock_forgot_alert_confirm),

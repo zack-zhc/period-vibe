@@ -1,29 +1,19 @@
 package com.example.periodvibe.ui.applock
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import com.example.periodvibe.ui.glass.rememberPressState
-import com.example.periodvibe.ui.glass.LocalGlassButtonContentColor
-import com.example.periodvibe.ui.glass.GlassButtonVariant
-import com.example.periodvibe.ui.glass.GlassButtonTone
-import com.example.periodvibe.ui.glass.GlassButton
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -32,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -55,8 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.sin
 
-import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.glass.rememberPressScale
 
 const val PIN_LENGTH = 4
 
@@ -91,10 +79,6 @@ fun PinKeyboard(
         // 键尺寸被压缩档封顶时行宽 < 可用宽：包裹内容居中，不拉伸留白
         val fillWidth = keySizeCap == null
         val rowModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier
-        // 退格键按压灰底 = 预览 --track（浅 16% / 深 32% onSurface）；数字键走玻璃按钮自带按压
-        val pressTint = MaterialTheme.colorScheme.onSurface.copy(
-            alpha = if (isDarkTheme()) 0.32f else 0.16f
-        )
 
         Column(
             modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier,
@@ -131,23 +115,25 @@ fun PinKeyboard(
                 // 空白占位，让 0 居中于 8 下方
                 Spacer(modifier = Modifier.size(keySize))
                 PinKey(size = keySize, number = 0, enabled = enabled, onClick = { onNumberClick(0) })
-                BackspaceKey(size = keySize, enabled = enabled, pressTint = pressTint, onClick = onBackspaceClick)
+                BackspaceKey(size = keySize, enabled = enabled, onClick = onBackspaceClick)
             }
         }
     }
 }
 
 /**
- * 数字键 = 通用玻璃按钮的 Plain 档（浅玻璃片 + 内缘收边 + 柔影 + 按压缩放）。
- * 四处键盘（应用锁解锁 / 设置 / 更改 / 取消 PIN）共用这一档——「裸键」（静止无底色）
- * 那套形态已取消，锁屏与抽屉不再分形。
- * 数字色仍走主色（与点阵同色），不跟随 Plain 档默认的中性墨色。
+ * 数字键：M3 Expressive 的 tonal 圆钮——Surface(onClick) + CircleShape +
+ * surfaceContainerHigh 底、primary 数字色。
+ *
+ * 四处键盘（应用锁解锁 / 设置 / 更改 / 取消 PIN）共用这一档；
+ * 触控目标由 Surface 的 minimumInteractiveComponentSize 兜到 48dp，
+ * 按压反馈是 M3 的状态层与涟漪（不再有玻璃片的缩放/折射）。
+ *
+ * 键径随可用宽自适应；数字字号随键径缩放（键径 × 0.44），字重 600。
  */
 @Composable
 private fun PinKey(size: Dp, number: Int, enabled: Boolean, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
-    // clickable 以 onClick lambda 为 key 会重启手势、丢当次 Release（老问题）：
-    // 玻璃按钮同样吃 onClick，这里用稳定 lambda + updatedState 保住释放事件
     val currentOnClick by rememberUpdatedState(onClick)
     val stableOnClick = remember(haptic) {
         {
@@ -156,71 +142,78 @@ private fun PinKey(size: Dp, number: Int, enabled: Boolean, onClick: () -> Unit)
         }
     }
 
-    GlassButton(
+    // 禁用态走 M3 语义：容器 onSurface 12%、内容 onSurface 38%——不靠整体变淡，
+    // 数字仍在原位置可读，只是明确"现在按不动"
+    val containerColor = if (enabled) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    }
+    val contentColor = if (enabled) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+
+    Surface(
         onClick = stableOnClick,
-        variant = GlassButtonVariant.Plain,
-        tone = GlassButtonTone.Neutral,
         enabled = enabled,
-        shape = RoundedCornerShape(50),
-        height = size,
-        width = size,
-        contentColor = MaterialTheme.colorScheme.primary,
-        contentPadding = PaddingValues(0.dp)
-        // 圆钮按压 = **放大**（全站统一档，缺省弹性档：玻璃片被手指顶起来 + 带一点回弹）；
-        // 旧键盘那支 0.93 缩小档（见 BackspaceKey）在此不适用
+        modifier = Modifier.size(size),
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor
     ) {
-        Text(
-            text = number.toString(),
-            // 字号随键径缩放（预览 .key font-size = key × 0.44），字重 600
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = (size.value * 0.44f).sp,
-                fontWeight = FontWeight.SemiBold
-            ),
-            color = LocalGlassButtonContentColor.current
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number.toString(),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = (size.value * 0.44f).sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = contentColor
+            )
+        }
     }
 }
 
+/**
+ * 退格键：同一枚 tonal 圆钮的无底色档，图标按键径等比（0.42×）。
+ * 触控目标与状态层仍由 M3 Surface 提供。
+ */
 @Composable
-private fun BackspaceKey(size: Dp, enabled: Boolean, pressTint: Color, onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed = rememberPressState(interactionSource)
-    val scale = rememberPressScale(interactionSource, 0.93f, enabled, tween(100))
-    val bgColor by animateColorAsState(
-        targetValue = if (pressed && enabled) pressTint else Color.Transparent,
-        animationSpec = tween(150),
-        label = "backspaceBg"
-    )
+private fun BackspaceKey(size: Dp, enabled: Boolean, onClick: () -> Unit) {
     val currentOnClick by rememberUpdatedState(onClick)
-    val stableOnClick = remember { { currentOnClick() } }
+    val contentColor = if (enabled) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
 
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(bgColor)
-            // 缩放读放绘制期（graphicsLayer）：按压动画期间只重绘、不重组
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = stableOnClick
-            ),
-        contentAlignment = Alignment.Center
+    Surface(
+        onClick = { currentOnClick() },
+        enabled = enabled,
+        modifier = Modifier.size(size),
+        shape = CircleShape,
+        color = Color.Transparent,
+        contentColor = contentColor
     ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.Backspace,
-            contentDescription = stringResource(com.example.periodvibe.R.string.pin_backspace),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            // 图标按键径等比（0.42×键径），与数字同尺度
-            modifier = Modifier.size(size * 0.42f)
-        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                contentDescription = stringResource(com.example.periodvibe.R.string.pin_backspace),
+                tint = contentColor,
+                modifier = Modifier.size(size * 0.42f)
+            )
+        }
     }
 }
+
 
 @Composable
 fun PinDotRow(

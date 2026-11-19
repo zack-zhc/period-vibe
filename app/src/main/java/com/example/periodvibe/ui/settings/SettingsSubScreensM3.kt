@@ -11,13 +11,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Delete
@@ -29,13 +26,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,11 +40,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.ui.displayNameRes
-import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.settings.components.M3ConfirmDialog
 import com.example.periodvibe.ui.settings.components.M3ExportFormatDialog
 import com.example.periodvibe.ui.settings.components.M3ImportConfirmDialog
@@ -74,6 +73,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 // ============================================================================
 // 设置子页 · Material 3 Expressive 版（与 SettingsExpressiveScreen 同一套组件）。
@@ -559,8 +560,7 @@ fun PrivacyM3Screen(
     }
 
     if (showDisableAppLockSheet) {
-        // 验证 PIN 的抽屉暂沿用既有玻璃单：它是全站共用的模态锁流程
-        // （NavHost 的 PIN 设置也用同一套），改造它属于另一条线
+        // 验证 PIN 复用全站共用的 M3 模态抽屉（AdaptiveSheet：底部抽屉 / 平板居中对话框）
         val verifyWindowClass = calculateWindowSizeClass(LocalContext.current as android.app.Activity)
         val verifyMetrics = remember(verifyWindowClass) {
             SettingsMetrics.forWindowSizeClass(verifyWindowClass)
@@ -848,8 +848,7 @@ private fun m3PreviewState(
     missedLogNotificationEnabled = false,
     periodEndNotificationEnabled = false,
     periodDueNotificationEnabled = false,
-    fertileStartNotificationEnabled = false,
-    glassEffect = com.example.periodvibe.domain.model.Settings.GlassEffect.REGULAR
+    fertileStartNotificationEnabled = false
 )
 
 @Preview(showBackground = true, name = "周期参数 · M3")
@@ -879,4 +878,49 @@ private fun CycleParametersM3Preview() {
             }
         }
     }
+}
+
+// ============================================================================
+// 通知权限 / 系统设置跳转 / 导出文件名（设置根页与子页共用）
+// ============================================================================
+
+/** 系统通知设置页（应用级通知开关）意图 */
+internal fun appNotificationSettingsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+
+/** 通知能否真正送达：应用通知总开关（含 Android 13+ 权限）+ 提醒渠道开关 */
+internal fun areNotificationsDeliverable(context: Context): Boolean =
+    NotificationPermissions.areNotificationsEnabled(context) &&
+        !NotificationPermissions.isChannelBlocked(context)
+
+/**
+ * 在系统侧可变的布尔状态（系统通知可用 / 电池优化白名单）：
+ * 初值即查询，回到前台（用户从系统设置返回）重新查询。
+ */
+@Composable
+internal fun rememberSystemStateOnResume(query: () -> Boolean): MutableState<Boolean> {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val state = remember { mutableStateOf(query()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                state.value = query()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return state
+}
+
+/**
+ * 生成导出备份文件名（SAF CreateDocument 建议名）。
+ * 顶层函数：仅在导出格式确认回调里调用，时间戳取调用时刻，不参与组合。
+ */
+internal fun generateExportFileName(format: ExportFormat): String {
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
+    val timestamp = LocalDateTime.now().format(formatter)
+    return "period_vibe_backup_$timestamp.${format.extension}"
 }

@@ -41,11 +41,17 @@ import androidx.compose.ui.unit.dp
 val LocalBottomBarInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 
 /**
- * 大屏宿主顶栏（PeriodTopTabBar）的占位高度（状态栏 inset + 悬浮间隙 + 胶囊）；
- * 无顶栏时 0.dp（手机档 / 全屏流程页 / 侧栏展开档）。
+ * 大屏导航轨（PeriodNavigationRail）是否可见。
  *
- * 与 [LocalBottomBarInset] 同一套机制、方向相反：顶栏同样悬浮在页面之上，
- * 页面内容从玻璃下滚过，只是末尾内容要避开的是**顶部**的胶囊。
+ * 轨占据屏幕 Start 侧（含该侧挖孔/系统 inset），页面内容在轨的右侧（RTL 为左侧）开始，
+ * 因此页面的横向挖孔让位要跳过 Start 侧，见 [horizontalCutoutInsets]。
+ */
+val LocalNavRailVisible: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/**
+ * 大屏宿主顶栏占位高度。顶部悬浮胶囊（PeriodTopTabBar）已被左侧导航轨取代，
+ * 当前恒为 0；保留这个 Local 作为页面顶栏的统一入口（[settingsTopBarExtraTop] 等
+ * 直接读它），将来若恢复顶部 chrome 不必再改各页。
  */
 val LocalTopBarInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 

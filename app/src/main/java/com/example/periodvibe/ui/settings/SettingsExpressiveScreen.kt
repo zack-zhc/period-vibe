@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,9 +46,6 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,9 +78,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.graphics.drawable.toBitmap
 import com.example.periodvibe.R
-import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
-import com.example.periodvibe.ui.home.topTabBarInset
 import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.ListCardShape
@@ -104,11 +98,9 @@ import com.example.periodvibe.utils.AppUtils
 //    三个关键数字在设置页就能读到——全页唯一的高饱和表达，其余内容保持平静。
 // 3. 分组 = section header + 单张列表卡（surfaceContainerLow，超椭圆圆角），
 //    行是标准列表行：前导色调图标 + 标题/说明 + chevron，不再给每一行套卡片。
-// 4. 二选一（玻璃效果）用 M3 的 SingleChoiceSegmentedButtonRow：单选语义、
-//    选中态自带形状形变，不再自绘 iOS 分段控件。
-// 5. 自适应：≥720dp 双列（左 = 概览/提醒/外观，右 = 数据与隐私/关于/承诺），
+// 4. 自适应：≥720dp 双列（左 = 概览/提醒/外观，右 = 数据与隐私/关于/承诺），
 //    窄窗单列限宽 640dp；宽屏/横屏双列一屏放得下。
-// 6. 无障碍：行高 ≥64dp、分段控件 ≥48dp、装饰图标 contentDescription = null、
+// 5. 无障碍：行高 ≥64dp、分段控件 ≥48dp、装饰图标 contentDescription = null、
 //    行用 Role.Button、返回钮有可读名称；颜色全部走 MaterialTheme 语义角色，
 //    深浅色两套主题都能直接成立。
 // ============================================================================
@@ -139,8 +131,6 @@ fun SettingsExpressiveScreen(
             onNavigateToDataManagement = onNavigateToDataManagement,
             onNavigateToDeveloperOptions = onNavigateToDeveloperOptions,
             onNavigateBack = onNavigateBack,
-            glassEffect = state.glassEffect,
-            onGlassEffectChange = viewModel::setGlassEffect,
             cycleDays = state.cycleLengthDefault,
             periodDays = state.periodLengthDefault,
             lutealDays = state.lutealPhaseDefault,
@@ -177,8 +167,6 @@ private fun SettingsExpressiveContent(
     onNavigateToDataManagement: () -> Unit,
     onNavigateToDeveloperOptions: () -> Unit,
     onNavigateBack: (() -> Unit)? = null,
-    glassEffect: Settings.GlassEffect = Settings.GlassEffect.REGULAR,
-    onGlassEffectChange: (Settings.GlassEffect) -> Unit = {},
     cycleDays: Int = 28,
     periodDays: Int = 5,
     lutealDays: Int = 14,
@@ -316,10 +304,6 @@ private fun SettingsExpressiveContent(
                                         remindersEnabled = remindersEnabled,
                                         onNavigateToReminders = onNavigateToReminders
                                     )
-                                    AppearanceSection(
-                                        glassEffect = glassEffect,
-                                        onGlassEffectChange = onGlassEffectChange
-                                    )
                                 }
                                 Column(
                                     modifier = Modifier
@@ -364,10 +348,6 @@ private fun SettingsExpressiveContent(
                             RemindersSection(
                                 remindersEnabled = remindersEnabled,
                                 onNavigateToReminders = onNavigateToReminders
-                            )
-                            AppearanceSection(
-                                glassEffect = glassEffect,
-                                onGlassEffectChange = onGlassEffectChange
                             )
                             DataSection(
                                 appLockEnabled = appLockEnabled,
@@ -801,19 +781,6 @@ private fun RemindersSection(
 }
 
 @Composable
-private fun AppearanceSection(
-    glassEffect: Settings.GlassEffect,
-    onGlassEffectChange: (Settings.GlassEffect) -> Unit
-) {
-    SettingsSection(title = stringResource(R.string.set_group_appearance)) {
-        GlassEffectItem(
-            glassEffect = glassEffect,
-            onGlassEffectChange = onGlassEffectChange
-        )
-    }
-}
-
-@Composable
 private fun DataSection(
     appLockEnabled: Boolean,
     privacyModeEnabled: Boolean,
@@ -863,83 +830,6 @@ private fun AboutSection(
             onIcon = MaterialTheme.colorScheme.onTertiaryContainer,
             onClick = showAboutDialog
         )
-    }
-}
-
-// ----------------------------------------------------------------------------
-// 玻璃效果：M3 的 SingleChoiceSegmentedButtonRow（二选一的标准控件）
-// ----------------------------------------------------------------------------
-@Composable
-private fun GlassEffectItem(
-    glassEffect: Settings.GlassEffect,
-    onGlassEffectChange: (Settings.GlassEffect) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val selectedIndex = if (glassEffect == Settings.GlassEffect.CLEAR) 1 else 0
-    val options = listOf(
-        stringResource(R.string.set_glass_effect_regular),
-        stringResource(R.string.set_glass_effect_clear)
-    )
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            Text(
-                text = stringResource(R.string.set_glass_effect),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 16.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        Text(
-            text = stringResource(R.string.set_glass_effect_description),
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 56.dp, top = 4.dp, bottom = 12.dp)
-        )
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-        ) {
-            options.forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = selectedIndex == index,
-                    onClick = {
-                        onGlassEffectChange(
-                            if (index == 1) Settings.GlassEffect.CLEAR else Settings.GlassEffect.REGULAR
-                        )
-                    },
-                    // M3 分段按钮容器高 40dp，这里补到 48dp 的可点区
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
-                ) {
-                    Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
     }
 }
 

@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 import java.time.LocalTime
 import javax.inject.Inject
 
@@ -146,8 +145,7 @@ class SettingsViewModel @Inject constructor(
                         missedLogNotificationEnabled = settings.missedLogNotificationEnabled,
                         periodEndNotificationEnabled = settings.periodEndNotificationEnabled,
                         periodDueNotificationEnabled = settings.periodDueNotificationEnabled,
-                        fertileStartNotificationEnabled = settings.fertileStartNotificationEnabled,
-                        glassEffect = settings.glassEffect
+                        fertileStartNotificationEnabled = settings.fertileStartNotificationEnabled
                     )
                 } else {
                     // 创建默认设置
@@ -176,14 +174,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** 玻璃基材档位（普通 / 通透）：落库后 MainActivity 的 collect 会把新基材注入全站玻璃件。 */
-    fun setGlassEffect(effect: com.example.periodvibe.domain.model.Settings.GlassEffect) {
-        viewModelScope.launch {
-            settingsRepository.getSettingsSync()?.let {
-                settingsRepository.updateSettings(it.copy(glassEffect = effect))
-            }
-        }
-    }
 
     fun showTimeDialog() {
         _showTimeDialog.value = true
@@ -918,7 +908,6 @@ sealed class SettingsUiState {
         val missedLogNotificationEnabled: Boolean,
         val periodEndNotificationEnabled: Boolean,
         val periodDueNotificationEnabled: Boolean,
-        val fertileStartNotificationEnabled: Boolean,
-        val glassEffect: com.example.periodvibe.domain.model.Settings.GlassEffect
+        val fertileStartNotificationEnabled: Boolean
     ) : SettingsUiState()
 }

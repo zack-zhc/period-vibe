@@ -14,45 +14,35 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,49 +58,35 @@ import com.example.periodvibe.ui.applock.AppLockScreen
 import com.example.periodvibe.ui.applock.PinSetupMode
 import com.example.periodvibe.ui.applock.PinSetupScreen
 import com.example.periodvibe.ui.applock.PinSetupViewModel
-import com.example.periodvibe.ui.glass.AdaptiveSheet
+import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.LocalBottomBarInset
-import com.example.periodvibe.ui.glass.LocalPageHazeState
-import com.example.periodvibe.ui.glass.SheetDragHandleStyle
-import com.example.periodvibe.ui.components.LocalTopBarInset
+import com.example.periodvibe.ui.components.LocalNavRailVisible
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
-import com.example.periodvibe.ui.glass.supportsListDetailPanes
-import com.example.periodvibe.ui.calendar.CalendarScreen
-import com.example.periodvibe.ui.home.HomeScreen
+import com.example.periodvibe.ui.components.supportsListDetailPanes
+import com.example.periodvibe.ui.calendar.CalendarExpressiveScreen
+import com.example.periodvibe.ui.home.HomeExpressiveScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
-import com.example.periodvibe.ui.home.PeriodTopTabBar
+import com.example.periodvibe.ui.home.PeriodNavigationRail
 import com.example.periodvibe.ui.home.RecordSheetHeightFraction
-import com.example.periodvibe.ui.home.topTabBarInset
-import com.example.periodvibe.ui.history.HistoryScreen
+import com.example.periodvibe.ui.history.HistoryExpressiveScreen
 import com.example.periodvibe.ui.onboarding.OnboardingM3Screen
-import com.example.periodvibe.ui.onboarding.OnboardingScreen
 import com.example.periodvibe.ui.settings.CycleParametersM3Screen
-import com.example.periodvibe.ui.settings.CycleParametersScreen
 import com.example.periodvibe.ui.settings.DataManagementM3Screen
-import com.example.periodvibe.ui.settings.DataManagementScreen
 import com.example.periodvibe.ui.settings.DeveloperOptionsM3Screen
-import com.example.periodvibe.ui.settings.DeveloperOptionsScreen
 import com.example.periodvibe.ui.settings.PrivacyM3Screen
-import com.example.periodvibe.ui.settings.PrivacyScreen
 import com.example.periodvibe.ui.settings.RemindersM3Screen
-import com.example.periodvibe.ui.settings.RemindersScreen
 import com.example.periodvibe.ui.settings.SettingsExpressiveScreen
-import com.example.periodvibe.ui.settings.SettingsScreen
 import com.example.periodvibe.ui.settings.SettingsDetailPlaceholder
 import com.example.periodvibe.ui.settings.SettingsViewModel
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.setup.InitialSetupM3Screen
-import com.example.periodvibe.ui.setup.InitialSetupScreen
-import com.example.periodvibe.ui.statistics.StatisticsScreen
+import com.example.periodvibe.ui.statistics.StatisticsExpressiveScreen
 import com.example.periodvibe.ui.viewmodel.MainViewModel
 import com.example.periodvibe.utils.AppLockGuard
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
-import com.example.periodvibe.ui.theme.isDarkTheme
-import com.example.periodvibe.ui.glass.hazeGlassButton
-import com.example.periodvibe.ui.glass.FrostedTopBar
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * 动画时长（毫秒）
@@ -198,9 +174,8 @@ private val LockTransitionMetadata = metadata {
 @Composable
 fun PeriodVibeNavHost(
     mainViewModel: MainViewModel,
-    /** 大屏（宽 ≥600dp 且非矮窗）：导航 chrome 走顶部悬浮胶囊，手机档走底栏 */
-    largeScreenChrome: Boolean,
-    compactBottomBar: Boolean = false,
+    /** 宽 ≥600dp：一级导航改用左侧 NavigationRail（M3 自适应）；否则用底部导航栏 */
+    navigationRail: Boolean,
     modifier: Modifier = Modifier
 ) {
     // 忘记 PIN 流程需要清数据能力：Activity 作用域实例（与设置页 entry 作用域实例并存，
@@ -215,10 +190,6 @@ fun PeriodVibeNavHost(
     var preLockBackStack by rememberSaveable { mutableStateOf<List<Screen>?>(null) }
     val pinSetupViewModel: PinSetupViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
-
-    // 悬浮玻璃底栏的采样源（手机档）：源节点 = 整片页面视口（见 NavDisplay 的 hazeSource），
-    // 胶囊/顶栏据此画玻璃——内容从玻璃下滚过。无 chrome 的流程页该 state 无消费者
-    val bottomBarHazeState = rememberHazeState()
 
     // 使用多返回栈导航状态
     // 页面请求收起底栏（历史页多选编辑态）：底栏下滑让位，退出编辑后恢复
@@ -300,11 +271,6 @@ fun PeriodVibeNavHost(
             AppLockGuard.latestBackStack = navState.getCurrentStack()
         }
     }
-
-    // 明暗判定基于实际渲染的主题色值：MainActivity 提供的是本地化 Configuration 快照
-    // （uiMode 变化时 LocalConfiguration 不刷新），isSystemInDarkTheme() 会停留在启动时的
-    // 明暗，与已切换的 colorScheme 分叉（如浅色 UI 加载深色插画）
-    val darkTheme = isDarkTheme()
 
     // 关键安全修复：导航逻辑 - 修复竞态条件
     LaunchedEffect(showOnboarding, settings, isUnlocked, showPinSetupSheet) {
@@ -431,7 +397,7 @@ fun PeriodVibeNavHost(
         }
 
         entry<Screen.Onboarding> {
-            // 引导页 = M3 Expressive 版（原 iOS 玻璃分页版 OnboardingScreen.kt 保留，可回滚）
+            // 引导页 = M3 Expressive 版（旧 iOS 玻璃分页版已删除）
             OnboardingM3Screen(
                 onGetStarted = {
                     mainViewModel.markOnboardingCompleted()
@@ -444,7 +410,7 @@ fun PeriodVibeNavHost(
         }
 
         entry<Screen.InitialSetup> {
-            // 初始设置 = M3 Expressive 版（原 iOS 玻璃表单版 InitialSetupScreen.kt 保留）
+            // 初始设置 = M3 Expressive 版（旧 iOS 玻璃表单版已删除）
             InitialSetupM3Screen(
                 onComplete = {
                     resetTo(Screen.Home)
@@ -455,59 +421,29 @@ fun PeriodVibeNavHost(
 
         // 顶部级路由 - 首页
         entry<Screen.Home> {
-            // 底色用主题 surface 实心填充（纯色无渐变）：Activity 主题为纯浅色 windowBackground，
-            // 透明 Scaffold 下必须由这里提供页面底色，否则深色模式露出浅色窗口背景。
-            // 底部导航栏由宿主层 Scaffold 常驻提供（见文件尾），页面 Scaffold 不再自带 bottomBar
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface)
-            ) {
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    containerColor = Color.Transparent,
-                    // 悬浮底栏占位并进内容 inset：内容从玻璃下滚过，末尾内容不被胶囊永久遮挡
-                    contentWindowInsets = bottomBarContentWindowInsets()
-                ) { innerPadding ->
-                    HomeScreen(
-                        onCalendarClick = { navigateToTopLevel(Screen.Calendar) },
-                        onHistoryClick = { navigateToDetail(Screen.History) },
-                        // 顶栏 3 点菜单里的"设置"：设置已从底栏移除，这里作为子页面压栈
-                        // （返回即回首页），不再是切 tab
-                        onSettingsClick = { navigateToDetail(Screen.Settings) },
-                        // 首页在最上层时才是"当前"：离开时首页要收起自己挂的临时浮层
-                        isCurrent = navState.currentDestination == Screen.Home,
-                        // edge-to-edge：纵向 inset 交给页面内滚动体做 contentPadding，不在外层裁剪视口；
-                        // 底部扣的是宿主消费后的余量：有底栏时为 0（可滑到导航栏上沿被遮不裁），
-                        // 宽屏无底栏时为系统手势条 inset（内容可滑到屏幕底边）
-                        modifier = Modifier.fillMaxSize(),
-                        contentTopInset = innerPadding.calculateTopPadding(),
-                        contentBottomInset = innerPadding.calculateBottomPadding()
-                    )
-                }
-            }
+            // 首页 = M3 Expressive 版（旧 iOS 玻璃版已删除）
+            HomeExpressiveScreen(
+                // 顶栏 3 点菜单里的"设置"：设置已从底栏移除，这里作为子页面压栈
+                // （返回即回首页），不再是切 tab
+                onSettingsClick = { navigateToDetail(Screen.Settings) },
+                // 首页在最上层时才是"当前"：离开时首页要收起自己挂的临时浮层
+                isCurrent = navState.currentDestination == Screen.Home,
+                // edge-to-edge：页面自带 Scaffold（大标题栏 + 滚动体），
+                // 底部导航占位经 LocalBottomBarInset 下发；宽屏时页面位于左侧导航轨右侧
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         // 顶部级路由 - 日历
         entry<Screen.Calendar> {
-            // 底部导航栏由宿主层常驻提供；inset 仍交给页面内滚动体 contentPadding
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                contentWindowInsets = bottomBarContentWindowInsets()
-            ) { paddingValues ->
-                CalendarScreen(
-                    onNavigateToHome = { navigateToTopLevel(Screen.Home) },
-                    onNavigateToHistory = { navigateToDetail(Screen.History) },
-                    // 同首页 3 点菜单：设置作为子页面压在当前栈上，返回回日历
-                    onNavigateToSettings = { navigateToDetail(Screen.Settings) },
-                    onDateClick = {},
-                    // 日历页在最上层时才是"当前"：离开时页面要收起自己挂的临时浮层
-                    isCurrent = navState.currentDestination == Screen.Calendar,
-                    // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = paddingValues
-                )
-            }
+            // 日历页 = M3 Expressive 版（旧 iOS 版已删除）
+            CalendarExpressiveScreen(
+                onNavigateToHistory = { navigateToDetail(Screen.History) },
+                // 溢出菜单里的设置：与首页/分析同一条路径（设置作为子页面压栈，返回回日历）
+                onNavigateToSettings = { navigateToDetail(Screen.Settings) },
+                onDateClick = {},
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         // 子页面 - 设置（iOS 大标题在页面内滚动收起，不设 TopAppBar）
@@ -523,8 +459,7 @@ fun PeriodVibeNavHost(
                 contentWindowInsets = bottomBarContentWindowInsets()
             ) { paddingValues ->
                 CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
-                    // 设置主页 = M3 Expressive 版（实验性重构）。原 iOS 分组列表版
-                    // SettingsScreen.kt 仍保留在仓库内，回滚只需把下面这行换回 SettingsScreen
+                    // 设置主页 = M3 Expressive 版（原 iOS 分组列表版已删除）
                     SettingsExpressiveScreen(
                         onNavigateToCycleParameters = { navigateToDetail(Screen.CycleParameters) },
                         onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
@@ -544,13 +479,11 @@ fun PeriodVibeNavHost(
 
         // 子页面 - 历史记录（带滑动动画）
         entry<Screen.History>(metadata = SlideInFromRightMetadata) {
-            HistoryScreen(
+            // 历史页 = M3 Expressive 版（旧 iOS 版已删除）
+            HistoryExpressiveScreen(
                 onNavigateBack = goBack,
-                // 空态"去记录"改为历史页内就地弹记录抽屉（HistoryViewModel.showRecordSheet，
-                // 入口在顶栏右上角的玻璃 + 号），不再路由回首页，故此处不再传记录回调
                 // 多选编辑态：宿主底栏下滑收起，批量选择时保专注（删除入口在顶栏）
-                onEditModeChange = { bottomBarHidden = it },
-                darkTheme = darkTheme
+                onEditModeChange = { bottomBarHidden = it }
             )
             // 离开本条目时兜底复位，避免带着"已收起"回到其它页
             DisposableEffect(Unit) { onDispose { bottomBarHidden = false } }
@@ -560,11 +493,11 @@ fun PeriodVibeNavHost(
         // 作为 tab 根页不再有返回钮（返回手势由 TopLevelBackStack.goBack 切回首页），
         // 故不带 SlideInFromRight 动画：切 tab 是横向换栈，不是页面压栈
         entry<Screen.Statistics> {
-            StatisticsScreen(
+            // 分析页 = M3 Expressive 版（旧 iOS 版已删除）
+            StatisticsExpressiveScreen(
                 // 顶栏 3 点菜单里的"设置"：与首页/日历同一条路径（设置作为子页面压栈，
                 // 返回回分析页——分析是 tab 根页，设置不占它的栈根）
-                onNavigateToSettings = { navigateToDetail(Screen.Settings) },
-                darkTheme = darkTheme
+                onNavigateToSettings = { navigateToDetail(Screen.Settings) }
             )
         }
 
@@ -634,50 +567,60 @@ fun PeriodVibeNavHost(
         }
     }
 
-    // 导航栏常驻（ChromeHiddenScreens = 加载/引导/初始设置/应用锁除外）：
-    // 大屏 = **顶部悬浮胶囊**（iPad 稿件「Tab Bar - iPad」：位置挪到屏幕顶部、
-    // 离状态栏一档悬浮，见 PeriodTopTabBar）；
-    // 手机 = 底栏（竖屏常规档 / 手机横屏紧凑档，见 PeriodBottomNavigation）；
-    // 进入二级页面不再隐藏，仅全屏流程页收起；**设置流程**（设置页及其子页）另收起底栏
-    // （见 BottomBarHiddenScreens：设置自带返回钮，底栏在那儿点亮不了任何 tab）
+    // 导航 chrome（M3 自适应，见 PeriodBottomNavigation / PeriodNavigationRail）：
+    // - 宽 <600dp（手机竖屏）：底部 ShortNavigationBar（64dp 通栏 + 手势条 inset）；
+    // - 宽 ≥600dp（横屏手机 / 折叠展开 / 平板）：左侧 NavigationRail（80dp 通栏）。
+    // 全屏流程页（加载/引导/初始设置/应用锁）不显示；设置流程（自带返回钮、点不亮任何
+    // tab）收起导航 chrome——与改造前手机档一致，大屏也因此把整幅宽度让给 list/detail。
     val currentDest = navState.backStack.lastOrNull()
-    val chromeVisible = currentDest !in ChromeHiddenScreens
-    val showTopTabBar = largeScreenChrome && chromeVisible
-    val showBottomBar = !largeScreenChrome &&
-        chromeVisible &&
+    val chromeVisible = currentDest !in ChromeHiddenScreens &&
         currentDest !in BottomBarHiddenScreens
-    // 顶栏占位（状态栏 + 间隙 + 胶囊）：页面内容从胶囊下沿开始（胶囊仍悬浮在页面之上）
-    val statusBarTop = WindowInsets.statusBars
-        .asPaddingValues()
-        .calculateTopPadding()
-    val topBarInset = if (showTopTabBar) topTabBarInset(statusBarTop) else 0.dp
+    val showRail = navigationRail && chromeVisible
+    val showBottomBar = !navigationRail && chromeVisible
 
     Row(modifier = modifier.fillMaxSize()) {
+        // 大屏：左侧导航轨常驻（状态栏 / 导航条 inset 由 NavigationRail 自己消费）
+        if (showRail) {
+            PeriodNavigationRail(
+                currentTopLevel = navState.topLevelKey,
+                onNavigate = navigateToTopLevel,
+                modifier = Modifier.fillMaxHeight()
+            )
+        }
         // 宿主 Scaffold 只承载常驻底栏：目的地的页面级 Scaffold/滚动布局在其上
         // 叠放，statusBars 等纵向 inset 已由内层各自消费，这里仅量出底栏占位。
         // contentWindowInsets 归零（导航条 inset 已由底栏自身 windowInsets 承担），
-        // innerPadding 即底栏实测高度（导航条 inset + 悬浮间隙 + 胶囊），
-        // 经 LocalBottomBarInset 下发给页面（页面并进自身 contentWindowInsets）。
+        // innerPadding 即底栏实测高度，经 LocalBottomBarInset 下发给页面
+        // （页面并进自身 contentWindowInsets）。
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                // 左侧有导航轨时，Start 侧的挖孔/系统 inset 已由轨道让开：
+                // 这里对内容区消费掉它，页面的顶栏与 horizontalCutoutInsets 不再重复内缩
+                .then(
+                    if (showRail) {
+                        Modifier.consumeWindowInsets(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             bottomBar = {
-                // 收起的四种来源，统一走淡入淡出（占位随动画归零，页面内容接管这块空间）：
-                // 大屏顶栏档 / 全屏流程页 / 设置流程 / 历史页多选编辑态
+                // 收起的三种来源，统一走淡入淡出（占位随动画归零，页面内容接管这块空间）：
+                // 宽屏导航轨档 / 全屏流程页 / 设置流程 / 历史页多选编辑态
                 AnimatedVisibility(
                     visible = showBottomBar && !bottomBarHidden,
                     enter = fadeIn(animationSpec = tween(200)),
                     exit = fadeOut(animationSpec = tween(200))
                 ) {
-                    // 底栏只做导航（HIG：tab bar 是导航容器，不承载动作）：
-                    // 首页的记录 / 结束周期在内容区的卡片里，见 HomeScreen 的 MainStatusCard
+                    // 导航栏只做导航：周期动作（记录 / 结束周期）在内容区卡片里
                     PeriodBottomNavigation(
                         currentTopLevel = navState.topLevelKey,
-                        onNavigate = navigateToTopLevel,
-                        hazeState = bottomBarHazeState,
-                        // 手机横屏 / 矮窗 = 紧凑档（图标 + 文案横排的悬浮胶囊）
-                        compact = compactBottomBar
+                        onNavigate = navigateToTopLevel
                     )
                 }
             }
@@ -685,130 +628,74 @@ fun PeriodVibeNavHost(
             // 底栏占位（无底栏时 0）随组合下发：页面滚动体 / Snackbar / 自带底栏据此让位
             CompositionLocalProvider(
                 LocalBottomBarInset provides bottomBarPadding.calculateBottomPadding(),
-                // 大屏顶栏占位（无顶栏时 0）：页面内容从悬浮胶囊下沿开始
-                LocalTopBarInset provides topBarInset,
-                // 全页采样源兜底下发：警示框等独立窗口的玻璃卡要从页面取材质。
-                // 页面各自提供的采样源（日历记录抽屉 / 设置子页内容槽）作用域只覆盖
-                // 自己那一块，别处弹出的警示框拿不到源 → 一直走不透明降级（两档玻璃
-                // 效果也就看不出差别）。这里给整片 NavDisplay 的采样源（悬浮底栏用的
-                // 同一个 state），页面内的窗口都能拿到；页面自带的提供者仍优先。
-                LocalPageHazeState provides bottomBarHazeState
+                // 左侧导航轨可见时，页面横向挖孔只让 End 侧（Start 已由轨道让开）
+                LocalNavRailVisible provides showRail
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // 整窗兜底采样层（zIndex = -1，压在 NavDisplay 之下）：
-                    // 玻璃件落在"采样源内部"（页内 CTA / 锁屏键盘 / 页内圆钮）或整屏流程里
-                    // 自带源时，Haze 2 的 Behind 选择取不到自己那个祖先源——这一层是它们
-                    // 唯一能取到的背后层，玻璃因此永远有东西可采、不必再靠不透明的 wash 实底
-                    // 撑样子（见 FrostedTopBar 的 hazeGlassButton 说明）。
-                    // 层本身只铺一版页面底色：页面各自有实底背景时它整片被盖住，纯粹当采样底。
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .hazeSource(bottomBarHazeState, zIndex = -1f)
-                            .background(MaterialTheme.colorScheme.surface)
-                    )
-                    NavDisplay(
-                        backStack = navState.backStack,
-                        entryProvider = entryProvider,
-                        onBack = goBack,
-                        // 显式提供装饰器（传了 entryDecorators 就必须包含默认的 SaveableStateHolder）：
-                        // - rememberSaveableStateHolderNavEntryDecorator：保留各条目的组合状态（切 tab / 进程恢复）
-                        // - rememberViewModelStoreNavEntryDecorator：为每个 NavEntry 提供独立的 ViewModelStore，
-                        //   使 hiltViewModel() 按目的地作用域（push 时创建，pop 时清除），而非 Activity 全局单例
-                        entryDecorators = listOf(
-                            rememberSaveableStateHolderNavEntryDecorator(),
-                            rememberViewModelStoreNavEntryDecorator()
-                        ),
-                        // 设置页 list/detail：整窗 Expanded 时列表栏 + 详情栏并排；
-                        // 其余档位该策略返回 null，由 Nav3 默认单栏渲染
-                        sceneStrategies = listOf(listDetailStrategy),
-                        // 默认没有动画，子页面通过 metadata 设置自己的动画
-                        transitionSpec = {
-                            ContentTransform(EnterTransition.None, ExitTransition.None)
-                        },
-                        popTransitionSpec = {
-                            ContentTransform(EnterTransition.None, ExitTransition.None)
-                        },
-                        predictivePopTransitionSpec = {
-                            ContentTransform(EnterTransition.None, ExitTransition.None)
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            // 悬浮玻璃底栏的采样源：整片页面视口（视口通到屏底，
-                            // 内容从玻璃胶囊下滚过；静止时源自带不透明底色）
-                            //
-                            // 注意：这里**不能** consumeWindowInsets(bottomBarPadding)。
-                            // Scaffold 会把自己收到的 contentWindowInsets 再减去祖先已消费的
-                            // inset（safeInsets = contentWindowInsets.exclude(consumed)），
-                            // 而页面避让底栏靠的正是"页面 contentWindowInsets ∪ LocalBottomBarInset"，
-                            // 消费值恰好等于该并集的底边 → 页面拿到 0，滚到末尾的最后一行会永久
-                            // 压在玻璃胶囊下（横屏紧凑档胶囊直接盖住首页 CTA / 日历末行）。
-                            // 底栏自身的导航条 inset 由 PeriodBottomNavigation 内的
-                            // windowInsetsPadding 消费（那是底栏自己的子树），页面侧不重复计。
-                            .hazeSource(bottomBarHazeState)
-                    )
-
-                    // 大屏顶栏（iPad 稿件「Tab Bar - iPad」）：悬浮在页面**之上**
-                    // （采样源与底栏同一个整页视口，内容从玻璃下滚过）；
-                    // 页面下移靠的是 LocalTopBarInset，不靠这里占位
-                    if (showTopTabBar) {
-                        PeriodTopTabBar(
-                            currentTopLevel = navState.topLevelKey,
-                            onNavigate = navigateToTopLevel,
-                            hazeState = bottomBarHazeState,
-                            modifier = Modifier.align(Alignment.TopCenter)
-                        )
-                    }
-                }
+                NavDisplay(
+                    backStack = navState.backStack,
+                    entryProvider = entryProvider,
+                    onBack = goBack,
+                    // 显式提供装饰器（传了 entryDecorators 就必须包含默认的 SaveableStateHolder）：
+                    // - rememberSaveableStateHolderNavEntryDecorator：保留各条目的组合状态（切 tab / 进程恢复）
+                    // - rememberViewModelStoreNavEntryDecorator：为每个 NavEntry 提供独立的 ViewModelStore，
+                    //   使 hiltViewModel() 按目的地作用域（push 时创建，pop 时清除），而非 Activity 全局单例
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator()
+                    ),
+                    // 设置页 list/detail：整窗 Expanded 时列表栏 + 详情栏并排；
+                    // 其余档位该策略返回 null，由 Nav3 默认单栏渲染
+                    sceneStrategies = listOf(listDetailStrategy),
+                    // 默认没有动画，子页面通过 metadata 设置自己的动画
+                    transitionSpec = {
+                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                    },
+                    popTransitionSpec = {
+                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                    },
+                    predictivePopTransitionSpec = {
+                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
 
+
     if (showPinSetupSheet) {
-        // PIN 设置抽屉（AdaptiveSheet 三形态统一外壳）：
-        // 竖屏 = 全宽底部抽屉（现状）；横屏 = 限宽 600 居中（底部沉浸）+ 内容左文右键盘；
-        // 平板 = iPad 式居中 form sheet，居中基准即整窗（横向没有常驻栏要扣）。
-        // 抽屉面板是独立窗口：把整片页面的采样源一并下发，玻璃面板才有源可采
-        // （缺源时 AdaptiveSheet 自动落回不透明容器，与警示框同一降级）
-        CompositionLocalProvider(
-            LocalPageHazeState provides bottomBarHazeState
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // PIN 抽屉度量按整窗 WSC 取档（抽屉模态盖满全窗，整窗口径天然覆盖）
-                val pinWindowClass =
-                    calculateWindowSizeClass(LocalContext.current as android.app.Activity)
-                val pinMetrics = remember(pinWindowClass) {
-                    SettingsMetrics.forWindowSizeClass(pinWindowClass)
-                }
-                val dismissSheet: () -> Unit = {
-                    pinSetupViewModel.resetPin()
-                    showPinSetupSheet = false
-                }
-                val onPinSet: () -> Unit = {
-                    // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
-                    isUnlocked = true
-                    lastUnlockedAt = SystemClock.elapsedRealtime()
-                }
-                AdaptiveSheet(
-                    onDismissRequest = dismissSheet,
-                    metrics = pinMetrics,
-                    // 手柄走记录弹窗同档（60×4 中性灰、贴卡顶 6dp）
-                    dragHandleStyle = SheetDragHandleStyle.Design,
-                    // 竖屏高度与记录抽屉同档（满高：面板顶端停在状态栏下沿）
-                    phoneHeightFraction = RecordSheetHeightFraction
-                ) { sheetScope ->
-                PinSetupScreen(
-                    onPinSet = {
-                        onPinSet()
-                        sheetScope.dismissAfterAnimation { showPinSetupSheet = false }
-                    },
-                    viewModel = pinSetupViewModel,
-                    mode = pinSetupMode,
-                    metrics = pinMetrics,
-                    onCancel = { sheetScope.dismissAfterAnimation { dismissSheet() } }
-                )
-            }
+        // PIN 设置抽屉：AdaptiveSheet 按窗口形态给底部抽屉（手机 / 宽屏）或居中大对话框（平板）。
+        // 度量按整窗 WSC 取档（模态盖满全窗，整窗口径天然覆盖）。
+        val pinWindowClass =
+            calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+        val pinMetrics = remember(pinWindowClass) {
+            SettingsMetrics.forWindowSizeClass(pinWindowClass)
         }
+        val dismissSheet: () -> Unit = {
+            pinSetupViewModel.resetPin()
+            showPinSetupSheet = false
+        }
+        val onPinSet: () -> Unit = {
+            // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
+            isUnlocked = true
+            lastUnlockedAt = SystemClock.elapsedRealtime()
+        }
+        AdaptiveSheet(
+            onDismissRequest = dismissSheet,
+            metrics = pinMetrics,
+            // 竖屏高度与记录抽屉同档（满高：面板顶端停在状态栏下沿）
+            phoneHeightFraction = RecordSheetHeightFraction
+        ) { sheetScope ->
+            PinSetupScreen(
+                onPinSet = {
+                    onPinSet()
+                    sheetScope.dismissAfterAnimation { showPinSetupSheet = false }
+                },
+                viewModel = pinSetupViewModel,
+                mode = pinSetupMode,
+                metrics = pinMetrics,
+                onCancel = { sheetScope.dismissAfterAnimation { dismissSheet() } }
+            )
         }
     }
 }

@@ -3,8 +3,8 @@ package com.example.periodvibe.ui.components
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.example.periodvibe.ui.glass.supportsListDetailPanes
-import com.example.periodvibe.ui.glass.windowSizeClassFor
+import com.example.periodvibe.ui.components.supportsListDetailPanes
+import com.example.periodvibe.ui.components.windowSizeClassFor
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

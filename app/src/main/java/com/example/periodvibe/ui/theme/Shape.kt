@@ -7,13 +7,17 @@ import androidx.compose.ui.unit.dp
 // ============================================================================
 // Aura Flow 设计标准形状（DESIGN.md）
 // 严格有机、"胶囊形"。无锐角。矩形容器最小 rounded-xl (24dp)，交互元素全胶囊。
+// 圆角值以 dp 常量暴露，需要"单边圆角"的容器（底部抽屉只圆上方两角）直接复用，
+// 避免在组件里复制一份 32dp 的字面量而与主题脱节。
 // ============================================================================
+val ExtraLargeShapeRadius = 32.dp
+
 val Shapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),      // rounded-xl：卡片与主容器最小圆角
-    extraLarge = RoundedCornerShape(32.dp)  // rounded-lg
+    extraLarge = RoundedCornerShape(ExtraLargeShapeRadius)  // rounded-lg
 )
 
 // 全圆角胶囊（rounded-full）：按钮、chips、标签、输入框。

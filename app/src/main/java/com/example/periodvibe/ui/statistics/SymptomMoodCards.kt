@@ -352,3 +352,18 @@ private fun CardEmptyHint(text: String, fontSize: androidx.compose.ui.unit.TextU
             .padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 14.dp)
     )
 }
+
+// 卡片小标签：12sp SemiBold 三级色 + 0.04em 正字距
+@Composable
+internal fun StatCardLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.5.sp
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        modifier = modifier
+    )
+}

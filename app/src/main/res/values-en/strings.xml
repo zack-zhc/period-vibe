@@ -29,6 +29,7 @@
     <string name="cal_empty_hint">Tap any date on the calendar to view details and log</string>
     <string name="cal_cycle_start_hint">Choose an action below to start logging</string>
     <string name="cal_legend_title">Legend</string>
+    <string name="cal_month_records">This month\'s records</string>
     <string name="cal_legend_today_selected">Today / Selected</string>
     <string name="cal_legend_recorded_period">Logged period</string>
     <string name="cal_legend_predicted_period">Predicted period</string>
@@ -145,6 +146,14 @@
     <string name="home_ovulation_day">Predicted ovulation</string>
     <string name="home_current_phase">Current phase</string>
     <string name="home_current_phase_value">%1$s · Day %2$d</string>
+    <!-- Home · Material 3 Expressive -->
+    <string name="home_expressive_glance">Today at a glance</string>
+    <string name="home_expressive_late">Late</string>
+    <string name="home_expressive_ovulation">Ovulation</string>
+    <string name="home_expressive_not_yet">Not estimated yet</string>
+    <string name="home_expressive_passed">Passed</string>
+    <string name="home_expressive_preview">Preview</string>
+    <string name="home_expressive_days_unit">days</string>
     <string name="home_cta_record">Log today\'s status</string>
     <string name="home_back_to_today">Back to today</string>
     <string name="home_pill_preview">Preview · %1$s (Day %2$d)</string>
@@ -294,6 +303,7 @@
     <string name="history_unit_count">cycles</string>
     <string name="history_avg_cycle">Average cycle</string>
     <string name="history_avg_period">Average period</string>
+    <string name="history_avg_period_short">Avg period</string>
     <string name="history_cycle_range">Cycle range</string>
     <string name="history_unit_days">days</string>
     <string name="history_period_days">%1$d days</string>
@@ -303,6 +313,16 @@
     <string name="history_flow_light">Light</string>
     <string name="history_flow_medium">Medium</string>
     <string name="history_flow_heavy">Heavy</string>
+    <string name="history_selected_count">%1$d selected</string>
+    <string name="history_overview_title">Cycle overview</string>
+    <string name="history_cycles_count_format">%1$d cycles</string>
+    <string name="history_rhythm_recent_format">Last %1$d cycles</string>
+    <string name="history_cycle_length_label">Cycle length</string>
+    <string name="history_period_days_chip">Period %1$d days</string>
+    <string name="history_record_count_format">%1$d records</string>
+    <string name="history_expanded_state">Expanded</string>
+    <string name="history_collapsed_state">Collapsed</string>
+    <string name="history_record_actions">Record actions</string>
 
     <!-- Statistics -->
     <string name="stat_title">Analytics</string>
@@ -317,8 +337,13 @@
     <string name="stat_regularity_somewhat_regular">Somewhat regular</string>
     <string name="stat_regularity_irregular">Irregular</string>
     <string name="stat_regularity_very_irregular">Very irregular</string>
+    <string name="stat_regularity_score_format">%1$d / %2$d</string>
+    <string name="stat_hero_basis_format">Based on %1$d cycles</string>
+    <string name="stat_metrics_title">Key metrics</string>
     <string name="stat_trend_title">Cycle length trend</string>
-    <string name="stat_trend_hint">Drag across the chart to scrub · flick to jump</string>
+    <string name="stat_trend_hint">Drag across the chart to inspect each cycle</string>
+    <string name="stat_trend_avg_format">Avg %1$d days</string>
+    <string name="stat_range_title">Time range</string>
     <string name="stat_range_last_6">Last 6</string>
     <string name="stat_range_last_12">Last 12</string>
     <string name="stat_range_all">All</string>
@@ -330,6 +355,9 @@
     <string name="stat_empty_title">No statistics yet</string>
     <string name="stat_empty_message">The cycle length trend appears here after two recorded cycles</string>
     <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows cycle start dates, vertical axis shows cycle length in days</string>
+    <string name="stat_chart_band_hint">Shaded band marks the typical 21–35 day range</string>
+    <string name="stat_chart_previous">Previous cycle</string>
+    <string name="stat_chart_next">Next cycle</string>
     <string name="stat_symptom_title">Symptom stats</string>
     <string name="stat_symptom_subtitle">%1$d days logged · symptoms on %2$d</string>
     <string name="stat_symptom_empty">Log symptoms to see which ones you experience most</string>
@@ -344,11 +372,6 @@
     <string name="set_group_personalize">Personalize</string>
     <string name="set_group_data">Data &amp; privacy</string>
     <string name="set_group_general">General</string>
-    <string name="set_group_appearance">Appearance</string>
-    <string name="set_glass_effect">Glass Effect</string>
-    <string name="set_glass_effect_regular">Regular</string>
-    <string name="set_glass_effect_clear">Clear</string>
-    <string name="set_glass_effect_description">Regular: evenly frosted, follows the page; Clear: a third stays sharp, edges part colors</string>
     <string name="set_group_period">Period</string>
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>

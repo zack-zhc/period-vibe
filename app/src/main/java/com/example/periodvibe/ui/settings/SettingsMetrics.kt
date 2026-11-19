@@ -10,11 +10,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-import com.example.periodvibe.ui.glass.AppFormFactor
-import com.example.periodvibe.ui.glass.AppFormFactorMetrics
-import com.example.periodvibe.ui.glass.appFormFactorFor
-import com.example.periodvibe.ui.glass.windowSizeClassFor
-import com.example.periodvibe.ui.theme.CardContentInset
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.AppFormFactorMetrics
+import com.example.periodvibe.ui.components.appFormFactorFor
+import com.example.periodvibe.ui.components.windowSizeClassFor
 import com.example.periodvibe.ui.theme.ListCardShape
 
 // ============================================================================
@@ -84,16 +83,6 @@ class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
     val groupShape: Shape = ListCardShape
     val groupHeaderSize: TextUnit = if (isCompactHeight) 12.sp else 12.5.sp
     val groupHeaderBottomPad: Dp = if (isCompactHeight) 5.dp else 8.dp
-
-    /**
-     * 组卡内容层纵向内缩（[CardContentInset]，8dp）。
-     *
-     * **当前设置页不消费此值**：AppleGroup 的内容层是 `Column(Modifier)`、刻意不做内缩
-     * （按压高亮按"整行 = 一整格"画，再缩 8dp 会在首末行高亮与卡沿之间留白边），
-     * 纵向呼吸感由行自己的 [rowVPad] 承担。此字段保留是为与 SetupMetrics.groupContentVPad
-     * （初始设置组卡确实 apply 它）度量对齐；设置页改内缩请动 AppleGroup，别只改这里。
-     */
-    val groupContentVPad: Dp = CardContentInset
 
     val rowMinHeight: Dp = when (factor) {
         // 手机横屏（WideCompact）行高仍收一档：那一档纵向预算最紧（双列 + 大标题 + 底栏胶囊），

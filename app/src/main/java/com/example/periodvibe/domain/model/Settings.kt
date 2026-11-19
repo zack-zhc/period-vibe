@@ -1,7 +1,6 @@
 package com.example.periodvibe.domain.model
 
 import java.time.LocalTime
-import com.example.periodvibe.ui.glass.LiquidLens
 
 data class Settings(
     val autoCalculateCycle: Boolean = true,
@@ -15,9 +14,6 @@ data class Settings(
     val notificationDaysBefore: Int = 3,
     val notificationTime: LocalTime = LocalTime.of(9, 0),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    // 玻璃基材档位：全站玻璃件（底栏 / 抽屉 / 动作组 / 按钮 / 警示框）统一读它，
-    // 对应 haze 的两套内建材质 GlassStyle.regular / GlassStyle.clear
-    val glassEffect: GlassEffect = GlassEffect.REGULAR,
     // 历史字段：曾是开发者选项里"液态透镜 shader"的 A/B 开关，现已撤掉那个 UI。
     // 底栏按平台能力（API 33+ / AGSL 编译成功与否）自行取舍，没有任何读取方；
     // 保留只为不动 `liquid_lens` 这一列（Room 删字段要迁移）。
@@ -43,16 +39,6 @@ data class Settings(
 ) {
     enum class ThemeMode {
         LIGHT, DARK, SYSTEM
-    }
-
-    /**
-     * 玻璃基材：**普通**（regular，内建那套提亮 + 镜面）/ **通透**（clear，看得见背后内容）。
-     *
-     * 两档直接映射到 haze 的两套内建材质（`GlassStyle.regular` / `GlassStyle.clear`），
-     * 不是同一套的强弱档——clear 的折射更细、模糊更浅、whitePoint 更低。
-     */
-    enum class GlassEffect {
-        REGULAR, CLEAR
     }
 
     fun updateNotificationSettings(

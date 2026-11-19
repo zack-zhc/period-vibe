@@ -9,10 +9,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-import com.example.periodvibe.ui.glass.AppFormFactor
-import com.example.periodvibe.ui.glass.AppFormFactorMetrics
-import com.example.periodvibe.ui.glass.appFormFactorFor
-import com.example.periodvibe.ui.glass.windowSizeClassFor
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.AppFormFactorMetrics
+import com.example.periodvibe.ui.components.appFormFactorFor
+import com.example.periodvibe.ui.components.windowSizeClassFor
 import com.example.periodvibe.ui.theme.cardShapeFor
 
 // ============================================================================
@@ -226,8 +226,8 @@ class StatisticsMetrics(
         else -> 84.dp
     }
 
-    /** 共享 StatTile 度量投影（ui/components/StatTile.kt） */
-    fun statTileMetrics() = com.example.periodvibe.ui.components.StatTileMetrics(
+    /** 指标瓷砖的度量投影 */
+    fun statTileMetrics() = StatTileMetrics(
         shape = statTileShape,
         hPadding = statTileHPadding,
         topPadding = statTileTopPadding,
@@ -361,3 +361,15 @@ class StatisticsMetrics(
             forWindowSizeClass(windowSizeClassFor(windowSize), windowSize.height)
     }
 }
+
+/** 指标瓷砖的机位度量（色点标签 + 大数值 + 可选单位） */
+data class StatTileMetrics(
+    val shape: Shape,
+    val hPadding: Dp,
+    val topPadding: Dp,
+    val bottomPadding: Dp,
+    val labelFontSize: TextUnit,
+    val unitFontSize: TextUnit,
+    val valueTopPadding: Dp,
+    val minHeight: Dp = 0.dp
+)

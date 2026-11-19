@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.glass
+package com.example.periodvibe.ui.components
 
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.runtime.staticCompositionLocalOf
