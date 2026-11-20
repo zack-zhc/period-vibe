@@ -45,7 +45,8 @@ fun PeriodNavigationRail(
     val labels = TopLevelNavItems.map { stringResource(it.labelRes) }
     val selectedIndex = TopLevelNavItems.selectedIndexFor(currentTopLevel)
     val colors = navRailItemColors()
-    val railColor = MaterialTheme.colorScheme.surfaceContainerLow
+    // 与底栏同角色（surfaceContainer）：同一套一级导航在大屏/小屏切换时应保持同一层级语义
+    val railColor = MaterialTheme.colorScheme.surfaceContainer
     // Start 侧用 safeDrawing：横屏时挖孔会转到左侧边缘，轨道内容必须让开它
     val startInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
 

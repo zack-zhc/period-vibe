@@ -279,13 +279,13 @@ private fun PredictionSummary(
                     } else {
                         MaterialTheme.typography.headlineSmall
                     },
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(top = if (compact) 8.dp else 12.dp)
                 )
                 Text(
                     text = stringResource(R.string.setup_hero_note_general),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(top = 8.dp)
                 )
             } else {
@@ -313,7 +313,7 @@ private fun PredictionSummary(
                         stringResource(R.string.setup_hero_note_general)
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }

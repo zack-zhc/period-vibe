@@ -50,7 +50,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.extendedColors
 import com.example.periodvibe.utils.AppDateFormats
@@ -226,8 +226,8 @@ fun CycleTrendChart(
     val normalColor = MaterialTheme.colorScheme.primary
     val shortColor = extendedColors.sysOrange
     val longColor = extendedColors.sysIndigo
-    val faintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-    val gridColor = MaterialTheme.colorScheme.surfaceVariant.let { it.copy(alpha = it.alpha * 0.75f) }
+    val faintColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
     val ringColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val axisLabelStyle = TextStyle(fontSize = 10.sp, color = faintColor)
 

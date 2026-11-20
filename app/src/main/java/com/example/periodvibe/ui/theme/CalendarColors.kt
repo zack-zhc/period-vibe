@@ -1,5 +1,6 @@
 package com.example.periodvibe.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -10,29 +11,31 @@ import com.example.periodvibe.domain.model.CyclePhase
 /**
  * 日历专用语义色。
  *
- * 按 light/dark 主题预构建两套实例，通过 [LocalCalendarColors] 在 Compose 树中提供，
- * 让日历 Composable 直接读取，避免 darkTheme 布尔值层层透传、绕过 MaterialTheme
- * 主题机制。与 [androidx.compose.material3.MaterialTheme] 的 colorScheme 同源：
- * 在 [PeriodVibeTheme] 中按 darkTheme 一并提供。
+ * 与 `MaterialTheme.colorScheme` 同源、同样由 tone 板生成：每个角色都带成对的 `on*`，
+ * 一律不透明，禁止再叠透明度凑对比度。
+ *
+ * 阶段色与「品牌/语义角色」已经解耦：经期不再等于 primary、排卵不再等于 tertiary、
+ * 周日高亮不再借用 error（旧实现里 `CalendarSundayLight` 与 `ErrorLight` 是同一个
+ * `#FF3B30`，M3 明令 error 不得承载非错误语义）。
  */
 data class CalendarColors(
-    /** 实际经期记录色（鲜明红） */
+    /** 已记录经期填充（tone 40 / 80），配 [onPeriod] 文字 */
     val period: Color,
-    /** 预测经期色（柔和粉，与实际经期区分） */
+    /** 已记录经期上的文字/图标（tone 100 / 20） */
+    val onPeriod: Color,
+    /** 预测经期填充（同族 tone 80 / 30，与已记录经期靠明度区分） */
     val predictedPeriod: Color,
-    /** 排卵期/易孕期色（薰衣草紫） */
+    /** 预测经期上的文字（tone 10 / 90） */
+    val onPredictedPeriod: Color,
+    /** 排卵期色（紫族 tone 40 / 80，图形用） */
     val ovulation: Color,
-    /** 易孕期色（与排卵期同紫） */
+    /** 易孕期色（与排卵期同族，产品语义如此） */
     val fertile: Color,
-    /** 卵泡期色（青色；轮盘/图例/首页相位色一致的四处来源） */
+    /** 卵泡期色（青族 tone 40 / 80） */
     val follicular: Color,
-    /** 黄体期色（静谧蓝） */
+    /** 黄体期色（蓝族 tone 40 / 80） */
     val luteal: Color,
-    /** 周日高亮色：柔和砖红，区别于 error（错误语义）与 period（经期语义） */
-    val sundayHighlight: Color,
-    /** 经期色的文字/图标安全变体：勾选徽标等压在浅底上的小图形用（浅色模式压暗一档） */
-    val periodInk: Color,
-    /** 周日高亮的文字安全变体：星期行与网格里的周日数字都是文字（浅色模式压暗一档） */
+    /** 周日文字色：复用品牌 primary（tone 40 / 80），不再借用 error */
     val sundayInk: Color,
 )
 
@@ -43,29 +46,28 @@ val LocalCalendarColors = staticCompositionLocalOf<CalendarColors> {
 
 /** 浅色主题日历配色 */
 val LightCalendarColors = CalendarColors(
-    period = CalendarPeriodLight,
-    predictedPeriod = CalendarPredictedPeriodLight,
-    ovulation = CalendarOvulationLight,
-    fertile = CalendarFertileLight,
+    period = PhaseMenstrualLight,
+    onPeriod = OnPhaseMenstrualLight,
+    predictedPeriod = PhaseMenstrualPredictedLight,
+    onPredictedPeriod = OnPhaseMenstrualContainerLight,
+    ovulation = PhaseOvulationLight,
+    fertile = PhaseOvulationLight,
     follicular = PhaseFollicularLight,
-    luteal = CalendarLutealLight,
-    sundayHighlight = CalendarSundayLight,
-    periodInk = PhaseMenstrualInkLight,
-    sundayInk = CalendarSundayInkLight,
+    luteal = PhaseLutealLight,
+    sundayInk = PrimaryLight,
 )
 
 /** 深色主题日历配色 */
 val DarkCalendarColors = CalendarColors(
-    period = CalendarPeriodDark,
-    predictedPeriod = CalendarPredictedPeriodDark,
-    ovulation = CalendarOvulationDark,
-    fertile = CalendarFertileDark,
+    period = PhaseMenstrualDark,
+    onPeriod = OnPhaseMenstrualDark,
+    predictedPeriod = PhaseMenstrualPredictedDark,
+    onPredictedPeriod = OnPhaseMenstrualContainerDark,
+    ovulation = PhaseOvulationDark,
+    fertile = PhaseOvulationDark,
     follicular = PhaseFollicularDark,
-    luteal = CalendarLutealDark,
-    sundayHighlight = CalendarSundayDark,
-    // 深色模式原系统色已达标（period 4.83:1 / sunday 4.99:1），文字变体即原色
-    periodInk = CalendarPeriodDark,
-    sundayInk = CalendarSundayDark,
+    luteal = PhaseLutealDark,
+    sundayInk = PrimaryDark,
 )
 
 /**

@@ -60,8 +60,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -111,6 +109,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.periodvibe.ui.components.AppMenu
+import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
@@ -256,7 +256,7 @@ fun HistoryExpressiveScreen(
                                     text = stringResource(R.string.history_large_sub),
                                     // 默认副标题走 onSurfaceVariant（本主题是 60% 标签色），
                                     // 压在 surface 上不足 4.5:1，这里收紧到 onSurface 透明度档
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -702,7 +702,7 @@ private fun HistoryPageHeader(
         Text(
             text = stringResource(R.string.history_large_sub),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp)
         )
     }
@@ -957,7 +957,7 @@ private fun YearGroupHeader(
         Text(
             text = stringResource(R.string.history_cycles_count_format, cycleCount),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -995,7 +995,7 @@ private fun CycleExpressiveCard(
         FlowLevel.HEAVY -> stringResource(R.string.history_flow_heavy)
         null -> ""
     }
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     val expandedDescription = stringResource(
         if (isExpanded) R.string.history_expanded_state else R.string.history_collapsed_state
     )
@@ -1328,7 +1328,7 @@ private fun ExpressiveRecordRow(
     val locale = LocalConfiguration.current.locales[0]
     val dayFormatter: DateTimeFormatter =
         remember(locale) { AppDateFormats.monthDayFormatter(locale) }
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     val symptomText = record.symptoms
         .map { stringResource(it.displayNameRes()) }
         .joinToString(" · ")
@@ -1428,34 +1428,22 @@ private fun ExpressiveRecordRow(
                     tint = supportingColor
                 )
             }
-            DropdownMenu(
+            AppMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.history_edit)) },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Rounded.Edit, contentDescription = null)
-                    },
+                AppMenuItem(
+                    text = stringResource(R.string.history_edit),
+                    leadingIcon = Icons.Rounded.Edit,
                     onClick = {
                         menuExpanded = false
                         onEditClick()
                     }
                 )
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = stringResource(R.string.history_delete),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    },
+                AppMenuItem(
+                    text = stringResource(R.string.history_delete),
+                    leadingIcon = Icons.Rounded.Delete,
+                    destructive = true,
                     onClick = {
                         menuExpanded = false
                         onDeleteClick()
@@ -1521,7 +1509,7 @@ private fun HistoryEmptyState(
             Text(
                 text = stringResource(R.string.history_empty_message),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .widthIn(max = 360.dp)

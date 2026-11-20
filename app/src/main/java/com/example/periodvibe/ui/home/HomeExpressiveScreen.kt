@@ -51,8 +51,6 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -110,6 +108,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.periodvibe.ui.components.AppMenu
+import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
@@ -306,7 +306,7 @@ fun HomeExpressiveScreen(
                                 text = subtitleText,
                                 // 副标题默认 onSurfaceVariant（本主题是 60% 标签色），
                                 // 压在 surface 上不足 4.5:1，收紧到 onSurface 透明度档
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -426,18 +426,13 @@ private fun HomeOverflowMenu(
                 tint = MaterialTheme.colorScheme.onSurface
             )
         }
-        DropdownMenu(
+        AppMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) }
         ) {
-            DropdownMenuItem(
-                text = { Text(text = stringResource(R.string.set_title)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = null
-                    )
-                },
+            AppMenuItem(
+                text = stringResource(R.string.set_title),
+                leadingIcon = Icons.Rounded.Settings,
                 onClick = {
                     onExpandedChange(false)
                     onSettingsClick()
@@ -868,9 +863,11 @@ private fun EndCycleButton(
         shape = CircleShape,
         border = BorderStroke(
             width = 1.dp,
-            // outline 在本主题是 14% 发丝线，压在相位色底上不足 3:1；
-            // 抬高到 50% 让按钮边界作为非文本图形可辨
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.50f)
+            // 这枚按钮坐在相位淡底（container, tone 90/30）上，而不是普通 surface：
+            // outline(tone 50/60) 是按 surface 定的，压到深色 tone-30 容器上只有 2.93:1，
+            // 达不到非文本图形 3:1。onSurfaceVariant 在两种底色上都是 6.6–9:1，
+            // 也是 M3 组件（芯片/分段按钮）给描边用的角色。
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         ),
         contentPadding = PaddingValues(horizontal = 10.dp)
     ) {
@@ -956,7 +953,7 @@ private fun RingCenter(
                     color = if (subHighlighted) {
                         accent
                     } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f)
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
             }
@@ -1060,7 +1057,7 @@ private fun GlanceSection(
                 valueColor = periodValueColor,
                 icon = Icons.Rounded.WaterDrop,
                 iconTint = periodPhase.accentText,
-                iconContainer = periodPhase.accent.copy(alpha = 0.14f),
+                iconContainer = periodPhase.container,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
@@ -1072,7 +1069,7 @@ private fun GlanceSection(
                 supporting = ovulationSupporting,
                 icon = PhaseIcons.Ovulation,
                 iconTint = ovulationPhase.accentText,
-                iconContainer = ovulationPhase.accent.copy(alpha = 0.14f),
+                iconContainer = ovulationPhase.container,
                 valueSize = 26.sp,
                 modifier = Modifier
                     .weight(1f)
@@ -1127,7 +1124,7 @@ private fun StatTile(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
                 ),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1149,7 +1146,7 @@ private fun StatTile(
                     Text(
                         text = unit,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 3.dp, bottom = 4.dp)
                     )
                 }
@@ -1161,7 +1158,7 @@ private fun StatTile(
                 color = if (valueColor == MaterialTheme.colorScheme.error) {
                     MaterialTheme.colorScheme.error
                 } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1179,7 +1176,7 @@ private fun SectionHeader(text: String, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.sp
         ),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )
 }
@@ -1218,7 +1215,7 @@ private fun PhaseTipCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(info.accent.copy(alpha = 0.14f)),
+                    .background(info.container),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1232,7 +1229,7 @@ private fun PhaseTipCard(
                 Text(
                     text = stringResource(R.string.home_today_tip),
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (tip != null) {
                     Spacer(modifier = Modifier.height(2.dp))
@@ -1251,7 +1248,7 @@ private fun PhaseTipCard(
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1403,7 +1400,7 @@ private fun EmptyBloomHero(
                     fontSize = 15.sp,
                     lineHeight = 22.sp
                 ),
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .padding(top = 8.dp)
@@ -1435,7 +1432,8 @@ private fun EmptyBloomHero(
 @Composable
 private fun FeaturePreviewSection(modifier: Modifier = Modifier) {
     val primaryIcon = MaterialTheme.colorScheme.primary
-    val tipsAccent = phaseData(CyclePhase.OVULATION).accent
+    val tipsPhase = phaseData(CyclePhase.OVULATION)
+    val tipsAccent = tipsPhase.accent
     Column(modifier = modifier.fillMaxWidth()) {
         SectionHeader(text = stringResource(R.string.home_feature_preview_title))
         Spacer(modifier = Modifier.height(12.dp))
@@ -1448,6 +1446,7 @@ private fun FeaturePreviewSection(modifier: Modifier = Modifier) {
             FeatureCard(
                 icon = Icons.Rounded.CalendarMonth,
                 iconTint = primaryIcon,
+                iconContainer = MaterialTheme.colorScheme.primaryContainer,
                 title = stringResource(R.string.home_feature_prediction),
                 description = stringResource(R.string.home_feature_prediction_desc),
                 modifier = Modifier
@@ -1457,6 +1456,7 @@ private fun FeaturePreviewSection(modifier: Modifier = Modifier) {
             FeatureCard(
                 icon = Icons.Rounded.AutoAwesome,
                 iconTint = tipsAccent,
+                iconContainer = tipsPhase.container,
                 title = stringResource(R.string.home_feature_tips),
                 description = stringResource(R.string.home_feature_tips_desc),
                 modifier = Modifier
@@ -1471,6 +1471,7 @@ private fun FeaturePreviewSection(modifier: Modifier = Modifier) {
 private fun FeatureCard(
     icon: ImageVector,
     iconTint: Color,
+    iconContainer: Color,
     title: String,
     description: String,
     modifier: Modifier = Modifier
@@ -1490,7 +1491,7 @@ private fun FeatureCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(iconTint.copy(alpha = 0.14f)),
+                    .background(iconContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1514,7 +1515,7 @@ private fun FeatureCard(
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1547,7 +1548,7 @@ private fun HomeLoading(
             Text(
                 text = stringResource(R.string.home_loading),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1587,7 +1588,7 @@ private fun PhaseDetailSheet(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(info.accent.copy(alpha = 0.14f)),
+                        .background(info.container),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1612,7 +1613,7 @@ private fun PhaseDetailSheet(
                             cycleLength
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1620,14 +1621,14 @@ private fun PhaseDetailSheet(
             Text(
                 text = stringResource(expressivePhaseDescriptionRes(phase)),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 20.dp)
             )
 
             Text(
                 text = stringResource(R.string.home_phase_dialog_tips),
                 style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.2.sp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 24.dp)
             )
             tips.forEach { tip ->

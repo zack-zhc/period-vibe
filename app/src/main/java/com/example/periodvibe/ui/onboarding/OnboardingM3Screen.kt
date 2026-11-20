@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -333,7 +334,7 @@ private fun IllustrationBloom(
                     Brush.radialGradient(
                         colors = listOf(
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0f)
+                            Color.Transparent
                         )
                     )
                 )
@@ -380,7 +381,7 @@ private fun OnboardingM3Footer(
                             if (active) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+                                MaterialTheme.colorScheme.outlineVariant
                             }
                         )
                 )

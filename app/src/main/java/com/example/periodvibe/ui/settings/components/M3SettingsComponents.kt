@@ -302,7 +302,7 @@ fun M3SettingRow(
                     text = supporting,
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                     color = if (destructive && enabled) {
-                        MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                        MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
                     },

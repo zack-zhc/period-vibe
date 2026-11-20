@@ -19,6 +19,11 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.ui.theme.BloomCoreDark
+import com.example.periodvibe.ui.theme.BloomCoreEdgeDark
+import com.example.periodvibe.ui.theme.BloomCoreEdgeLight
+import com.example.periodvibe.ui.theme.BloomCoreLight
+import com.example.periodvibe.ui.theme.BloomPollen
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.phaseData
 import kotlin.math.PI
@@ -51,12 +56,12 @@ private const val CoreRadius = 0.17f      // 花心半径
 private const val BloomTilt = 12f         // 整朵花的自然倾斜（度，破除呆板正放）
 private const val PulseDurationMs = 3200  // 呼吸一吸一呼
 
-// 暖色花心（不随相位主题变——人文感的锚点，明暗主题各调一档）
-private val CoreCreamLight = Color(0xFFFFFDF6)
-private val CoreCreamDark = Color(0xFFFFF6E3)
-private val CoreEdgeLight = Color(0xFFF3CE8A)
-private val CoreEdgeDark = Color(0xFFE8A94E)
-private val PollenColor = Color(0xFFC98A3D)
+// 暖色花心取自令牌层（Color.kt 的 BloomCore*）：不随相位主题变，只随深浅调明度
+private val CoreCreamLight = BloomCoreLight
+private val CoreCreamDark = BloomCoreDark
+private val CoreEdgeLight = BloomCoreEdgeLight
+private val CoreEdgeDark = BloomCoreEdgeDark
+private val PollenColor = BloomPollen
 
 /**
  * 相位绽放花。

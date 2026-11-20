@@ -545,7 +545,7 @@ private fun CycleOverviewCard(
                 Text(
                     text = stringResource(R.string.set_cycle_overview_desc),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
@@ -619,14 +619,14 @@ private fun OverviewMetric(
             Text(
                 text = stringResource(R.string.set_days_unit_short),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.padding(start = 2.dp, bottom = 6.dp)
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
             maxLines = 1
         )
     }

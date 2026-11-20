@@ -1,7 +1,6 @@
 package com.example.periodvibe.ui.onboarding
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +16,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.ui.theme.phaseData
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -26,6 +27,11 @@ import kotlin.math.sin
 // 设计坐标系 200×200。注意：不使用 DrawScope.translate/scale 嵌套变换
 // （实测该运行时下嵌套变换绘制错位），全部坐标在 Kotlin 侧换算为像素，
 // 路径类图形用 Path.transform(显式仿射矩阵) 一次性变换。
+//
+// 用色：全部从主题角色派生（见 ArtColors），本文件不出现任何字面色值——
+// 之前这里写死了 iOS 的 #FF2D55/#6EC1FF/#AF52DE 等，品牌色改成 tone 板后
+// 插画会变成「一个画面两种粉」。四张图各自对应一个阶段色相，因此直接复用
+// phaseData() 的 accent + container 作为「强调 → 淡底」的渐变对。
 // ============================================================================
 
 private const val DESIGN = 200f
@@ -76,32 +82,67 @@ private class ArtScale(val s: Float, val ox: Float, val oy: Float) {
     }
 }
 
+/**
+ * 插画用色：全部从主题角色派生。
+ *
+ * 四页分别对应一个周期阶段色相（Bloom=经期粉、Prediction=黄体蓝、Health=经期粉、
+ * Reminder=排卵紫），所以直接把 [phaseData] 的 container/accent 当作「淡底 → 强调」
+ * 的渐变对；金色取 tertiary 族，中性面取表面积角色。换主题/深浅切换时插画自动跟随。
+ */
+private data class ArtColors(
+    val brand: Color,
+    val brandPale: Color,
+    val onBrand: Color,
+    val gold: Color,
+    val goldDeep: Color,
+    val neutral: Color,
+    /** 装饰性细线（轨道点、环底）：outlineVariant，不叠透明度 */
+    val hairline: Color,
+    val cool: Color,
+    val coolSoft: Color,
+    val violet: Color,
+    val violetSoft: Color,
+)
+
 @Composable
 fun OnboardingIllustration(
     index: Int,
     timeSec: Float,
     modifier: Modifier = Modifier
 ) {
-    val dark = isSystemInDarkTheme()
-    val pink = if (dark) Color(0xFFFF375F) else Color(0xFFFF2D55)
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    val scheme = MaterialTheme.colorScheme
+    val luteal = phaseData(CyclePhase.LUTEAL)
+    val ovulation = phaseData(CyclePhase.OVULATION)
+    val colors = ArtColors(
+        brand = scheme.primary,
+        brandPale = scheme.inversePrimary,
+        onBrand = scheme.onPrimary,
+        gold = scheme.tertiaryContainer,
+        goldDeep = scheme.tertiaryFixedDim,
+        neutral = scheme.surfaceContainerLowest,
+        hairline = scheme.outlineVariant,
+        cool = luteal.accent,
+        coolSoft = luteal.container,
+        violet = ovulation.accent,
+        violetSoft = ovulation.container,
+    )
 
     Canvas(modifier = modifier) {
         val s = size.minDimension / DESIGN
         val art = ArtScale(s, size.width / 2f - 100f * s, size.height / 2f - 100f * s)
         when (index) {
-            OnboardingArt.BLOOM -> drawBloom(art, pink)
-            OnboardingArt.PREDICTION -> drawPrediction(art, dark, onSurface, timeSec)
-            OnboardingArt.HEALTH -> drawHealth(art, pink, timeSec)
-            OnboardingArt.REMINDER -> drawReminder(art, dark, timeSec)
+            OnboardingArt.BLOOM -> drawBloom(art, colors)
+            OnboardingArt.PREDICTION -> drawPrediction(art, colors, timeSec)
+            OnboardingArt.HEALTH -> drawHealth(art, colors, timeSec)
+            OnboardingArt.REMINDER -> drawReminder(art, colors, timeSec)
         }
     }
 }
 
 /* ---------------- 页 1 · Bloom 花 ---------------- */
-private fun DrawScope.drawBloom(art: ArtScale, pink: Color) {
+private fun DrawScope.drawBloom(art: ArtScale, colors: ArtColors) {
     val petalBrush = Brush.linearGradient(
-        colors = listOf(Color(0xFFFFB3C5), pink),
+        colors = listOf(colors.brandPale, colors.brand),
         start = art.point(Offset(100f, 10f)),
         end = art.point(Offset(100f, 102f))
     )
@@ -112,10 +153,10 @@ private fun DrawScope.drawBloom(art: ArtScale, pink: Color) {
         }
         drawPath(petalPath, petalBrush, alpha = 0.92f)
     }
-    drawCircle(color = Color.White, radius = art.px(30f), center = art.point(Offset(100f, 100f)))
+    drawCircle(color = colors.neutral, radius = art.px(30f), center = art.point(Offset(100f, 100f)))
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFFF3C9), Color(0xFFFFD166)),
+            colors = listOf(colors.gold, colors.goldDeep),
             center = art.point(Offset(100f, 96f)),
             radius = art.px(22f)
         ),
@@ -125,9 +166,9 @@ private fun DrawScope.drawBloom(art: ArtScale, pink: Color) {
 }
 
 /* ---------------- 页 2 · 预测环 ---------------- */
-private fun DrawScope.drawPrediction(art: ArtScale, dark: Boolean, onSurface: Color, timeSec: Float) {
+private fun DrawScope.drawPrediction(art: ArtScale, colors: ArtColors, timeSec: Float) {
     val center = art.point(Offset(100f, 100f))
-    val dotColor = onSurface.copy(alpha = 0.18f)
+    val dotColor = colors.hairline
     // 点状轨道慢速旋转（24s/圈，对应预览稿 orbit 动画）
     val orbitDeg = (timeSec % 24f) / 24f * 360f
     repeat(40) { i ->
@@ -139,13 +180,13 @@ private fun DrawScope.drawPrediction(art: ArtScale, dark: Boolean, onSurface: Co
         )
     }
     drawCircle(
-        color = onSurface.copy(alpha = 0.12f),
+        color = colors.coolSoft,
         radius = art.px(64f),
         center = center,
         style = Stroke(width = art.px(11f))
     )
-    val arcFrom = if (dark) Color(0xFF64D2FF) else Color(0xFF6EC1FF)
-    val arcTo = Color(0xFF0A84FF)
+    val arcFrom = colors.coolSoft
+    val arcTo = colors.cool
     drawArc(
         brush = Brush.linearGradient(
             colors = listOf(arcFrom, arcTo),
@@ -165,14 +206,14 @@ private fun DrawScope.drawPrediction(art: ArtScale, dark: Boolean, onSurface: Co
         (sin(knobAngle) * art.px(64f)).toFloat()
     )
     drawCircle(color = arcTo, radius = art.px(9f), center = knob)
-    drawCircle(color = Color.White, radius = art.px(4f), center = knob)
+    drawCircle(color = colors.neutral, radius = art.px(4f), center = knob)
     drawStar(
         art = art,
         center = Offset(100f, 100f),
         r = 34f,
         waist = 0.16f,
         brush = Brush.linearGradient(
-            colors = listOf(arcTo, Color(0xFF5E5CE6)),
+            colors = listOf(arcTo, colors.violet),
             start = art.point(Offset(80f, 76f)),
             end = art.point(Offset(120f, 124f))
         )
@@ -212,7 +253,7 @@ private fun DrawScope.drawStar(art: ArtScale, center: Offset, r: Float, waist: F
 }
 
 /* ---------------- 页 3 · 心形 + 心电 ---------------- */
-private fun DrawScope.drawHealth(art: ArtScale, pink: Color, timeSec: Float) {
+private fun DrawScope.drawHealth(art: ArtScale, colors: ArtColors, timeSec: Float) {
     val heart = Path().apply {
         moveTo(100f, 168f)
         cubicTo(46f, 128f, 28f, 96f, 44f, 68f)
@@ -225,7 +266,7 @@ private fun DrawScope.drawHealth(art: ArtScale, pink: Color, timeSec: Float) {
     drawPath(
         heart,
         Brush.verticalGradient(
-            colors = listOf(Color(0xFFFF6482), pink),
+            colors = listOf(colors.brandPale, colors.brand),
             startY = art.y(40f),
             endY = art.y(168f)
         )
@@ -249,16 +290,16 @@ private fun DrawScope.drawHealth(art: ArtScale, pink: Color, timeSec: Float) {
         measure.getSegment(0f, measure.length * frac, segment, true)
         drawPath(
             segment,
-            color = Color.White,
+            color = colors.onBrand,
             style = Stroke(width = art.px(6.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
 }
 
 /* ---------------- 页 4 · 提醒铃 ---------------- */
-private fun DrawScope.drawReminder(art: ArtScale, dark: Boolean, timeSec: Float) {
-    val from = Color(0xFFD896F5)
-    val to = if (dark) Color(0xFFBF5AF2) else Color(0xFFAF52DE)
+private fun DrawScope.drawReminder(art: ArtScale, colors: ArtColors, timeSec: Float) {
+    val from = colors.violetSoft
+    val to = colors.violet
     val bell = Path().apply {
         // 与预览稿 SVG 同坐标：铃身跨 x 56~144，顶钮为 r9 半圆凸包（一体路径，非独立圆）
         moveTo(100f, 26f)

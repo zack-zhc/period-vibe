@@ -312,7 +312,7 @@ fun PinSetupScreen(
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = extendedColors.onSysGreen,
                         modifier = Modifier.size(26.dp)
                     )
                 }

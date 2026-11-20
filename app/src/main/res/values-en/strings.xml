@@ -7,6 +7,14 @@
     <string name="cal_title">Calendar</string>
     <string name="cal_month_title">%2$s %1$d</string>
     <string name="cal_today">Today</string>
+    <!-- Calendar size handle: swipe down to fill the screen, up to collapse to one week -->
+    <string name="cal_size_handle">Resize calendar</string>
+    <string name="cal_size_handle_state_week">Week view, swipe down to expand</string>
+    <string name="cal_size_handle_state_month">Month view, swipe up for one week, down to fill the screen</string>
+    <string name="cal_size_handle_state_expanded">Full-screen view, swipe up to collapse</string>
+    <string name="cal_size_action_expand">Expand calendar</string>
+    <string name="cal_size_action_collapse">Collapse calendar</string>
+    <string name="cal_size_action_week">Collapse to one week</string>
     <string name="cal_recorded">Recorded</string>
     <string name="cal_recorded_flow">Recorded · %1$s</string>
     <string name="cal_period">Period</string>

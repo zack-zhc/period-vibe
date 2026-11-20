@@ -52,9 +52,9 @@ fun ConfirmDialog(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    // 主题的 onSurfaceVariant（60% 墨色）落在 surfaceContainerHigh 上约 3.2:1，
-                    // 达不到正文 4.5:1；确认文案是必须读清的内容，这里改用 onSurface。
-                    color = MaterialTheme.colorScheme.onSurface
+                    // onSurfaceVariant 现在是不透明 tone 30：落在 surfaceContainerHigh 上约 6.6:1，
+                    // 已是正文级对比度，直接走语义角色即可（旧实现是 60% 墨色，只有 3.2:1）
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (content != null) {
                     content()

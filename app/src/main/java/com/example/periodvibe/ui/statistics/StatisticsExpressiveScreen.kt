@@ -34,8 +34,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -83,6 +81,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.periodvibe.ui.components.AppMenu
+import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.DailyRecord
@@ -237,15 +237,13 @@ private fun StatisticsExpressiveScaffold(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            DropdownMenu(
+            AppMenu(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false }
             ) {
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.set_title)) },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Rounded.Settings, contentDescription = null)
-                    },
+                AppMenuItem(
+                    text = stringResource(R.string.set_title),
+                    leadingIcon = Icons.Rounded.Settings,
                     onClick = {
                         menuExpanded = false
                         onNavigateToSettings()
@@ -299,7 +297,7 @@ private fun StatisticsExpressiveScaffold(
                             text = stringResource(R.string.stat_large_sub),
                             // 显式给色：默认副标题走 onSurfaceVariant，本主题该角色
                             // 是 60% 标签色，压在 surface 上不足 4.5:1
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -852,7 +850,7 @@ private fun MetricCell(
 ) {
     // 说明文字用 onSurface 的透明度档：本主题的 onSurfaceVariant 是 60% 标签色，
     // 12sp 小字压在卡面上不到 4.5:1，这里按无障碍要求收紧
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = modifier
             .defaultMinSize(minHeight = if (compactHeight) 72.dp else 88.dp)
@@ -964,7 +962,7 @@ private fun TrendHeader(modifier: Modifier = Modifier) {
         Text(
             text = stringResource(R.string.stat_trend_hint),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp)
         )
     }
@@ -987,7 +985,7 @@ private fun RangeSelector(
         Text(
             text = stringResource(R.string.stat_range_title),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 6.dp)
         )
         SingleChoiceSegmentedButtonRow(
@@ -1025,7 +1023,7 @@ private fun TrendCard(
     compactHeight: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         shape = ListCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1146,7 +1144,7 @@ private fun TrendCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TrendLegend(modifier: Modifier = Modifier) {
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     // FlowRow：窄屏/大字号下图例换行，而不是被裁掉
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -1237,7 +1235,7 @@ private fun SymptomStatsCard(
 ) {
     val stats = remember(records) { records.toSymptomStats() }
     val daysWithSymptoms = remember(records) { records.count { it.symptoms.isNotEmpty() } }
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     StatsCard(
         title = stringResource(R.string.stat_symptom_title),
@@ -1300,7 +1298,7 @@ private fun SymptomStatsCard(
                                 .height(8.dp)
                                 .clearAndSetSemantics {},
                             color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             strokeCap = StrokeCap.Round,
                             // 这是"比例条"不是"进度目标"：不画轨道末端那枚 stop 指示点，
                             // 否则会被读成"目标值"
@@ -1325,7 +1323,7 @@ private fun MoodStatsCard(
 ) {
     val stats = remember(records) { records.toMoodStats() }
     val daysWithMood = remember(records) { records.count { it.mood != null } }
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     StatsCard(
         title = stringResource(R.string.stat_mood_title),
@@ -1440,7 +1438,7 @@ private fun StatsCard(
                 Text(
                     text = supporting,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
@@ -1455,7 +1453,7 @@ private fun StatsCardEmptyHint(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
@@ -1518,7 +1516,7 @@ private fun StatisticsExpressiveEmptyState(
             Text(
                 text = stringResource(R.string.stat_empty_message),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .widthIn(max = 360.dp)

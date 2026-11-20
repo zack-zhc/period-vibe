@@ -174,7 +174,7 @@ private fun SymptomRow(
                     fontSize = 12.5.sp,
                     letterSpacing = 0.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         // 比例条为纯视觉元素：最小宽度 4% 避免 count>0 时不可见，信息由文本行承载
@@ -183,7 +183,7 @@ private fun SymptomRow(
                 .fillMaxWidth()
                 .height(metrics.symBarHeight)
                 .clip(PillShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         ) {
             Box(
                 modifier = Modifier
@@ -269,7 +269,7 @@ private fun MoodStackedBar(stats: List<MoodStat>, barHeight: Dp) {
             .fillMaxWidth()
             .height(barHeight)
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
     ) {
         val totalWidth = maxWidth
         var acc = 0f
@@ -325,7 +325,7 @@ private fun MoodLegendRow(stat: MoodStat, metrics: StatisticsMetrics) {
                 fontSize = 12.5.sp,
                 letterSpacing = 0.sp
             ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Box(
             modifier = Modifier
@@ -345,7 +345,7 @@ private fun CardEmptyHint(text: String, fontSize: androidx.compose.ui.unit.TextU
             lineHeight = 20.sp,
             letterSpacing = 0.sp
         ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
@@ -363,7 +363,7 @@ internal fun StatCardLabel(text: String, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.5.sp
         ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )
 }

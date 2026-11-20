@@ -1,37 +1,32 @@
 package com.example.periodvibe.ui.theme
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 /**
- * 全站扩展语义色（退散散落各页的 `if (isDark) XDark else XLight` 二元组）。
+ * 全站扩展语义色（`MaterialTheme.colorScheme` 未覆盖的自定角色）。
  *
- * 与 MaterialTheme.colorScheme 同源：由 [PeriodVibeTheme] 按深浅色一并提供，
- * Composable 通过 [LocalExtendedColors] / [extendedColors] 读取。
- * 三级标签色/分段轨道/滑块/系统色/iOS 辅助色在此统一注册；
- * 日历专用相位色见 [LocalCalendarColors]（同为扩展色，独立成族）。
+ * 与 [androidx.compose.material3.MaterialTheme] 的 colorScheme 同源：由 [PeriodVibeTheme]
+ * 按深浅色一并提供，Composable 通过 [LocalExtendedColors] / [extendedColors] 读取。
+ *
+ * 约定：**扩展色一律不透明**，且每个角色都由 tone 板生成（tone 40 浅色 / tone 80 深色），
+ * 因此可以直接当图形/图标色使用（对卡面 ≥6.2:1），不需要 `.copy(alpha = ...)` 兜底。
+ * 正文次级色请直接用 `colorScheme.onSurfaceVariant`，不要再手工调透明度。
  */
 data class ExtendedColors(
-    /** iOS 三级标签色（labelTertiary 45%）：分组头、脚注、次级值 */
-    val textFaint: Color,
-    /** 控件轨道色（开关/步进器，系统灰 16% / 32%） */
-    val track: Color,
-    /** 分段控件轨道（浅 12% / 深 24%） */
+    /** 分段控件轨道（自定组件）：= surfaceContainerHighest */
     val segTrack: Color,
-    /** 分段控件实底滑块（浅纯白 / 深 #48484A，预览 --card-solid） */
-    val segPill: Color,
-    // iOS 系统色（settings-apple-preview 同源）：systemBlue = colorScheme.secondary、
-    // systemPurple = tertiary、systemRed = error 均不在此重复，直接读 colorScheme
+    // 分类色：图表序列 / 状态标记 / 图标瓷贴（只用于图形，不承载正文）
     val sysGreen: Color,
+    /** 成功标记上的内容色（tone 100 / 20），与 [sysGreen] 成对 */
+    val onSysGreen: Color,
     val sysIndigo: Color,
     val sysOrange: Color,
-    val sysTeal: Color,
-    // 情绪专属色（design-preview --mood-*）：开心 systemYellow / 平静 systemGreen /
-    // 烦躁 systemOrange / 焦虑 systemPurple / 难过 systemBlue
+    // 情绪五档（统计页专用，色相彼此错开 ≥15°）
     val moodHappy: Color,
     val moodCalm: Color,
     val moodIrritable: Color,
@@ -46,14 +41,11 @@ val LocalExtendedColors = staticCompositionLocalOf<ExtendedColors> {
 
 /** 浅色扩展配色 */
 val LightExtendedColors = ExtendedColors(
-    textFaint = TextFaintLight,
-    track = TrackLight,
     segTrack = SegTrackLight,
-    segPill = SegPillLight,
     sysGreen = SysGreenLight,
+    onSysGreen = OnSysGreenLight,
     sysIndigo = SysIndigoLight,
     sysOrange = SysOrangeLight,
-    sysTeal = SysTealLight,
     moodHappy = MoodHappyLight,
     moodCalm = MoodCalmLight,
     moodIrritable = MoodIrritableLight,
@@ -63,14 +55,11 @@ val LightExtendedColors = ExtendedColors(
 
 /** 深色扩展配色 */
 val DarkExtendedColors = ExtendedColors(
-    textFaint = TextFaintDark,
-    track = TrackDark,
     segTrack = SegTrackDark,
-    segPill = SegPillDark,
     sysGreen = SysGreenDark,
+    onSysGreen = OnSysGreenDark,
     sysIndigo = SysIndigoDark,
     sysOrange = SysOrangeDark,
-    sysTeal = SysTealDark,
     moodHappy = MoodHappyDark,
     moodCalm = MoodCalmDark,
     moodIrritable = MoodIrritableDark,

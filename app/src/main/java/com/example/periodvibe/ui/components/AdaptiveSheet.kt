@@ -2,6 +2,12 @@ package com.example.periodvibe.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -114,15 +120,28 @@ fun AdaptiveSheet(
     val fixedHeightFraction =
         if (docked) phoneHeightFraction?.coerceIn(0f, 1f) else null
 
+    // 横屏手机（矮窗）：与记录抽屉同一规则——面板不顶到屏幕边，
+    // 顶部留出状态栏 + 8dp，上圆角保持可见；系统栏 inset 只留底部导航条，
+    // 避免表面已让开状态栏后内容又被 inset 压一次。
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val sheetTopGap = if (metrics.isCompactHeight) statusBarTop + 8.dp else 0.dp
+
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.padding(top = sheetTopGap),
         sheetState = sheetState,
         sheetMaxWidth = sheetMaxWidthOverride ?: metrics.bottomSheetMaxWidth,
         shape = sheetShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 1.dp,
+        contentWindowInsets = {
+            if (metrics.isCompactHeight) {
+                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+            } else {
+                BottomSheetDefaults.windowInsets
+            }
+        },
         // 拖拽条放进内容列：固定高度档（phoneHeightFraction）要连它一起量，
         // 否则 1f 的内容再加一条 M3 手柄会顶出屏幕
         dragHandle = null

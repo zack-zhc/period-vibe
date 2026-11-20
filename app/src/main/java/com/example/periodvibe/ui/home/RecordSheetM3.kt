@@ -6,7 +6,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -118,13 +124,28 @@ fun RecordSheetM3(
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography
     ) {
+        // 横屏手机（矮窗）：面板不顶到屏幕边——顶部留出状态栏 + 8dp 呼吸，
+        // 两个上圆角因此可见；此时系统栏 inset 换成就地处理（底部导航条），
+        // 否则表面已让开状态栏、内容又被状态栏 inset 压一次，顶端会多一块空白。
+        val isCompactHeight = LocalConfiguration.current.screenHeightDp < 520
+        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val sheetTopGap = if (isCompactHeight) statusBarTop + 8.dp else 0.dp
+
         ModalBottomSheet(
             onDismissRequest = onDismiss,
+            modifier = Modifier.padding(top = sheetTopGap),
             sheetState = sheetState,
             // 平板上限宽居中，手机满宽；内容只有三节，不收成半高
             sheetMaxWidth = 640.dp,
             shape = RecordSheetShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentWindowInsets = {
+                if (isCompactHeight) {
+                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+                } else {
+                    BottomSheetDefaults.windowInsets
+                }
+            },
             dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
             RecordSheetM3Content(
@@ -205,7 +226,7 @@ private fun RecordSheetM3Content(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.70f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             IconButton(
@@ -351,14 +372,14 @@ private fun RecordSectionHeader(text: String, hint: String? = null) {
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (hint != null) {
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = hint,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -400,10 +421,10 @@ private fun RecordFilterChip(
 
 @Composable
 private fun recordChipColors() = FilterChipDefaults.filterChipColors(
-    // 未选中用实底而不是描边：本主题 outline 只有 14% 黑，在近白卡面上读不出边界
+    // 未选中用实底容器而不是描边：芯片在密集表单里需要一块稳定的可点面
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    labelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
-    iconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+    labelColor = MaterialTheme.colorScheme.onSurface,
+    iconColor = MaterialTheme.colorScheme.onSurface,
     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,

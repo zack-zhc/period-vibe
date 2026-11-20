@@ -13,7 +13,16 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Material 3 Expressive 浅色主题配色
+// ============================================================================
+// Material 3 主题装配
+// ----------------------------------------------------------------------------
+// 色板全部来自 Color.kt 的 tone 板（tone = CIELAB L*），角色 → tone 的映射即 M3 基线；
+// 对比度逐条校验见 docs/色彩体系-M3令牌表.md。
+// 说明：未接入动态取色（Material You）。接入方式见令牌表文档末尾——那属于产品决策
+// （会让品牌粉在 Android 12+ 上被壁纸取色替换），不只是代码改动。
+// ============================================================================
+
+// Material 3 浅色方案
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryLight,
     onPrimary = OnPrimaryLight,
@@ -65,7 +74,7 @@ private val LightColorScheme = lightColorScheme(
     scrim = Scrim
 )
 
-// Material 3 Expressive 深色主题配色
+// Material 3 深色方案
 private val DarkColorScheme = darkColorScheme(
     primary = PrimaryDark,
     onPrimary = OnPrimaryDark,

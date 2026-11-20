@@ -3,16 +3,18 @@ package com.example.periodvibe.ui.calendar
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,14 +24,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -49,15 +54,11 @@ import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,13 +88,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -103,11 +109,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.periodvibe.ui.components.AppMenu
+import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CyclePhase
@@ -130,12 +142,17 @@ import com.example.periodvibe.ui.home.RecordSheetM3
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.ui.theme.PillShape
 import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 // ============================================================================
 // 日历页 · Material 3 Expressive 版
@@ -153,16 +170,32 @@ import kotlinx.coroutines.launch
 //    主操作（记录/编辑/开始周期）与次级操作（结束周期）。
 // 4. 右栏（≥720dp）：图例 + "本月记录"只读周期卡（复用历史的卡片语汇，
 //    默认折叠、可展开看每日记录）；窄窗按顺序纵向排列。
-// 5. "回到今天"：离开当前月时在底栏之上浮起 M3 FilledTonalButton（拇指区、可读）。
+// 5. "回到今天"：顶栏里的文字按钮（参考 Google 日历的放置），不是 FAB——
+//    它是导航捷径而非本页主操作。
 // 6. 弹窗全部换 M3：确认框 = AlertDialog，记录 = M3 底部弹窗（RecordSheetM3）。
 // ============================================================================
 
 private val WideBreakpoint = 720.dp
-private val TodayButtonBottomGap = 16.dp
-private val TodayButtonReservedSpace = 72.dp
 private val WideContentMaxWidth = 900.dp
 private val WideSideColumnWidth = 320.dp
 private val CalendarColumnMaxWidth = 560.dp
+
+/** 日历尺寸把手的触摸/布局高度（M3 抽屉把手区） */
+private val CalendarHandleHeight = 32.dp
+
+
+/**
+ * 把手的三个档位。拖动本身不改它——拖动时高度是连续量（见 CalendarBody），
+ * 只有松手吸附、点击循环、读屏状态才需要这个离散档位。
+ */
+private enum class CalendarSize { WEEK, MONTH, EXPANDED }
+
+/** 点击把手时循环：周 → 月 → 整屏 → 周（手势的等价替代入口） */
+private fun CalendarSize.next(): CalendarSize = when (this) {
+    CalendarSize.WEEK -> CalendarSize.MONTH
+    CalendarSize.MONTH -> CalendarSize.EXPANDED
+    CalendarSize.EXPANDED -> CalendarSize.WEEK
+}
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -269,6 +302,8 @@ fun CalendarExpressiveScreen(
     val isCurrentMonth = currentPageYearMonth == todayYearMonth
 
     var overflowExpanded by remember { mutableStateOf(false) }
+    // 日历区尺寸：默认整月（现在这样），把手可上滑收成一周、下滑铺满整屏
+    var calendarSize by rememberSaveable { mutableStateOf(CalendarSize.MONTH) }
     val appBarColors = TopAppBarDefaults.topAppBarColors(
         containerColor = MaterialTheme.colorScheme.surface,
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -340,6 +375,19 @@ fun CalendarExpressiveScreen(
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                        // 「回到今天」：放在顶栏（参考 Google 日历），而不是 FAB。
+                        // 它是导航捷径、不是本页主操作；FAB 的语义留给"记一笔"这类主动作。
+                        // 常驻显示：即使已在本月，它也会把选中日拉回今天（不是空操作）。
+                        TextButton(
+                            onClick = { viewModel.navigateToToday() },
+                            // 顶栏横向预算紧：收窄左右内边距，把宽度让给月份标题
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.cal_today),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
                         Box {
                             IconButton(onClick = { overflowExpanded = true }) {
                                 Icon(
@@ -348,31 +396,21 @@ fun CalendarExpressiveScreen(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            DropdownMenu(
+                            AppMenu(
                                 expanded = overflowExpanded,
                                 onDismissRequest = { overflowExpanded = false }
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.history_title)) },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.History,
-                                            contentDescription = null
-                                        )
-                                    },
+                                AppMenuItem(
+                                    text = stringResource(R.string.history_title),
+                                    leadingIcon = Icons.Rounded.History,
                                     onClick = {
                                         overflowExpanded = false
                                         onNavigateToHistory()
                                     }
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.set_title)) },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Settings,
-                                            contentDescription = null
-                                        )
-                                    },
+                                AppMenuItem(
+                                    text = stringResource(R.string.set_title),
+                                    leadingIcon = Icons.Rounded.Settings,
                                     onClick = {
                                         overflowExpanded = false
                                         onNavigateToSettings()
@@ -400,8 +438,9 @@ fun CalendarExpressiveScreen(
                     selectedDate = selectedDate,
                     activeCycle = activeCycle,
                     monthRecords = monthRecords,
-                    bottomInset = bottomInset +
-                        if (!isCurrentMonth) TodayButtonReservedSpace else 0.dp,
+                    bottomInset = bottomInset,
+                    calendarSize = calendarSize,
+                    onCalendarSizeChange = { calendarSize = it },
                     onDateClick = { date ->
                         viewModel.selectDate(date)
                         onDateClick(date)
@@ -423,28 +462,6 @@ fun CalendarExpressiveScreen(
                     },
                     onEndCycleClick = { viewModel.showEndCycleDialog() }
                 )
-
-                // 回到今天：离开当前月时浮在底栏之上
-                AnimatedVisibility(
-                    visible = !isCurrentMonth,
-                    enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 2 },
-                    exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 2 },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = bottomInset + TodayButtonBottomGap)
-                ) {
-                    // Tonal 按钮：secondaryContainer 上的 onSecondaryContainer 对比度足够，
-                    // 比 primary 文字的 ElevatedButton 更稳（本主题 primary 作小字偏浅）
-                    FilledTonalButton(onClick = { viewModel.navigateToToday() }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Today,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.cal_today))
-                    }
-                }
             }
         }
     }
@@ -515,6 +532,8 @@ private fun CalendarBody(
     activeCycle: Cycle?,
     monthRecords: List<CycleWithRecords>,
     bottomInset: Dp,
+    calendarSize: CalendarSize,
+    onCalendarSizeChange: (CalendarSize) -> Unit,
     onDateClick: (LocalDate) -> Unit,
     onRecordClick: (LocalDate) -> Unit,
     onEditClick: (LocalDate) -> Unit,
@@ -534,6 +553,7 @@ private fun CalendarBody(
     val selectedActions = remember(selectedDayInMonth, activeCycle) {
         calendarTopActions(selectedDayInMonth, activeCycle)
     }
+    val today = remember { LocalDate.now() }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val twoPane = maxWidth >= WideBreakpoint
@@ -615,47 +635,194 @@ private fun CalendarBody(
                 }
             }
         } else {
+            // 三档尺寸只在单列（手机）生效：宽屏是「日历 + 右侧图例/记录」双栏，把日历拉满会挤掉右栏。
+            //
+            // 交互模型：日历高度是一个**连续量**（liveHeight），拖动时 1:1 跟手变化；
+            // 松手后按最近档位弹簧吸附。内容不是三套分支，而是「同一张月网格 + 上下裁切」：
+            // 收起来时把网格上移，只露当前这一周；展开时网格行按可用高度均分。
+            val motion = MaterialTheme.motionScheme
+            val heightSpring = motion.defaultSpatialSpec<Float>()
+            val sizeSpring = motion.defaultSpatialSpec<IntSize>()
+            val resizeFx = motion.defaultEffectsSpec<Float>()
+            val density = LocalDensity.current
+            val scope = rememberCoroutineScope()
+
+            // 目标高度的三个锚点：一周 / 整月（随行数变）/ 整屏
+            val monthDays = (calendarPages[currentPageYearMonth] as? CalendarUiState.Success)
+                ?.days.orEmpty()
+            val rows = remember(monthDays) { monthDays.chunked(7) }
+            val rowCount = rows.size.coerceAtLeast(1)
+            val bubble = when {
+                compactHeight -> 30.dp
+                LocalConfiguration.current.screenWidthDp >= 1000 -> 44.dp
+                else -> 38.dp
+            }
+            val cellH = bubble + 20.dp
+            var headerH by remember { mutableStateOf(0.dp) }
+
+            val weekTarget = with(density) { (headerH + cellH).toPx() }
+            val monthTarget = with(density) { (headerH + cellH * rowCount).toPx() }
+            val expandedTarget = with(density) {
+                (maxHeight - 8.dp - (bottomInset + 8.dp) - CalendarHandleHeight)
+                    .coerceAtLeast(headerH + cellH * rowCount)
+                    .toPx()
+            }
+
+            val liveHeight = remember { Animatable(0f) }
+            var dragging by remember { mutableStateOf(false) }
+            // 松手吸附：与档位变化共用同一个 LaunchedEffect（避免两处动画抢同一个 Animatable）
+            var settleRequest by remember { mutableStateOf(0) }
+
+            // 点击把手 / 松手吸附 / 翻月（行数变化）→ 弹簧到当前档位的目标高度
+            LaunchedEffect(calendarSize, weekTarget, monthTarget, expandedTarget, settleRequest) {
+                if (dragging) return@LaunchedEffect
+                val target = when (calendarSize) {
+                    CalendarSize.WEEK -> weekTarget
+                    CalendarSize.MONTH -> monthTarget
+                    CalendarSize.EXPANDED -> expandedTarget
+                }
+                if (abs(liveHeight.value - target) < 1f) return@LaunchedEffect
+                // 首帧还没有高度（也是 header 未测量的阶段）：直接落到目标，不做入场动画
+                if (liveHeight.value < 1f) liveHeight.snapTo(target)
+                else liveHeight.animateTo(target, heightSpring)
+            }
+
+            // 拖动到超过整月高度 → 行按可用高度均分（"铺满"）；
+            // 其余情况：日历保持**自然尺寸**不动，靠上下两扇窗（星期行 / 把手）合拢把它盖住。
+            // 视口中心始终对准"当前这一周"，所以当前周那一行永远不会被切——被盖住的只是相邻周。
+            val stretch = liveHeight.value > monthTarget + 0.5f
+            // 「铺满」进度：0 = 整月档，1 = 整屏档。
+            // 凡是只属于整屏档的**视觉量**（行距、底部留白、日期圆直径、记录内容）都用它插值。
+            // 之前这些量是二值切换，跨过整月高度那一帧会同时跳变（行距 16→0dp、日期圆 38→46dp、
+            // 记录点突然出现），表现为「日历突然变大/变小一下」。
+            val expandProgress = if (expandedTarget > monthTarget + 1f) {
+                ((liveHeight.value - monthTarget) / (expandedTarget - monthTarget))
+                    .coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val headerPx = with(density) { headerH.toPx() }
+            val viewportPx = (liveHeight.value - headerPx).coerceAtLeast(1f)
+            // 锚点日期交给实际渲染网格的那一层去算行号：父层用的 calendarPages 可能
+            // 和 pager 当前页不是同一份数据，行号一旦错位，收起后就会锚到别的周（实测锚到了月末）
+            val anchorDateForGrid = selectedDate ?: today
+
+            // 页面滚动状态单独持有：拖动把手时若页面被顺带滚了一段，
+            // 会叠加到日历内容的位移上（表现为"收起后显示的是月末那几周"），
+            // 所以松手吸附时把页面滚回顶部
+            val pageScroll = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .horizontalCutoutInsets()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(pageScroll)
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
                         top = 8.dp,
-                        bottom = bottomInset + 24.dp
+                        // 铺满时收窄底部留白，同样按进度插值，避免跨档瞬间整页高度跳变
+                        bottom = bottomInset + lerp(24.dp, 8.dp, expandProgress)
                     ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                // 铺满时日历与把手贴齐：行距 16dp → 0dp 连续过渡（二值切换会让把手跳 16dp）
+                verticalArrangement = Arrangement.spacedBy(lerp(16.dp, 0.dp, expandProgress))
             ) {
-                CalendarPager(
-                    pagerState = pagerState,
-                    startMonth = startMonth,
-                    currentPageYearMonth = currentPageYearMonth,
-                    calendarPages = calendarPages,
-                    selectedDate = selectedDate,
-                    compactHeight = compactHeight,
-                    onDateClick = onDateClick
+                // 高度由 liveHeight 驱动（拖动时逐帧变化），超出部分裁掉
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(with(density) { liveHeight.value.toDp() })
+                        .clipToBounds()
+                ) {
+                    CalendarPager(
+                        pagerState = pagerState,
+                        startMonth = startMonth,
+                        currentPageYearMonth = currentPageYearMonth,
+                        calendarPages = calendarPages,
+                        selectedDate = selectedDate,
+                        compactHeight = compactHeight,
+                        stretch = stretch,
+                        showRecordDetail = stretch,
+                        expandProgress = expandProgress,
+                        viewportPx = viewportPx,
+                        anchorDate = anchorDateForGrid,
+                        headerModifier = Modifier.onSizeChanged {
+                            headerH = with(density) { it.height.toDp() }
+                        },
+                        onDateClick = onDateClick,
+                        // 视口（上：星期行 / 下：把手）只负责裁切，日历本身保持自然尺寸。
+                        // 关键：不能让 pager 以自然高度**溢出**视口——溢出的内容会被父级垂直居中
+                        // （实测位移恰好是 (视口高 − 内容高) / 2），网格自身的位移再叠一次，
+                        // 收起后就锚到月末那几周了（bug 根因）。自然高度的上报在 CalendarPager 里做。
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                CalendarSizeHandle(
+                    size = calendarSize,
+                    onSizeChange = onCalendarSizeChange,
+                    onDragDelta = { dy ->
+                        dragging = true
+                        scope.launch {
+                            liveHeight.snapTo(
+                                (liveHeight.value + dy).coerceIn(weekTarget, expandedTarget)
+                            )
+                        }
+                    },
+                    onDragFinished = {
+                        dragging = false
+                        val candidates = listOf(
+                            CalendarSize.WEEK to weekTarget,
+                            CalendarSize.MONTH to monthTarget,
+                            CalendarSize.EXPANDED to expandedTarget
+                        )
+                        val nearest = candidates.minBy { abs(it.second - liveHeight.value) }
+                        onCalendarSizeChange(nearest.first)
+                        settleRequest++
+                        scope.launch { pageScroll.animateScrollTo(0) }
+                    }
                 )
-                SelectedDayPanel(
-                    day = selectedDayInMonth,
-                    actions = selectedActions,
-                    compactHeight = compactHeight,
-                    stackActions = panelActionsStacked,
-                    onRecordClick = onRecordClick,
-                    onEditClick = onEditClick,
-                    onNewCycleClick = onNewCycleClick,
-                    onEndCycleClick = onEndCycleClick
-                )
-                CalendarLegend(compactHeight = compactHeight)
-                MonthRecordsSection(
-                    records = monthRecords,
-                    compactHeight = compactHeight
-                )
+                AnimatedVisibility(
+                    visible = !stretch,
+                    enter = fadeIn(resizeFx),
+                    exit = fadeOut(resizeFx)
+                ) {
+                    Column(
+                        modifier = Modifier.animateContentSize(animationSpec = sizeSpring),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        SelectedDayPanel(
+                            day = selectedDayInMonth,
+                            actions = selectedActions,
+                            compactHeight = compactHeight,
+                            stackActions = panelActionsStacked,
+                            onRecordClick = onRecordClick,
+                            onEditClick = onEditClick,
+                            onNewCycleClick = onNewCycleClick,
+                            onEndCycleClick = onEndCycleClick
+                        )
+                        CalendarLegend(compactHeight = compactHeight)
+                        MonthRecordsSection(
+                            records = monthRecords,
+                            compactHeight = compactHeight
+                        )
+                    }
+                }
             }
         }
     }
 }
+
+/**
+ * 让「比视口高」的内容保持自然高度、从视口顶部往下画（溢出部分由父级 clipToBounds 裁掉）。
+ *
+ * 为什么需要：内容以自然高度溢出父级时，父级会把溢出部分垂直居中
+ * （实测位移恰好是 `(视口高 − 内容高) / 2`）。周网格收起时靠自身位移把锚点行
+ * 移到视口中间，若再被父级居中一次，位移就叠加成两倍，收起来看到的是**月末那几周**。
+ *
+ * `wrapContentHeight(unbounded = true)` 让内容按自然高度测量、却只向父级上报视口高度，
+ * 对齐方式固定为 Top，于是居中量恒为 0；内容既不被压缩，命中区也随位移一起走。
+ */
+private fun Modifier.naturalHeightFromTop(): Modifier =
+    this.wrapContentHeight(align = Alignment.Top, unbounded = true)
 
 @Composable
 private fun CalendarPager(
@@ -665,36 +832,59 @@ private fun CalendarPager(
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: LocalDate?,
     compactHeight: Boolean,
+    stretch: Boolean = false,
+    showRecordDetail: Boolean = false,
+    expandProgress: Float = 0f,
+    viewportPx: Float = 0f,
+    anchorDate: LocalDate? = null,
     onDateClick: (LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    headerModifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            // 5 行 / 6 行月份之间平滑改变高度：选中日面板跟着上移/下移，
-            // 不靠补一行空行撑成"多一周"
-            .animateContentSize()
+            .then(if (stretch) Modifier.fillMaxHeight() else Modifier)
     ) {
-        WeekdayHeader(compactHeight = compactHeight)
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            key = { page -> startMonth.plusMonths(page.toLong()) }
-        ) { page ->
-            val yearMonth = startMonth.plusMonths(page.toLong())
-            when (val uiState = calendarPages[yearMonth]) {
-                is CalendarUiState.Success -> MonthGrid(
-                    days = uiState.days,
-                    selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
-                    compactHeight = compactHeight,
-                    onDateClick = onDateClick
-                )
+        WeekdayHeader(compactHeight = compactHeight, modifier = headerModifier)
+        // 网格保持自然高度（不缩放、不压扁），由外层视口 clipToBounds 盖住"窗扇"外的部分。
+        // pager 本身只占视口高度，页内网格用 naturalHeightFromTop() 按自然高度往下画——
+        // 若改成把 pager 撑到自然高度、让它溢出这个 Box，溢出的内容会被父级垂直居中
+        // （实测位移 = (视口高 − 内容高) / 2），网格自身的位移再叠一次就锚错周了。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (stretch) Modifier.weight(1f) else Modifier)
+                .clipToBounds()
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(),
+                verticalAlignment = Alignment.Top,
+                key = { page -> startMonth.plusMonths(page.toLong()) }
+            ) { page ->
+                val yearMonth = startMonth.plusMonths(page.toLong())
+                when (val uiState = calendarPages[yearMonth]) {
+                    is CalendarUiState.Success -> MonthGrid(
+                        modifier = if (stretch) Modifier else Modifier.naturalHeightFromTop(),
+                        days = uiState.days,
+                        selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
+                        compactHeight = compactHeight,
+                        fillHeight = stretch,
+                        showRecordDetail = showRecordDetail,
+                        expandProgress = expandProgress,
+                        viewportPx = viewportPx,
+                        anchorDate = anchorDate,
+                        onDateClick = onDateClick
+                    )
 
-                else -> MonthGridPlaceholder(
-                    compactHeight = compactHeight,
-                    showIndicator = yearMonth == currentPageYearMonth
-                )
+                    else -> MonthGridPlaceholder(
+                        compactHeight = compactHeight,
+                        showIndicator = yearMonth == currentPageYearMonth
+                    )
+                }
             }
         }
     }
@@ -740,11 +930,14 @@ private fun WeekdayHeader(
     }
     val sundayIndex = if (isChinese) 0 else weekdays.lastIndex
     val sundayColor = MaterialThemeCalendarColors.sundayInk
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            // 上窗扇必须是不透明的：否则被盖住的那一行会从星期字母之间透出来
+            .background(MaterialTheme.colorScheme.surface)
+            .zIndex(1f)
             .padding(vertical = 6.dp)
     ) {
         weekdays.forEachIndexed { index, label ->
@@ -763,25 +956,143 @@ private fun WeekdayHeader(
     }
 }
 
+/**
+ * 日历尺寸把手：M3 抽屉把手的语汇（32×4 药丸），放在日历区正下方。
+ *
+ * 拖动时**逐帧**把位移交给 [onDragDelta]，日历高度因此 1:1 跟手；
+ * 松手交给 [onDragFinished] 做最近档位吸附。同时可点击循环三档——
+ * 手势必须有可点击的等价入口，否则读屏/键盘用户无法触发。
+ */
+@Composable
+private fun CalendarSizeHandle(
+    size: CalendarSize,
+    onSizeChange: (CalendarSize) -> Unit,
+    onDragDelta: (Float) -> Unit,
+    onDragFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val stateText = stringResource(
+        when (size) {
+            CalendarSize.WEEK -> R.string.cal_size_handle_state_week
+            CalendarSize.MONTH -> R.string.cal_size_handle_state_month
+            CalendarSize.EXPANDED -> R.string.cal_size_handle_state_expanded
+        }
+    )
+    val handleText = stringResource(R.string.cal_size_handle)
+    // 按压缩放：不用 clickable 的默认 ripple（它在整行宽的触摸区上会画出一条色带），
+    // 改成把手本体拉长 25% 作为按压/拖动的确认反馈
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    var dragging by remember { mutableStateOf(false) }
+    val stretch by animateFloatAsState(
+        targetValue = if (pressed || dragging) 1.25f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "handleStretch"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = CalendarHandleHeight)
+            .pointerInput(size) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragging = true },
+                    onDragEnd = {
+                        dragging = false
+                        onDragFinished()
+                    },
+                    onDragCancel = {
+                        dragging = false
+                        onDragFinished()
+                    },
+                    onVerticalDrag = { change, amount ->
+                        change.consume()
+                        onDragDelta(amount)
+                    }
+                )
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = { onSizeChange(size.next()) }
+            )
+            .semantics {
+                contentDescription = handleText
+                stateDescription = stateText
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(32.dp)
+                .height(4.dp)
+                .clip(PillShape)
+                // 把手是可交互提示，用功能描边色（tone 50）而不是给 onSurface 叠透明度
+                .background(MaterialTheme.colorScheme.outline)
+                .graphicsLayer { scaleX = stretch }
+        )
+    }
+}
+
 @Composable
 private fun MonthGrid(
     days: List<CalendarDay>,
     selectedDate: LocalDate?,
     compactHeight: Boolean,
     onDateClick: (LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false,
+    showRecordDetail: Boolean = false,
+    expandProgress: Float = 0f,
+    viewportPx: Float = 0f,
+    anchorDate: LocalDate? = null
 ) {
     val rows = remember(days) { days.chunked(7) }
-    val bubbleSize = when {
+    val naturalBubbleSize = when {
         compactHeight -> 30.dp
         LocalConfiguration.current.screenWidthDp >= 1000 -> 44.dp
         else -> 38.dp
     }
-    val cellHeight = bubbleSize + 20.dp
-
-    Column(modifier = modifier.fillMaxWidth()) {
+    // 铺满档的日期圆跟着进度长大，而不是跨过整月高度那一帧从 38dp 直接跳到 46dp
+    val bubbleSize = if (compactHeight) {
+        naturalBubbleSize
+    } else {
+        lerp(naturalBubbleSize, 46.dp, expandProgress)
+    }
+    val cellHeight = naturalBubbleSize + 20.dp
+    // 偏移在**这一层**算：行号、行高、总高都来自同一份 days，不会和父层错位。
+    // 锚点行居中 → 收起时视口只有一行高，它就正好铺满视口（当前周）。
+    val gridDensity = LocalDensity.current
+    val anchorRow = remember(rows, anchorDate) {
+        rows.indexOfFirst { row ->
+            row.any { it is CalendarDay.Data && it.date == anchorDate }
+        }.coerceAtLeast(0)
+    }
+    val contentOffsetPx = remember(rows, anchorDate, viewportPx, cellHeight, fillHeight, anchorRow) {
+        if (fillHeight || viewportPx <= 0f || rows.isEmpty()) {
+            0f
+        } else {
+            val rowPx = with(gridDensity) { cellHeight.toPx() }
+            val totalPx = rows.size * rowPx
+            val raw = viewportPx / 2f - (anchorRow * rowPx + rowPx / 2f)
+            if (totalPx > viewportPx) raw.coerceIn(viewportPx - totalPx, 0f) else 0f
+        }
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+            .offset { IntOffset(0, contentOffsetPx.roundToInt()) }
+    ) {
         rows.forEach { rowDays ->
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 整屏档：行按剩余高度均分，月份有几行就撑多高
+                    .then(if (fillHeight) Modifier.weight(1f) else Modifier),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 rowDays.forEach { day ->
                     DayCell(
                         day = day,
@@ -789,6 +1100,9 @@ private fun MonthGrid(
                         bubbleSize = bubbleSize,
                         cellHeight = cellHeight,
                         compactHeight = compactHeight,
+                        fillCell = fillHeight,
+                        showRecordDetail = showRecordDetail,
+                        detailProgress = expandProgress,
                         onClick = { if (day is CalendarDay.Data) onDateClick(day.date) },
                         modifier = Modifier.weight(1f)
                     )
@@ -806,7 +1120,10 @@ private fun DayCell(
     cellHeight: Dp,
     compactHeight: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fillCell: Boolean = false,
+    showRecordDetail: Boolean = false,
+    detailProgress: Float = 0f
 ) {
     if (day is CalendarDay.Empty) {
         Box(modifier = modifier.height(cellHeight))
@@ -822,12 +1139,13 @@ private fun DayCell(
     val fill = when {
         day.dayType == CalendarDayType.PERIOD -> periodFill
         day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD -> predictedFill
-        isSelected -> primary.copy(alpha = 0.08f)
+        // 选中态用 tonal 容器角色，不再手工把 primary 调成 8% 透明
+        isSelected -> MaterialTheme.colorScheme.primaryContainer
         else -> Color.Transparent
     }
     val textColor = when {
-        day.dayType == CalendarDayType.PERIOD -> Color.White
-        day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD -> onSurface
+        day.dayType == CalendarDayType.PERIOD -> calendarColors.onPeriod
+        day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD -> calendarColors.onPredictedPeriod
         day.date.dayOfWeek == java.time.DayOfWeek.SUNDAY -> calendarColors.sundayInk
         else -> onSurface
     }
@@ -858,7 +1176,7 @@ private fun DayCell(
 
     Box(
         modifier = modifier
-            .height(cellHeight)
+            .then(if (fillCell) Modifier.fillMaxHeight() else Modifier.height(cellHeight))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {
                 selected = isSelected
@@ -889,10 +1207,11 @@ private fun DayCell(
                     Text(
                         text = day.dayOfMonth.toString(),
                         style = MaterialTheme.typography.bodyLarge.copy(
+                            // 字号同样跟铺满进度插值：宽度 ≥1000dp 本来就是 18sp，不变
                             fontSize = when {
                                 compactHeight -> 14.sp
-                                bubbleSize >= 44.dp -> 18.sp
-                                else -> 16.sp
+                                LocalConfiguration.current.screenWidthDp >= 1000 -> 18.sp
+                                else -> lerp(16.sp, 18.sp, detailProgress)
                             },
                             lineHeight = 20.sp,
                             letterSpacing = 0.sp
@@ -934,11 +1253,55 @@ private fun DayCell(
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(if (compactHeight) 10.dp else 12.dp)
                     )
                 }
             }
+            // 整屏档：格子变高后把记录内容（流量 1–3 点）直接画在日期下面。
+            // 高度和透明度都跟着铺满进度长出来：二值出现会让整格内容在跨档瞬间多出一行、
+            // 把日期圆顶出去（那一帧行高才 58dp，内容却有 73dp）。
+            if (showRecordDetail && detailProgress > 0f) {
+                val flow = day.record?.flowLevel
+                if (flow != null) {
+                    Box(
+                        modifier = Modifier
+                            .height(7.dp * detailProgress)
+                            .graphicsLayer { alpha = detailProgress },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FlowDots(level = flow, color = textColor)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 记录内容标记：流量三档 = 1–3 个实心点（浅/中/多），不靠透明度表达档位 */
+@Composable
+private fun FlowDots(
+    level: FlowLevel,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val count = when (level) {
+        FlowLevel.LIGHT -> 1
+        FlowLevel.MEDIUM -> 2
+        FlowLevel.HEAVY -> 3
+    }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(count) {
+            Box(
+                modifier = Modifier
+                    .size(3.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
         }
     }
 }
@@ -963,7 +1326,7 @@ private fun SelectedDayPanel(
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter: DateTimeFormatter =
         remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     val hasStop = CalendarTopAction.STOP in actions
     val label: String
     val icon: ImageVector
@@ -1090,11 +1453,7 @@ private fun SelectedDayButtons(
         if (hasStop) {
             OutlinedButton(
                 onClick = onEndCycleClick,
-                // 显式给内容色：默认 outlined 档在本主题下偏浅，
-                // 16sp 文案压在 surfaceContainerLow 上不足 4.5:1
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
+                // 内容色走 M3 默认（primary），本主题 primary 是 tone 40，压在卡面上 6.3:1
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
                     MaterialTheme.colorScheme.outline
@@ -1147,7 +1506,7 @@ private fun CalendarLegend(
 ) {
     val calendarColors = MaterialThemeCalendarColors
     val primary = MaterialTheme.colorScheme.primary
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.cal_legend_title),
@@ -1187,7 +1546,7 @@ private fun CalendarLegend(
                 compactHeight = compactHeight
             )
             LegendCheck(
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 label = stringResource(R.string.cal_recorded),
                 compactHeight = compactHeight
             )
@@ -1262,7 +1621,7 @@ private fun LegendText(label: String, compactHeight: Boolean) {
             fontSize = if (compactHeight) 11.sp else 12.sp,
             fontWeight = FontWeight.Medium
         ),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1
     )
 }
@@ -1285,7 +1644,7 @@ private fun MonthRecordsSection(
         Text(
             text = stringResource(R.string.cal_month_records),
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() }
         )
         records.forEach { record ->
@@ -1319,7 +1678,7 @@ private fun MonthRecordCard(
         FlowLevel.HEAVY -> stringResource(R.string.history_flow_heavy)
         null -> ""
     }
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     val expandLabel = stringResource(
         if (expanded) R.string.history_collapse else R.string.history_expand
     )
@@ -1498,7 +1857,7 @@ private fun MonthRecordRow(
     val locale = LocalConfiguration.current.locales[0]
     val dayFormatter: DateTimeFormatter =
         remember(locale) { AppDateFormats.monthDayFormatter(locale) }
-    val supportingColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     val symptomText = record.symptoms
         .map { stringResource(it.displayNameRes()) }
         .joinToString(" · ")
@@ -1609,9 +1968,6 @@ private fun CalendarConfirmDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = title) },
         text = { Text(text = message) },
-        // 明示正文色：AlertDialog 默认走 onSurfaceVariant，本主题该角色约 3.4:1，
-        // 16sp 正文不达标；用 onSurface 的透明度档保留层次又过 AA
-        textContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(text = confirmText)

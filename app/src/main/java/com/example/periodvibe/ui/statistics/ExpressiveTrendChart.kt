@@ -199,16 +199,13 @@ internal fun ExpressiveCycleTrendChart(
     // 语义色全部取自主题角色：主色 = 折线/面积/正常点，secondary = 偏短，tertiary = 偏长
     val lineColor = MaterialTheme.colorScheme.primary
     val fillTopColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.26f else 0.16f)
-    // 正常范围带用中性 surfaceVariant：粉色的含义留给"数据"本身，背景参照保持中性
-    val bandColor = MaterialTheme.colorScheme.surfaceVariant
-    // outlineVariant 自带透明度（浅色 14% / 深色 60%）：乘上系数而不是覆盖，
-    // 否则 copy(alpha = 0.8f) 会把它变成 80% 的深灰实线（曾在图上读成坐标轴）
-    val gridBase = MaterialTheme.colorScheme.outlineVariant
-    val gridColor = gridBase.copy(alpha = gridBase.alpha * 0.8f)
+    // 正常范围带用中性容器角色：粉色的含义留给"数据"本身，背景参照保持中性
+    val bandColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    // 网格线用装饰级描边角色（tone 80），不再靠"给自己叠透明度"凑淡
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
     val averageColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-    // 坐标刻度用 onSurface 的透明度档，而不是 onSurfaceVariant：
-    // 后者在本主题里是 60% 标签色，压在卡面上只有约 3.4:1，11sp 小字不达标
-    val labelColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    // 坐标刻度用 onSurfaceVariant：tone 30 不透明，压在卡面上 9:1，11sp 小字达标
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     val shortColor = MaterialTheme.colorScheme.secondary
     val longColor = MaterialTheme.colorScheme.tertiary

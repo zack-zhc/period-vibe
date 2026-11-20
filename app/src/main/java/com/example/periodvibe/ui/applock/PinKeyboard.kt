@@ -287,7 +287,9 @@ private fun PinDot(filled: Boolean) {
                 color = if (filled) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                    // 未填写的点位是"非文本图形边界"，必须 ≥3:1：用功能描边角色
+                    // （outline tone 50 对页面 3.85:1），不是把 onSurface 调成 35%
+                    MaterialTheme.colorScheme.outline
                 },
                 shape = CircleShape
             )

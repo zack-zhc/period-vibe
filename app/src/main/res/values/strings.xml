@@ -7,6 +7,14 @@
     <string name="cal_title">日历</string>
     <string name="cal_month_title">%1$d年%2$s</string>
     <string name="cal_today">今天</string>
+    <!-- 日历区尺寸把手：下滑铺满整屏、上滑收成一周 -->
+    <string name="cal_size_handle">调整日历大小</string>
+    <string name="cal_size_handle_state_week">当前为一周视图，可下滑展开</string>
+    <string name="cal_size_handle_state_month">当前为整月视图，上滑收成一周、下滑铺满屏幕</string>
+    <string name="cal_size_handle_state_expanded">当前为整屏视图，可上滑收起</string>
+    <string name="cal_size_action_expand">展开日历</string>
+    <string name="cal_size_action_collapse">收起日历</string>
+    <string name="cal_size_action_week">收成一周</string>
     <string name="cal_recorded">已记录</string>
     <string name="cal_recorded_flow">已记录 · %1$s</string>
     <string name="cal_period">经期</string>

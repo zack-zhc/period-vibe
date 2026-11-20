@@ -95,8 +95,8 @@ internal fun navBarItemColors(): NavigationItemColors = ShortNavigationBarItemDe
     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
-    unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-    unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
 )
 
 /** 导航轨条目配色：与底栏同一套语义（仅组件类型不同） */
@@ -105,8 +105,8 @@ internal fun navRailItemColors(): NavigationRailItemColors = NavigationRailItemD
     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-    unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-    unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
 )
 
 /**
@@ -127,7 +127,9 @@ fun PeriodBottomNavigation(
     PeriodNavigationTheme {
         ShortNavigationBar(
             modifier = modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            // 容器用 M3 导航栏的默认语义面 surfaceContainer（比页面深一档的暖灰带）：
+            // 白栏 + 粉药丸是 iOS tab bar 的做法，会让栏底与卡片同色、丢掉一级层级
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurface,
             arrangement = ShortNavigationBarArrangement.EqualWeight
         ) {
