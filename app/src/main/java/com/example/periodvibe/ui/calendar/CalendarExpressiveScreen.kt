@@ -213,7 +213,8 @@ fun CalendarExpressiveScreen(
     val currentYearMonth by viewModel.currentYearMonth.collectAsStateWithLifecycle()
     val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
     val activeCycle by viewModel.activeCycle.collectAsStateWithLifecycle()
-    val showEndCycleDialog by viewModel.showEndCycleDialog.collectAsStateWithLifecycle()
+    val endPeriodInfo by viewModel.endPeriodInfo.collectAsStateWithLifecycle()
+    val backfillDate by viewModel.backfillDate.collectAsStateWithLifecycle()
     val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
     val historyCycles by viewModel.historyCycles.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
@@ -278,6 +279,25 @@ fun CalendarExpressiveScreen(
 
     val monthRecords = remember(historyCycles, currentPageYearMonth) {
         cyclesWithRecordsInMonth(historyCycles, currentPageYearMonth)
+    }
+    // 最近一次经期的开始日：选中日早于它时只能"补记"，不能"开始新经期"
+    val latestCycleStart = remember(historyCycles) {
+        historyCycles.maxByOrNull { it.cycle.startDate }?.cycle?.startDate
+    }
+    // 补记对话框的本地重叠校验（领域层仍会二次校验）
+    val occupiedRanges = remember(historyCycles) {
+        historyCycles.map {
+            com.example.periodvibe.ui.components.OccupiedPeriodRange(
+                start = it.cycle.startDate,
+                end = it.cycle.endDate ?: LocalDate.now()
+            )
+        }
+    }
+    // 已记录经期的日期区间：用来判断"这天落在某次经期里但没记录"（应补这一天，而不是补一整段）
+    val periodRanges = remember(historyCycles) {
+        historyCycles.map {
+            it.cycle.startDate..(it.cycle.endDate ?: LocalDate.now())
+        }
     }
     val selectedDateRecord = remember(selectedDate, currentPageYearMonth, calendarPages) {
         selectedDate?.let { date ->
@@ -437,6 +457,8 @@ fun CalendarExpressiveScreen(
                     calendarPages = calendarPages,
                     selectedDate = selectedDate,
                     activeCycle = activeCycle,
+                    latestCycleStart = latestCycleStart,
+                    periodRanges = periodRanges,
                     monthRecords = monthRecords,
                     bottomInset = bottomInset,
                     calendarSize = calendarSize,
@@ -460,6 +482,7 @@ fun CalendarExpressiveScreen(
                         recordMode = RecordMode.NEW_CYCLE
                         showRecordSheet = true
                     },
+                    onBackfillClick = { date -> viewModel.showBackfillDialog(date) },
                     onEndCycleClick = { viewModel.showEndCycleDialog() }
                 )
             }
@@ -488,17 +511,18 @@ fun CalendarExpressiveScreen(
         )
     }
 
-    if (showEndCycleDialog) {
-        CalendarConfirmDialog(
-            title = stringResource(R.string.home_end_cycle_title),
-            message = stringResource(R.string.home_end_cycle_message),
-            confirmText = stringResource(R.string.home_confirm),
-            dismissText = stringResource(R.string.home_cancel),
-            onConfirm = {
-                selectedDate?.let { date -> viewModel.endCycle(date) }
-                    ?: viewModel.hideEndCycleDialog()
-            },
+    if (endPeriodInfo != null) {
+        com.example.periodvibe.ui.components.EndPeriodDialog(
+            info = endPeriodInfo!!,
+            onConfirm = { endDate -> viewModel.endCycle(endDate) },
             onDismiss = { viewModel.hideEndCycleDialog() }
+        )
+    } else if (backfillDate != null) {
+        com.example.periodvibe.ui.components.BackfillPeriodDialog(
+            initialDate = backfillDate!!,
+            occupiedRanges = occupiedRanges,
+            onConfirm = { start, end -> viewModel.backfillPeriod(start, end) },
+            onDismiss = { viewModel.hideBackfillDialog() }
         )
     }
 
@@ -530,6 +554,8 @@ private fun CalendarBody(
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: LocalDate?,
     activeCycle: Cycle?,
+    latestCycleStart: LocalDate?,
+    periodRanges: List<ClosedRange<LocalDate>>,
     monthRecords: List<CycleWithRecords>,
     bottomInset: Dp,
     calendarSize: CalendarSize,
@@ -538,6 +564,7 @@ private fun CalendarBody(
     onRecordClick: (LocalDate) -> Unit,
     onEditClick: (LocalDate) -> Unit,
     onNewCycleClick: (LocalDate) -> Unit,
+    onBackfillClick: (LocalDate) -> Unit,
     onEndCycleClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -550,10 +577,26 @@ private fun CalendarBody(
             null
         }
     }
-    val selectedActions = remember(selectedDayInMonth, activeCycle) {
-        calendarTopActions(selectedDayInMonth, activeCycle)
-    }
     val today = remember { LocalDate.now() }
+    val coveredByPeriod = remember(selectedDayInMonth, periodRanges) {
+        val date = selectedDayInMonth?.date ?: return@remember false
+        periodRanges.any { date in it }
+    }
+    val selectedActions = remember(
+        selectedDayInMonth,
+        activeCycle,
+        latestCycleStart,
+        today,
+        coveredByPeriod
+    ) {
+        calendarTopActions(
+            day = selectedDayInMonth,
+            activeCycle = activeCycle,
+            latestCycleStart = latestCycleStart,
+            today = today,
+            coveredByPeriod = coveredByPeriod
+        )
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val twoPane = maxWidth >= WideBreakpoint
@@ -618,6 +661,7 @@ private fun CalendarBody(
                                 onRecordClick = onRecordClick,
                                 onEditClick = onEditClick,
                                 onNewCycleClick = onNewCycleClick,
+                                onBackfillClick = onBackfillClick,
                                 onEndCycleClick = onEndCycleClick
                             )
                         }
@@ -797,6 +841,7 @@ private fun CalendarBody(
                             onRecordClick = onRecordClick,
                             onEditClick = onEditClick,
                             onNewCycleClick = onNewCycleClick,
+                            onBackfillClick = onBackfillClick,
                             onEndCycleClick = onEndCycleClick
                         )
                         CalendarLegend(compactHeight = compactHeight)
@@ -1319,14 +1364,41 @@ private fun SelectedDayPanel(
     onRecordClick: (LocalDate) -> Unit,
     onEditClick: (LocalDate) -> Unit,
     onNewCycleClick: (LocalDate) -> Unit,
+    onBackfillClick: (LocalDate) -> Unit,
     onEndCycleClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (day == null || actions.isEmpty()) return
+    if (day == null) return
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter: DateTimeFormatter =
         remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
     val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    // 未来日期：只给日期与一句说明，不提供任何写入动作
+    if (actions.isEmpty()) {
+        Surface(
+            shape = ListCardShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Text(
+                    text = day.date.format(dateFormatter),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.cal_future_date),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = supportingColor,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
+        return
+    }
+
     val hasStop = CalendarTopAction.STOP in actions
     val label: String
     val icon: ImageVector
@@ -1336,6 +1408,12 @@ private fun SelectedDayPanel(
             label = stringResource(R.string.cal_start_cycle)
             icon = Icons.Rounded.PlayArrow
             onPrimaryClick = { onNewCycleClick(day.date) }
+        }
+
+        CalendarTopAction.BACKFILL in actions -> {
+            label = stringResource(R.string.cal_backfill_period)
+            icon = Icons.Rounded.History
+            onPrimaryClick = { onBackfillClick(day.date) }
         }
 
         CalendarTopAction.EDIT in actions -> {
@@ -1780,7 +1858,9 @@ private fun MonthRecordCard(
                                     modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
                                 )
                             }
-                        } else {
+                        } else if (cycleWithRecords.cycle.endDate == null) {
+                            // 只有"这次经期还没结束"才叫进行中；
+                            // 已结束但还没有下一次经期的，只是周期长度推算不出来
                             Text(
                                 text = stringResource(R.string.history_cycle_in_progress),
                                 style = MaterialTheme.typography.labelMedium,
@@ -2113,6 +2193,7 @@ private fun CalendarPanelPreview() {
                 onRecordClick = {},
                 onEditClick = {},
                 onNewCycleClick = {},
+                onBackfillClick = {},
                 onEndCycleClick = {}
             )
             CalendarLegend(compactHeight = false)

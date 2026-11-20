@@ -22,15 +22,15 @@
     <string name="cal_predicted_short">Predicted</string>
     <string name="cal_ovulation_short">Ovulation</string>
     <string name="cal_fertile_short">Fertile</string>
-    <string name="cal_cycle_day">Cycle day %1$d</string>
-    <string name="cal_cycle_day_phase">Cycle day %1$d · %2$s</string>
+    <string name="cal_cycle_day">Period day %1$d</string>
+    <string name="cal_cycle_day_phase">Period day %1$d · %2$s</string>
     <string name="cal_current_phase">Currently in %1$s</string>
     <string name="cal_record_today">Record today</string>
     <string name="cal_record_selected_day">Record this day</string>
     <string name="cal_edit_record">Edit record</string>
-    <string name="cal_end_cycle">End cycle</string>
-    <string name="cal_start_cycle">Start cycle</string>
-    <string name="cal_end_cycle_message">End the current cycle? This will mark the end date of the current cycle.</string>
+    <string name="cal_end_cycle">End period</string>
+    <string name="cal_start_cycle">Start period</string>
+    <string name="cal_end_cycle_message">End this period record? You can adjust the end date.</string>
     <string name="cal_confirm">Confirm</string>
     <string name="cal_cancel">Cancel</string>
     <string name="cal_empty_title">Select a date</string>
@@ -69,7 +69,7 @@
 
     <!-- Error messages -->
     <string name="error_save_failed">Save failed, please try again</string>
-    <string name="error_end_cycle_failed">Failed to end cycle, please try again</string>
+    <string name="error_end_cycle_failed">Failed to end the period, please try again</string>
     <string name="error_delete_failed">Delete failed, please try again</string>
     <string name="error_clear_data_failed">Failed to clear data, please try again</string>
     <string name="set_processing">Processing data…</string>
@@ -118,19 +118,19 @@
     <string name="home_sub_luteal">Take it easy and be kind to yourself</string>
     <string name="home_sub_safe">Relaxed and free, enjoy the calm</string>
     <string name="home_status_period_approaching">Your period is near, remember to log the start</string>
-    <string name="home_status_predicted">Estimated from recent cycles</string>
+    <string name="home_status_predicted">Estimated from recent period records</string>
     <string name="home_status_today">Period expected today</string>
     <string name="home_status_one_day">1 day until your next period</string>
     <string name="home_status_period_day">Period in progress</string>
     <string name="home_status_days_left">%1$d days until your next period</string>
     <string name="home_status_overdue">Period is %1$d days late, remember to log it</string>
-    <string name="home_cd_cycle_progress">Cycle progress, day %1$d</string>
+    <string name="home_cd_cycle_progress">Period progress, day %1$d</string>
     <string name="home_cd_predicted">Next period expected in %1$d days</string>
-    <string name="home_ring_day_prefix">Cycle progress</string>
+    <string name="home_ring_day_prefix">Period progress</string>
     <string name="home_ring_day_prefix_short">Day </string>
     <string name="home_ring_day_suffix_short"> </string>
     <string name="home_ring_day_unit">Day %1$d · of %2$d</string>
-    <string name="home_ring_day_sub">of %1$d days</string>
+    <string name="home_ring_day_sub">%1$d-day cycle</string>
     <string name="home_ring_left_prefix">Next period</string>
     <string name="home_ring_left_prefix_short">in </string>
     <string name="home_ring_left_suffix_short"> days</string>
@@ -138,7 +138,7 @@
     <string name="home_ring_left_sub">Next period expected</string>
     <string name="home_ring_today_label">Period due</string>
     <string name="home_ring_today">Today</string>
-    <string name="home_chip_cycle_day">Cycle day %1$d</string>
+    <string name="home_chip_cycle_day">Period day %1$d</string>
     <string name="home_chip_period_left">%1$d days to period</string>
     <string name="home_chip_ovulation">Ovulation ~%1$s</string>
     <string name="home_chip_cycle_len">%1$d-day cycle</string>
@@ -170,10 +170,10 @@
     <string name="home_welcome_subtitle">Start logging your health journey.</string>
     <string name="home_empty_title">It all starts today</string>
     <string name="home_empty_message">Log your first cycle to unlock personalized insights and predictions.</string>
-    <string name="home_end_cycle_title">End cycle</string>
-    <string name="home_end_cycle_message">End the current cycle? This will mark the end date of the current cycle.</string>
-    <string name="home_new_cycle_title">Start new cycle</string>
-    <string name="home_new_cycle_message">This will also end the previous cycle, with its end date set to yesterday. Continue?</string>
+    <string name="home_end_cycle_title">End period</string>
+    <string name="home_end_cycle_message">End this period record? You can adjust the end date.</string>
+    <string name="home_new_cycle_title">Period started</string>
+    <string name="home_new_cycle_message">This will also end the previous period, with its end date set to yesterday. Continue?</string>
     <string name="home_confirm">Confirm</string>
     <string name="home_cancel">Cancel</string>
     <string name="home_pregnancy_fertile">Fertile</string>
@@ -223,12 +223,12 @@
         <item>Plan some relaxing activities</item>
         <item>Maintain a regular routine</item>
         <item>A great time for work and study</item>
-        <item>Rest well and prepare for the next cycle</item>
+        <item>Rest well and prepare for your next period</item>
     </string-array>
 
     <!-- Record bottom sheet -->
     <string name="record_edit_title">Edit record</string>
-    <string name="record_new_cycle_title">Start new cycle</string>
+    <string name="record_new_cycle_title">Start period</string>
     <string name="record_today_title">Log status &amp; feelings</string>
     <string name="record_close">Close</string>
     <string name="record_cancel">Cancel</string>
@@ -237,7 +237,7 @@
     <string name="record_flow_label">Period flow</string>
     <string name="record_symptoms_label">Body symptoms</string>
     <string name="record_mood_label">Today\'s mood</string>
-    <string name="record_new_cycle_sub">Today will be the first day of this period</string>
+    <string name="record_new_cycle_sub">This day will be the first day of the period</string>
     <string name="record_note_label">Note</string>
     <string name="record_note_hint">Anything to note…</string>
     <string name="record_note_more">%1$d more…</string>
@@ -297,17 +297,17 @@
     <string name="history_edit">Edit</string>
     <string name="history_cancel">Cancel</string>
     <string name="history_delete">Delete</string>
-    <string name="history_delete_cycle_title">Delete cycle</string>
-    <string name="history_delete_cycle_message">Delete this cycle record? This action cannot be undone.</string>
-    <string name="history_delete_selected_message">Delete the %1$d selected cycles? This action cannot be undone.</string>
+    <string name="history_delete_cycle_title">Delete period record</string>
+    <string name="history_delete_cycle_message">Delete this period record? This action cannot be undone.</string>
+    <string name="history_delete_selected_message">Delete the %1$d selected period records? This action cannot be undone.</string>
     <string name="history_delete_record_title">Delete record</string>
     <string name="history_delete_record_message">Delete this record? This action cannot be undone.</string>
     <string name="history_empty_title">No records yet</string>
-    <string name="history_empty_message">Record your first cycle to start understanding your body\'s rhythm.</string>
+    <string name="history_empty_message">Record your first period to start understanding your body\'s rhythm.</string>
     <string name="history_daily_records">Daily records</string>
     <string name="history_expand">Expand</string>
     <string name="history_collapse">Collapse</string>
-    <string name="history_total_cycles">Total cycles</string>
+    <string name="history_total_cycles">Periods</string>
     <string name="history_unit_count">cycles</string>
     <string name="history_avg_cycle">Average cycle</string>
     <string name="history_avg_period">Average period</string>
@@ -322,8 +322,8 @@
     <string name="history_flow_medium">Medium</string>
     <string name="history_flow_heavy">Heavy</string>
     <string name="history_selected_count">%1$d selected</string>
-    <string name="history_overview_title">Cycle overview</string>
-    <string name="history_cycles_count_format">%1$d cycles</string>
+    <string name="history_overview_title">Overview</string>
+    <string name="history_cycles_count_format">%1$d periods</string>
     <string name="history_rhythm_recent_format">Last %1$d cycles</string>
     <string name="history_cycle_length_label">Cycle length</string>
     <string name="history_period_days_chip">Period %1$d days</string>
@@ -338,7 +338,7 @@
     <string name="stat_back">Back</string>
     <string name="stat_regularity_title">Cycle regularity</string>
     <string name="stat_regularity_insufficient">Not enough data</string>
-    <string name="stat_regularity_insufficient_hint">Regularity appears after 3 recorded cycles</string>
+    <string name="stat_regularity_insufficient_hint">Regularity appears after 3 recorded periods</string>
     <string name="stat_regularity_meta">Avg %1$d days · usually %2$d–%3$d</string>
     <string name="stat_regularity_very_regular">Very regular</string>
     <string name="stat_regularity_regular">Regular</string>
@@ -361,11 +361,11 @@
     <string name="stat_legend_average">Average</string>
     <string name="stat_selected_days">%1$d days</string>
     <string name="stat_empty_title">No statistics yet</string>
-    <string name="stat_empty_message">The cycle length trend appears here after two recorded cycles</string>
-    <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows cycle start dates, vertical axis shows cycle length in days</string>
+    <string name="stat_empty_message">The cycle length trend appears here after two recorded periods</string>
+    <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows period start dates, vertical axis shows cycle length in days</string>
     <string name="stat_chart_band_hint">Shaded band marks the typical 21–35 day range</string>
-    <string name="stat_chart_previous">Previous cycle</string>
-    <string name="stat_chart_next">Next cycle</string>
+    <string name="stat_chart_previous">Previous</string>
+    <string name="stat_chart_next">Next</string>
     <string name="stat_symptom_title">Symptom stats</string>
     <string name="stat_symptom_subtitle">%1$d days logged · symptoms on %2$d</string>
     <string name="stat_symptom_empty">Log symptoms to see which ones you experience most</string>
@@ -385,7 +385,7 @@
     <string name="set_title">Settings</string>
     <string name="set_large_sub">Your rhythm, defined by you</string>
     <!-- M3 Expressive settings page (SettingsExpressiveScreen) -->
-    <string name="set_cycle_overview">Cycle overview</string>
+    <string name="set_cycle_overview">Current settings</string>
     <string name="set_cycle_overview_desc">Predictions and reminders follow these values</string>
     <string name="set_days_unit_short">d</string>
     <string name="set_state_on">On</string>
@@ -548,9 +548,9 @@
     <!-- Import/export errors -->
     <string name="import_error_parse">Data parse failed: %1$s</string>
     <string name="import_error_version">Unsupported data format version: %1$d</string>
-    <string name="import_error_cycle_duplicate">Duplicate cycle data: %1$s</string>
+    <string name="import_error_cycle_duplicate">Duplicate period data: %1$s</string>
     <string name="import_error_record_duplicate">Duplicate daily record data: %1$s</string>
-    <string name="import_error_invalid_flow_cycle">Invalid flow value: %1$s (cycle start date: %2$s)</string>
+    <string name="import_error_invalid_flow_cycle">Invalid flow value: %1$s (period start date: %2$s)</string>
     <string name="import_error_invalid_flow_record">Invalid flow value: %1$s (record date: %2$s)</string>
     <string name="csv_error_empty">CSV file is empty</string>
     <string name="csv_error_row_parse">Failed to parse line %1$d: %2$s</string>
@@ -576,7 +576,7 @@
     <string name="dev_test_delayed_period_desc">Trigger a period reminder after 10 seconds</string>
     <string name="dev_test_delayed_ovulation">Test ovulation notification in 10s</string>
     <string name="dev_test_delayed_ovulation_desc">Trigger an ovulation reminder after 10 seconds</string>
-    <string name="dev_reschedule">Reschedule all cycle notifications</string>
+    <string name="dev_reschedule">Reschedule all period notifications</string>
     <string name="dev_reschedule_desc">Re-schedule all period and ovulation reminders</string>
     <string name="dev_enable_privacy">Enable privacy mode</string>
     <string name="dev_disable_privacy">Disable privacy mode</string>
@@ -589,14 +589,14 @@
     <string name="dev_test_delayed_message">A delayed test notification from Bloom, firing in %1$d seconds.</string>
 
     <!-- Home screen widget -->
-    <string name="widget_description">Cycle progress widget: current phase and next period countdown</string>
+    <string name="widget_description">Period progress widget: current phase and next period countdown</string>
     <string name="widget_empty_title">No period records yet</string>
     <string name="widget_empty_hint">Tap to start logging</string>
-    <string name="widget_privacy_masked">Cycle info hidden</string>
+    <string name="widget_privacy_masked">Period info hidden</string>
     <string name="widget_privacy_hint">Privacy mode is on</string>
     <string name="widget_days_remaining">%1$d days left</string>
     <string name="widget_period_day">Period day %1$d</string>
-    <string name="widget_cycle_day">Cycle day %1$d</string>
+    <string name="widget_cycle_day">Period day %1$d</string>
     <string name="widget_next_period_date">Next period %1$s</string>
 
     <!-- Privacy -->
@@ -634,7 +634,7 @@
     <string name="set_feature_data_export_sub">Export or import CSV / JSON anytime</string>
 
     <!-- Import/export messages -->
-    <string name="set_export_success">Exported %1$d cycles and %2$d daily records (%3$s format)</string>
+    <string name="set_export_success">Exported %1$d period records and %2$d daily records (%3$s format)</string>
     <string name="set_write_file_failed">Failed to write file</string>
     <string name="set_export_failed_with_reason">Export failed: %1$s</string>
     <string name="set_read_file_failed">Cannot read file</string>
@@ -656,10 +656,10 @@
     <string name="dlg_range_input_error">Enter an integer between %1$s</string>
     <string name="dlg_notification_time_title">Reminder time</string>
     <string name="dlg_clear_data_title">Clear data?</string>
-    <string name="dlg_clear_data_message">This will permanently delete all cycle records and daily data. This cannot be undone. Continue?</string>
+    <string name="dlg_clear_data_message">This will permanently delete all period records and daily data. This cannot be undone. Continue?</string>
     <string name="dlg_confirm_clear">Clear</string>
     <string name="dlg_import_confirm_title">Import data?</string>
-    <string name="dlg_import_summary">About to import:\n• %1$d cycle records\n• %2$d daily records\n</string>
+    <string name="dlg_import_summary">About to import:\n• %1$d period records\n• %2$d daily records\n</string>
     <string name="dlg_import_mode_title">Import mode</string>
     <string name="dlg_import_mode_overwrite">Overwrite</string>
     <string name="dlg_import_mode_merge">Merge</string>
@@ -668,8 +668,8 @@
     <string name="dlg_confirm_import">Import</string>
     <string name="dlg_import_success_title">Import successful</string>
     <string name="dlg_import_failure_title">Import failed</string>
-    <string name="dlg_import_success_message">Successfully imported %1$d cycle records and %2$d daily records</string>
-    <string name="dlg_import_autofill_info">Some imported cycles were missing daily records; %1$d period days were filled in automatically</string>
+    <string name="dlg_import_success_message">Successfully imported %1$d period records and %2$d daily records</string>
+    <string name="dlg_import_autofill_info">Some imported periods were missing daily records; %1$d period days were filled in automatically</string>
     <string name="dlg_export_success_title">Export successful</string>
     <string name="dlg_export_failure_title">Export failed</string>
     <string name="dlg_export_format_title">Choose export format</string>
@@ -684,4 +684,40 @@
     <string name="set_processing_import">Importing data…</string>
     <string name="set_processing_clear">Clearing data…</string>
     <string name="dlg_unknown_error">Unknown error</string>
+
+    <!-- Period boundaries: end / backfill / adjust dates -->
+    <string name="period_date_ok">OK</string>
+    <string name="period_end_title">End period</string>
+    <string name="period_end_desc">Choose the last day of this period.</string>
+    <string name="period_start_date_label">Start date</string>
+    <string name="period_end_date_label">End date</string>
+    <string name="period_range_format">%1$s – %2$s will be recorded as a period</string>
+    <string name="period_days_format">%1$d days total</string>
+    <string name="period_autofill_format">%1$d days auto-filled</string>
+    <string name="period_end_confirm">End period</string>
+    <string name="period_backfill_title">Backfill a period</string>
+    <string name="period_backfill_desc">Add a past period that has already ended.</string>
+    <string name="period_backfill_confirm">Save</string>
+    <string name="period_edit_title">Adjust period dates</string>
+    <string name="period_edit_desc">Fix the start and end dates of this period.</string>
+    <string name="period_edit_ongoing">Still ongoing</string>
+    <string name="period_edit_remove_warning">%1$d records outside the range will be deleted</string>
+    <string name="period_edit_confirm">Save</string>
+    <string name="period_edit_error_future">Date cannot be in the future</string>
+    <string name="period_edit_error_range">End date cannot be before start date</string>
+    <string name="period_edit_error_overlap">Overlaps an existing period. Please adjust the dates.</string>
+    <string name="period_edit_error_start_order">A new period must start after the latest one</string>
+    <string name="period_edit_error_no_active">No ongoing period</string>
+    <string name="home_end_period_prompt_title">Period day %1$d</string>
+    <string name="home_end_period_prompt_message">Has it ended? You can set the last day.</string>
+    <string name="home_confidence_format">Forecast confidence: %1$s · based on %2$d periods</string>
+    <string name="home_confidence_high">High</string>
+    <string name="home_confidence_medium">Medium</string>
+    <string name="home_confidence_low">Low</string>
+    <string name="cal_backfill_period">Backfill</string>
+    <string name="cal_future_date">Future date — nothing to record yet</string>
+    <string name="history_backfill_action">Backfill a period</string>
+    <string name="history_edit_period_action">Adjust dates</string>
+    <string name="set_group_reminders">Reminders</string>
+    <string name="home_period_started">Period started</string>
 </resources>

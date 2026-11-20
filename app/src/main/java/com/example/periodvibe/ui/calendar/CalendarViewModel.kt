@@ -3,13 +3,17 @@ package com.example.periodvibe.ui.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.data.repository.CycleRepository
+import com.example.periodvibe.domain.model.ActivePeriod
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.model.RecordMode
+import com.example.periodvibe.domain.usecase.BackfillPeriodUseCase
+import com.example.periodvibe.domain.usecase.GetActivePeriodUseCase
 import com.example.periodvibe.domain.usecase.GetCalendarDataUseCase
 import com.example.periodvibe.domain.usecase.CycleWithRecords
+import com.example.periodvibe.ui.periodEditErrorRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +31,9 @@ class CalendarViewModel @Inject constructor(
     private val getHistoryDataUseCase: com.example.periodvibe.domain.usecase.GetHistoryDataUseCase,
     private val cycleRepository: CycleRepository,
     private val saveRecordUseCase: com.example.periodvibe.domain.usecase.SaveRecordUseCase,
-    private val endCycleUseCase: com.example.periodvibe.domain.usecase.EndCycleUseCase
+    private val endCycleUseCase: com.example.periodvibe.domain.usecase.EndCycleUseCase,
+    private val getActivePeriodUseCase: GetActivePeriodUseCase,
+    private val backfillPeriodUseCase: BackfillPeriodUseCase
 ) : ViewModel() {
 
     // 保存多个月份的日历数据
@@ -41,8 +47,13 @@ class CalendarViewModel @Inject constructor(
     private val _selectedDate = MutableStateFlow<LocalDate?>(LocalDate.now())
     val selectedDate: StateFlow<LocalDate?> = _selectedDate.asStateFlow()
 
-    private val _showEndCycleDialog = MutableStateFlow(false)
-    val showEndCycleDialog: StateFlow<Boolean> = _showEndCycleDialog.asStateFlow()
+    /** 结束经期对话框的上下文（开始日 + 已记录经期日）；非空即显示对话框 */
+    private val _endPeriodInfo = MutableStateFlow<ActivePeriod?>(null)
+    val endPeriodInfo: StateFlow<ActivePeriod?> = _endPeriodInfo.asStateFlow()
+
+    /** 补记经期对话框：非空 = 打开，值为预填的开始日（选中日） */
+    private val _backfillDate = MutableStateFlow<LocalDate?>(null)
+    val backfillDate: StateFlow<LocalDate?> = _backfillDate.asStateFlow()
 
     // 新周期确认弹窗（与首页行为一致，避免误触直接结束当前周期）
     private val _showNewCycleConfirmation = MutableStateFlow(false)
@@ -198,11 +209,13 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun showEndCycleDialog() {
-        _showEndCycleDialog.value = true
+        viewModelScope.launch {
+            _endPeriodInfo.value = getActivePeriodUseCase()
+        }
     }
 
     fun hideEndCycleDialog() {
-        _showEndCycleDialog.value = false
+        _endPeriodInfo.value = null
     }
 
     fun endCycle(endDate: LocalDate) {
@@ -217,6 +230,30 @@ class CalendarViewModel @Inject constructor(
                 .onFailure { e ->
                     e.printStackTrace()
                     _errorMessage.value = com.example.periodvibe.R.string.error_end_cycle_failed
+                }
+        }
+    }
+
+    fun showBackfillDialog(date: LocalDate) {
+        _backfillDate.value = date
+    }
+
+    fun hideBackfillDialog() {
+        _backfillDate.value = null
+    }
+
+    /** 补记一次历史经期（开始日 + 结束日）；成功后重排并刷新缓存月份 */
+    fun backfillPeriod(startDate: LocalDate, endDate: LocalDate) {
+        viewModelScope.launch {
+            backfillPeriodUseCase(startDate, endDate)
+                .onSuccess {
+                    hideBackfillDialog()
+                    loadActiveCycle()
+                    refreshAllCachedMonths()
+                }
+                .onFailure { e ->
+                    e.printStackTrace()
+                    _errorMessage.value = periodEditErrorRes(e)
                 }
         }
     }
@@ -287,7 +324,7 @@ class CalendarViewModel @Inject constructor(
             }
             .onFailure { e ->
                 e.printStackTrace()
-                _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                _errorMessage.value = periodEditErrorRes(e)
             }
     }
 

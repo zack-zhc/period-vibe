@@ -113,7 +113,18 @@ class GetHomeDataUseCase @Inject constructor(
                 ovulationDate = ovulationDate,
                 overdueDays = overdueDays,
                 // 今天是否已有记录：首页悬浮记录钮据此在 +（新建）/ 铅笔（编辑）之间换形
-                hasTodayRecord = records.any { it.date == today }
+                hasTodayRecord = records.any { it.date == today },
+                // 预测可信度（置信度 + 参与计算的周期长度样本数）：首页"下次经期"下方一句说明
+                confidence = if (cycles.isEmpty()) null else {
+                    predictionEngine.predict(cycles, records, settings)?.confidenceLevel
+                },
+                confidenceSampleCount = if (cycles.isEmpty()) 0 else {
+                    predictionEngine.buildCycleLengthSeries(cycles).size
+                },
+                // 经期进行中且已超过"预测经期长度 + 2 天"：提示用户是否已经结束（带结束日选择）
+                suggestEndPeriod = cycleInfo != null &&
+                    cycleInfo.cycle.isCurrentCycle &&
+                    cycleInfo.dayInCycle > periodLength + 2
             )
         }
     }
@@ -285,6 +296,12 @@ class GetHomeDataUseCase @Inject constructor(
         // 预测已过经期开始日但仍未记录新周期的推迟天数（>0 有效，null 表示未推迟）
         val overdueDays: Int? = null,
         // 今天是否已有日常记录（首页记录入口的图标状态用）
-        val hasTodayRecord: Boolean = false
+        val hasTodayRecord: Boolean = false,
+        // 预测可信度（由样本量与周期长度变异系数决定）；样本不足时为 null
+        val confidence: Prediction.ConfidenceLevel? = null,
+        // 参与可信度计算的周期长度样本数（< 2 时不在首页展示）
+        val confidenceSampleCount: Int = 0,
+        // 经期已超过预测长度 +2 天：首页提示"是否已结束"
+        val suggestEndPeriod: Boolean = false
     )
 }

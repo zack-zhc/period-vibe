@@ -65,14 +65,14 @@ class CalendarTopActionsTest {
     }
 
     @Test
-    fun `只有症状或备注的记录不算进入周期`() {
-        // 无 flowLevel 的记录（原卡 hasDataBranch 口径）仍读作"周期外"
+    fun `已有记录时只出编辑（不看经量是否为空）`() {
+        // 任何经期日记录（含"无经量"）都应能编辑：isPeriod 恒为 true，不再按 flowLevel 猜
         val actions = calendarTopActions(
             day = day(today, record = record(today, isPeriod = true, flowLevel = null)),
             activeCycle = null
         )
 
-        assertEquals(setOf(CalendarTopAction.NEW_CYCLE), actions)
+        assertEquals(setOf(CalendarTopAction.EDIT), actions)
     }
 
     @Test
@@ -124,8 +124,8 @@ class CalendarTopActionsTest {
     }
 
     @Test
-    fun `周期外已有流量记录时出记录而不是开始周期`() {
-        // 有周期上下文（已结束周期）但当天不是经期记录：原卡是"记录"分支
+    fun `周期外已有流量记录时出编辑而不是记录`() {
+        // 已有记录：唯一合理动作是编辑（不论 isPeriod 真假，旧数据也可能落在外面）
         val completed = cycle(today.minusDays(40), isCompleted = true)
         val oldDate = completed.startDate.plusDays(10)
 
@@ -135,6 +135,72 @@ class CalendarTopActionsTest {
                 record = record(oldDate, isPeriod = false, flowLevel = FlowLevel.LIGHT)
             ),
             activeCycle = completed
+        )
+
+        assertEquals(setOf(CalendarTopAction.EDIT), actions)
+    }
+
+    @Test
+    fun `未来日期不出任何写入动作`() {
+        val actions = calendarTopActions(
+            day = day(today.plusDays(1)),
+            activeCycle = null,
+            latestCycleStart = today.minusDays(10),
+            today = today
+        )
+
+        assertTrue(actions.isEmpty())
+    }
+
+    @Test
+    fun `早于最近一次经期开始日且无记录时出补记`() {
+        val actions = calendarTopActions(
+            day = day(today.minusDays(40)),
+            activeCycle = null,
+            latestCycleStart = today.minusDays(5),
+            today = today
+        )
+
+        assertEquals(setOf(CalendarTopAction.BACKFILL), actions)
+    }
+
+    @Test
+    fun `晚于最近一次经期开始日且无记录时出开始经期`() {
+        val actions = calendarTopActions(
+            day = day(today),
+            activeCycle = null,
+            latestCycleStart = today.minusDays(30),
+            today = today
+        )
+
+        assertEquals(setOf(CalendarTopAction.NEW_CYCLE), actions)
+    }
+
+    @Test
+    fun `进行中经期之前的日子出补记而不是开始或结束`() {
+        val activeCycle = cycle(today.minusDays(5))
+
+        val actions = calendarTopActions(
+            day = day(today.minusDays(20)),
+            activeCycle = activeCycle,
+            latestCycleStart = activeCycle.startDate,
+            today = today
+        )
+
+        assertEquals(setOf(CalendarTopAction.BACKFILL), actions)
+    }
+
+    @Test
+    fun `落在已记录经期区间内但当天没记录时出记录而不是补记`() {
+        val completed = cycle(today.minusDays(40), isCompleted = true)
+        val gapDate = completed.startDate.plusDays(2)
+
+        val actions = calendarTopActions(
+            day = day(gapDate),
+            activeCycle = null,
+            latestCycleStart = completed.startDate,
+            today = today,
+            coveredByPeriod = true
         )
 
         assertEquals(setOf(CalendarTopAction.RECORD), actions)

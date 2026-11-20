@@ -22,15 +22,15 @@
     <string name="cal_predicted_short">预测</string>
     <string name="cal_ovulation_short">排卵</string>
     <string name="cal_fertile_short">易孕</string>
-    <string name="cal_cycle_day">周期第 %1$d 天</string>
-    <string name="cal_cycle_day_phase">周期第 %1$d 天 · %2$s</string>
+    <string name="cal_cycle_day">经期第 %1$d 天</string>
+    <string name="cal_cycle_day_phase">经期第 %1$d 天 · %2$s</string>
     <string name="cal_current_phase">当前处于 %1$s</string>
     <string name="cal_record_today">记录今日</string>
     <string name="cal_record_selected_day">记录这天</string>
     <string name="cal_edit_record">编辑记录</string>
-    <string name="cal_end_cycle">结束周期</string>
-    <string name="cal_start_cycle">开始周期</string>
-    <string name="cal_end_cycle_message">确定要结束当前周期吗？这将标记当前周期的结束日期。</string>
+    <string name="cal_end_cycle">经期结束</string>
+    <string name="cal_start_cycle">开始经期</string>
+    <string name="cal_end_cycle_message">结束这次经期记录？可以调整结束日期。</string>
     <string name="cal_confirm">确定</string>
     <string name="cal_cancel">取消</string>
     <string name="cal_empty_title">选择日期</string>
@@ -69,7 +69,7 @@
 
     <!-- 错误提示 -->
     <string name="error_save_failed">保存失败，请重试</string>
-    <string name="error_end_cycle_failed">结束周期失败，请重试</string>
+    <string name="error_end_cycle_failed">结束经期失败，请重试</string>
     <string name="error_delete_failed">删除失败，请重试</string>
     <string name="error_clear_data_failed">清除数据失败，请重试</string>
     <string name="set_processing">正在处理数据…</string>
@@ -118,19 +118,19 @@
     <string name="home_sub_luteal">保持平稳，善待情绪</string>
     <string name="home_sub_safe">状态放松，享受自在时光</string>
     <string name="home_status_period_approaching">月经临近，记得记录开始时间</string>
-    <string name="home_status_predicted">基于近期周期推算</string>
+    <string name="home_status_predicted">基于近期经期记录推算</string>
     <string name="home_status_today">月经预计今天来</string>
     <string name="home_status_one_day">距离下次月经还有 1 天</string>
     <string name="home_status_period_day">经期进行中</string>
     <string name="home_status_days_left">距离下次月经还有 %1$d 天</string>
     <string name="home_status_overdue">月经已推迟 %1$d 天，记得记录</string>
-    <string name="home_cd_cycle_progress">周期进度，第 %1$d 天</string>
+    <string name="home_cd_cycle_progress">经期进度，第 %1$d 天</string>
     <string name="home_cd_predicted">预计下次月经还有 %1$d 天</string>
-    <string name="home_ring_day_prefix">周期进度</string>
+    <string name="home_ring_day_prefix">经期进度</string>
     <string name="home_ring_day_prefix_short">第 </string>
     <string name="home_ring_day_suffix_short"> 天</string>
     <string name="home_ring_day_unit">第 %1$d 天 · 共 %2$d 天</string>
-    <string name="home_ring_day_sub">共 %1$d 天</string>
+    <string name="home_ring_day_sub">周期共 %1$d 天</string>
     <string name="home_ring_left_prefix">距下次月经</string>
     <string name="home_ring_left_prefix_short">还有 </string>
     <string name="home_ring_left_suffix_short"> 天</string>
@@ -138,7 +138,7 @@
     <string name="home_ring_left_sub">预计下次月经</string>
     <string name="home_ring_today_label">月经预计</string>
     <string name="home_ring_today">今天</string>
-    <string name="home_chip_cycle_day">周期第 %1$d 天</string>
+    <string name="home_chip_cycle_day">经期第 %1$d 天</string>
     <string name="home_chip_period_left">距经期 %1$d 天</string>
     <string name="home_chip_ovulation">预计排卵 %1$s</string>
     <string name="home_chip_cycle_len">周期 %1$d 天</string>
@@ -170,10 +170,10 @@
     <string name="home_welcome_subtitle">开始记录你的健康旅程。</string>
     <string name="home_empty_title">一切从今天开始</string>
     <string name="home_empty_message">记录你的身体变化，获取精准的周期预测与个性化建议。</string>
-    <string name="home_end_cycle_title">结束周期</string>
-    <string name="home_end_cycle_message">确定要结束当前周期吗？这将标记当前周期的结束日期。</string>
-    <string name="home_new_cycle_title">开始新周期</string>
-    <string name="home_new_cycle_message">这将同时结束上一个周期。上一个周期的结束日期将设为昨天。确定要继续吗？</string>
+    <string name="home_end_cycle_title">经期结束</string>
+    <string name="home_end_cycle_message">结束这次经期记录？可以调整结束日期。</string>
+    <string name="home_new_cycle_title">经期来了</string>
+    <string name="home_new_cycle_message">这会同时结束上一次经期（结束日设为昨天）。确定要继续吗？</string>
     <string name="home_confirm">确定</string>
     <string name="home_cancel">取消</string>
     <string name="home_pregnancy_fertile">受孕期</string>
@@ -223,12 +223,12 @@
         <item>可以安排些轻松的活动</item>
         <item>保持规律作息</item>
         <item>是工作学习的好时期</item>
-        <item>好好休息，为下周期做准备</item>
+        <item>好好休息，为下次经期做准备</item>
     </string-array>
 
     <!-- 记录弹窗 -->
     <string name="record_edit_title">编辑记录</string>
-    <string name="record_new_cycle_title">开始新周期</string>
+    <string name="record_new_cycle_title">开始经期</string>
     <string name="record_today_title">记录状态与感受</string>
     <string name="record_close">关闭</string>
     <string name="record_cancel">取消</string>
@@ -237,7 +237,7 @@
     <string name="record_flow_label">经期经量</string>
     <string name="record_symptoms_label">身体症状</string>
     <string name="record_mood_label">今日情绪</string>
-    <string name="record_new_cycle_sub">今天将作为本次经期的第一天</string>
+    <string name="record_new_cycle_sub">这天将作为本次经期的第一天</string>
     <string name="record_note_label">备注</string>
     <string name="record_note_hint">想记点什么…</string>
     <string name="record_note_more">%1$d…</string>
@@ -297,17 +297,17 @@
     <string name="history_edit">编辑</string>
     <string name="history_cancel">取消</string>
     <string name="history_delete">删除</string>
-    <string name="history_delete_cycle_title">删除周期</string>
-    <string name="history_delete_cycle_message">确定要删除这个周期记录吗？此操作无法撤销。</string>
-    <string name="history_delete_selected_message">确定要删除选中的 %1$d 个周期吗？此操作无法撤销。</string>
+    <string name="history_delete_cycle_title">删除经期记录</string>
+    <string name="history_delete_cycle_message">确定要删除这次经期记录吗？此操作无法撤销。</string>
+    <string name="history_delete_selected_message">确定要删除选中的 %1$d 次经期吗？此操作无法撤销。</string>
     <string name="history_delete_record_title">删除记录</string>
     <string name="history_delete_record_message">确定要删除这条记录吗？此操作无法撤销。</string>
     <string name="history_empty_title">暂无记录</string>
-    <string name="history_empty_message">记录您的第一个周期，开始了解身体的节奏</string>
+    <string name="history_empty_message">记录您的第一次经期，开始了解身体的节奏</string>
     <string name="history_daily_records">每日记录</string>
     <string name="history_expand">展开</string>
     <string name="history_collapse">收起</string>
-    <string name="history_total_cycles">总周期数</string>
+    <string name="history_total_cycles">经期次数</string>
     <string name="history_unit_count">个</string>
     <string name="history_avg_cycle">平均周期</string>
     <string name="history_avg_period">平均经期</string>
@@ -322,8 +322,8 @@
     <string name="history_flow_medium">量中等</string>
     <string name="history_flow_heavy">量多</string>
     <string name="history_selected_count">已选择 %1$d 个</string>
-    <string name="history_overview_title">周期概览</string>
-    <string name="history_cycles_count_format">%1$d 个周期</string>
+    <string name="history_overview_title">记录概览</string>
+    <string name="history_cycles_count_format">%1$d 次经期</string>
     <string name="history_rhythm_recent_format">最近 %1$d 个周期</string>
     <string name="history_cycle_length_label">周期长度</string>
     <string name="history_period_days_chip">经期 %1$d 天</string>
@@ -338,7 +338,7 @@
     <string name="stat_back">返回</string>
     <string name="stat_regularity_title">周期规律性</string>
     <string name="stat_regularity_insufficient">数据不足</string>
-    <string name="stat_regularity_insufficient_hint">记录满 3 个周期后展示规律性评估</string>
+    <string name="stat_regularity_insufficient_hint">记录满 3 次经期后展示规律性评估</string>
     <string name="stat_regularity_meta">平均 %1$d 天 · 通常在 %2$d–%3$d 天之间</string>
     <string name="stat_regularity_very_regular">非常规律</string>
     <string name="stat_regularity_regular">规律</string>
@@ -361,11 +361,11 @@
     <string name="stat_legend_average">平均</string>
     <string name="stat_selected_days">%1$d 天</string>
     <string name="stat_empty_title">暂无统计数据</string>
-    <string name="stat_empty_message">记录满两个周期后，这里会展示周期长度趋势</string>
-    <string name="stat_chart_description">周期长度趋势图，横轴为周期开始日期，纵轴为周期天数</string>
+    <string name="stat_empty_message">记录满两次经期后，这里会展示周期长度趋势</string>
+    <string name="stat_chart_description">周期长度趋势图，横轴为经期开始日期，纵轴为周期天数</string>
     <string name="stat_chart_band_hint">灰色带为 21–35 天的常见范围</string>
-    <string name="stat_chart_previous">上一个周期</string>
-    <string name="stat_chart_next">下一个周期</string>
+    <string name="stat_chart_previous">上一个</string>
+    <string name="stat_chart_next">下一个</string>
     <string name="stat_symptom_title">症状统计</string>
     <string name="stat_symptom_subtitle">%1$d 天记录 · 其中 %2$d 天有症状</string>
     <string name="stat_symptom_empty">记录症状后，这里会显示你最常出现的症状</string>
@@ -385,7 +385,7 @@
     <string name="set_title">设置</string>
     <string name="set_large_sub">你的节奏，你来定义</string>
     <!-- M3 Expressive 设置页（SettingsExpressiveScreen） -->
-    <string name="set_cycle_overview">周期概览</string>
+    <string name="set_cycle_overview">当前参数</string>
     <string name="set_cycle_overview_desc">预测与提醒都按这组参数推算</string>
     <string name="set_days_unit_short">天</string>
     <string name="set_state_on">已开启</string>
@@ -548,9 +548,9 @@
     <!-- 导入导出错误 -->
     <string name="import_error_parse">数据解析失败: %1$s</string>
     <string name="import_error_version">不支持的数据格式版本: %1$d</string>
-    <string name="import_error_cycle_duplicate">周期数据重复: %1$s</string>
+    <string name="import_error_cycle_duplicate">经期记录重复: %1$s</string>
     <string name="import_error_record_duplicate">日常记录数据重复: %1$s</string>
-    <string name="import_error_invalid_flow_cycle">无效的经量值: %1$s (周期开始日期: %2$s)</string>
+    <string name="import_error_invalid_flow_cycle">无效的经量值: %1$s (经期开始日期: %2$s)</string>
     <string name="import_error_invalid_flow_record">无效的经量值: %1$s (记录日期: %2$s)</string>
     <string name="csv_error_empty">CSV 文件为空</string>
     <string name="csv_error_row_parse">第 %1$d 行解析失败: %2$s</string>
@@ -576,7 +576,7 @@
     <string name="dev_test_delayed_period_desc">在 10 秒后触发经期提醒</string>
     <string name="dev_test_delayed_ovulation">测试10秒后排卵日通知</string>
     <string name="dev_test_delayed_ovulation_desc">在 10 秒后触发排卵日提醒</string>
-    <string name="dev_reschedule">重新安排所有周期通知</string>
+    <string name="dev_reschedule">重新安排所有经期提醒</string>
     <string name="dev_reschedule_desc">重新调度全部经期/排卵提醒</string>
     <string name="dev_enable_privacy">开启隐私模式</string>
     <string name="dev_disable_privacy">关闭隐私模式</string>
@@ -589,14 +589,14 @@
     <string name="dev_test_delayed_message">来自 Bloom 的延迟测试通知，将在 %1$d 秒后发出。</string>
 
     <!-- 桌面小组件 -->
-    <string name="widget_description">周期进度小组件：显示当前阶段与下次经期倒计时</string>
+    <string name="widget_description">经期进度小组件：显示当前阶段与下次经期倒计时</string>
     <string name="widget_empty_title">还没有经期记录</string>
     <string name="widget_empty_hint">点击开始记录</string>
-    <string name="widget_privacy_masked">周期信息已隐藏</string>
+    <string name="widget_privacy_masked">经期信息已隐藏</string>
     <string name="widget_privacy_hint">隐私模式已开启</string>
     <string name="widget_days_remaining">还有 %1$d 天</string>
     <string name="widget_period_day">经期第 %1$d 天</string>
-    <string name="widget_cycle_day">周期第 %1$d 天</string>
+    <string name="widget_cycle_day">经期第 %1$d 天</string>
     <string name="widget_next_period_date">预计下次经期 %1$s</string>
 
     <!-- 隐私设置 -->
@@ -634,7 +634,7 @@
     <string name="set_feature_data_export_sub">随时导出或导入 CSV / JSON</string>
 
     <!-- 导入导出消息 -->
-    <string name="set_export_success">成功导出 %1$d 个周期记录和 %2$d 条日常记录 (%3$s 格式)</string>
+    <string name="set_export_success">成功导出 %1$d 次经期记录和 %2$d 条每日记录 (%3$s 格式)</string>
     <string name="set_write_file_failed">写入文件失败</string>
     <string name="set_export_failed_with_reason">导出失败: %1$s</string>
     <string name="set_read_file_failed">无法读取文件</string>
@@ -656,10 +656,10 @@
     <string name="dlg_range_input_error">请输入 %1$s 之间的整数</string>
     <string name="dlg_notification_time_title">提醒时间设置</string>
     <string name="dlg_clear_data_title">确认清除数据</string>
-    <string name="dlg_clear_data_message">此操作将永久删除所有周期记录和日常数据，且无法恢复。确定要继续吗？</string>
+    <string name="dlg_clear_data_message">此操作将永久删除所有经期记录和每日数据，且无法恢复。确定要继续吗？</string>
     <string name="dlg_confirm_clear">确定清除</string>
     <string name="dlg_import_confirm_title">确认导入数据</string>
-    <string name="dlg_import_summary">即将导入：\n• %1$d 个周期记录\n• %2$d 条日常记录\n</string>
+    <string name="dlg_import_summary">即将导入：\n• %1$d 次经期记录\n• %2$d 条每日记录\n</string>
     <string name="dlg_import_mode_title">导入模式</string>
     <string name="dlg_import_mode_overwrite">覆盖</string>
     <string name="dlg_import_mode_merge">合并</string>
@@ -668,8 +668,8 @@
     <string name="dlg_confirm_import">确认导入</string>
     <string name="dlg_import_success_title">导入成功</string>
     <string name="dlg_import_failure_title">导入失败</string>
-    <string name="dlg_import_success_message">成功导入 %1$d 个周期记录和 %2$d 条日常记录</string>
-    <string name="dlg_import_autofill_info">检测到部分历史周期缺少逐日记录，已自动补齐 %1$d 天经期记录</string>
+    <string name="dlg_import_success_message">成功导入 %1$d 次经期记录和 %2$d 条每日记录</string>
+    <string name="dlg_import_autofill_info">检测到部分历史经期缺少逐日记录，已自动补齐 %1$d 天经期记录</string>
     <string name="dlg_export_success_title">导出成功</string>
     <string name="dlg_export_failure_title">导出失败</string>
     <string name="dlg_export_format_title">选择导出格式</string>
@@ -684,4 +684,40 @@
     <string name="set_processing_import">正在导入数据…</string>
     <string name="set_processing_clear">正在清除数据…</string>
     <string name="dlg_unknown_error">未知错误</string>
+
+    <!-- 经期边界：结束 / 补记 / 调整起止日（术语：一条记录 = 一次经期；"周期"只用于间隔统计） -->
+    <string name="period_date_ok">确定</string>
+    <string name="period_end_title">经期结束</string>
+    <string name="period_end_desc">选择这次经期的结束日。</string>
+    <string name="period_start_date_label">开始日</string>
+    <string name="period_end_date_label">结束日</string>
+    <string name="period_range_format">将把 %1$s – %2$s 记为经期</string>
+    <string name="period_days_format">共 %1$d 天</string>
+    <string name="period_autofill_format">自动补记 %1$d 天</string>
+    <string name="period_end_confirm">结束经期</string>
+    <string name="period_backfill_title">补记经期</string>
+    <string name="period_backfill_desc">补记一次已经结束的经期。</string>
+    <string name="period_backfill_confirm">补记</string>
+    <string name="period_edit_title">调整经期起止日</string>
+    <string name="period_edit_desc">修改这次经期的开始日与结束日。</string>
+    <string name="period_edit_ongoing">经期仍在进行中</string>
+    <string name="period_edit_remove_warning">区间外的 %1$d 条记录将被删除</string>
+    <string name="period_edit_confirm">保存</string>
+    <string name="period_edit_error_future">日期不能在未来</string>
+    <string name="period_edit_error_range">结束日不能早于开始日</string>
+    <string name="period_edit_error_overlap">与已有经期重叠，请调整日期</string>
+    <string name="period_edit_error_start_order">新的经期开始日必须晚于最近一次经期</string>
+    <string name="period_edit_error_no_active">当前没有进行中的经期</string>
+    <string name="home_end_period_prompt_title">经期已经第 %1$d 天了</string>
+    <string name="home_end_period_prompt_message">是否已经结束？可以补一个结束日。</string>
+    <string name="home_confidence_format">预测可信度：%1$s · 基于 %2$d 次经期</string>
+    <string name="home_confidence_high">高</string>
+    <string name="home_confidence_medium">中</string>
+    <string name="home_confidence_low">低</string>
+    <string name="cal_backfill_period">补记经期</string>
+    <string name="cal_future_date">未来日期，暂不可记录</string>
+    <string name="history_backfill_action">补记经期</string>
+    <string name="history_edit_period_action">调整起止日</string>
+    <string name="set_group_reminders">提醒</string>
+    <string name="home_period_started">经期来了</string>
 </resources>

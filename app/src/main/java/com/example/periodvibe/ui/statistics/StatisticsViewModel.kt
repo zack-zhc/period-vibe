@@ -11,6 +11,7 @@ import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
 import com.example.periodvibe.domain.usecase.SaveRecordUseCase
 import com.example.periodvibe.utils.NotificationScheduler
+import com.example.periodvibe.ui.periodEditErrorRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -97,7 +98,7 @@ class StatisticsViewModel @Inject constructor(
                 .onFailure { e ->
                     e.printStackTrace()
                     hideRecordSheet()
-                    _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                    _errorMessage.value = periodEditErrorRes(e)
                 }
         }
     }

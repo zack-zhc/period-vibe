@@ -13,6 +13,8 @@ data class Settings(
     val notificationEnabled: Boolean = true,
     val notificationDaysBefore: Int = 3,
     val notificationTime: LocalTime = LocalTime.of(9, 0),
+    // 历史字段：主题只读系统（跟随系统深浅色），应用内不提供切换。
+    // 保留列是为了不动数据库结构（Room 删字段要迁移），当前没有任何读取方。
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     // 历史字段：曾是开发者选项里"液态透镜 shader"的 A/B 开关，现已撤掉那个 UI。
     // 底栏按平台能力（API 33+ / AGSL 编译成功与否）自行取舍，没有任何读取方；
@@ -24,7 +26,8 @@ data class Settings(
     // 生物识别解锁（指纹等），默认关闭，需用户手动开启
     val appLockBiometricEnabled: Boolean = false,
     val privacyModeEnabled: Boolean = false,
-    // 应用语言：system=跟随系统 / zh=简体中文 / en=English
+    // 历史字段：应用语言只读系统（跟随系统语言），应用内不提供切换。
+    // 保留列同上，当前没有任何读取方。
     val language: String = "system",
     val onboardingVersion: Int = 0,
     val periodNotificationEnabled: Boolean = true,

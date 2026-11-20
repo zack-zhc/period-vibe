@@ -7,6 +7,7 @@ import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.NotificationType
+import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.Symptom
 
 /** 领域模型展示名的资源映射（domain 层保持数据/颜色，文案由 UI 层按语言解析） */
@@ -118,3 +119,13 @@ fun CycleStatistics.RegularityScore.displayNameRes(): Int {
         CycleStatistics.RegularityScore.VERY_IRREGULAR -> R.string.stat_regularity_very_irregular
     }
 }
+
+/** 首页"预测可信度"的档位名（高 / 中 / 低） */
+fun Prediction.ConfidenceLevel.displayNameRes(): Int {
+    return when (this) {
+        Prediction.ConfidenceLevel.HIGH -> R.string.home_confidence_high
+        Prediction.ConfidenceLevel.MEDIUM -> R.string.home_confidence_medium
+        Prediction.ConfidenceLevel.LOW -> R.string.home_confidence_low
+    }
+}
+

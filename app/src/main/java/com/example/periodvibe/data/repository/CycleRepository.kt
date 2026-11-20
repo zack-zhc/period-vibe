@@ -5,6 +5,9 @@ import com.example.periodvibe.data.local.dao.DailyRecordDao
 import com.example.periodvibe.data.mapper.CycleMapper
 import com.example.periodvibe.data.mapper.DailyRecordMapper
 import com.example.periodvibe.domain.model.Cycle
+import com.example.periodvibe.domain.model.DailyRecord
+import com.example.periodvibe.domain.model.PeriodEditError
+import com.example.periodvibe.domain.model.PeriodEditException
 import com.example.periodvibe.ui.widget.WidgetUpdater
 import android.util.Log
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -108,7 +112,23 @@ class CycleRepository @Inject constructor(
         return cycle.copy(id = cycleId)
     }
 
+    /**
+     * 开始一次新的经期。
+     *
+     * 校验（越界时抛 [PeriodEditException]，由 UI 引导到"编辑经期 / 补记经期"）：
+     * - 开始日不能在未来；
+     * - 开始日必须晚于最近一次经期的开始日（同一天重复开始没有意义，更早则会写坏已有区间）。
+     */
     suspend fun startNewCycle(startDate: LocalDate): Cycle {
+        val today = LocalDate.now()
+        if (startDate.isAfter(today)) {
+            throw PeriodEditException(PeriodEditError.FUTURE_DATE)
+        }
+        val latestStart = getAllCyclesOnce().maxOfOrNull { it.startDate }
+        if (latestStart != null && !startDate.isAfter(latestStart)) {
+            throw PeriodEditException(PeriodEditError.START_NOT_AFTER_LATEST)
+        }
+
         val activeCycle = getActiveCycle()
 
         if (activeCycle != null) {
@@ -128,7 +148,7 @@ class CycleRepository @Inject constructor(
             }
 
             val updatedCycle = cycleToComplete
-                .updatePeriodLength(periodLength ?: 0)
+                .updatePeriodLength(periodLength ?: activeCycle.periodLength ?: 0)
 
             updateCycle(updatedCycle)
         }
@@ -156,17 +176,36 @@ class CycleRepository @Inject constructor(
         return newCycle.copy(id = cycleId)
     }
 
+    /**
+     * 结束当前进行中的经期。
+     *
+     * 结束日会被夹在 **[开始日, 今天]** 之间，且不会早于已记录的最后一天经期日——
+     * 否则已记录的经期日会落在区间之外。区间内缺失的日期会被补写为经期日
+     * （UI 在确认前会把补写范围与天数写出来）。
+     */
     suspend fun endCurrentCycle(endDate: LocalDate) {
-        val activeCycle = getActiveCycleBeforeDate(endDate) ?: return
+        val today = LocalDate.now()
+        val activeCycle = getActiveCycleBeforeDate(endDate) ?: getActiveCycle() ?: return
+
+        val safeEnd = when {
+            endDate.isAfter(today) -> today
+            endDate.isBefore(activeCycle.startDate) -> activeCycle.startDate
+            else -> endDate
+        }
 
         val records = getDailyRecordsByCycleId(activeCycle.id).first()
         val periodRecords = records.filter { it.isPeriod }
 
-        // 找到最早的经期日期（如果没有则使用周期开始日期）
+        // 找到最早的经期日期（如果没有则使用经期开始日期）
         val firstPeriodDate = periodRecords.minByOrNull { it.date }?.date ?: activeCycle.startDate
+        val lastPeriodDate = periodRecords.maxByOrNull { it.date }?.date
 
-        // 确保结束日期不早于最早的经期日期
-        val actualEndDate = if (endDate.isBefore(firstPeriodDate)) firstPeriodDate else endDate
+        // 结束后区间必须仍然覆盖已记录的经期日
+        val actualEndDate = if (lastPeriodDate != null && safeEnd.isBefore(lastPeriodDate)) {
+            lastPeriodDate
+        } else {
+            safeEnd
+        }
 
         // 生成从 firstPeriodDate 到 actualEndDate 的所有日期
         val datesToFill = mutableListOf<LocalDate>()
@@ -180,7 +219,7 @@ class CycleRepository @Inject constructor(
         val existingDates = periodRecords.map { it.date }.toSet()
         datesToFill.forEach { date ->
             if (!existingDates.contains(date)) {
-                val newRecord = com.example.periodvibe.domain.model.DailyRecord(
+                val newRecord = DailyRecord(
                     date = date,
                     cycleId = activeCycle.id,
                     isPeriod = true,
@@ -193,15 +232,168 @@ class CycleRepository @Inject constructor(
         // 重新获取更新后的记录并计算 periodLength
         val updatedRecords = getDailyRecordsByCycleId(activeCycle.id).first()
         val updatedPeriodRecords = updatedRecords.filter { it.isPeriod }
-        val periodLength = if (updatedPeriodRecords.isNotEmpty()) {
-            updatedPeriodRecords.size
-        } else {
-            null
-        }
+        val periodLength = updatedPeriodRecords.size.takeIf { it > 0 }
+            ?: activeCycle.periodLength
 
-        val completedCycle = activeCycle.complete(actualEndDate).updatePeriodLength(periodLength ?: 0)
+        val completedCycle = activeCycle.complete(actualEndDate)
+            .let { if (periodLength != null) it.updatePeriodLength(periodLength) else it }
         updateCycle(completedCycle)
     }
+
+    /**
+     * 补记一次已经结束的历史经期（开始日 + 结束日），并按日期重排所有记录归属。
+     *
+     * @throws PeriodEditException 未来日期 / 起止倒置 / 与已有经期区间重叠
+     */
+    suspend fun backfillPeriod(startDate: LocalDate, endDate: LocalDate): Cycle {
+        val today = LocalDate.now()
+        if (startDate.isAfter(today) || endDate.isAfter(today)) {
+            throw PeriodEditException(PeriodEditError.FUTURE_DATE)
+        }
+        if (startDate.isAfter(endDate)) {
+            throw PeriodEditException(PeriodEditError.INVALID_RANGE)
+        }
+        val existingCycles = getAllCyclesOnce()
+        val overlaps = existingCycles.any { cycle ->
+            rangesOverlap(startDate, endDate, cycle.startDate, cycle.endDate ?: today)
+        }
+        if (overlaps) {
+            throw PeriodEditException(PeriodEditError.OVERLAP)
+        }
+
+        val days = ChronoUnit.DAYS.between(startDate, endDate).toInt() + 1
+        val cycleId = insertCycle(
+            Cycle(
+                startDate = startDate,
+                endDate = endDate,
+                cycleLength = null,
+                periodLength = days,
+                isCompleted = true
+            )
+        )
+        fillPeriodDays(cycleId, startDate, endDate)
+        reassignAllRecordsToCycles()
+
+        val periodCount = getDailyRecordsByCycleId(cycleId).first().count { it.isPeriod }
+        val stored = getCycleById(cycleId) ?: return Cycle(
+            id = cycleId,
+            startDate = startDate,
+            endDate = endDate,
+            cycleLength = null,
+            periodLength = days,
+            isCompleted = true
+        )
+        val updated = stored.copy(periodLength = periodCount.takeIf { it > 0 } ?: days)
+        updateCycle(updated)
+        return updated
+    }
+
+    /**
+     * 调整一次经期的开始日 / 结束日。
+     *
+     * - `endDate == null`：这次经期仍在进行中（只允许历史里的最后一条）；
+     * - 区间外、属于这次经期的经期日会被删除（UI 在确认前给出提示）；
+     * - 区间内缺失的日期会补写为经期日；
+     * - 保存后按日期重排所有记录的周期归属。
+     *
+     * @throws PeriodEditException 未来日期 / 起止倒置 / 与其它经期重叠
+     */
+    suspend fun updatePeriodDates(cycleId: Long, startDate: LocalDate, endDate: LocalDate?): Cycle {
+        val today = LocalDate.now()
+        val cycle = getCycleById(cycleId)
+            ?: throw PeriodEditException(PeriodEditError.INVALID_RANGE)
+
+        if (startDate.isAfter(today) || (endDate != null && endDate.isAfter(today))) {
+            throw PeriodEditException(PeriodEditError.FUTURE_DATE)
+        }
+        if (endDate != null && startDate.isAfter(endDate)) {
+            throw PeriodEditException(PeriodEditError.INVALID_RANGE)
+        }
+
+        val others = getAllCyclesOnce().filter { it.id != cycleId }
+        val effectiveEnd = endDate ?: today
+        val overlaps = others.any { other ->
+            rangesOverlap(startDate, effectiveEnd, other.startDate, other.endDate ?: today)
+        }
+        // 进行中的经期必须是最后一条：后面还有别的经期时不能保持"未结束"
+        val hasLaterCycle = endDate == null && others.any { it.startDate.isAfter(startDate) }
+        if (overlaps || hasLaterCycle) {
+            throw PeriodEditException(PeriodEditError.OVERLAP)
+        }
+
+        // 1) 区间外的经期记录删除：它们与新边界自相矛盾
+        getDailyRecordsByCycleId(cycleId).first()
+            .filter { record ->
+                record.isPeriod && (
+                    record.date.isBefore(startDate) ||
+                        (endDate != null && record.date.isAfter(endDate))
+                    )
+            }
+            .forEach { deleteDailyRecord(it) }
+
+        // 2) 写回新边界
+        val updated = cycle.copy(
+            startDate = startDate,
+            endDate = endDate,
+            isCompleted = endDate != null,
+            updatedAt = LocalDateTime.now()
+        )
+        updateCycle(updated)
+
+        // 3) 补齐区间内的经期日，并重排记录归属
+        if (endDate != null) {
+            fillPeriodDays(cycleId, startDate, endDate)
+        }
+        reassignAllRecordsToCycles()
+
+        val periodCount = getDailyRecordsByCycleId(cycleId).first().count { it.isPeriod }
+        val finalCycle = updated.copy(periodLength = periodCount.takeIf { it > 0 })
+        updateCycle(finalCycle)
+        return finalCycle
+    }
+
+    /**
+     * 按日期把所有每日记录的归属重算一遍（用于补记 / 调整边界后的"重排"）。
+     * 找不到归属的记录保留原 cycleId。
+     */
+    suspend fun reassignAllRecordsToCycles() {
+        val cycles = getAllCyclesOnce().sortedByDescending { it.startDate }
+        if (cycles.isEmpty()) return
+        getAllDailyRecordsOnce().forEach { record ->
+            val target = cycles.firstOrNull { cycle ->
+                !record.date.isBefore(cycle.startDate) &&
+                    (cycle.endDate == null || !record.date.isAfter(cycle.endDate))
+            }
+            if (target != null && target.id != record.cycleId) {
+                updateDailyRecord(record.copy(cycleId = target.id))
+            }
+        }
+    }
+
+    /** 把 [startDate, endDate] 内缺失的日期补成经期日（已存在的日期（含其它记录）不覆盖） */
+    private suspend fun fillPeriodDays(cycleId: Long, startDate: LocalDate, endDate: LocalDate) {
+        val existingDates = getAllDailyRecordsOnce().map { it.date }.toSet()
+        val missing = buildList {
+            var date = startDate
+            while (!date.isAfter(endDate)) {
+                if (date !in existingDates) add(date)
+                date = date.plusDays(1)
+            }
+        }
+        if (missing.isEmpty()) return
+        insertAllDailyRecords(
+            missing.map { date ->
+                DailyRecord(date = date, cycleId = cycleId, isPeriod = true)
+            }
+        )
+    }
+
+    private fun rangesOverlap(
+        startA: LocalDate,
+        endA: LocalDate,
+        startB: LocalDate,
+        endB: LocalDate
+    ): Boolean = !endA.isBefore(startB) && !startA.isAfter(endB)
 
     suspend fun getActiveCycleBeforeDate(endDate: LocalDate): Cycle? {
         val entity = cycleDao.getActiveCycleBeforeDate(endDate)

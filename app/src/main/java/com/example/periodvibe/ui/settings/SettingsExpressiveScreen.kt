@@ -764,7 +764,7 @@ private fun RemindersSection(
     remindersEnabled: Boolean,
     onNavigateToReminders: () -> Unit
 ) {
-    SettingsSection(title = stringResource(R.string.set_group_cycle)) {
+    SettingsSection(title = stringResource(R.string.set_group_reminders)) {
         SettingRow(
             title = stringResource(R.string.set_reminders),
             supporting = if (remindersEnabled) {

@@ -6,8 +6,12 @@ import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.model.Symptom
+import com.example.periodvibe.domain.usecase.BackfillPeriodUseCase
+import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
 import com.example.periodvibe.domain.usecase.SaveRecordUseCase
+import com.example.periodvibe.domain.usecase.UpdatePeriodDatesUseCase
+import com.example.periodvibe.ui.periodEditErrorRes
 import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +27,8 @@ import javax.inject.Inject
 class HistoryViewModel @Inject constructor(
     private val getHistoryDataUseCase: GetHistoryDataUseCase,
     private val saveRecordUseCase: SaveRecordUseCase,
+    private val backfillPeriodUseCase: BackfillPeriodUseCase,
+    private val updatePeriodDatesUseCase: UpdatePeriodDatesUseCase,
     private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
@@ -56,6 +62,14 @@ class HistoryViewModel @Inject constructor(
     // 批量删除确认弹窗
     private val _showDeleteSelectedDialog = MutableStateFlow(false)
     val showDeleteSelectedDialog: StateFlow<Boolean> = _showDeleteSelectedDialog.asStateFlow()
+
+    // 补记经期对话框（独立入口：开始日 + 结束日）
+    private val _showBackfillDialog = MutableStateFlow(false)
+    val showBackfillDialog: StateFlow<Boolean> = _showBackfillDialog.asStateFlow()
+
+    // 编辑经期起止日：非空 = 打开对话框，值为目标经期（含其每日记录）
+    private val _editPeriodTarget = MutableStateFlow<CycleWithRecords?>(null)
+    val editPeriodTarget: StateFlow<CycleWithRecords?> = _editPeriodTarget.asStateFlow()
 
     // 错误消息资源 ID，用于 Snackbar 反馈
     private val _errorMessage = MutableStateFlow<Int?>(null)
@@ -141,7 +155,7 @@ class HistoryViewModel @Inject constructor(
                 .onFailure { e ->
                     e.printStackTrace()
                     hideRecordSheet()
-                    _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                    _errorMessage.value = periodEditErrorRes(e)
                 }
         }
     }
@@ -180,7 +194,7 @@ class HistoryViewModel @Inject constructor(
                 _showEditDialog.value = null
             } catch (e: Exception) {
                 e.printStackTrace()
-                _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                _errorMessage.value = periodEditErrorRes(e)
             }
         }
     }
@@ -247,6 +261,58 @@ class HistoryViewModel @Inject constructor(
 
     fun clearSelection() {
         _selectedCycles.value = emptySet()
+    }
+
+    // ==================== 补记经期 / 编辑经期起止日 ====================
+
+    fun showBackfillDialog() {
+        _showBackfillDialog.value = true
+    }
+
+    fun hideBackfillDialog() {
+        _showBackfillDialog.value = false
+    }
+
+    fun backfillPeriod(startDate: LocalDate, endDate: LocalDate) {
+        viewModelScope.launch {
+            backfillPeriodUseCase(startDate, endDate)
+                .onSuccess {
+                    hideBackfillDialog()
+                    notificationScheduler.rescheduleAllNotifications()
+                }
+                .onFailure { e ->
+                    e.printStackTrace()
+                    _errorMessage.value = periodEditErrorRes(e)
+                }
+        }
+    }
+
+    /** 打开某次经期的起止日编辑框；数据已随 historyData 在内存里，不必再查库 */
+    fun showEditPeriod(cycleId: Long) {
+        val data = _historyData.value as? HistoryUiState.Success ?: return
+        _editPeriodTarget.value = data.cycles.firstOrNull { it.cycle.id == cycleId }
+    }
+
+    fun hideEditPeriod() {
+        _editPeriodTarget.value = null
+    }
+
+    fun updatePeriodDates(
+        cycleId: Long,
+        startDate: LocalDate,
+        endDate: LocalDate?
+    ) {
+        viewModelScope.launch {
+            updatePeriodDatesUseCase(cycleId, startDate, endDate)
+                .onSuccess {
+                    hideEditPeriod()
+                    notificationScheduler.rescheduleAllNotifications()
+                }
+                .onFailure { e ->
+                    e.printStackTrace()
+                    _errorMessage.value = periodEditErrorRes(e)
+                }
+        }
     }
 }
 

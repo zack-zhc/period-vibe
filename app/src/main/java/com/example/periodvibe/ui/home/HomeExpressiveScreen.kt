@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -110,8 +111,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
+import com.example.periodvibe.ui.components.EndPeriodDialog
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.LocalTopBarInset
@@ -185,7 +188,7 @@ fun HomeExpressiveScreen(
     val homeData by viewModel.homeData.collectAsStateWithLifecycle()
     val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
     val showNewCycleSheet by viewModel.showNewCycleSheet.collectAsStateWithLifecycle()
-    val showEndCycleMenu by viewModel.showEndCycleMenu.collectAsStateWithLifecycle()
+    val endPeriodInfo by viewModel.endPeriodInfo.collectAsStateWithLifecycle()
     val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
     val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
     val existingRecord by viewModel.existingRecord.collectAsStateWithLifecycle()
@@ -341,7 +344,7 @@ fun HomeExpressiveScreen(
                     scrollState = scrollState,
                     onRecordClick = { viewModel.showRecordSheet() },
                     onStartCycleClick = { viewModel.showNewCycleSheet() },
-                    onEndCycleClick = { viewModel.showEndCycleMenu() },
+                    onEndCycleClick = { viewModel.showEndCycleDialog() },
                     onPhaseClick = { showPhaseDetail = true }
                 )
             }
@@ -367,15 +370,11 @@ fun HomeExpressiveScreen(
             )
         }
 
-        if (showEndCycleMenu) {
-            HomeConfirmDialog(
-                title = stringResource(R.string.home_end_cycle_title),
-                message = stringResource(R.string.home_end_cycle_message),
-                icon = Icons.Rounded.Stop,
-                confirmText = stringResource(R.string.cal_end_cycle),
-                cancelText = stringResource(R.string.home_cancel),
-                onConfirm = { viewModel.endCycle() },
-                onDismiss = { viewModel.hideEndCycleMenu() }
+        if (endPeriodInfo != null) {
+            EndPeriodDialog(
+                info = endPeriodInfo!!,
+                onConfirm = { endDate -> viewModel.endCycle(endDate) },
+                onDismiss = { viewModel.hideEndCycleDialog() }
             )
         }
 
@@ -511,10 +510,19 @@ private fun HomeDataBody(
                             modifier = Modifier.weight(1f)
                         )
                         Column(modifier = Modifier.weight(1f)) {
+                            if (state.suggestEndPeriod) {
+                                EndPeriodPromptCard(
+                                    dayCount = state.cycleDay,
+                                    onClick = onEndCycleClick
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
                             GlanceSection(
                                 daysUntilPeriod = state.daysUntilPeriod,
                                 overdueDays = state.overdueDays,
-                                ovulationDate = state.ovulationDate
+                                ovulationDate = state.ovulationDate,
+                                confidence = state.confidence,
+                                confidenceSampleCount = state.confidenceSampleCount
                             )
                             Spacer(modifier = Modifier.height(24.dp))
                             PhaseTipCard(
@@ -541,10 +549,19 @@ private fun HomeDataBody(
                         onEndCycleClick = onEndCycleClick
                     )
                     Spacer(modifier = Modifier.height(28.dp))
+                    if (state.suggestEndPeriod) {
+                        EndPeriodPromptCard(
+                            dayCount = state.cycleDay,
+                            onClick = onEndCycleClick
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                     GlanceSection(
                         daysUntilPeriod = state.daysUntilPeriod,
                         overdueDays = state.overdueDays,
-                        ovulationDate = state.ovulationDate
+                        ovulationDate = state.ovulationDate,
+                        confidence = state.confidence,
+                        confidenceSampleCount = state.confidenceSampleCount
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     PhaseTipCard(
@@ -754,7 +771,7 @@ private fun CycleHeroCard(
                         onEndCycleClick = onEndCycleClick
                     )
                 } else {
-                    // 预测模式：主操作是开始新周期
+                    // 预测模式：主操作是开始新经期
                     Button(
                         onClick = onStartCycleClick,
                         modifier = Modifier
@@ -769,7 +786,7 @@ private fun CycleHeroCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.cal_start_cycle),
+                            text = stringResource(R.string.home_period_started),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -991,11 +1008,75 @@ private fun ringBigDayLine(
 // ----------------------------------------------------------------------------
 // 今日概览：两枚等宽统计瓦片
 // ----------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
+// 经期过长提示：超过"预测经期长度 + 2 天"时问一句"是否已经结束"
+// （点开结束经期对话框，可补一个结束日——避免用户随手点结束、结果把整月补成经期）
+// ----------------------------------------------------------------------------
+@Composable
+private fun EndPeriodPromptCard(
+    dayCount: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val container = MaterialTheme.colorScheme.tertiaryContainer
+    val content = MaterialTheme.colorScheme.onTertiaryContainer
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = ListCardShape,
+        color = container,
+        contentColor = content
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(content.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EventAvailable,
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_end_period_prompt_title, dayCount),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = content
+                )
+                Text(
+                    text = stringResource(R.string.home_end_period_prompt_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = content,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
 @Composable
 private fun GlanceSection(
     daysUntilPeriod: Int,
     overdueDays: Int?,
     ovulationDate: LocalDate?,
+    confidence: Prediction.ConfidenceLevel?,
+    confidenceSampleCount: Int,
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -1075,6 +1156,32 @@ private fun GlanceSection(
                     .weight(1f)
                     .fillMaxHeight()
             )
+        }
+        // 预测可信度：样本足够（≥2 个周期长度）才展示，避免"0 个周期也显示可信度中"
+        if (confidence != null && confidenceSampleCount >= 2) {
+            Row(
+                modifier = Modifier.padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = stringResource(
+                        R.string.home_confidence_format,
+                        stringResource(confidence.displayNameRes()),
+                        confidenceSampleCount
+                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

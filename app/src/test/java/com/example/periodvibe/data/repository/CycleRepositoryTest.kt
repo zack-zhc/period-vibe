@@ -1,4 +1,4 @@
-﻿package com.example.periodvibe.data.repository
+package com.example.periodvibe.data.repository
 
 import com.example.periodvibe.data.local.dao.CycleDao
 import com.example.periodvibe.data.local.dao.DailyRecordDao
@@ -9,6 +9,8 @@ import com.example.periodvibe.data.mapper.DailyRecordMapper
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.PeriodEditError
+import com.example.periodvibe.domain.model.PeriodEditException
 import com.example.periodvibe.ui.widget.WidgetUpdater
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -81,6 +83,7 @@ class CycleRepositoryTest {
         val expectedId = 2L
 
         coEvery { cycleDao.getActiveCycle() } returns null
+        coEvery { cycleDao.getAllCycles() } returns flowOf(emptyList())
         coEvery { cycleDao.insertCycle(any()) } returns expectedId
 
         val result = repository.startNewCycle(startDate)
@@ -277,6 +280,7 @@ class CycleRepositoryTest {
         val endDate = LocalDate.of(2024, 1, 5)
 
         coEvery { cycleDao.getActiveCycleBeforeDate(endDate) } returns null
+        coEvery { cycleDao.getActiveCycle() } returns null
 
         repository.endCurrentCycle(endDate)
 
@@ -459,4 +463,159 @@ class CycleRepositoryTest {
 
         assertEquals(99L, result.cycleId)
     }
+
+    // ==================== 经期边界校验 / 补记 / 重排 ====================
+
+    @Test
+    fun `startNewCycle rejects a start date not after the latest period`() = runTest {
+        val latest = cycleEntity(id = 1, start = LocalDate.of(2024, 1, 10))
+        coEvery { cycleDao.getAllCycles() } returns flowOf(listOf(latest))
+
+        try {
+            repository.startNewCycle(LocalDate.of(2024, 1, 10))
+            fail("expected PeriodEditException")
+        } catch (e: PeriodEditException) {
+            assertEquals(PeriodEditError.START_NOT_AFTER_LATEST, e.error)
+        }
+        coVerify(exactly = 0) { cycleDao.insertCycle(any()) }
+    }
+
+    @Test
+    fun `startNewCycle rejects future dates`() = runTest {
+        try {
+            repository.startNewCycle(LocalDate.now().plusDays(1))
+            fail("expected PeriodEditException")
+        } catch (e: PeriodEditException) {
+            assertEquals(PeriodEditError.FUTURE_DATE, e.error)
+        }
+    }
+
+    @Test
+    fun `backfillPeriod fills every day of the range`() = runTest {
+        val start = LocalDate.of(2024, 1, 1)
+        val end = LocalDate.of(2024, 1, 5)
+        val cycleEntities = (0..4).map { offset ->
+            dailyRecordEntity(
+                id = offset + 1L,
+                date = start.plusDays(offset.toLong()),
+                cycleId = 7L
+            )
+        }
+
+        coEvery { cycleDao.getAllCycles() } returns flowOf(emptyList())
+        coEvery { cycleDao.insertCycle(any()) } returns 7L
+        coEvery { dailyRecordDao.getAllDailyRecords() } returns flowOf(emptyList())
+        coEvery { dailyRecordDao.insertAllDailyRecords(any()) } returns listOf(1L, 2L, 3L, 4L, 5L)
+        coEvery { dailyRecordDao.getDailyRecordsByCycleId(7L) } returns flowOf(cycleEntities)
+        coEvery { cycleDao.getCycleById(7L) } returns cycleEntity(
+            id = 7L,
+            start = start,
+            end = end
+        )
+        coEvery { cycleDao.updateCycle(any()) } returns Unit
+
+        repository.backfillPeriod(start, end)
+
+        coVerify {
+            dailyRecordDao.insertAllDailyRecords(
+                match { records ->
+                    records.size == 5 && records.all { it.isPeriod && it.cycleId == 7L }
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `backfillPeriod rejects a range overlapping an existing period`() = runTest {
+        val existing = cycleEntity(
+            id = 1,
+            start = LocalDate.of(2024, 1, 3),
+            end = LocalDate.of(2024, 1, 8)
+        )
+        coEvery { cycleDao.getAllCycles() } returns flowOf(listOf(existing))
+
+        try {
+            repository.backfillPeriod(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 5))
+            fail("expected PeriodEditException")
+        } catch (e: PeriodEditException) {
+            assertEquals(PeriodEditError.OVERLAP, e.error)
+        }
+        coVerify(exactly = 0) { cycleDao.insertCycle(any()) }
+    }
+
+    @Test
+    fun `updatePeriodDates rejects a range overlapping another period`() = runTest {
+        val target = cycleEntity(
+            id = 1,
+            start = LocalDate.of(2024, 1, 1),
+            end = LocalDate.of(2024, 1, 5)
+        )
+        val other = cycleEntity(
+            id = 2,
+            start = LocalDate.of(2024, 2, 1),
+            end = LocalDate.of(2024, 2, 5)
+        )
+        coEvery { cycleDao.getCycleById(1L) } returns target
+        coEvery { cycleDao.getAllCycles() } returns flowOf(listOf(other, target))
+
+        try {
+            repository.updatePeriodDates(1L, LocalDate.of(2024, 1, 20), LocalDate.of(2024, 2, 2))
+            fail("expected PeriodEditException")
+        } catch (e: PeriodEditException) {
+            assertEquals(PeriodEditError.OVERLAP, e.error)
+        }
+    }
+
+    @Test
+    fun `reassignAllRecordsToCycles moves records into the covering period`() = runTest {
+        val cycle = cycleEntity(
+            id = 5,
+            start = LocalDate.of(2024, 1, 1),
+            end = LocalDate.of(2024, 1, 5)
+        )
+        val record = dailyRecordEntity(
+            id = 9,
+            date = LocalDate.of(2024, 1, 3),
+            cycleId = 99
+        )
+        coEvery { cycleDao.getAllCycles() } returns flowOf(listOf(cycle))
+        coEvery { dailyRecordDao.getAllDailyRecords() } returns flowOf(listOf(record))
+        coEvery { dailyRecordDao.updateDailyRecord(any()) } returns Unit
+
+        repository.reassignAllRecordsToCycles()
+
+        coVerify {
+            dailyRecordDao.updateDailyRecord(match { it.id == 9L && it.cycleId == 5L })
+        }
+    }
+
+    private fun cycleEntity(
+        id: Long,
+        start: LocalDate,
+        end: LocalDate? = null
+    ) = CycleEntity(
+        id = id,
+        startDate = start,
+        endDate = end,
+        cycleLength = null,
+        periodLength = null,
+        averageFlowLevel = null,
+        isCompleted = end != null,
+        createdAt = LocalDateTime.now(),
+        updatedAt = LocalDateTime.now()
+    )
+
+    private fun dailyRecordEntity(
+        id: Long,
+        date: LocalDate,
+        cycleId: Long
+    ) = DailyRecordEntity(
+        id = id,
+        date = date,
+        cycleId = cycleId,
+        isPeriod = true,
+        flowLevel = null,
+        createdAt = LocalDateTime.now(),
+        updatedAt = LocalDateTime.now()
+    )
 }

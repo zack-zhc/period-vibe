@@ -186,6 +186,8 @@ fun HistoryExpressiveScreen(
     val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
     val selectedCycles by viewModel.selectedCycles.collectAsStateWithLifecycle()
     val showDeleteSelectedDialog by viewModel.showDeleteSelectedDialog.collectAsStateWithLifecycle()
+    val showBackfillDialog by viewModel.showBackfillDialog.collectAsStateWithLifecycle()
+    val editPeriodTarget by viewModel.editPeriodTarget.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
 
     // 多选编辑态：宿主底栏下滑让位，退出编辑后恢复
@@ -201,6 +203,25 @@ fun HistoryExpressiveScreen(
     )
 
     val hasData = (historyData as? HistoryUiState.Success)?.hasData == true
+    val historyState = historyData as? HistoryUiState.Success
+    // 补记 / 编辑经期时的本地重叠校验（领域层仍会二次校验）
+    val occupiedRanges = remember(historyState) {
+        historyState?.cycles.orEmpty().map {
+            com.example.periodvibe.ui.components.OccupiedPeriodRange(
+                start = it.cycle.startDate,
+                end = it.cycle.endDate ?: java.time.LocalDate.now()
+            )
+        }
+    }
+    // 编辑某次经期时，它自己的区间不算"重叠"
+    val editOtherRanges = remember(occupiedRanges, editPeriodTarget) {
+        val target = editPeriodTarget ?: return@remember emptyList()
+        val today = java.time.LocalDate.now()
+        occupiedRanges.filterNot {
+            it.start == target.cycle.startDate &&
+                it.end == (target.cycle.endDate ?: today)
+        }
+    }
     val compactHeight = LocalConfiguration.current.screenHeightDp < 520
     // 双栏档（≥720dp）把页标题放进左栏内容里与列表同轴；
     // 顶栏只保留导航与动作，避免大标题贴在屏幕边缘、与居中内容错轴
@@ -265,6 +286,7 @@ fun HistoryExpressiveScreen(
                                 BackIconButton(onClick = onNavigateBack)
                             },
                             actions = {
+                                BackfillAction(onClick = { viewModel.showBackfillDialog() })
                                 if (hasData) {
                                     EditAction(onClick = { viewModel.toggleEditMode() })
                                 }
@@ -314,8 +336,11 @@ fun HistoryExpressiveScreen(
                                         enabled = selectedCycles.isNotEmpty(),
                                         onClick = { viewModel.showDeleteSelectedDialog() }
                                     )
-                                } else if (hasData) {
-                                    EditAction(onClick = { viewModel.toggleEditMode() })
+                                } else {
+                                    BackfillAction(onClick = { viewModel.showBackfillDialog() })
+                                    if (hasData) {
+                                        EditAction(onClick = { viewModel.toggleEditMode() })
+                                    }
                                 }
                             },
                             colors = appBarColors,
@@ -369,6 +394,9 @@ fun HistoryExpressiveScreen(
                                     },
                                     onRecordDeleteClick = { recordId ->
                                         viewModel.showDeleteRecordDialog(recordId)
+                                    },
+                                    onEditPeriodClick = { cycleId ->
+                                        viewModel.showEditPeriod(cycleId)
                                     }
                                 )
                             } else {
@@ -443,6 +471,27 @@ fun HistoryExpressiveScreen(
             }
         )
     }
+
+    // ---------------- 补记经期（独立入口）/ 调整经期起止日 ----------------
+    if (showBackfillDialog) {
+        com.example.periodvibe.ui.components.BackfillPeriodDialog(
+            initialDate = java.time.LocalDate.now().minusDays(30),
+            occupiedRanges = occupiedRanges,
+            onConfirm = { start, end -> viewModel.backfillPeriod(start, end) },
+            onDismiss = { viewModel.hideBackfillDialog() }
+        )
+    }
+    editPeriodTarget?.let { target ->
+        com.example.periodvibe.ui.components.EditPeriodDialog(
+            cycle = target.cycle,
+            records = target.records,
+            occupiedRanges = editOtherRanges,
+            onConfirm = { start, end ->
+                viewModel.updatePeriodDates(target.cycle.id, start, end)
+            },
+            onDismiss = { viewModel.hideEditPeriod() }
+        )
+    }
 }
 
 // ============================================================================
@@ -466,6 +515,18 @@ private fun EditAction(onClick: () -> Unit) {
         Icon(
             imageVector = Icons.Rounded.Edit,
             contentDescription = stringResource(R.string.history_edit),
+            tint = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+/** 补记一次已经结束的历史经期（开始日 + 结束日），独立于"开始新经期" */
+@Composable
+private fun BackfillAction(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = Icons.Rounded.History,
+            contentDescription = stringResource(R.string.history_backfill_action),
             tint = MaterialTheme.colorScheme.onSurface
         )
     }
@@ -509,6 +570,7 @@ private fun HistoryDataBody(
     onCycleLongClick: (Long) -> Unit,
     onRecordEditClick: (DailyRecord) -> Unit,
     onRecordDeleteClick: (Long) -> Unit,
+    onEditPeriodClick: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -586,6 +648,7 @@ private fun HistoryDataBody(
                                 onCycleLongClick = onCycleLongClick,
                                 onRecordEditClick = onRecordEditClick,
                                 onRecordDeleteClick = onRecordDeleteClick,
+                                onEditPeriodClick = onEditPeriodClick,
                                 compactHeight = compactHeight
                             )
                         }
@@ -632,6 +695,7 @@ private fun HistoryDataBody(
                     onCycleLongClick = onCycleLongClick,
                     onRecordEditClick = onRecordEditClick,
                     onRecordDeleteClick = onRecordDeleteClick,
+                    onEditPeriodClick = onEditPeriodClick,
                     compactHeight = compactHeight
                 )
             }
@@ -648,6 +712,7 @@ private fun LazyListScope.historyListItems(
     onCycleLongClick: (Long) -> Unit,
     onRecordEditClick: (DailyRecord) -> Unit,
     onRecordDeleteClick: (Long) -> Unit,
+    onEditPeriodClick: (Long) -> Unit,
     compactHeight: Boolean
 ) {
     cyclesByYear.forEach { (year, yearCycles) ->
@@ -671,6 +736,7 @@ private fun LazyListScope.historyListItems(
                 onLongClick = { onCycleLongClick(cycleWithRecords.cycle.id) },
                 onRecordEditClick = onRecordEditClick,
                 onRecordDeleteClick = onRecordDeleteClick,
+                onEditPeriodClick = { onEditPeriodClick(cycleWithRecords.cycle.id) },
                 compactHeight = compactHeight,
                 modifier = Modifier.animateItem()
             )
@@ -977,6 +1043,7 @@ private fun CycleExpressiveCard(
     onLongClick: () -> Unit,
     onRecordEditClick: (DailyRecord) -> Unit,
     onRecordDeleteClick: (Long) -> Unit,
+    onEditPeriodClick: () -> Unit,
     compactHeight: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -1171,7 +1238,9 @@ private fun CycleExpressiveCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = supportingColor
                         )
-                    } else {
+                    } else if (cycleWithRecords.cycle.endDate == null) {
+                        // 只有"这次经期还没结束"才叫进行中；
+                        // 已结束但还没有下一次经期的，只是周期长度推算不出来，不能标"进行中"
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1225,6 +1294,29 @@ private fun CycleExpressiveCard(
                         )
                 ) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    // 经期边界修正：开始日 / 结束日记错时在这里改，不必删掉整条记录
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = onEditPeriodClick,
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.history_edit_period_action),
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1773,6 +1865,7 @@ private fun HistoryExpressiveDataPreviewContent(state: HistoryUiState.Success) {
             onCycleLongClick = {},
             onRecordEditClick = {},
             onRecordDeleteClick = {},
+            onEditPeriodClick = {},
             modifier = Modifier.fillMaxSize()
         )
     }
