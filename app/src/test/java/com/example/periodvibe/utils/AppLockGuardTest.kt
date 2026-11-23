@@ -58,6 +58,31 @@ class AppLockGuardTest {
     }
 
     @Test
+    fun `does not lock while activity is being recreated for configuration change`() {
+        // 横竖屏 / 折叠展开 / 深浅色切换：Activity 会先 ON_STOP 再重建，
+        // 这一趟不能当作切后台锁定，否则重建后要重新验证 PIN
+        assertFalse(
+            AppLockGuard.shouldLockOnStop(
+                isUnlocked = true,
+                appLockEnabled = true,
+                isChangingConfigurations = true
+            )
+        )
+    }
+
+    @Test
+    fun `locks when app really goes background after rebuild`() {
+        // 重建结束（isChangingConfigurations=false）后正常切后台仍要锁定
+        assertTrue(
+            AppLockGuard.shouldLockOnStop(
+                isUnlocked = true,
+                appLockEnabled = true,
+                isChangingConfigurations = false
+            )
+        )
+    }
+
+    @Test
     fun `prompts biometric when all conditions met`() {
         assertTrue(
             AppLockGuard.shouldPromptBiometric(

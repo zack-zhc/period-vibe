@@ -200,29 +200,31 @@ fun PeriodVibeNavHost(
     val showOnboardingUpdated by androidx.compose.runtime.rememberUpdatedState(showOnboarding)
     val settingsUpdated by androidx.compose.runtime.rememberUpdatedState(settings)
 
-    // ==================== 应用锁状态（组合内管理，避免跨组合传播时序问题） ====================
-    // 冷启动默认未解锁（false），应用锁开启时进入 AppLock
-    // 语言切换导致 Activity 重建时跳过锁屏，避免重建后弹出 PIN 码页面
-    var isUnlocked by remember {
-        mutableStateOf(
-            if (AppLockGuard.skipNextLockDueToLanguageChange) {
-                true
-            } else {
-                false
-            }
-        )
+    // ==================== 应用锁状态 ====================
+    // 解锁状态的真值放在进程级 AppLockGuard，组合内只是镜像成可观察状态。
+    // 横竖屏 / 折叠展开 / 系统深浅色切换都会重建 Activity，`remember` 随之归零，
+    // 只存在组合里会导致"刚输过 PIN 又要验证"；进程级字段随重建保留、随进程被杀归零，
+    // 于是重建后保持解锁，冷启动与进程恢复仍必须验证。
+    var isUnlocked by remember { mutableStateOf(AppLockGuard.isUnlocked) }
+    // 写解锁状态必须走这里，保证组合镜像与进程级真值同步（重建后新组合从真值恢复）
+    fun setUnlocked(unlocked: Boolean) {
+        isUnlocked = unlocked
+        AppLockGuard.isUnlocked = unlocked
     }
     // 上次离开前台的时间（elapsedRealtime）
     var lastStoppedAt by remember { mutableLongStateOf(0L) }
-    // 上次解锁的时间（elapsedRealtime），用于自动锁定宽限期判断
-    var lastUnlockedAt by remember { mutableLongStateOf(0L) }
+
+    // 解锁（PIN / 生物识别 / 刚设置完 PIN）：记下解锁时刻供宽限期使用
+    fun markUnlocked() {
+        setUnlocked(true)
+        AppLockGuard.lastUnlockedAt = SystemClock.elapsedRealtime()
+        lastStoppedAt = 0L
+    }
 
     // 解锁：恢复导航到原位置（冷启动锁定则回首页）。
     // FLAG_SECURE 由 MainActivity 按应用锁开关常驻管理（不做动态切换，避免 recents 预览失效）
     val unlockAndRestore: () -> Unit = {
-        isUnlocked = true
-        lastUnlockedAt = SystemClock.elapsedRealtime()
-        lastStoppedAt = 0L
+        markUnlocked()
         val restoreStack = preLockBackStack
         preLockBackStack = null
         if (showOnboardingUpdated == true) {
@@ -241,6 +243,10 @@ fun PeriodVibeNavHost(
     // 改任一设置（settings 重新发射）都会被当成"切到后台"，立刻把 isUnlocked 打回
     // false，于是解锁即重锁、回到锁屏页空白。回调里读的都是快照状态，调用时取到的
     // 已是最新值，不需要用键驱动重启。
+    //
+    // 配置变更（横竖屏 / 折叠展开 / 深浅色）也会让 Activity 走一遍 ON_STOP 再重建：
+    // 那一趟 stop 不是"切到后台"，靠 Activity.isChangingConfigurations 区分并豁免。
+    val activity = LocalContext.current as? android.app.Activity
     LifecycleStartEffect(Unit) {
         // 从文件选择器返回时清除豁免标记（launcher 回调清除作为双保险），
         // 确定选择器打开期间再次切后台仍会正常锁定
@@ -248,8 +254,8 @@ fun PeriodVibeNavHost(
 
         // 自动锁定宽限期：解锁后 delay 分钟内切回，自动恢复解锁（免重新输入）
         val delayMinutes = settingsUpdated?.appLockDelayMinutes ?: 0
-        val elapsedSinceUnlock = SystemClock.elapsedRealtime() - lastUnlockedAt
-        if (!isUnlocked && lastUnlockedAt > 0L &&
+        val elapsedSinceUnlock = SystemClock.elapsedRealtime() - AppLockGuard.lastUnlockedAt
+        if (!isUnlocked && AppLockGuard.lastUnlockedAt > 0L &&
             elapsedSinceUnlock < delayMinutes * 60_000L
         ) {
             unlockAndRestore()
@@ -258,17 +264,17 @@ fun PeriodVibeNavHost(
             // ON_STOP / 组合销毁时都要走：前者记时间并按需锁定，后者无需清理
             // （读取的都是组合内状态）
             lastStoppedAt = SystemClock.elapsedRealtime()
-            if (AppLockGuard.shouldLockOnStop(isUnlocked, settingsUpdated?.appLockEnabled == true)) {
-                isUnlocked = false
+            // 横竖屏 / 折叠展开 / 系统深浅色切换会让 Activity 走一遍 ON_STOP 再重建：
+            // 这一趟不是"切到后台"，不能按后台锁定，否则重建后就要重新验证 PIN
+            val changingConfigurations = activity?.isChangingConfigurations == true
+            if (AppLockGuard.shouldLockOnStop(
+                    isUnlocked = isUnlocked,
+                    appLockEnabled = settingsUpdated?.appLockEnabled == true,
+                    isChangingConfigurations = changingConfigurations
+                )
+            ) {
+                setUnlocked(false)
             }
-        }
-    }
-
-    // 在 Composable 销毁前（Activity 重建 / 语言切换）保存当前导航栈，
-    // 重建后恢复原页面，避免跳到首页
-    DisposableEffect(Unit) {
-        onDispose {
-            AppLockGuard.latestBackStack = navState.getCurrentStack()
         }
     }
 
@@ -294,17 +300,9 @@ fun PeriodVibeNavHost(
 
             when {
                 currentDest == Screen.Loading -> {
-                    // 语言切换导致 Compose 重组后，恢复原页面（不跳首页）
-                    if (AppLockGuard.skipNextLockDueToLanguageChange) {
-                        AppLockGuard.skipNextLockDueToLanguageChange = false
-                        val restoreStack = AppLockGuard.latestBackStack
-                        AppLockGuard.latestBackStack = null
-                        if (restoreStack != null && restoreStack.isNotEmpty() && restoreStack.last() != Screen.Loading) {
-                            navStateUpdated.restoreCurrentStack(restoreStack)
-                            return@LaunchedEffect
-                        }
-                    }
-                    // 初始加载：直接去目标页面
+                    // 初始加载：直接去目标页面。
+                    // Activity 重建 / 进程恢复时返回栈由 rememberSerializable 自行还原，
+                    // 不会停在 Loading，这里无需额外的"恢复原页面"分支
                     navStateUpdated.replaceWith(targetDestination)
                 }
                 needsAppLock && currentDest != Screen.AppLock -> {
@@ -386,9 +384,7 @@ fun PeriodVibeNavHost(
                         // 而 PIN 已被遗忘（见 SettingsViewModel.resetAppLock 注释）
                         settingsViewModel.resetAppLock()
                         settingsViewModel.clearAllData()
-                        isUnlocked = true
-                        lastUnlockedAt = SystemClock.elapsedRealtime()
-                        lastStoppedAt = 0L
+                        markUnlocked()
                         preLockBackStack = null
                         navState.resetTo(Screen.Onboarding)
                     }
@@ -677,8 +673,7 @@ fun PeriodVibeNavHost(
         }
         val onPinSet: () -> Unit = {
             // 刚设置/修改完 PIN 即视为已解锁，避免启用应用锁后立即弹锁屏要求再输一次
-            isUnlocked = true
-            lastUnlockedAt = SystemClock.elapsedRealtime()
+            markUnlocked()
         }
         AdaptiveSheet(
             onDismissRequest = dismissSheet,
