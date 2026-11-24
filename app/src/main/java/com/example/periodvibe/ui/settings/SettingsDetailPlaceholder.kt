@@ -34,7 +34,11 @@ import com.example.periodvibe.ui.theme.PeriodVibeTheme
 @Composable
 fun SettingsDetailPlaceholder(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier.fillMaxSize(),
+        // 双栏空态必须自己铺主题底：场景层虽已铺 surface，这里再显式画一层，
+        // 保证单独预览/单独复用时也不会露出 windowBackground
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -57,18 +61,14 @@ fun SettingsDetailPlaceholder(modifier: Modifier = Modifier) {
             }
             Text(
                 text = stringResource(R.string.set_detail_placeholder_title),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.2).sp
-                ),
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 16.dp)
             )
             Text(
                 text = stringResource(R.string.set_detail_placeholder_desc),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 4.dp)

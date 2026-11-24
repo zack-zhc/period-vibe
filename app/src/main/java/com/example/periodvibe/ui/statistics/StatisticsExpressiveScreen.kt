@@ -42,9 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -167,12 +165,6 @@ fun StatisticsExpressiveScreen(
         onConsumed = { viewModel.consumeError() }
     )
 
-    MaterialExpressiveTheme(
-        colorScheme = MaterialTheme.colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography
-    ) {
         StatisticsExpressiveScaffold(
             uiState = uiState,
             onNavigateBack = onNavigateBack,
@@ -181,7 +173,6 @@ fun StatisticsExpressiveScreen(
             snackbarHostState = snackbarHostState,
             modifier = modifier
         )
-    }
 
     if (showRecordSheet) {
         // 空态"去记录"：就地弹记录弹窗（与首页/历史/日历同一张 M3 RecordSheetM3）。

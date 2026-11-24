@@ -2,6 +2,7 @@ package com.example.periodvibe.ui.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.RecordMode
@@ -17,6 +18,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -75,25 +77,49 @@ class HistoryViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
+    // 删除中的忙态：确认框按钮据此禁用，避免重复提交同一批删除
+    private val _isDeleting = MutableStateFlow(false)
+    val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
+
+    // 删除失败的原因：落在确认框内而不是 Snackbar——Snackbar 挂在页面 Scaffold 上，
+    // 会被 AlertDialog 的独立窗口 + 遮罩压住，用户什么都看不到
+    private val _deleteError = MutableStateFlow<Int?>(null)
+    val deleteError: StateFlow<Int?> = _deleteError.asStateFlow()
+
     init {
         loadHistoryData()
     }
 
+    /**
+     * 订阅历史数据。
+     *
+     * 失败必须落到 [HistoryUiState.Error]：没有 catch 时，Room/IO 异常会在
+     * viewModelScope 里变成未捕获异常（崩），或者让状态永远停在 Loading（转圈不动）。
+     */
     private fun loadHistoryData() {
+        _historyData.value = HistoryUiState.Loading
         viewModelScope.launch {
-            getHistoryDataUseCase().collect { data ->
-                _historyData.value = HistoryUiState.Success(
-                    cycles = data.cycles,
-                    totalCycles = data.totalCycles,
-                    hasData = data.hasData,
-                    avgCycleLength = data.avgCycleLength,
-                    longestCycle = data.longestCycle,
-                    shortestCycle = data.shortestCycle,
-                    avgPeriodLength = data.avgPeriodLength
-                )
-            }
+            getHistoryDataUseCase()
+                .catch { e ->
+                    e.printStackTrace()
+                    _historyData.value = HistoryUiState.Error(R.string.error_load_failed)
+                }
+                .collect { data ->
+                    _historyData.value = HistoryUiState.Success(
+                        cycles = data.cycles,
+                        totalCycles = data.totalCycles,
+                        hasData = data.hasData,
+                        avgCycleLength = data.avgCycleLength,
+                        longestCycle = data.longestCycle,
+                        shortestCycle = data.shortestCycle,
+                        avgPeriodLength = data.avgPeriodLength
+                    )
+                }
         }
     }
+
+    /** 错误态里的「重试」 */
+    fun retry() = loadHistoryData()
 
     fun selectCycle(cycleId: Long) {
         _selectedCycleId.value = cycleId
@@ -104,18 +130,22 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun showDeleteDialog(cycleId: Long) {
+        _deleteError.value = null
         _showDeleteDialog.value = cycleId
     }
 
     fun hideDeleteDialog() {
+        _deleteError.value = null
         _showDeleteDialog.value = null
     }
 
     fun showDeleteRecordDialog(recordId: Long) {
+        _deleteError.value = null
         _showDeleteRecordDialog.value = recordId
     }
 
     fun hideDeleteRecordDialog() {
+        _deleteError.value = null
         _showDeleteRecordDialog.value = null
     }
 
@@ -161,7 +191,10 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun deleteCycle(cycleId: Long) {
+        if (_isDeleting.value) return
         viewModelScope.launch {
+            _isDeleting.value = true
+            _deleteError.value = null
             try {
                 getHistoryDataUseCase.deleteCycle(cycleId)
                 _showDeleteDialog.value = null
@@ -170,19 +203,27 @@ class HistoryViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                _errorMessage.value = com.example.periodvibe.R.string.error_delete_failed
+                // 对话框保持打开：原因写在框内（Snackbar 会被对话框窗口压住），用户可原地重试
+                _deleteError.value = R.string.error_delete_failed
+            } finally {
+                _isDeleting.value = false
             }
         }
     }
 
     fun deleteDailyRecord(recordId: Long) {
+        if (_isDeleting.value) return
         viewModelScope.launch {
+            _isDeleting.value = true
+            _deleteError.value = null
             try {
                 getHistoryDataUseCase.deleteDailyRecord(recordId)
                 _showDeleteRecordDialog.value = null
             } catch (e: Exception) {
                 e.printStackTrace()
-                _errorMessage.value = com.example.periodvibe.R.string.error_delete_failed
+                _deleteError.value = R.string.error_delete_failed
+            } finally {
+                _isDeleting.value = false
             }
         }
     }
@@ -227,26 +268,37 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun showDeleteSelectedDialog() {
+        _deleteError.value = null
         _showDeleteSelectedDialog.value = true
     }
 
     fun hideDeleteSelectedDialog() {
+        _deleteError.value = null
         _showDeleteSelectedDialog.value = false
     }
 
     fun deleteSelectedCycles() {
+        if (_isDeleting.value) return
         viewModelScope.launch {
             val targets = _selectedCycles.value
             // 这一轮会不会把历史删空：删空时"退出编辑态"要和"数据变空"落在同一帧，
             // 否则历史页的退场层会先退回浏览态列表，读作"先到有数据再到无数据"
             val willEmpty = historyData.value
                 .let { it is HistoryUiState.Success && it.cycles.isNotEmpty() && it.cycles.size == targets.size }
-            try {
+            _isDeleting.value = true
+            _deleteError.value = null
+            val deleted = try {
                 getHistoryDataUseCase.deleteCycles(targets.toList())
+                true
             } catch (e: Exception) {
                 e.printStackTrace()
-                _errorMessage.value = com.example.periodvibe.R.string.error_delete_failed
+                // 失败时**保留**选择与编辑态：清空会让用户重新勾一遍
+                _deleteError.value = R.string.error_delete_failed
+                false
+            } finally {
+                _isDeleting.value = false
             }
+            if (!deleted) return@launch
             _selectedCycles.value = emptySet()
             if (willEmpty) {
                 // 等数据流确认已经变空（正常只差几毫秒，超时也不卡住界面）
@@ -287,6 +339,9 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
+    /** 补记对话框的默认开始日（往前看 30 天）：口径留在状态层，屏幕不再写魔法天数 */
+    fun defaultBackfillStartDate(): LocalDate = LocalDate.now().minusDays(DefaultBackfillLookbackDays)
+
     /** 打开某次经期的起止日编辑框；数据已随 historyData 在内存里，不必再查库 */
     fun showEditPeriod(cycleId: Long) {
         val data = _historyData.value as? HistoryUiState.Success ?: return
@@ -318,6 +373,13 @@ class HistoryViewModel @Inject constructor(
 
 sealed class HistoryUiState {
     object Loading : HistoryUiState()
+
+    /**
+     * 读取失败。M3 要求错误态必须给出恢复路径：错误体提供「重试」
+     * （[HistoryViewModel.retry]）+「补记过去的经期」备用出口。
+     */
+    data class Error(val messageRes: Int) : HistoryUiState()
+
     data class Success(
         val cycles: List<com.example.periodvibe.domain.usecase.CycleWithRecords>,
         val totalCycles: Int,
@@ -328,3 +390,6 @@ sealed class HistoryUiState {
         val avgPeriodLength: Int? = null
     ) : HistoryUiState()
 }
+
+/** 补记经期的默认回看天数（对话框初始开始日 = 今天 − 本值） */
+private const val DefaultBackfillLookbackDays = 30L

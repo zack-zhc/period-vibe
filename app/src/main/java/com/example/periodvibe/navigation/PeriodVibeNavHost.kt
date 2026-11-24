@@ -76,6 +76,7 @@ import com.example.periodvibe.ui.settings.DeveloperOptionsM3Screen
 import com.example.periodvibe.ui.settings.PrivacyM3Screen
 import com.example.periodvibe.ui.settings.RemindersM3Screen
 import com.example.periodvibe.ui.settings.SettingsExpressiveScreen
+import com.example.periodvibe.ui.settings.SettingsDetailItem
 import com.example.periodvibe.ui.settings.SettingsDetailPlaceholder
 import com.example.periodvibe.ui.settings.SettingsViewModel
 import com.example.periodvibe.ui.settings.SettingsMetrics
@@ -371,9 +372,10 @@ fun PeriodVibeNavHost(
 
         entry<Screen.AppLock>(metadata = LockTransitionMetadata) {
             // 门是页不是抽屉（交互稿决策）：全屏不透明铺盖、返回键吞掉、
-            // 生物识别交给系统 BiometricPrompt（门上无自建入口）
+            // 生物识别交给系统 BiometricPrompt（键盘下方有重试标识，不自建识别面板）
             AppLockScreen(
-                // 生物识别解锁开关（设置中手动开启）；开启且设备支持时自动弹系统提示，PIN 始终兜底
+                // 生物识别解锁开关（设置中手动开启）；开启且设备支持时自动弹系统提示，
+                // 取消后可用键盘下方指纹标识手动重试，PIN 始终兜底
                 biometricEnabled = settings?.appLockBiometricEnabled == true,
                 onUnlock = unlockAndRestore,
                 // 忘记 PIN：清除全部数据并重置锁，回引导页（onboarding 完成标记随之清除）
@@ -393,12 +395,12 @@ fun PeriodVibeNavHost(
         }
 
         entry<Screen.Onboarding> {
-            // 引导页 = M3 Expressive 版（旧 iOS 玻璃分页版已删除）
+            // 引导页 = M3 Expressive 版（旧 iOS 玻璃分页版已删除）。
+            // 完成标记只写一次：由这里统一调用并更新 showOnboarding 流，
+            // OnboardingViewModel 只负责发"完成"事件。
             OnboardingM3Screen(
-                onGetStarted = {
-                    mainViewModel.markOnboardingCompleted()
-                },
                 onComplete = {
+                    mainViewModel.markOnboardingCompleted()
                     resetTo(Screen.InitialSetup)
                 },
                 modifier = Modifier.fillMaxSize()
@@ -422,7 +424,9 @@ fun PeriodVibeNavHost(
                 // 顶栏 3 点菜单里的"设置"：设置已从底栏移除，这里作为子页面压栈
                 // （返回即回首页），不再是切 tab
                 onSettingsClick = { navigateToDetail(Screen.Settings) },
-                // 首页在最上层时才是"当前"：离开时首页要收起自己挂的临时浮层
+                // 统计瓦片 → 日历（日期类数据的自然下一步，瓦片因此可点）
+                onOpenCalendar = { navigateToTopLevel(Screen.Calendar) },
+                // 首页在最上层时才是"当前"：离开时首页要收起自己挂的临时浮层（溢出菜单）
                 isCurrent = navState.currentDestination == Screen.Home,
                 // edge-to-edge：页面自带 Scaffold（大标题栏 + 滚动体），
                 // 底部导航占位经 LocalBottomBarInset 下发；宽屏时页面位于左侧导航轨右侧
@@ -463,6 +467,15 @@ fun PeriodVibeNavHost(
                         onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
                         // 关于已并进本页：只剩版本行连点 10 次的隐藏入口去开发者选项
                         onNavigateToDeveloperOptions = { navigateToDetail(Screen.DeveloperOptions) },
+                        // 双栏列表栏的选中态：栈顶是哪个设置子页，哪一行就是"当前"
+                        // （窄窗单页渲染时页面会忽略它，行保持普通按钮语义）
+                        selectedItem = when (navState.backStack.lastOrNull()) {
+                            Screen.CycleParameters -> SettingsDetailItem.CycleParameters
+                            Screen.Reminders -> SettingsDetailItem.Reminders
+                            Screen.Privacy -> SettingsDetailItem.Privacy
+                            Screen.DataManagement -> SettingsDetailItem.DataManagement
+                            else -> null
+                        },
                         // 双栏列表栏里不出返回钮（返回语义交给详情栏与系统返回）
                         onNavigateBack = goBack,
                         // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口

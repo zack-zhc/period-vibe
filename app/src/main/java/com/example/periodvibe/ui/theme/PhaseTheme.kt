@@ -16,10 +16,13 @@ import com.example.periodvibe.ui.home.PhaseIcons
  * 「错误红」去表示「经期」，既违反 M3 的 error 语义，也让两个角色无法独立演进。
  *
  * 角色用法：
- * - [PhaseData.accent] 填充类：弧段、标记点、大色块（图形阈值 3:1，实测 ≥6.2:1）
- * - [PhaseData.accentText] 文字/图标：与 accent 同值（tone 40/80 本身即文字安全）
- * - [PhaseData.container] / [PhaseData.onContainer] 淡底与淡底上的文字，
+ * - [PhaseData.accent] 填充类：弧段、标记点、大色块（图形阈值 3:1，实测 ≥4.6:1）
+ * - [PhaseData.accentText] 文字/图标：压在 **surface / 列表卡** 上（tone 40/80 本身即文字安全）
+ * - [PhaseData.container] / [PhaseData.onContainer] 淡底与淡底上的文字（芯片、图标瓷贴），
  *   替代旧的 `accent.copy(alpha = 0.14f)` 手工叠透明
+ * - [PhaseData.heroContainer] / [PhaseData.ink] 首页 Hero 的卡面淡底与压在该底上的文字。
+ *   **不要把 accent 直接压在 heroContainer 上当文字**：两者同族、只差明度，
+ *   accent 在其上只有 4.55–4.74:1（浅色），无余量；ink（tone 30/85）实测 6.67–7.05:1。
  */
 data class PhaseData(
     val container: Color,
@@ -28,6 +31,10 @@ data class PhaseData(
     val onAccent: Color,
     /** 文字/图标专用强调色：与 accent 同值，保留字段以表达「填充 ≠ 文字」的意图 */
     val accentText: Color,
+    /** 首页 Hero 卡面淡底（同族低饱和、L* 87/27；不再由屏幕层叠 alpha 合成） */
+    val heroContainer: Color,
+    /** 压在 [heroContainer] 上的文字 ink（tone 30/85，文字安全且仍带相位色相） */
+    val ink: Color,
     val icon: ImageVector
 )
 
@@ -42,41 +49,49 @@ fun phaseData(phase: CyclePhase): PhaseData {
         CyclePhase.MENSTRATION -> PhaseSet(
             light = PhaseFamily(
                 PhaseMenstrualLight, OnPhaseMenstrualLight,
-                PhaseMenstrualContainerLight, OnPhaseMenstrualContainerLight
+                PhaseMenstrualContainerLight, OnPhaseMenstrualContainerLight,
+                PhaseMenstrualHeroLight, OnPhaseMenstrualInkLight
             ),
             dark = PhaseFamily(
                 PhaseMenstrualDark, OnPhaseMenstrualDark,
-                PhaseMenstrualContainerDark, OnPhaseMenstrualContainerDark
+                PhaseMenstrualContainerDark, OnPhaseMenstrualContainerDark,
+                PhaseMenstrualHeroDark, OnPhaseMenstrualInkDark
             )
         )
         CyclePhase.FOLLICULAR -> PhaseSet(
             light = PhaseFamily(
                 PhaseFollicularLight, OnPhaseFollicularLight,
-                PhaseFollicularContainerLight, OnPhaseFollicularContainerLight
+                PhaseFollicularContainerLight, OnPhaseFollicularContainerLight,
+                PhaseFollicularHeroLight, OnPhaseFollicularInkLight
             ),
             dark = PhaseFamily(
                 PhaseFollicularDark, OnPhaseFollicularDark,
-                PhaseFollicularContainerDark, OnPhaseFollicularContainerDark
+                PhaseFollicularContainerDark, OnPhaseFollicularContainerDark,
+                PhaseFollicularHeroDark, OnPhaseFollicularInkDark
             )
         )
         CyclePhase.OVULATION, CyclePhase.FERTILE -> PhaseSet(
             light = PhaseFamily(
                 PhaseOvulationLight, OnPhaseOvulationLight,
-                PhaseOvulationContainerLight, OnPhaseOvulationContainerLight
+                PhaseOvulationContainerLight, OnPhaseOvulationContainerLight,
+                PhaseOvulationHeroLight, OnPhaseOvulationInkLight
             ),
             dark = PhaseFamily(
                 PhaseOvulationDark, OnPhaseOvulationDark,
-                PhaseOvulationContainerDark, OnPhaseOvulationContainerDark
+                PhaseOvulationContainerDark, OnPhaseOvulationContainerDark,
+                PhaseOvulationHeroDark, OnPhaseOvulationInkDark
             )
         )
         CyclePhase.LUTEAL, CyclePhase.SAFE -> PhaseSet(
             light = PhaseFamily(
                 PhaseLutealLight, OnPhaseLutealLight,
-                PhaseLutealContainerLight, OnPhaseLutealContainerLight
+                PhaseLutealContainerLight, OnPhaseLutealContainerLight,
+                PhaseLutealHeroLight, OnPhaseLutealInkLight
             ),
             dark = PhaseFamily(
                 PhaseLutealDark, OnPhaseLutealDark,
-                PhaseLutealContainerDark, OnPhaseLutealContainerDark
+                PhaseLutealContainerDark, OnPhaseLutealContainerDark,
+                PhaseLutealHeroDark, OnPhaseLutealInkDark
             )
         )
     }
@@ -88,6 +103,8 @@ fun phaseData(phase: CyclePhase): PhaseData {
         accent = family.accent,
         onAccent = family.onAccent,
         accentText = family.accent,
+        heroContainer = family.hero,
+        ink = family.ink,
         icon = phaseIcon(phase)
     )
 }
@@ -97,6 +114,8 @@ private data class PhaseFamily(
     val onAccent: Color,
     val container: Color,
     val onContainer: Color,
+    val hero: Color,
+    val ink: Color,
 )
 
 private data class PhaseSet(val light: PhaseFamily, val dark: PhaseFamily)

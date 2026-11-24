@@ -38,12 +38,13 @@
     <string name="cal_cycle_start_hint">Choose an action below to start logging</string>
     <string name="cal_legend_title">Legend</string>
     <string name="cal_month_records">This month\'s records</string>
-    <string name="cal_legend_today_selected">Today / Selected</string>
+    <string name="cal_legend_selected">Selected</string>
+    <string name="cal_open_day">View this day</string>
     <string name="cal_legend_recorded_period">Logged period</string>
     <string name="cal_legend_predicted_period">Predicted period</string>
     <string name="cal_legend_ovulation">Ovulation</string>
     <string name="cal_legend_fertile">Fertile window</string>
-    <string name="cal_legend_hint">Tip: a checkmark in the corner means the date has a record</string>
+    <string name="cal_legend_hint">Tip: a checkmark below the number means the date has a record</string>
     <string name="cal_legend_ok">Got it</string>
     <string name="cal_legend_ovulation_fertile">Ovulation / Fertile</string>
     <string name="cal_legend_luteal">Luteal</string>
@@ -170,6 +171,31 @@
     <string name="home_welcome_subtitle">Start logging your health journey.</string>
     <string name="home_empty_title">It all starts today</string>
     <string name="home_empty_message">Log your first cycle to unlock personalized insights and predictions.</string>
+    <!-- Home · top bar / late ring state / error state / success feedback -->
+    <string name="home_page_title">Today</string>
+    <string name="home_ring_late_label">Period late</string>
+    <string name="home_ring_late_sub">Later than predicted</string>
+    <string name="error_load_failed">Couldn\'t read your cycle data</string>
+    <string name="home_error_title">Can\'t load your cycle data right now</string>
+    <string name="home_error_message">Your data stays on this device, so retrying usually fixes it.</string>
+    <string name="home_error_retry">Retry</string>
+    <string name="home_error_open_calendar">Open calendar</string>
+    <!-- Settings error state -->
+    <string name="settings_error_title">Can\'t load settings right now</string>
+    <string name="settings_error_message">Settings are stored on this device, so retrying usually fixes it.</string>
+    <string name="home_record_saved">Today\'s record saved</string>
+    <string name="home_cycle_started">New period started</string>
+    <string name="home_cycle_ended">Period ended</string>
+    <string name="home_end_cycle_cta">End this period</string>
+    <!-- Home · accessibility: ring description + step actions, stat tiles -->
+    <string name="home_a11y_ring_day">Period day %1$d, %2$s, %3$d-day cycle</string>
+    <string name="home_a11y_ring_preview">Previewing day %1$d, %2$s</string>
+    <string name="home_a11y_ring_countdown">%1$d days until your next period, %2$s</string>
+    <string name="home_a11y_ring_late">Period is %1$d days late, %2$s</string>
+    <string name="home_a11y_ring_today">Period expected today, %1$s</string>
+    <string name="home_a11y_next_day">Next day</string>
+    <string name="home_a11y_prev_day">Previous day</string>
+    <string name="home_a11y_open_calendar">Open calendar to see %1$s</string>
     <string name="home_end_cycle_title">End period</string>
     <string name="home_end_cycle_message">End this period record? You can adjust the end date.</string>
     <string name="home_new_cycle_title">Period started</string>
@@ -292,7 +318,8 @@
 
     <!-- History -->
     <string name="history_title">History</string>
-    <string name="history_large_sub">Every rhythm, gently recorded</string>
+    <string name="history_large_sub">Every period you record lives here</string>
+    <string name="history_large_sub_data">%1$d periods · %2$d-day average</string>
     <string name="history_back">Back</string>
     <string name="history_edit">Edit</string>
     <string name="history_cancel">Cancel</string>
@@ -308,15 +335,13 @@
     <string name="history_expand">Expand</string>
     <string name="history_collapse">Collapse</string>
     <string name="history_total_cycles">Periods</string>
-    <string name="history_unit_count">cycles</string>
     <string name="history_avg_cycle">Average cycle</string>
     <string name="history_avg_period">Average period</string>
-    <string name="history_avg_period_short">Avg period</string>
+    <string name="history_avg_period_value_format">Avg period %1$d days</string>
+    <string name="history_range_value_format">range %1$s days</string>
+    <string name="history_value_none">—</string>
     <string name="history_cycle_range">Cycle range</string>
     <string name="history_unit_days">days</string>
-    <string name="history_period_days">%1$d days</string>
-    <string name="history_period_length">Period: %1$d days</string>
-    <string name="history_cycle_length">%1$d-day cycle</string>
     <string name="history_cycle_in_progress">In progress</string>
     <string name="history_flow_light">Light</string>
     <string name="history_flow_medium">Medium</string>
@@ -331,6 +356,12 @@
     <string name="history_expanded_state">Expanded</string>
     <string name="history_collapsed_state">Collapsed</string>
     <string name="history_record_actions">Record actions</string>
+    <string name="history_select">Select</string>
+    <string name="history_enter_multiselect">Enter multi-select</string>
+    <string name="history_loading">Loading records…</string>
+    <string name="history_error_title">Couldn\'t load records</string>
+    <string name="history_retry">Retry</string>
+    <string name="history_flow_heavy_summary">%1$d heavy days</string>
 
     <!-- Statistics -->
     <string name="stat_title">Analytics</string>
@@ -387,6 +418,8 @@
     <!-- M3 Expressive settings page (SettingsExpressiveScreen) -->
     <string name="set_cycle_overview">Current settings</string>
     <string name="set_cycle_overview_desc">Predictions and reminders follow these values</string>
+    <!-- Screen-reader sentence for the three overview numbers -->
+    <string name="set_metric_description">%1$s: %2$d days</string>
     <string name="set_days_unit_short">d</string>
     <string name="set_state_on">On</string>
     <string name="set_state_off">Off</string>
@@ -468,6 +501,11 @@
     <string name="set_theme_dark">Dark</string>
     <string name="set_theme_system">System</string>
 
+    <!-- Appearance: system dynamic color (Material You) -->
+    <string name="set_group_appearance">Appearance</string>
+    <string name="set_dynamic_color">Dynamic color</string>
+    <string name="set_dynamic_color_description">Take colors from your wallpaper instead of the brand palette</string>
+
     <!-- Language -->
     <string name="set_language">Language</string>
     <string name="set_language_hint">Choose the app display language</string>
@@ -511,12 +549,11 @@
     <string name="setup_done">Done</string>
     <string name="setup_date_placeholder">Tap to pick a date</string>
     <string name="setup_unit_days">days</string>
-    <string name="setup_ring_unit">day cycle</string>
     <string name="setup_hero_kicker">LIVE PREDICTION</string>
     <string name="setup_hero_no_date">Shown once you pick a date</string>
-    <string name="setup_hero_note_idle">Drag the sliders below — this follows your finger in real time.</string>
     <string name="setup_hero_note_days">%1$d days until your next period · about %2$d days long</string>
     <string name="setup_hero_note_general">Based on what you entered — it sharpens with every log.</string>
+    <string name="setup_save_failed">Couldn\'t save. Please try again.</string>
     <string name="setup_sheet_title">Last period start</string>
     <string name="setup_sheet_clear">Clear</string>
     <string name="setup_month_prev">Previous month</string>
@@ -535,6 +572,7 @@
     <string name="onb_next">Next</string>
     <string name="onb_start">Get started</string>
     <string name="onb_skip">Skip</string>
+    <string name="onb_page_indicator">Page %1$d of %2$d</string>
 
     <!-- App lock -->
     <string name="applock_biometric_title">Bloom biometric login</string>
@@ -603,6 +641,8 @@
     <string name="set_privacy">Privacy</string>
     <string name="set_app_lock">App lock</string>
     <string name="set_app_lock_description">Protect the app with fingerprint or PIN</string>
+    <string name="set_change_pin_requires_lock">Available when app lock is on</string>
+    <string name="set_lock_needs_app_lock">Turn on app lock to set the lock timing and change your PIN</string>
     <string name="set_privacy_mode">Privacy mode</string>
     <string name="set_privacy_mode_description">Hide notification content and period details from the lock screen</string>
 
@@ -618,6 +658,7 @@
     <!-- About -->
     <string name="set_about">About</string>
     <string name="set_app_intro">About the app</string>
+    <string name="set_about_row_summary">Version, features and local storage</string>
     <string name="set_version_info">Version info</string>
     <string name="set_version_prefix">v%1$s</string>
     <string name="set_version_format">Version %1$s</string>
@@ -717,6 +758,7 @@
     <string name="cal_backfill_period">Backfill</string>
     <string name="cal_future_date">Future date — nothing to record yet</string>
     <string name="history_backfill_action">Backfill a period</string>
+    <string name="history_backfill_empty_action">Backfill a past period</string>
     <string name="history_edit_period_action">Adjust dates</string>
     <string name="set_group_reminders">Reminders</string>
     <string name="home_period_started">Period started</string>

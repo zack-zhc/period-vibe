@@ -15,6 +15,7 @@ import com.example.periodvibe.data.repository.SecurityRepository
 import com.example.periodvibe.data.repository.SettingsRepository
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
+import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.utils.AlarmScheduler
 import com.example.periodvibe.utils.NotificationScheduler
@@ -24,6 +25,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import javax.inject.Inject
@@ -120,7 +122,13 @@ class SettingsViewModel @Inject constructor(
 
     private fun loadSettings() {
         viewModelScope.launch {
-            settingsRepository.getSettings().collect { settings ->
+            settingsRepository.getSettings()
+                // 读库失败不能停在没有出口的加载态：发一次错误态，由页面给"重试"
+                .catch { e ->
+                    e.printStackTrace()
+                    _uiState.value = SettingsUiState.Error
+                }
+                .collect { settings ->
                 if (settings != null) {
                     _uiState.value = SettingsUiState.Success(
                         autoCalculateCycle = settings.autoCalculateCycle,
@@ -133,6 +141,7 @@ class SettingsViewModel @Inject constructor(
                         notificationDaysBefore = settings.notificationDaysBefore,
                         notificationTime = settings.notificationTime,
                         themeMode = settings.themeMode,
+                        dynamicColorEnabled = settings.dynamicColorEnabled,
                         appLockEnabled = settings.appLockEnabled,
                         appLockDelayMinutes = settings.appLockDelayMinutes,
                         appLockBiometricEnabled = settings.appLockBiometricEnabled,
@@ -169,6 +178,49 @@ class SettingsViewModel @Inject constructor(
                         ovulationNotificationDaysBefore = 1
                     )
                     settingsRepository.insertSettings(defaultSettings)
+                }
+            }
+        }
+    }
+
+    /** 错误态的重试入口：回到加载态并重新订阅设置流 */
+    fun retryLoad() {
+        _uiState.value = SettingsUiState.Loading
+        loadSettings()
+    }
+
+    /**
+     * 统一的设置写入：读-改-写 + 失败反馈（Snackbar）。
+     *
+     * - 写库失败 → 一次性 [errorMessage]，页面 Snackbar 提示"保存失败，请重试"，
+     *   不再静默失败（此前 18 个 toggle/update 全都没有 try/catch）；
+     * - [afterSave] 里的通知重排失败只记日志：设置已经落库，报"保存失败"会误导用户。
+     */
+    private fun saveSettings(
+        transform: (Settings) -> Settings,
+        afterSave: (suspend (Settings) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val current = try {
+                settingsRepository.getSettingsSync()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                return@launch
+            } ?: return@launch
+            val updated = transform(current)
+            try {
+                settingsRepository.updateSettings(updated)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _errorMessage.value = com.example.periodvibe.R.string.error_save_failed
+                return@launch
+            }
+            if (afterSave != null) {
+                try {
+                    afterSave(updated)
+                } catch (e: Exception) {
+                    e.printStackTrace()
                 }
             }
         }
@@ -618,78 +670,32 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateCycleLength(cycleLength: Int) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(cycleLengthDefault = cycleLength)
-                settingsRepository.updateSettings(updatedSettings)
-            }
-        }
+        saveSettings(transform = { it.copy(cycleLengthDefault = cycleLength) })
     }
 
     fun updatePeriodLength(periodLength: Int) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(periodLengthDefault = periodLength)
-                settingsRepository.updateSettings(updatedSettings)
-            }
-        }
+        saveSettings(transform = { it.copy(periodLengthDefault = periodLength) })
     }
 
     fun updateLutealPhase(lutealPhase: Int) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(lutealPhaseDefault = lutealPhase)
-                settingsRepository.updateSettings(updatedSettings)
-            }
-        }
+        saveSettings(transform = { it.copy(lutealPhaseDefault = lutealPhase) })
     }
 
     fun toggleAutoCalculateCycle(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(autoCalculateCycle = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-            }
-        }
+        saveSettings(transform = { it.copy(autoCalculateCycle = enabled) })
     }
 
+    /** 应用锁开关：开启必须先走 PIN 设置流程（由 UI 层负责导航），这里只负责落库 */
     fun toggleAppLock(enabled: Boolean) {
-        viewModelScope.launch {
-            if (enabled && !securityRepository.hasPin()) {
-                // Should navigate to PinSetupScreen, but ViewModel can't navigate.
-                // This is handled in the UI layer (SettingsScreen)
-            } else {
-                val currentSettings = settingsRepository.getSettingsSync()
-                currentSettings?.let {
-                    val updatedSettings = it.copy(appLockEnabled = enabled)
-                    settingsRepository.updateSettings(updatedSettings)
-                }
-            }
-        }
+        saveSettings(transform = { it.copy(appLockEnabled = enabled) })
     }
 
     fun updateAppLockDelay(minutes: Int) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(appLockDelayMinutes = minutes)
-                settingsRepository.updateSettings(updatedSettings)
-            }
-        }
+        saveSettings(transform = { it.copy(appLockDelayMinutes = minutes) })
     }
 
     fun toggleAppLockBiometric(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(appLockBiometricEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-            }
-        }
+        saveSettings(transform = { it.copy(appLockBiometricEnabled = enabled) })
     }
 
     /** 验证当前 PIN（关闭应用锁等场景），失败计入递增锁定计数 */
@@ -704,138 +710,65 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun togglePrivacyMode(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(privacyModeEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(privacyModeEnabled = enabled) }) { rescheduleNotificationsInternal() }
+    }
+
+    /**
+     * 动态取色（Material You）开关。
+     *
+     * 只落库，不重排通知：主题在 MainActivity 根组合读同一份设置流，写库成功即全局换色板，
+     * 不需要重启 Activity 或额外的"应用"动作。
+     */
+    fun toggleDynamicColor(enabled: Boolean) {
+        saveSettings(transform = { it.copy(dynamicColorEnabled = enabled) })
     }
 
     fun toggleNotificationEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(notificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(notificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
 
     fun updateNotificationDaysBefore(daysBefore: Int) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(notificationDaysBefore = daysBefore)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(notificationDaysBefore = daysBefore) }) { rescheduleNotificationsInternal() }
     }
 
     fun updateNotificationTime(time: LocalTime) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(notificationTime = time)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
+        saveSettings({ it.copy(notificationTime = time) }) {
+            rescheduleNotificationsInternal()
             hideTimeDialog()
         }
     }
 
     fun togglePeriodNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(periodNotificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(periodNotificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
 
     fun toggleOvulationNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(ovulationNotificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(ovulationNotificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
 
     fun updateOvulationDaysBefore(daysBefore: Int) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(ovulationNotificationDaysBefore = daysBefore)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(ovulationNotificationDaysBefore = daysBefore) }) { rescheduleNotificationsInternal() }
     }
 
     fun togglePadChangeNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(padChangeNotificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(padChangeNotificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
 
     fun toggleMissedLogNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(missedLogNotificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(missedLogNotificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
 
     fun togglePeriodEndNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(periodEndNotificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(periodEndNotificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
 
     fun togglePeriodDueNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(periodDueNotificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(periodDueNotificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
 
     fun toggleFertileStartNotification(enabled: Boolean) {
-        viewModelScope.launch {
-            val currentSettings = settingsRepository.getSettingsSync()
-            currentSettings?.let {
-                val updatedSettings = it.copy(fertileStartNotificationEnabled = enabled)
-                settingsRepository.updateSettings(updatedSettings)
-                rescheduleNotificationsInternal()
-            }
-        }
+        saveSettings({ it.copy(fertileStartNotificationEnabled = enabled) }) { rescheduleNotificationsInternal() }
     }
-
     fun clearAllData() {
         viewModelScope.launch {
             hideClearDataConfirmationDialog()
@@ -885,6 +818,10 @@ class SettingsViewModel @Inject constructor(
 
 sealed class SettingsUiState {
     object Loading : SettingsUiState()
+
+    /** 读设置失败：页面必须给"重试"出口，而不是永久停在加载中 */
+    object Error : SettingsUiState()
+
     data class Success(
         val autoCalculateCycle: Boolean,
         val cycleLengthDefault: Int,
@@ -896,6 +833,7 @@ sealed class SettingsUiState {
         val notificationDaysBefore: Int,
         val notificationTime: LocalTime,
         val themeMode: com.example.periodvibe.domain.model.Settings.ThemeMode,
+        val dynamicColorEnabled: Boolean,
         val appLockEnabled: Boolean,
         val appLockDelayMinutes: Int,
         val appLockBiometricEnabled: Boolean,

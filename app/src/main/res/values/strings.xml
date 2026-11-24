@@ -38,7 +38,8 @@
     <string name="cal_cycle_start_hint">选择下方操作开始记录</string>
     <string name="cal_legend_title">图例说明</string>
     <string name="cal_month_records">本月记录</string>
-    <string name="cal_legend_today_selected">今天 / 已选中</string>
+    <string name="cal_legend_selected">已选中</string>
+    <string name="cal_open_day">查看这天</string>
     <string name="cal_legend_recorded_period">已记录经期</string>
     <string name="cal_legend_predicted_period">预测经期</string>
     <string name="cal_legend_ovulation">排卵期</string>
@@ -46,7 +47,7 @@
     <string name="cal_legend_ovulation_fertile">排卵期/易孕期</string>
     <string name="cal_legend_luteal">黄体期</string>
     <string name="cal_luteal_short">黄体</string>
-    <string name="cal_legend_hint">提示：右上角有对勾标记表示该日期有记录</string>
+    <string name="cal_legend_hint">提示：数字下方的对勾表示该日期有记录</string>
     <string name="cal_legend_ok">知道了</string>
     <string-array name="cal_weekdays_cn">
         <item>日</item>
@@ -170,6 +171,31 @@
     <string name="home_welcome_subtitle">开始记录你的健康旅程。</string>
     <string name="home_empty_title">一切从今天开始</string>
     <string name="home_empty_message">记录你的身体变化，获取精准的周期预测与个性化建议。</string>
+    <!-- 首页顶栏 / 环心推迟态 / 错误态 / 成功反馈 -->
+    <string name="home_page_title">今天</string>
+    <string name="home_ring_late_label">经期推迟</string>
+    <string name="home_ring_late_sub">比预测晚了</string>
+    <string name="error_load_failed">读取周期数据失败</string>
+    <string name="home_error_title">暂时读不到你的周期数据</string>
+    <string name="home_error_message">数据都存在本机，重试通常就能恢复。</string>
+    <string name="home_error_retry">重试</string>
+    <string name="home_error_open_calendar">打开日历</string>
+    <!-- 设置页错误态（读设置失败） -->
+    <string name="settings_error_title">暂时读不到设置</string>
+    <string name="settings_error_message">设置都存在本机，重试通常就能恢复。</string>
+    <string name="home_record_saved">今日记录已保存</string>
+    <string name="home_cycle_started">已开始新的经期</string>
+    <string name="home_cycle_ended">经期已结束</string>
+    <string name="home_end_cycle_cta">结束本次经期</string>
+    <!-- 无障碍：环（读屏文案 + 步进动作）、统计瓦片 -->
+    <string name="home_a11y_ring_day">经期第 %1$d 天，%2$s，周期共 %3$d 天</string>
+    <string name="home_a11y_ring_preview">预览第 %1$d 天，%2$s</string>
+    <string name="home_a11y_ring_countdown">距下次经期还有 %1$d 天，%2$s</string>
+    <string name="home_a11y_ring_late">经期推迟 %1$d 天，%2$s</string>
+    <string name="home_a11y_ring_today">预计今天来月经，%1$s</string>
+    <string name="home_a11y_next_day">下一天</string>
+    <string name="home_a11y_prev_day">上一天</string>
+    <string name="home_a11y_open_calendar">打开日历，查看%1$s</string>
     <string name="home_end_cycle_title">经期结束</string>
     <string name="home_end_cycle_message">结束这次经期记录？可以调整结束日期。</string>
     <string name="home_new_cycle_title">经期来了</string>
@@ -292,7 +318,8 @@
 
     <!-- 历史记录 -->
     <string name="history_title">历史记录</string>
-    <string name="history_large_sub">每一段节奏，都被温柔记下</string>
+    <string name="history_large_sub">每一次经期，都在这里</string>
+    <string name="history_large_sub_data">共 %1$d 次经期 · 平均 %2$d 天</string>
     <string name="history_back">返回</string>
     <string name="history_edit">编辑</string>
     <string name="history_cancel">取消</string>
@@ -308,15 +335,13 @@
     <string name="history_expand">展开</string>
     <string name="history_collapse">收起</string>
     <string name="history_total_cycles">经期次数</string>
-    <string name="history_unit_count">个</string>
     <string name="history_avg_cycle">平均周期</string>
     <string name="history_avg_period">平均经期</string>
-    <string name="history_avg_period_short">平均经期</string>
+    <string name="history_avg_period_value_format">平均经期 %1$d 天</string>
+    <string name="history_range_value_format">区间 %1$s 天</string>
+    <string name="history_value_none">—</string>
     <string name="history_cycle_range">周期区间</string>
     <string name="history_unit_days">天</string>
-    <string name="history_period_days">%1$d 天</string>
-    <string name="history_period_length">经期: %1$d 天</string>
-    <string name="history_cycle_length">周期%1$d天</string>
     <string name="history_cycle_in_progress">进行中</string>
     <string name="history_flow_light">量少</string>
     <string name="history_flow_medium">量中等</string>
@@ -331,6 +356,12 @@
     <string name="history_expanded_state">已展开</string>
     <string name="history_collapsed_state">已收起</string>
     <string name="history_record_actions">记录操作</string>
+    <string name="history_select">选择</string>
+    <string name="history_enter_multiselect">进入多选</string>
+    <string name="history_loading">正在读取记录…</string>
+    <string name="history_error_title">读取记录失败</string>
+    <string name="history_retry">重试</string>
+    <string name="history_flow_heavy_summary">量多 %1$d 天</string>
 
     <!-- 统计 -->
     <string name="stat_title">分析</string>
@@ -387,6 +418,8 @@
     <!-- M3 Expressive 设置页（SettingsExpressiveScreen） -->
     <string name="set_cycle_overview">当前参数</string>
     <string name="set_cycle_overview_desc">预测与提醒都按这组参数推算</string>
+    <!-- 概览卡三个数字的读屏整句（label + value） -->
+    <string name="set_metric_description">%1$s %2$d 天</string>
     <string name="set_days_unit_short">天</string>
     <string name="set_state_on">已开启</string>
     <string name="set_state_off">未开启</string>
@@ -468,6 +501,11 @@
     <string name="set_theme_dark">深色</string>
     <string name="set_theme_system">系统</string>
 
+    <!-- 外观：系统动态取色（Material You） -->
+    <string name="set_group_appearance">外观</string>
+    <string name="set_dynamic_color">系统动态取色</string>
+    <string name="set_dynamic_color_description">从系统壁纸提取配色，替换本应用的品牌配色</string>
+
     <!-- 语言设置 -->
     <string name="set_language">语言</string>
     <string name="set_language_hint">选择应用显示语言</string>
@@ -511,12 +549,11 @@
     <string name="setup_done">完成</string>
     <string name="setup_date_placeholder">点击选择日期</string>
     <string name="setup_unit_days">天</string>
-    <string name="setup_ring_unit">天周期</string>
     <string name="setup_hero_kicker">实时预测</string>
     <string name="setup_hero_no_date">选择日期后显示</string>
-    <string name="setup_hero_note_idle">拖动下方滑杆，这里会跟随你的手指实时变化。</string>
     <string name="setup_hero_note_days">距下次经期还有 %1$d 天 · 经期约 %2$d 天</string>
     <string name="setup_hero_note_general">预测基于你刚填写的信息，会随记录越来越准。</string>
+    <string name="setup_save_failed">保存失败，请重试。</string>
     <string name="setup_sheet_title">上次经期开始</string>
     <string name="setup_sheet_clear">清除</string>
     <string name="setup_month_prev">上个月</string>
@@ -535,6 +572,7 @@
     <string name="onb_next">下一步</string>
     <string name="onb_start">开始使用</string>
     <string name="onb_skip">跳过</string>
+    <string name="onb_page_indicator">第 %1$d 页，共 %2$d 页</string>
 
     <!-- 应用锁 -->
     <string name="applock_biometric_title">Bloom 生物识别登录</string>
@@ -603,6 +641,8 @@
     <string name="set_privacy">隐私设置</string>
     <string name="set_app_lock">应用锁</string>
     <string name="set_app_lock_description">使用指纹或密码保护应用</string>
+    <string name="set_change_pin_requires_lock">开启应用锁后可用</string>
+    <string name="set_lock_needs_app_lock">先开启应用锁，才能设置锁定时机与修改 PIN</string>
     <string name="set_privacy_mode">隐私模式</string>
     <string name="set_privacy_mode_description">隐藏通知内容，不在锁屏显示经期详情</string>
 
@@ -618,6 +658,7 @@
     <!-- 关于 -->
     <string name="set_about">关于</string>
     <string name="set_app_intro">应用介绍</string>
+    <string name="set_about_row_summary">版本、能力与本地存储说明</string>
     <string name="set_version_info">版本信息</string>
     <string name="set_version_prefix">v%1$s</string>
     <string name="set_version_format">版本 %1$s</string>
@@ -717,6 +758,7 @@
     <string name="cal_backfill_period">补记经期</string>
     <string name="cal_future_date">未来日期，暂不可记录</string>
     <string name="history_backfill_action">补记经期</string>
+    <string name="history_backfill_empty_action">补记过去的经期</string>
     <string name="history_edit_period_action">调整起止日</string>
     <string name="set_group_reminders">提醒</string>
     <string name="home_period_started">经期来了</string>

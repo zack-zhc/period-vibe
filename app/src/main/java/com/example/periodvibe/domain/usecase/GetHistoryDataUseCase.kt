@@ -11,7 +11,7 @@ import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import javax.inject.Inject
+import javax.inject.Inject
 import com.example.periodvibe.utils.AppDateFormats
 
 class GetHistoryDataUseCase @Inject constructor(
@@ -176,6 +176,8 @@ data class CycleWithRecords(
         }
         val startMonthDay = startDisplay.format(monthDayFormatter)
         val endMonthDay = endDisplay.format(monthDayFormatter)
+        // 单日（只记了一天、或刚开始的经期）：不写成「11月23日 - 11月23日」
+        if (startDisplay == endDisplay) return startMonthDay
         // 跨年周期补充结束年份，避免 "12月30日 - 1月3日" 歧义
         val endWithYear = if (startDisplay.year != endDisplay.year) {
             if (isChinese(locale)) {

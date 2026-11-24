@@ -30,6 +30,13 @@ val OnPrimaryLight = Color(0xFFFFFFFF)            // tone 100
 val PrimaryContainerLight = Color(0xFFFFDAD9)     // tone 90
 val OnPrimaryContainerLight = Color(0xFF400109)  // tone 10
 
+// 概览卡（primaryContainer）上的次级文字：onPrimaryContainer 以 78% 压在 primaryContainer 上的
+// **实色版**（浅 #6A3137 / 深 #E7ABB2）。此前屏幕层写 `contentColor.copy(alpha = 0.78f)`，
+// 属于"在屏幕层手工叠透明"，与 PhaseTheme / ExtendedColors 的约定相反；这里给出角色，
+// 屏幕只取色。实测 onPrimaryContainerSupporting / primaryContainer = 7.73:1 浅 / 4.83:1 深。
+val OnPrimaryContainerSupportingLight = Color(0xFF6A3137)
+val OnPrimaryContainerSupportingDark = Color(0xFFE7ABB2)
+
 val SecondaryLight = Color(0xFF8A4D4E)            // tone 40 · C 28
 val OnSecondaryLight = Color(0xFFFFFFFF)          // tone 100
 val SecondaryContainerLight = Color(0xFFFEDAD9)   // tone 90
@@ -178,6 +185,37 @@ val OnPhaseLutealContainerLight = Color(0xFF001A41)
 val OnPhaseLutealContainerDark = Color(0xFFDDE1FF)
 
 // ---------------------------------------------------------------------------
+// 相位 Hero 卡面（自定角色）：首页 Hero 的淡底 + 压在该底上的文字 ink，明暗各一。
+//
+// 生成方法：同族 Lab 色相/彩度，L* = 87（浅）/ 27（深），彩度按 0.22 / 0.24 压到低饱和
+// ——与旧实现 `accent.copy(alpha = 0.12f).compositeOver(surface)`（深色 0.22f）的观感对齐，
+// 但**不再在屏幕层手工叠透明**：屏幕取角色，不参与合成。
+//
+// 为什么另开 ink 而不用 accentText：accent（tone 40）压在 12% 自着色残影上实测只有
+// 4.55–4.74:1（浅色经期最差 4.55），13sp 相位标签的 4.5:1 门槛没有余量。ink 取 tone 30/85，
+// 实测 6.67–6.72:1（浅）/ 6.98–7.05:1（深），留足余量且保留相位色相。
+// ---------------------------------------------------------------------------
+val PhaseMenstrualHeroLight = Color(0xFFF7D1D3)
+val PhaseMenstrualHeroDark = Color(0xFF4B3C3D)
+val OnPhaseMenstrualInkLight = Color(0xFF910033)
+val OnPhaseMenstrualInkDark = Color(0xFFFFC6CA)
+
+val PhaseFollicularHeroLight = Color(0xFFCEDDE0)
+val PhaseFollicularHeroDark = Color(0xFF324347)
+val OnPhaseFollicularInkLight = Color(0xFF004E5A)
+val OnPhaseFollicularInkDark = Color(0xFF82E2F7)
+
+val PhaseOvulationHeroLight = Color(0xFFE1D7E5)
+val PhaseOvulationHeroDark = Color(0xFF463D49)
+val OnPhaseOvulationInkLight = Color(0xFF5D376F)
+val OnPhaseOvulationInkDark = Color(0xFFEFC6FF)
+
+val PhaseLutealHeroLight = Color(0xFFD7D9EA)
+val PhaseLutealHeroDark = Color(0xFF3E3F4B)
+val OnPhaseLutealInkLight = Color(0xFF294483)
+val OnPhaseLutealInkDark = Color(0xFFCBD2FF)
+
+// ---------------------------------------------------------------------------
 // 分类色（自定角色）：只用于图形填充（图表序列、情绪分布条、图标瓷贴、成功标记），
 // 不承载正文；一律 tone 40 / 80，对卡面 ≥6.2:1（图形阈值 3:1）。
 // 图表序列靠色相区分，不靠明度，故彼此错开 ≥15°。
@@ -213,6 +251,18 @@ val BloomCoreDark = Color(0xFFFFF6E3)
 val BloomCoreEdgeLight = Color(0xFFF3CE8A)
 val BloomCoreEdgeDark = Color(0xFFE8A94E)
 val BloomPollen = Color(0xFFC98A3D)
+
+/**
+ * 插画中性色（自定角色）：花心环、预测环旋钮内点这类"中性芯"的取色。
+ *
+ * 浅色取白（与旧实现 `surfaceContainerLowest` 一致，压在产品粉花瓣上读作柔和白环）；
+ * 深色取 tone 30 暖中性（#514443），而不是 `surfaceContainerLowest` 的 near-black
+ * #140C0C——后者在品牌粉花瓣上是 11.4:1 的硬黑圈，深色主题里读成"黑眼圈"。
+ * 两套都落在 3–6:1 的"可见但不刺眼"区间（浅色 1.7 属品牌柔光预期，见审查报告应改 5）。
+ */
+val IllustrationNeutralLight = Color(0xFFFFFFFF)
+val IllustrationNeutralDark = Color(0xFF514443)
+
 
 // 分段控件轨道（自定组件）：= surfaceContainerHighest，保持不透明
 val SegTrackLight = SurfaceContainerHighestLight

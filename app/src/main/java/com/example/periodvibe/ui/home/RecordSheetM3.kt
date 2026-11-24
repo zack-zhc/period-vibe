@@ -32,10 +32,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -118,12 +116,6 @@ fun RecordSheetM3(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
-    MaterialExpressiveTheme(
-        colorScheme = MaterialTheme.colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography
-    ) {
         // 横屏手机（矮窗）：面板不顶到屏幕边——顶部留出状态栏 + 8dp 呼吸，
         // 两个上圆角因此可见；此时系统栏 inset 换成就地处理（底部导航条），
         // 否则表面已让开状态栏、内容又被状态栏 inset 压一次，顶端会多一块空白。
@@ -164,7 +156,6 @@ fun RecordSheetM3(
                 }
             )
         }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

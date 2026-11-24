@@ -16,6 +16,10 @@ data class Settings(
     // 历史字段：主题只读系统（跟随系统深浅色），应用内不提供切换。
     // 保留列是为了不动数据库结构（Room 删字段要迁移），当前没有任何读取方。
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    // Android 系统动态取色（Material You）：开启后从系统壁纸提取色板，替换应用的品牌配色。
+    // 默认关闭——升级后的老用户观感不变，品牌粉仍是默认表现；由设置页「外观」里的开关显式开启。
+    // minSdk = 31，动态取色在所有受支持设备上都可用，无需版本判断。
+    val dynamicColorEnabled: Boolean = false,
     // 历史字段：曾是开发者选项里"液态透镜 shader"的 A/B 开关，现已撤掉那个 UI。
     // 底栏按平台能力（API 33+ / AGSL 编译成功与否）自行取舍，没有任何读取方；
     // 保留只为不动 `liquid_lens` 这一列（Room 删字段要迁移）。

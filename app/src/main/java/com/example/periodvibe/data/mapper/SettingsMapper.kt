@@ -27,6 +27,7 @@ class SettingsMapper @Inject constructor() {
             // 旧版本可能存过已移除的枚举值（如 DYNAMIC 动态取色），未知值回退系统主题
             themeMode = ThemeMode.entries.firstOrNull { it.name == entity.themeMode }
                 ?: ThemeMode.SYSTEM,
+            dynamicColorEnabled = entity.dynamicColorEnabled,
             liquidLensEnabled = entity.liquidLens,
             appLockEnabled = entity.appLockEnabled,
             appLockDelayMinutes = entity.appLockDelayMinutes,
@@ -60,6 +61,7 @@ class SettingsMapper @Inject constructor() {
             notificationDaysBefore = domain.notificationDaysBefore,
             notificationTime = domain.notificationTime.format(timeFormatter),
             themeMode = domain.themeMode.name,
+            dynamicColorEnabled = domain.dynamicColorEnabled,
             // 历史列：玻璃档位已废弃（玻璃 UI 已换成语义化 M3），列保留只为免一次 Room 迁移
             glassAppearance = "REGULAR",
             liquidLens = domain.liquidLensEnabled,

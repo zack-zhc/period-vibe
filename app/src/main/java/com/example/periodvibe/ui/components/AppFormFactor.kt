@@ -21,12 +21,12 @@ import androidx.compose.ui.unit.dp
 // - WideCompact  宽屏 + 矮高度（手机横屏 ≈844×390）：双列 + 纵向度量全压缩
 // - Tablet       平板/大屏：双列放大、限宽居中、居中 form sheet
 //
-// 取档链路有两条：
-// 1) 首页 / 日历 —— Material Window Size Class（整窗）：
-//    appFormFactorFor(WindowSizeClass)，映射 design-preview 各自适应预览
-//    （宽 Compact <600dp ≤ Medium <840dp ≤ Expanded；高 Compact <480dp ≤ Medium
-//    <900dp ≤ Expanded）。断点与 MainActivity 对齐（窗口宽 ≥600dp 切大屏 chrome）。
-// 2) 其余页面 —— 整窗 dp 断点：appFormFactorFor(width, height)。
+// 取档链路（2026-11 实现口径）：
+// 1) 运行时统一一处：MainActivity 用**整窗 dp** 走 appFormFactorFor(width, height)，
+//    provide 到 LocalAppFormFactorMetrics；各页（首页/日历/历史/设置…）读它。
+// 2) 日历额外叠加"内容宽 ≥720dp"才分双栏：导航轨在窗口 ≥600dp 就吃掉 80dp，
+//    600–799dp 的窗口只剩 520–719dp，硬分栏会把日历列压到 300dp 以下。
+//    也就是说窗口类决定"形态"，可用内容宽决定"两栏放不放得下"。
 // ============================================================================
 
 enum class AppFormFactor { Portrait, Wide, WideCompact, Tablet }

@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,9 +20,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -53,8 +58,8 @@ import com.example.periodvibe.ui.settings.components.M3ImportConfirmDialog
 import com.example.periodvibe.ui.settings.components.M3ProcessingOverlay
 import com.example.periodvibe.ui.settings.components.M3ResultDialog
 import com.example.periodvibe.ui.settings.components.M3SegmentedSetting
-import com.example.periodvibe.ui.settings.components.M3SettingDivider
 import com.example.periodvibe.ui.settings.components.M3SettingRow
+import com.example.periodvibe.ui.settings.components.SettingsIconTone
 import com.example.periodvibe.ui.settings.components.M3SettingsPage
 import com.example.periodvibe.ui.settings.components.M3SettingsSection
 import com.example.periodvibe.ui.settings.components.M3SliderRow
@@ -100,69 +105,81 @@ fun CycleParametersM3Screen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = rememberSettingsErrorHost(viewModel)
 
     M3SettingsPage(
         title = stringResource(R.string.set_cycle_parameters),
         onBack = onNavigateBack,
-        modifier = modifier
+        modifier = modifier,
+        snackbarHostState = snackbarHostState
     ) {
         val state = uiState
         if (state !is SettingsUiState.Success) {
-            M3PageLoading()
+            if (state is SettingsUiState.Error) {
+                M3PageError(onRetry = viewModel::retryLoad)
+            } else {
+                M3PageLoading()
+            }
             return@M3SettingsPage
         }
 
         M3SettingsSection {
-            M3SwitchRow(
-                label = stringResource(R.string.set_auto_calculate_cycle),
-                description = stringResource(R.string.set_auto_calculate_description),
-                checked = state.autoCalculateCycle,
-                onCheckedChange = { viewModel.toggleAutoCalculateCycle(it) }
-            )
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_auto_calculate_cycle),
+                    description = stringResource(R.string.set_auto_calculate_description),
+                    checked = state.autoCalculateCycle,
+                    onCheckedChange = { viewModel.toggleAutoCalculateCycle(it) }
+                )
+            }
         }
 
         M3SettingsSection(title = stringResource(R.string.set_manual_values_title)) {
             // 滑杆的实时值先落在本地，松手才写库：拖动时 1:1 跟手，
             // 又不会每滑一格触发一次数据库写入
-            var cycleDraft by remember(state.cycleLengthDefault) {
-                mutableIntStateOf(state.cycleLengthDefault)
+            item {
+                var cycleDraft by remember(state.cycleLengthDefault) {
+                    mutableIntStateOf(state.cycleLengthDefault)
+                }
+                M3SliderRow(
+                    label = stringResource(R.string.set_avg_cycle_days),
+                    value = cycleDraft,
+                    range = state.cycleLengthRange,
+                    valueText = stringResource(R.string.set_days_with_space, cycleDraft),
+                    onValueChange = { cycleDraft = it },
+                    onValueChangeFinished = { viewModel.updateCycleLength(cycleDraft) },
+                    enabled = !state.autoCalculateCycle
+                )
             }
-            var periodDraft by remember(state.periodLengthDefault) {
-                mutableIntStateOf(state.periodLengthDefault)
+            item {
+                var periodDraft by remember(state.periodLengthDefault) {
+                    mutableIntStateOf(state.periodLengthDefault)
+                }
+                M3SliderRow(
+                    label = stringResource(R.string.set_avg_period_days),
+                    value = periodDraft,
+                    range = state.periodLengthRange,
+                    valueText = stringResource(R.string.set_days_with_space, periodDraft),
+                    onValueChange = { periodDraft = it },
+                    onValueChangeFinished = { viewModel.updatePeriodLength(periodDraft) },
+                    enabled = !state.autoCalculateCycle
+                )
             }
-            var lutealDraft by remember(state.lutealPhaseDefault) {
-                mutableIntStateOf(state.lutealPhaseDefault)
+            item {
+                var lutealDraft by remember(state.lutealPhaseDefault) {
+                    mutableIntStateOf(state.lutealPhaseDefault)
+                }
+                M3SliderRow(
+                    label = stringResource(R.string.set_luteal_phase_short),
+                    description = stringResource(R.string.set_luteal_phase_desc),
+                    value = lutealDraft,
+                    range = 10..16,
+                    valueText = stringResource(R.string.set_days_with_space, lutealDraft),
+                    onValueChange = { lutealDraft = it },
+                    onValueChangeFinished = { viewModel.updateLutealPhase(lutealDraft) },
+                    enabled = !state.autoCalculateCycle
+                )
             }
-            M3SliderRow(
-                label = stringResource(R.string.set_avg_cycle_days),
-                value = cycleDraft,
-                range = state.cycleLengthRange,
-                valueText = stringResource(R.string.set_days_with_space, cycleDraft),
-                onValueChange = { cycleDraft = it },
-                onValueChangeFinished = { viewModel.updateCycleLength(cycleDraft) },
-                enabled = !state.autoCalculateCycle
-            )
-            M3SettingDivider(startInset = 16.dp)
-            M3SliderRow(
-                label = stringResource(R.string.set_avg_period_days),
-                value = periodDraft,
-                range = state.periodLengthRange,
-                valueText = stringResource(R.string.set_days_with_space, periodDraft),
-                onValueChange = { periodDraft = it },
-                onValueChangeFinished = { viewModel.updatePeriodLength(periodDraft) },
-                enabled = !state.autoCalculateCycle
-            )
-            M3SettingDivider(startInset = 16.dp)
-            M3SliderRow(
-                label = stringResource(R.string.set_luteal_phase_short),
-                description = stringResource(R.string.set_luteal_phase_desc),
-                value = lutealDraft,
-                range = 10..16,
-                valueText = stringResource(R.string.set_days_with_space, lutealDraft),
-                onValueChange = { lutealDraft = it },
-                onValueChangeFinished = { viewModel.updateLutealPhase(lutealDraft) },
-                enabled = !state.autoCalculateCycle
-            )
         }
 
         // 说明为什么禁用：M3 里"灰掉"必须配一句为什么
@@ -186,6 +203,7 @@ fun RemindersM3Screen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showTimeDialog by viewModel.showTimeDialog.collectAsStateWithLifecycle()
+    val snackbarHostState = rememberSettingsErrorHost(viewModel)
 
     val context = LocalContext.current
     val alarmManager = remember {
@@ -276,7 +294,8 @@ fun RemindersM3Screen(
     M3SettingsPage(
         title = stringResource(R.string.set_reminders),
         onBack = onNavigateBack,
-        modifier = modifier
+        modifier = modifier,
+        snackbarHostState = snackbarHostState
     ) {
         // 系统通知被关 / 缺精确闹钟权限：先说明"为什么收不到"，再给恢复入口
         if (!systemNotificationsEnabled) {
@@ -303,155 +322,172 @@ fun RemindersM3Screen(
 
         val state = uiState
         if (state !is SettingsUiState.Success) {
-            M3PageLoading()
+            if (state is SettingsUiState.Error) {
+                M3PageError(onRetry = viewModel::retryLoad)
+            } else {
+                M3PageLoading()
+            }
             return@M3SettingsPage
         }
 
         val masterOn = state.notificationEnabled
 
         M3SettingsSection {
-            M3SwitchRow(
-                label = stringResource(R.string.set_reminders_master),
-                description = if (masterOn) {
-                    stringResource(R.string.set_reminders_master_description)
-                } else {
-                    stringResource(R.string.set_all_notifications_off)
-                },
-                checked = masterOn,
-                onCheckedChange = { viewModel.toggleNotificationEnabled(it) }
-            )
-            if (masterOn && nextReminderText != null) {
-                M3SettingDivider(startInset = 16.dp)
-                M3SettingRow(
-                    title = stringResource(R.string.set_next_reminder),
-                    value = nextReminderText,
-                    showChevron = false
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_reminders_master),
+                    description = if (masterOn) {
+                        stringResource(R.string.set_reminders_master_description)
+                    } else {
+                        stringResource(R.string.set_all_notifications_off)
+                    },
+                    checked = masterOn,
+                    onCheckedChange = { viewModel.toggleNotificationEnabled(it) }
                 )
+            }
+            if (masterOn && nextReminderText != null) {
+                item {
+                    M3SettingRow(
+                        title = stringResource(R.string.set_next_reminder),
+                        value = nextReminderText,
+                        showChevron = false
+                    )
+                }
             }
         }
 
         M3SettingsSection(title = stringResource(R.string.set_group_period)) {
-            M3SwitchRow(
-                label = stringResource(R.string.set_period_start_reminder),
-                description = stringResource(R.string.set_period_start_reminder_description),
-                checked = state.periodNotificationEnabled,
-                onCheckedChange = { viewModel.togglePeriodNotification(it) },
-                enabled = masterOn
-            )
-            M3SettingDivider()
-            var daysBeforeDraft by remember(state.notificationDaysBefore) {
-                mutableIntStateOf(state.notificationDaysBefore)
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_period_start_reminder),
+                    description = stringResource(R.string.set_period_start_reminder_description),
+                    checked = state.periodNotificationEnabled,
+                    onCheckedChange = { viewModel.togglePeriodNotification(it) },
+                    enabled = masterOn
+                )
             }
-            M3SliderRow(
-                label = stringResource(R.string.set_days_before),
-                value = daysBeforeDraft,
-                range = 1..7,
-                valueText = stringResource(R.string.set_days_with_space, daysBeforeDraft),
-                onValueChange = { daysBeforeDraft = it },
-                onValueChangeFinished = { viewModel.updateNotificationDaysBefore(daysBeforeDraft) },
-                enabled = masterOn && state.periodNotificationEnabled
-            )
-            M3SettingDivider()
-            M3SwitchRow(
-                label = stringResource(R.string.set_period_due_reminder),
-                description = stringResource(R.string.set_period_due_reminder_description),
-                checked = state.periodDueNotificationEnabled,
-                onCheckedChange = { viewModel.togglePeriodDueNotification(it) },
-                enabled = masterOn
-            )
-            M3SettingDivider()
-            M3SwitchRow(
-                label = stringResource(R.string.set_period_end_reminder),
-                description = stringResource(R.string.set_period_end_reminder_description),
-                checked = state.periodEndNotificationEnabled,
-                onCheckedChange = { viewModel.togglePeriodEndNotification(it) },
-                enabled = masterOn
-            )
-            M3SettingDivider()
-            M3SwitchRow(
-                label = stringResource(R.string.set_pad_change_reminder),
-                description = stringResource(R.string.set_pad_change_reminder_description),
-                checked = state.padChangeNotificationEnabled,
-                onCheckedChange = { viewModel.togglePadChangeNotification(it) },
-                enabled = masterOn
-            )
+            item {
+                var daysBeforeDraft by remember(state.notificationDaysBefore) {
+                    mutableIntStateOf(state.notificationDaysBefore)
+                }
+                M3SliderRow(
+                    label = stringResource(R.string.set_days_before),
+                    value = daysBeforeDraft,
+                    range = 1..7,
+                    valueText = stringResource(R.string.set_days_with_space, daysBeforeDraft),
+                    onValueChange = { daysBeforeDraft = it },
+                    onValueChangeFinished = { viewModel.updateNotificationDaysBefore(daysBeforeDraft) },
+                    enabled = masterOn && state.periodNotificationEnabled
+                )
+            }
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_period_due_reminder),
+                    description = stringResource(R.string.set_period_due_reminder_description),
+                    checked = state.periodDueNotificationEnabled,
+                    onCheckedChange = { viewModel.togglePeriodDueNotification(it) },
+                    enabled = masterOn
+                )
+            }
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_period_end_reminder),
+                    description = stringResource(R.string.set_period_end_reminder_description),
+                    checked = state.periodEndNotificationEnabled,
+                    onCheckedChange = { viewModel.togglePeriodEndNotification(it) },
+                    enabled = masterOn
+                )
+            }
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_pad_change_reminder),
+                    description = stringResource(R.string.set_pad_change_reminder_description),
+                    checked = state.padChangeNotificationEnabled,
+                    onCheckedChange = { viewModel.togglePadChangeNotification(it) },
+                    enabled = masterOn
+                )
+            }
         }
 
         M3SettingsSection(title = stringResource(R.string.set_group_fertility)) {
-            M3SwitchRow(
-                label = stringResource(R.string.set_ovulation_reminder),
-                description = stringResource(R.string.set_ovulation_reminder_description),
-                checked = state.ovulationNotificationEnabled,
-                onCheckedChange = { viewModel.toggleOvulationNotification(it) },
-                enabled = masterOn
-            )
-            M3SettingDivider()
-            var ovulationDaysDraft by remember(state.ovulationNotificationDaysBefore) {
-                mutableIntStateOf(state.ovulationNotificationDaysBefore)
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_ovulation_reminder),
+                    description = stringResource(R.string.set_ovulation_reminder_description),
+                    checked = state.ovulationNotificationEnabled,
+                    onCheckedChange = { viewModel.toggleOvulationNotification(it) },
+                    enabled = masterOn
+                )
             }
-            M3SliderRow(
-                label = stringResource(R.string.set_days_before),
-                value = ovulationDaysDraft,
-                range = 1..7,
-                valueText = stringResource(R.string.set_days_with_space, ovulationDaysDraft),
-                onValueChange = { ovulationDaysDraft = it },
-                onValueChangeFinished = {
-                    viewModel.updateOvulationDaysBefore(ovulationDaysDraft)
-                },
-                enabled = masterOn && state.ovulationNotificationEnabled
-            )
-            M3SettingDivider()
-            M3SwitchRow(
-                label = stringResource(R.string.set_fertile_start_reminder),
-                description = stringResource(R.string.set_fertile_start_reminder_description),
-                checked = state.fertileStartNotificationEnabled,
-                onCheckedChange = { viewModel.toggleFertileStartNotification(it) },
-                enabled = masterOn
-            )
+            item {
+                var ovulationDaysDraft by remember(state.ovulationNotificationDaysBefore) {
+                    mutableIntStateOf(state.ovulationNotificationDaysBefore)
+                }
+                M3SliderRow(
+                    label = stringResource(R.string.set_days_before),
+                    value = ovulationDaysDraft,
+                    range = 1..7,
+                    valueText = stringResource(R.string.set_days_with_space, ovulationDaysDraft),
+                    onValueChange = { ovulationDaysDraft = it },
+                    onValueChangeFinished = {
+                        viewModel.updateOvulationDaysBefore(ovulationDaysDraft)
+                    },
+                    enabled = masterOn && state.ovulationNotificationEnabled
+                )
+            }
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_fertile_start_reminder),
+                    description = stringResource(R.string.set_fertile_start_reminder_description),
+                    checked = state.fertileStartNotificationEnabled,
+                    onCheckedChange = { viewModel.toggleFertileStartNotification(it) },
+                    enabled = masterOn
+                )
+            }
         }
 
         M3SettingsSection(title = stringResource(R.string.set_group_general)) {
-            M3SwitchRow(
-                label = stringResource(R.string.set_missed_log_reminder),
-                description = stringResource(R.string.set_missed_log_reminder_description),
-                checked = state.missedLogNotificationEnabled,
-                onCheckedChange = { viewModel.toggleMissedLogNotification(it) },
-                enabled = masterOn
-            )
-            M3SettingDivider(startInset = 72.dp)
-            M3SettingRow(
-                title = stringResource(R.string.set_reminder_time),
-                icon = Icons.Rounded.Schedule,
-                container = MaterialTheme.colorScheme.tertiaryContainer,
-                onIcon = MaterialTheme.colorScheme.onTertiaryContainer,
-                value = "%02d:%02d".format(state.notificationTime.hour, state.notificationTime.minute),
-                enabled = masterOn,
-                onClick = { viewModel.showTimeDialog() }
-            )
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_missed_log_reminder),
+                    description = stringResource(R.string.set_missed_log_reminder_description),
+                    checked = state.missedLogNotificationEnabled,
+                    onCheckedChange = { viewModel.toggleMissedLogNotification(it) },
+                    enabled = masterOn
+                )
+            }
+            item {
+                M3SettingRow(
+                    title = stringResource(R.string.set_reminder_time),
+                    icon = Icons.Rounded.Schedule,
+                    tone = SettingsIconTone.Reminders,
+                    value = "%02d:%02d".format(state.notificationTime.hour, state.notificationTime.minute),
+                    enabled = masterOn,
+                    onClick = { viewModel.showTimeDialog() }
+                )
+            }
         }
 
         M3SettingsSection(title = stringResource(R.string.set_group_reliability)) {
-            M3SettingRow(
-                title = stringResource(R.string.set_battery_unrestricted),
-                supporting = stringResource(R.string.set_battery_unrestricted_desc),
-                icon = Icons.Rounded.BatteryFull,
-                container = if (batteryUnrestricted) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.errorContainer
-                },
-                onIcon = if (batteryUnrestricted) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onErrorContainer
-                },
-                value = if (batteryUnrestricted) {
-                    stringResource(R.string.set_battery_allowed)
-                } else {
-                    stringResource(R.string.set_battery_not_allowed)
-                },
-                onClick = { batterySettingsLauncher.launch(BatteryOptimization.settingsIntent(context)) }
-            )
+            item {
+                M3SettingRow(
+                    title = stringResource(R.string.set_battery_unrestricted),
+                    supporting = stringResource(R.string.set_battery_unrestricted_desc),
+                    icon = Icons.Rounded.BatteryFull,
+                    // 状态承载语义：当前被限制时用 error 档；正常时回到"提醒/可靠性"的常规档
+                    tone = if (batteryUnrestricted) {
+                        SettingsIconTone.Reminders
+                    } else {
+                        SettingsIconTone.Error
+                    },
+                    value = if (batteryUnrestricted) {
+                        stringResource(R.string.set_battery_allowed)
+                    } else {
+                        stringResource(R.string.set_battery_not_allowed)
+                    },
+                    onClick = { batterySettingsLauncher.launch(BatteryOptimization.settingsIntent(context)) }
+                )
+            }
         }
     }
 
@@ -475,6 +511,7 @@ fun PrivacyM3Screen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = rememberSettingsErrorHost(viewModel)
     var showDisableAppLockSheet by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val biometricAvailable = remember(context) {
@@ -486,76 +523,111 @@ fun PrivacyM3Screen(
     M3SettingsPage(
         title = stringResource(R.string.set_privacy),
         onBack = onNavigateBack,
-        modifier = modifier
+        modifier = modifier,
+        snackbarHostState = snackbarHostState
     ) {
         val state = uiState
         if (state !is SettingsUiState.Success) {
-            M3PageLoading()
+            if (state is SettingsUiState.Error) {
+                M3PageError(onRetry = viewModel::retryLoad)
+            } else {
+                M3PageLoading()
+            }
             return@M3SettingsPage
         }
         val lockOn = state.appLockEnabled
 
+        // 应用锁不是"即时开关"：开启要先走 PIN 设置流程，关闭要先验证 PIN。
+        // 用列表行（值显示当前状态）而不是 Switch——Switch 点了不翻转会被读成坏控件。
         M3SettingsSection {
-            M3SwitchRow(
-                label = stringResource(R.string.set_app_lock),
-                description = stringResource(R.string.set_app_lock_description),
-                checked = lockOn,
-                onCheckedChange = { enabled ->
-                    if (enabled) {
-                        onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
+            item {
+                M3SettingRow(
+                    title = stringResource(R.string.set_app_lock),
+                    supporting = stringResource(R.string.set_app_lock_description),
+                    value = if (lockOn) {
+                        stringResource(R.string.set_state_on)
                     } else {
-                        showDisableAppLockSheet = true
+                        stringResource(R.string.set_state_off)
+                    },
+                    icon = Icons.Rounded.Lock,
+                    tone = SettingsIconTone.Privacy,
+                    onClick = {
+                        if (lockOn) {
+                            showDisableAppLockSheet = true
+                        } else {
+                            onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.SETUP)
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
         M3SettingsSection(title = stringResource(R.string.set_group_lock)) {
-            M3SegmentedSetting(
-                label = stringResource(R.string.set_app_lock_delay),
-                options = listOf(
-                    stringResource(R.string.set_app_lock_delay_immediate),
-                    stringResource(R.string.set_app_lock_delay_1min),
-                    stringResource(R.string.set_app_lock_delay_5min)
-                ),
-                selectedIndex = listOf(0, 1, 5)
-                    .indexOf(state.appLockDelayMinutes)
-                    .coerceAtLeast(0),
-                onSelect = { index ->
-                    viewModel.updateAppLockDelay(listOf(0, 1, 5)[index])
-                },
-                enabled = lockOn
-            )
-            if (biometricAvailable) {
-                M3SettingDivider()
-                M3SwitchRow(
-                    label = stringResource(R.string.set_app_lock_biometric),
-                    description = stringResource(R.string.set_app_lock_biometric_description),
-                    checked = state.appLockBiometricEnabled,
-                    onCheckedChange = { viewModel.toggleAppLockBiometric(it) },
+            item {
+                M3SegmentedSetting(
+                    label = stringResource(R.string.set_app_lock_delay),
+                    options = listOf(
+                        stringResource(R.string.set_app_lock_delay_immediate),
+                        stringResource(R.string.set_app_lock_delay_1min),
+                        stringResource(R.string.set_app_lock_delay_5min)
+                    ),
+                    selectedIndex = listOf(0, 1, 5)
+                        .indexOf(state.appLockDelayMinutes)
+                        .coerceAtLeast(0),
+                    onSelect = { index ->
+                        viewModel.updateAppLockDelay(listOf(0, 1, 5)[index])
+                    },
                     enabled = lockOn
                 )
             }
-            M3SettingDivider(startInset = 72.dp)
-            M3SettingRow(
-                title = stringResource(R.string.set_change_pin),
-                icon = Icons.Rounded.VpnKey,
-                container = MaterialTheme.colorScheme.tertiaryContainer,
-                onIcon = MaterialTheme.colorScheme.onTertiaryContainer,
-                enabled = lockOn,
-                onClick = {
-                    onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.CHANGE)
+            if (biometricAvailable) {
+                item {
+                    M3SwitchRow(
+                        label = stringResource(R.string.set_app_lock_biometric),
+                        description = stringResource(R.string.set_app_lock_biometric_description),
+                        checked = state.appLockBiometricEnabled,
+                        onCheckedChange = { viewModel.toggleAppLockBiometric(it) },
+                        enabled = lockOn
+                    )
                 }
+            }
+            item {
+                M3SettingRow(
+                    title = stringResource(R.string.set_change_pin),
+                    // 禁用时把"为什么灰"贴在控件旁边；启用时不加多余说明
+                    supporting = if (lockOn) {
+                        null
+                    } else {
+                        stringResource(R.string.set_change_pin_requires_lock)
+                    },
+                    icon = Icons.Rounded.VpnKey,
+                    tone = SettingsIconTone.Privacy,
+                    enabled = lockOn,
+                    onClick = {
+                        onNavigateToPinSetup(com.example.periodvibe.ui.applock.PinSetupMode.CHANGE)
+                    }
+                )
+            }
+        }
+
+        if (!lockOn) {
+            Text(
+                text = stringResource(R.string.set_lock_needs_app_lock),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
             )
         }
 
         M3SettingsSection(title = stringResource(R.string.set_group_privacy)) {
-            M3SwitchRow(
-                label = stringResource(R.string.set_privacy_mode),
-                description = stringResource(R.string.set_privacy_mode_description),
-                checked = state.privacyModeEnabled,
-                onCheckedChange = { viewModel.togglePrivacyMode(it) }
-            )
+            item {
+                M3SwitchRow(
+                    label = stringResource(R.string.set_privacy_mode),
+                    description = stringResource(R.string.set_privacy_mode_description),
+                    checked = state.privacyModeEnabled,
+                    onCheckedChange = { viewModel.togglePrivacyMode(it) }
+                )
+            }
         }
     }
 
@@ -656,36 +728,39 @@ fun DataManagementM3Screen(
             snackbarHostState = snackbarHostState
         ) {
             M3SettingsSection(title = stringResource(R.string.set_backup_section)) {
-                M3SettingRow(
-                    title = stringResource(R.string.set_export_data),
-                    supporting = stringResource(R.string.set_export_format_hint),
-                    icon = Icons.Rounded.Upload,
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    onIcon = MaterialTheme.colorScheme.onSecondaryContainer,
-                    onClick = { viewModel.showExportFormatDialog() }
-                )
-                M3SettingDivider(startInset = 72.dp)
-                M3SettingRow(
-                    title = stringResource(R.string.set_import_data),
-                    supporting = stringResource(R.string.set_import_description),
-                    icon = Icons.Rounded.Download,
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    onIcon = MaterialTheme.colorScheme.onTertiaryContainer,
-                    onClick = {
-                        AppLockGuard.isSystemPickerActive = true
-                        importFileLauncher.launch(arrayOf("*/*"))
-                    }
-                )
+                item {
+                    M3SettingRow(
+                        title = stringResource(R.string.set_export_data),
+                        supporting = stringResource(R.string.set_export_format_hint),
+                        icon = Icons.Rounded.Upload,
+                        tone = SettingsIconTone.Data,
+                        onClick = { viewModel.showExportFormatDialog() }
+                    )
+                }
+                item {
+                    M3SettingRow(
+                        title = stringResource(R.string.set_import_data),
+                        supporting = stringResource(R.string.set_import_description),
+                        icon = Icons.Rounded.Download,
+                        tone = SettingsIconTone.Data,
+                        onClick = {
+                            AppLockGuard.isSystemPickerActive = true
+                            importFileLauncher.launch(arrayOf("*/*"))
+                        }
+                    )
+                }
             }
 
             M3SettingsSection(title = stringResource(R.string.set_danger_section)) {
-                M3SettingRow(
-                    title = stringResource(R.string.set_clear_data),
-                    supporting = stringResource(R.string.set_clear_data_description),
-                    icon = Icons.Rounded.Delete,
-                    destructive = true,
-                    onClick = { viewModel.showClearDataConfirmationDialog() }
-                )
+                item {
+                    M3SettingRow(
+                        title = stringResource(R.string.set_clear_data),
+                        supporting = stringResource(R.string.set_clear_data_description),
+                        icon = Icons.Rounded.Delete,
+                        destructive = true,
+                        onClick = { viewModel.showClearDataConfirmationDialog() }
+                    )
+                }
             }
 
             Text(
@@ -803,6 +878,57 @@ fun DataManagementM3Screen(
     }
 }
 
+/** 设置写入失败的统一出口：写库失败 → 一次性 errorMessage → Snackbar（展示后清空） */
+@Composable
+private fun rememberSettingsErrorHost(viewModel: SettingsViewModel): SnackbarHostState {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val errorText = errorMessageRes?.let { stringResource(it) }
+    LaunchedEffect(errorText) {
+        if (errorText != null) {
+            snackbarHostState.showSnackbar(errorText)
+            viewModel.consumeError()
+        }
+    }
+    return snackbarHostState
+}
+
+// 子页错误态：与根页同一套恢复路径（错误不能停在没有出口的加载态）
+@Composable
+private fun M3PageError(onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Warning,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(32.dp)
+        )
+        Text(
+            text = stringResource(R.string.settings_error_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 12.dp)
+        )
+        Text(
+            text = stringResource(R.string.settings_error_message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        FilledTonalButton(
+            onClick = onRetry,
+            modifier = Modifier.padding(top = 16.dp)
+        ) {
+            Text(text = stringResource(R.string.home_error_retry))
+        }
+    }
+}
+
 // 子页加载态：与根页同一枚 M3 形变指示器
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -836,6 +962,7 @@ private fun m3PreviewState(
     notificationDaysBefore = 1,
     notificationTime = LocalTime.of(9, 0),
     themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
+    dynamicColorEnabled = false,
     appLockEnabled = appLockEnabled,
     appLockDelayMinutes = 0,
     appLockBiometricEnabled = false,
@@ -858,23 +985,27 @@ private fun CycleParametersM3Preview() {
         // 预览只渲染内容，不接 ViewModel：直接复用组件拼同一屏
         M3SettingsPage(title = "周期参数", onBack = {}) {
             M3SettingsSection {
-                M3SwitchRow(
-                    label = "自动计算周期",
-                    description = "根据历史数据自动计算",
-                    checked = true,
-                    onCheckedChange = {}
-                )
+                item {
+                    M3SwitchRow(
+                        label = "自动计算周期",
+                        description = "根据历史数据自动计算",
+                        checked = true,
+                        onCheckedChange = {}
+                    )
+                }
             }
             M3SettingsSection(title = "手动值") {
-                M3SliderRow(
-                    label = "平均周期天数",
-                    value = 28,
-                    range = 21..35,
-                    valueText = "28 天",
-                    onValueChange = {},
-                    onValueChangeFinished = {},
-                    enabled = false
-                )
+                item {
+                    M3SliderRow(
+                        label = "平均周期天数",
+                        value = 28,
+                        range = 21..35,
+                        valueText = "28 天",
+                        onValueChange = {},
+                        onValueChangeFinished = {},
+                        enabled = false
+                    )
+                }
             }
         }
     }

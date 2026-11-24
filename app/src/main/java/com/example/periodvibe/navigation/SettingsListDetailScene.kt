@@ -1,10 +1,12 @@
 package com.example.periodvibe.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -118,7 +120,14 @@ private class SettingsListDetailScene<T : Any>(
     override val entries: List<NavEntry<T>> = listOfNotNull(listEntry, detailEntry)
 
     override val content: @Composable () -> Unit = {
-        Row(modifier = Modifier.fillMaxSize()) {
+        // 场景层必须自己画主题 surface：两个 pane 的内容各自有 Scaffold 会画底，
+        // 但"详情为空态"的那一栏只有占位组件——不铺底就会露出 windowBackground
+        // （浅色 #F2F1F6 / 深色 #000000），与 surface（#F4ECEC / #181212）形成接缝
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
             Box(
                 modifier = Modifier
                     .width(listPaneWidth)

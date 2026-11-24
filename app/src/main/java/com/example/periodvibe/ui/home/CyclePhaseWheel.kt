@@ -36,7 +36,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,9 +63,30 @@ import com.example.periodvibe.ui.theme.phaseColor
 // 当日标记（呼吸光晕 + 白芯 + 强调色圆心）可沿圆周擦洗：拖拽 1:1 跟手、松手按 Apple 指数
 // 衰减公式做动量投射后弹簧吸附到最近的日子，环心数字与强调色随擦洗日连续联动。
 // 全部动效基于 spring 物理，深度用色调分层，不使用阴影。
+//
+// 对比度定级（WCAG 1.4.11「理解内容所必需的图形」）：
+// - **进度指示器** = 当前段的已完成实弧（全不透明 accent）+ 当日标记：对 Hero 底
+//   4.61–4.64:1（浅）/ 6.07–6.14:1（深），≥3:1 达标，这是本环必须可辨的图形。
+// - **非当前段** = 装饰性上下文（其余三段只是"周期还有别的阶段"的背景信息，
+//   当前相位与日数已由环心文字、今日贴士卡承担）→ 0.30/0.40 淡档 + 0.72× 细线，
+//   并且当前段同时靠**线宽与实弧**区别于其它段，颜色不是唯一通道。
+//   注：把非当前段也提到 3:1 需要 0.78 不透明度，此时它与已完成实弧只差 1.30:1，
+//   进度就再也读不出来了——两个目标互斥，故按"指示器达标、底纹装饰"处理。
 
 private const val SEGMENT_GAP_DEGREES = 4f
 private val RING_PADDING = 5.dp
+
+// ---- 弧段不透明度 ----------------------------------------------------------
+// 当前段"剩余部分"的轨道：0.45 / 0.50。作用是让「已完成实弧」有一个可读的落点，
+// 而不是垫一块高对比底（进度指示器本身是那条实弧，实测对 Hero 底 4.61–4.64:1 ≥ 3:1）。
+private const val TRACK_ALPHA_LIGHT = 0.45f
+private const val TRACK_ALPHA_DARK = 0.50f
+// 非当前段：装饰性底纹，0.30 / 0.40。见 buildPhaseSegments 上方注释的定级说明。
+private const val DIMMED_ALPHA_LIGHT = 0.30f
+private const val DIMMED_ALPHA_DARK = 0.40f
+// 非当前段线宽系数（0.72×）：让「当前段」同时靠**线宽**而不只靠色相被识别，
+// 颜色不再是唯一通道（WCAG 1.4.1）。
+private const val INACTIVE_STROKE_SCALE = 0.72f
 // 当日标记：呼吸光晕 + 白芯 + 强调色圆心
 private val MARKER_HALO_RADIUS = 12.dp
 private val MARKER_CORE_RADIUS = 8.dp
@@ -145,8 +169,13 @@ internal fun phaseForDay(day: Int, cycleLength: Int, periodLength: Int): CyclePh
 // 轮盘分段配色：复用统一的阶段色语义（CalendarColors.phaseColor），明暗主题下都能分辨
 private fun accentColor(phase: CyclePhase, c: CalendarColors): Color = phase.phaseColor(c)
 
-// 非当前段背景弧透明度：Apple 预览取统一低透明（浅 0.30 / 深 0.40）
-private fun dimmedAlpha(isDark: Boolean): Float = if (isDark) 0.40f else 0.30f
+// 非当前段背景弧透明度：取统一的低透明档（浅 0.30 / 深 0.40）
+private fun dimmedAlpha(isDark: Boolean): Float =
+    if (isDark) DIMMED_ALPHA_DARK else DIMMED_ALPHA_LIGHT
+
+// 当前段"剩余部分"轨道的不透明度：略高于非当前段，但仍是底纹量级
+private fun trackAlpha(isDark: Boolean): Float =
+    if (isDark) TRACK_ALPHA_DARK else TRACK_ALPHA_LIGHT
 
 // 预测模式下易孕/安全期没有独立弧段：按当日在周期中的位置落到对应弧段，
 // 保证高亮弧覆盖当日标记点（排卵前的安全日落在卵泡期弧，而非固定映射到黄体期弧）
@@ -244,6 +273,27 @@ class CycleRingScrubState internal constructor(
             ringAngle.animateTo(
                 targetValue = target,
                 animationSpec = spring(dampingRatio = 0.8f, stiffness = RING_STIFFNESS),
+                initialVelocity = ringAngle.velocity
+            )
+        }
+    }
+
+    /**
+     * 按天步进（无障碍动作 / 键盘）：把预览日移 [delta] 天并吸附到该日。
+     *
+     * 这是擦洗手势的**等价路径**——TalkBack 的自定义动作、开关控制与硬件键盘都走这里，
+     * 因此"看某天属于哪个相位"不再只有指针手势一条路。
+     */
+    fun step(delta: Int) {
+        scope.launch {
+            val targetDay = (previewDay + delta).coerceIn(1, cycleLength)
+            val target = nearestEquivalentAngle(dayToAngle(targetDay, cycleLength), ringAngle.value)
+            ringAngle.animateTo(
+                targetValue = target,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = RING_STIFFNESS
+                ),
                 initialVelocity = ringAngle.velocity
             )
         }
@@ -372,6 +422,10 @@ fun CyclePhaseWheel(
     strokeWidth: Dp = 16.dp,
     scrubState: CycleRingScrubState? = null,
     contentDescription: String? = null,
+    /** 无障碍自定义动作（下一天 / 上一天 / 回到今天）：擦洗手势的等价路径 */
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    /** 当日标记的呼吸光晕是否运行。滚出视口或系统要求减弱动效时传 false（静态光晕） */
+    animateMarker: Boolean = true,
     content: @Composable () -> Unit
 ) {
     // 依据实际生效主题（含手动明暗/动态色覆盖）选择日历配色
@@ -428,35 +482,48 @@ fun CyclePhaseWheel(
         )
     }
 
-    // 当日标记呼吸光晕：无限循环，驱动 Canvas 逐帧重绘
-    val haloTransition = rememberInfiniteTransition(label = "markerHalo")
-    val haloPhase by haloTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "haloPhase"
-    )
+    // 当日标记呼吸光晕：无限循环，驱动 Canvas 逐帧重绘。
+    // 只在 [animateMarker] 为真时才组合这段动画——滚出视口 / 减弱动效时整段离开组合，
+    // 时间轴不再产帧（不是把时长调快，而是停掉）。
+    val haloPhase: Float = if (animateMarker) {
+        val haloTransition = rememberInfiniteTransition(label = "markerHalo")
+        val animated by haloTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "haloPhase"
+        )
+        animated
+    } else {
+        0f
+    }
+
+    // 语义：可擦洗时整枚环合并成一个节点，子级文字不再单独朗读（否则"第 4 天"会被念两遍），
+    // 并把步进 / 回到今天挂成自定义动作 —— 读屏与键盘因此有与手势等价的操作路径。
+    val semanticsModifier = when {
+        interactive -> Modifier.clearAndSetSemantics {
+            if (contentDescription != null) this.contentDescription = contentDescription
+            if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+        }
+        contentDescription != null -> Modifier.semantics { this.contentDescription = contentDescription }
+        else -> Modifier
+    }
 
     Box(
         modifier = modifier
             .size(size)
-            .then(
-                if (contentDescription != null) {
-                    Modifier.semantics { this.contentDescription = contentDescription }
-                } else {
-                    Modifier
-                }
-            )
+            .then(semanticsModifier)
             .then(if (interactive) Modifier.ringScrubGesture(scrubState!!, strokeWidth) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(size)) {
             val strokeWidthPx = strokeWidth.toPx()
-            // 活动段加粗（随 emphasisGrow 弹性膨胀），非活动段保持基线宽度
+            // 活动段加粗（随 emphasisGrow 弹性膨胀），非活动段收细为非活动档
             val activeWidthPx = strokeWidthPx * 1.35f * emphasisGrow.value
+            val inactiveWidthPx = strokeWidthPx * INACTIVE_STROKE_SCALE
             val center = Offset(size.toPx() / 2f, size.toPx() / 2f)
 
             val arcOuter = size.toPx() / 2f - RING_PADDING.toPx()
@@ -464,7 +531,7 @@ fun CyclePhaseWheel(
             val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
             val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
 
-            // 各阶段弧段：活动段浅色底弧 + 已完成实弧，非活动段降透明退为背景层
+            // 各阶段弧段：活动段浅色底弧 + 已完成实弧，非活动段降透明并以细线退为背景层
             for (arc in arcs) {
                 val startAngle = arc.startAngle
                 val sweep = arc.sweep
@@ -474,9 +541,9 @@ fun CyclePhaseWheel(
                 val segmentAccent = accentColor(arc.phase, calendarColors)
 
                 if (isEmphasized) {
-                    // 底弧：整段浅色，作为进度背景
+                    // 底弧（本段剩余部分）：整段浅色，作为进度落点
                     drawArc(
-                        color = segmentAccent.copy(alpha = 0.22f),
+                        color = segmentAccent.copy(alpha = trackAlpha(isDark)),
                         startAngle = startAngle,
                         sweepAngle = sweep,
                         useCenter = false,
@@ -503,7 +570,8 @@ fun CyclePhaseWheel(
                         startAngle = startAngle,
                         sweepAngle = sweep,
                         useCenter = false,
-                        style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
+                        // 细一档：当前段的身份不只靠色相，线宽也是通道
+                        style = Stroke(width = inactiveWidthPx, cap = StrokeCap.Round),
                         size = arcSize,
                         topLeft = arcTopLeft
                     )

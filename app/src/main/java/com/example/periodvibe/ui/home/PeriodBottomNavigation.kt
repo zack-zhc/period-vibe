@@ -7,9 +7,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.NavigationItemColors
 import androidx.compose.material3.NavigationRailItemColors
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -77,18 +75,6 @@ internal val TopLevelNavItems: List<BottomNavItem> = listOf(
 internal fun List<BottomNavItem>.selectedIndexFor(currentTopLevel: Screen): Int =
     indexOfFirst { it.screen == currentTopLevel }.coerceAtLeast(0)
 
-/** M3 Expressive 的动效方案只在导航 chrome 内生效（页面各自已包 MaterialExpressiveTheme） */
-@Composable
-internal fun PeriodNavigationTheme(content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
-        colorScheme = MaterialTheme.colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography,
-        content = content
-    )
-}
-
 /** 底栏条目配色：品牌粉药丸 + 高对比图文 */
 @Composable
 internal fun navBarItemColors(): NavigationItemColors = ShortNavigationBarItemDefaults.colors(
@@ -124,43 +110,41 @@ fun PeriodBottomNavigation(
     val labels = TopLevelNavItems.map { stringResource(it.labelRes) }
     val selectedIndex = TopLevelNavItems.selectedIndexFor(currentTopLevel)
     val colors = navBarItemColors()
-    PeriodNavigationTheme {
-        ShortNavigationBar(
-            modifier = modifier.fillMaxWidth(),
-            // 容器用 M3 导航栏的默认语义面 surfaceContainer（比页面深一档的暖灰带）：
-            // 白栏 + 粉药丸是 iOS tab bar 的做法，会让栏底与卡片同色、丢掉一级层级
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            arrangement = ShortNavigationBarArrangement.EqualWeight
+    ShortNavigationBar(
+        modifier = modifier.fillMaxWidth(),
+        // 容器用 M3 导航栏的默认语义面 surfaceContainer（比页面深一档的暖灰带）：
+        // 白栏 + 粉药丸是 iOS tab bar 的做法，会让栏底与卡片同色、丢掉一级层级
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        arrangement = ShortNavigationBarArrangement.EqualWeight
+    ) {
+        // 显式 Row + weight 分栏：本版本 ShortNavigationBar 的 EqualWeight 策略在直接
+        // 放多个 item 时实测只按 1 个 measurable 摆放（第 2、3 项被推到栏外），
+        // 这里把三项放进一个 Row 自己等分；容器（surface / insets / selectableGroup）
+        // 仍由官方组件提供。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // 显式 Row + weight 分栏：本版本 ShortNavigationBar 的 EqualWeight 策略在直接
-            // 放多个 item 时实测只按 1 个 measurable 摆放（第 2、3 项被推到栏外），
-            // 这里把三项放进一个 Row 自己等分；容器（surface / insets / selectableGroup）
-            // 仍由官方组件提供。
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TopLevelNavItems.forEachIndexed { index, item ->
-                    ShortNavigationBarItem(
-                        selected = index == selectedIndex,
-                        onClick = { onNavigate(item.screen) },
-                        modifier = Modifier.weight(1f),
-                        icon = {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = labels[index],
-                                maxLines = 1
-                            )
-                        },
-                        colors = colors
-                    )
-                }
+            TopLevelNavItems.forEachIndexed { index, item ->
+                ShortNavigationBarItem(
+                    selected = index == selectedIndex,
+                    onClick = { onNavigate(item.screen) },
+                    modifier = Modifier.weight(1f),
+                    icon = {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = null
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = labels[index],
+                            maxLines = 1
+                        )
+                    },
+                    colors = colors
+                )
             }
         }
     }

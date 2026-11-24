@@ -107,6 +107,21 @@ val ListCardCorner: Dp = 24.dp
 val ListCardShape: Shape = SuperellipseShape(ListCardCorner)
 
 /**
+ * **分段式设置项**圆角：外层 16dp / 内层 4dp。
+ *
+ * 设置页采用 Android 16 Settings / M3 segmented list 的形态：一组设置由多张相邻小卡组成，
+ * 组内只有**首行上沿、末行下沿**是 16dp 大圆角；行与行之间的角只有 4dp（看着像一条缝切开的
+ * 一整块），组内行距 [SettingsRowGap] = 2dp。
+ *
+ * 需要"四个角不同值"，所以这一族不用超椭圆（[SuperellipseShape] 只支持统一圆角），
+ * 由组件层用 `RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)` 拼。
+ */
+val SettingsItemOuterCorner: Dp = 16.dp
+
+/** 分段列表内部相邻行之间的小圆角 */
+val SettingsItemInnerCorner: Dp = 4.dp
+
+/**
  * 卡片**内容层的纵向内缩**（8dp）：圆角卡的光学边，不是几何边。
  *
  * 出处是 FlClash 对 xl 圆角卡的处理（lib/views/dashboard/widgets/memory_info.dart 的

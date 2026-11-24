@@ -116,4 +116,20 @@ class SettingsViewModelTest {
             )
         }
     }
+
+    /**
+     * 动态取色开关必须真正落库：MainActivity 根组合读同一份设置流来切换色板，
+     * 若这里只翻转内存态（或 transform 写错字段），开关点了不会变色。
+     */
+    @Test
+    fun `toggleDynamicColor persists the flag`() = runTest(dispatcher) {
+        coEvery { settingsRepository.getSettingsSync() } returns Settings()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.toggleDynamicColor(true)
+        advanceUntilIdle()
+
+        coVerify { settingsRepository.updateSettings(match { it.dynamicColorEnabled }) }
+    }
 }

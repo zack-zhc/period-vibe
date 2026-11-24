@@ -5,8 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,37 +47,47 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EditCalendar
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +106,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -105,6 +115,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -122,16 +133,21 @@ import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
+import com.example.periodvibe.ui.components.pageContentWidthDp
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.historyDisplayNameRes
 import com.example.periodvibe.ui.home.RecordSheetM3
+import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.ui.theme.extendedColors
 import com.example.periodvibe.utils.AppDateFormats
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.roundToInt
 
 // ============================================================================
@@ -139,22 +155,26 @@ import kotlin.math.roundToInt
 // （旧 iOS 版 HistoryScreen.kt 保留可回滚；PeriodVibeNavHost 只切换入口）
 //
 // 设计要点（信息结构 + 组件语义 + 自适应，而不是换一层圆角）：
-// 1. 顶栏：浏览态 = LargeFlexibleTopAppBar（大标题 + 副标题随滚动收起）；
-//    矮窗（横屏 / 分屏）降级为单行 TopAppBar；多选编辑态换成 M3 上下文顶栏
-//    （关闭 + "已选择 N 个" + 删除），高度变化由 AnimatedContent 过渡。
-// 2. 概览卡（primaryContainer）是全页唯一的高饱和容器：大字号平均周期 +
-//    总周期 / 平均经期 / 区间三栏 + "最近 N 个周期"迷你柱状节奏条（仅双栏左栏）。
-// 3. 列表 = 年份分组头（大字号年份 + 分隔线 + 周期数）+ 周期卡；
-//    周期卡把"周期长度"提到卡面（旧版只看得到经期天数），并用 M3 标签胶囊
-//    呈现经期/经量，经期节奏点带作为数据指纹。
-// 4. 展开的每日记录用 M3 行式布局：日期 / 经量 / 症状 / 情绪 / 备注，
+// 1. 顶栏：浏览态 = LargeFlexibleTopAppBar（大标题 + 功能性副标题「共 N 次 · 平均 M 天」
+//    随滚动收起）；矮窗（横屏 / 分屏）降级为单行 TopAppBar；多选编辑态换成 M3 上下文顶栏
+//    （关闭 + "已选择 N 个" + 删除）。形态只由机位与编辑态决定，不依赖是否已有数据。
+// 2. 自适应断点只有一把尺子：**内容宽**（整窗宽 − 导航轨，见 pageContentWidthDp）。
+//    顶栏与双栏共用同一个 twoPane，避免"窗口 720–799dp 时谁都不给标题"。
+// 3. 概览卡（primaryContainer）是全页唯一的高饱和容器：一个大号平均周期 +
+//    一行可换行的摘要（次数 / 平均经期 / 区间）+ 迷你柱状节奏条（仅双栏左栏）。
+//    摘要走单行文本而不是三栏数字块——200% 字号下不会截断，也不与"分析"tab 的
+//    指标卡撞成两块仪表盘。
+// 4. 列表 = 年份分组头 + 周期卡；周期卡把"周期长度"提到卡面，用中性标签胶囊
+//    呈现经期/经量（高饱和只留给概览卡），经期节奏点带用**点径**表达经量。
+// 5. 展开的每日记录用 M3 行式布局：日期 / 经量 / 症状 / 情绪 / 备注，
 //    行尾一枚 48dp 溢出菜单（编辑 / 删除），整行点按也可进入编辑。
-// 5. 多选编辑态：卡片转为 M3 选择行（Checkbox + secondaryContainer 选中底），
-//    年份分组与概览让位；批量删除走 M3 AlertDialog（destructive 文字按钮）。
-// 6. 自适应：≥720dp 双栏——左栏概览常驻、右栏列表独立滚动；窄窗单列，
-//    概览作为列表头随列表滚动；空态/加载/编辑态在各档位一致。
-// 7. 无障碍：可点区 ≥48dp；卡片可读"展开/收起"动作与状态；年份是 heading；
-//    装饰性节奏点/迷你柱状图不进读屏；深浅色全部走语义色角色。
+// 6. 多选编辑态：卡片转为 M3 选择行（Checkbox + secondaryContainer 选中底），
+//    年份分组让位、概览收成一行摘要（不整块消失，避免列表整体上跳一屏）；
+//    批量删除走 M3 AlertDialog（destructive 文字按钮），失败原因写在框内。
+// 7. 状态：加载（指示器 + 文案）/ 空 / 错误（重试 + 补记出口）/ 有数据 /
+//    删除中（按钮忙态）。空态同时给"记录今天"与"补记过去的经期"。
+// 8. 无障碍：可点区 ≥48dp；卡片可读"展开/收起"动作与状态；年份是 heading；
+//    经量点带的读屏摘要（"经期 5 天，量多 2 天"）；字号/动效走主题令牌。
 // ============================================================================
 
 private val OverviewCardWidth = 340.dp
@@ -162,8 +182,8 @@ private val WideContentMaxWidth = 1100.dp
 private val EditListMaxWidth = 640.dp
 private const val LoadingIndicatorDelayMillis = 200L
 
-/** 编辑态/浏览态顶栏切换的动效时长 */
-private const val TopBarSwapMillis = 220
+/** 双栏门限：内容宽（不是窗口宽）。与 pageContentWidthDp() 同一口径 */
+private val TwoPaneMinContentWidth = 720.dp
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -189,6 +209,8 @@ fun HistoryExpressiveScreen(
     val showBackfillDialog by viewModel.showBackfillDialog.collectAsStateWithLifecycle()
     val editPeriodTarget by viewModel.editPeriodTarget.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val deleteErrorRes by viewModel.deleteError.collectAsStateWithLifecycle()
+    val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
 
     // 多选编辑态：宿主底栏下滑让位，退出编辑后恢复
     LaunchedEffect(isEditMode) { onEditModeChange(isEditMode) }
@@ -223,11 +245,13 @@ fun HistoryExpressiveScreen(
         }
     }
     val compactHeight = LocalConfiguration.current.screenHeightDp < 520
-    // 双栏档（≥720dp）把页标题放进左栏内容里与列表同轴；
-    // 顶栏只保留导航与动作，避免大标题贴在屏幕边缘、与居中内容错轴
-    val wideLayout = LocalConfiguration.current.screenWidthDp >= 720
-    // 大标题栏只在"浏览态 + 非矮窗 + 单列"使用；其余用单行顶栏
-    val useLargeTopBar = hasData && !isEditMode && !compactHeight && !wideLayout
+    // 唯一断点：内容宽（整窗宽 − 导航轨，见 pageContentWidthDp）。
+    // 顶栏与双栏必须共用它——此前顶栏按"窗口宽 ≥720"、内容按"内容宽 ≥720"，
+    // 窗口 720–799dp 时顶栏把标题留空、内容又不画页内标题，整页没有标题。
+    val twoPane = pageContentWidthDp().dp >= TwoPaneMinContentWidth
+    // 大标题栏只在"浏览态 + 非矮窗 + 单列"使用。形态不依赖 hasData：
+    // 否则每次进入页面都先渲染单行顶栏、数据到达后再长成大标题，闪一下。
+    val useLargeTopBar = !isEditMode && !compactHeight && !twoPane
     val largeScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         rememberTopAppBarState()
     )
@@ -235,12 +259,6 @@ fun HistoryExpressiveScreen(
     val activeScrollBehavior: TopAppBarScrollBehavior =
         if (useLargeTopBar) largeScrollBehavior else pinnedScrollBehavior
 
-    MaterialExpressiveTheme(
-        colorScheme = MaterialTheme.colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography
-    ) {
         Scaffold(
             modifier = modifier
                 .fillMaxSize()
@@ -255,11 +273,12 @@ fun HistoryExpressiveScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
+                val topBarFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                 AnimatedContent(
                     targetState = useLargeTopBar,
                     transitionSpec = {
-                        fadeIn(tween(TopBarSwapMillis)) togetherWith
-                            fadeOut(tween(TopBarSwapMillis / 2))
+                        // transitionSpec 不是 @Composable 上下文，spec 必须在组合期取好再捕获
+                        fadeIn(topBarFadeSpec) togetherWith fadeOut(topBarFadeSpec)
                     },
                     label = "historyTopBar"
                 ) { large ->
@@ -269,14 +288,13 @@ fun HistoryExpressiveScreen(
                                 Text(
                                     text = stringResource(R.string.history_title),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() }
                                 )
                             },
                             subtitle = {
                                 Text(
-                                    text = stringResource(R.string.history_large_sub),
-                                    // 默认副标题走 onSurfaceVariant（本主题是 60% 标签色），
-                                    // 压在 surface 上不足 4.5:1，这里收紧到 onSurface 透明度档
+                                    text = historySubtitle(historyState),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -288,7 +306,7 @@ fun HistoryExpressiveScreen(
                             actions = {
                                 BackfillAction(onClick = { viewModel.showBackfillDialog() })
                                 if (hasData) {
-                                    EditAction(onClick = { viewModel.toggleEditMode() })
+                                    SelectionAction(onClick = { viewModel.toggleEditMode() })
                                 }
                             },
                             colors = appBarColors,
@@ -307,13 +325,14 @@ fun HistoryExpressiveScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    // 双栏有数据时标题在左栏内容里，顶栏留空；
+                                    // 双栏且有数据时标题在左栏内容里，顶栏留空；
                                     // 双栏空态没有左栏标题，顶栏仍要给出页名
-                                    wideLayout && hasData -> Unit
+                                    twoPane && hasData -> Unit
                                     else -> Text(
                                         text = stringResource(R.string.history_title),
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.semantics { heading() }
                                     )
                                 }
                             },
@@ -339,7 +358,7 @@ fun HistoryExpressiveScreen(
                                 } else {
                                     BackfillAction(onClick = { viewModel.showBackfillDialog() })
                                     if (hasData) {
-                                        EditAction(onClick = { viewModel.toggleEditMode() })
+                                        SelectionAction(onClick = { viewModel.toggleEditMode() })
                                     }
                                 }
                             },
@@ -360,16 +379,25 @@ fun HistoryExpressiveScreen(
                         modifier = Modifier.fillMaxSize()
                     )
 
+                    is HistoryUiState.Error -> HistoryErrorState(
+                        message = stringResource(state.messageRes),
+                        topInset = topInset,
+                        bottomInset = bottomInset,
+                        onRetry = { viewModel.retry() },
+                        onBackfillClick = { viewModel.showBackfillDialog() }
+                    )
+
                     is HistoryUiState.Success -> {
                         // 空 ⇄ 有数据：同一处 Crossfade，不另做一整套"镜头交接"
                         Crossfade(
                             targetState = state.hasData,
-                            animationSpec = tween(240),
+                            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
                             label = "historyBody"
                         ) { hasDataNow ->
                             if (hasDataNow) {
                                 HistoryDataBody(
                                     state = state,
+                                    twoPane = twoPane,
                                     topInset = topInset,
                                     bottomInset = bottomInset,
                                     isEditMode = isEditMode,
@@ -403,7 +431,8 @@ fun HistoryExpressiveScreen(
                                 HistoryEmptyState(
                                     topInset = topInset,
                                     bottomInset = bottomInset,
-                                    onRecordClick = { viewModel.showRecordSheet() }
+                                    onRecordClick = { viewModel.showRecordSheet() },
+                                    onBackfillClick = { viewModel.showBackfillDialog() }
                                 )
                             }
                         }
@@ -411,13 +440,17 @@ fun HistoryExpressiveScreen(
                 }
             }
         }
-    }
 
     // ---------------- M3 确认弹窗 ----------------
+    // 删除失败的原因写在框内：Snackbar 挂在页面 Scaffold 上，会被 AlertDialog 的
+    // 独立窗口 + 遮罩压住，用户什么都看不到
+    val deleteErrorText = deleteErrorRes?.let { stringResource(it) }
     if (showDeleteDialog != null) {
         HistoryDeleteDialog(
             title = stringResource(R.string.history_delete_cycle_title),
             message = stringResource(R.string.history_delete_cycle_message),
+            errorMessage = deleteErrorText,
+            confirming = isDeleting,
             onConfirm = { viewModel.deleteCycle(showDeleteDialog!!) },
             onDismiss = { viewModel.hideDeleteDialog() }
         )
@@ -429,6 +462,8 @@ fun HistoryExpressiveScreen(
                 R.string.history_delete_selected_message,
                 selectedCycles.size
             ),
+            errorMessage = deleteErrorText,
+            confirming = isDeleting,
             onConfirm = { viewModel.deleteSelectedCycles() },
             onDismiss = { viewModel.hideDeleteSelectedDialog() }
         )
@@ -437,6 +472,8 @@ fun HistoryExpressiveScreen(
         HistoryDeleteDialog(
             title = stringResource(R.string.history_delete_record_title),
             message = stringResource(R.string.history_delete_record_message),
+            errorMessage = deleteErrorText,
+            confirming = isDeleting,
             onConfirm = { viewModel.deleteDailyRecord(showDeleteRecordDialog!!) },
             onDismiss = { viewModel.hideDeleteRecordDialog() }
         )
@@ -475,7 +512,7 @@ fun HistoryExpressiveScreen(
     // ---------------- 补记经期（独立入口）/ 调整经期起止日 ----------------
     if (showBackfillDialog) {
         com.example.periodvibe.ui.components.BackfillPeriodDialog(
-            initialDate = java.time.LocalDate.now().minusDays(30),
+            initialDate = viewModel.defaultBackfillStartDate(),
             occupiedRanges = occupiedRanges,
             onConfirm = { start, end -> viewModel.backfillPeriod(start, end) },
             onDismiss = { viewModel.hideBackfillDialog() }
@@ -509,26 +546,56 @@ private fun BackIconButton(onClick: () -> Unit) {
     }
 }
 
+/**
+ * 大标题栏 / 页内标题的副标题：读数是第二层信息，M3E 的 subtitle 槽位不该放纯装饰文案。
+ * 没有数据时退回一句中性说明（仍可读，不留空）。
+ */
 @Composable
-private fun EditAction(onClick: () -> Unit) {
+private fun historySubtitle(state: HistoryUiState.Success?): String {
+    val total = state?.totalCycles
+    val avg = state?.avgCycleLength
+    return if (total != null && avg != null) {
+        stringResource(R.string.history_large_sub_data, total, avg)
+    } else {
+        stringResource(R.string.history_large_sub)
+    }
+}
+
+@Composable
+private fun SelectionAction(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
-            imageVector = Icons.Rounded.Edit,
-            contentDescription = stringResource(R.string.history_edit),
+            imageVector = Icons.Rounded.Checklist,
+            contentDescription = stringResource(R.string.history_select),
             tint = MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
-/** 补记一次已经结束的历史经期（开始日 + 结束日），独立于"开始新经期" */
+/**
+ * 补记一次已经结束的历史经期（开始日 + 结束日），独立于"开始新经期"。
+ *
+ * 图标不再用 `History`（在一个叫"历史记录"的页面上，History 图标读作"历史分组"），
+ * 并包一层 M3 plain tooltip：`IconButton` 默认不显示名称，明眼用户此前完全看不到它叫什么。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BackfillAction(onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(
-            imageVector = Icons.Rounded.History,
-            contentDescription = stringResource(R.string.history_backfill_action),
-            tint = MaterialTheme.colorScheme.onSurface
-        )
+    val label = stringResource(R.string.history_backfill_action)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
+            TooltipAnchorPosition.Above
+        ),
+        tooltip = { PlainTooltip { Text(text = label) } },
+        state = rememberTooltipState()
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(
+                imageVector = Icons.Rounded.EditCalendar,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }
 
@@ -561,6 +628,7 @@ private fun historyTopBarExtraTop(): Dp = LocalTopBarInset.current
 @Composable
 private fun HistoryDataBody(
     state: HistoryUiState.Success,
+    twoPane: Boolean,
     topInset: Dp,
     bottomInset: Dp,
     isEditMode: Boolean,
@@ -579,12 +647,11 @@ private fun HistoryDataBody(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val wide = maxWidth >= 720.dp
         val compactHeight = LocalConfiguration.current.screenHeightDp < 520
         val horizontalPadding = if (maxWidth >= 600.dp) 24.dp else 20.dp
         val itemSpacing = if (compactHeight) 10.dp else 12.dp
 
-        if (wide) {
+        if (twoPane) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -602,8 +669,12 @@ private fun HistoryDataBody(
                     // 概览常驻：翻列表时摘要不滚走；进入编辑态时横向让位给选择列表
                     AnimatedVisibility(
                         visible = !isEditMode,
-                        enter = expandHorizontally(tween(240)) + fadeIn(tween(200)),
-                        exit = shrinkHorizontally(tween(200)) + fadeOut(tween(140))
+                        enter = expandHorizontally(
+                            MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+                        ) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec<Float>()),
+                        exit = shrinkHorizontally(
+                            MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
+                        ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec<Float>())
                     ) {
                         Column(
                             modifier = Modifier
@@ -613,6 +684,7 @@ private fun HistoryDataBody(
                         ) {
                             // 双栏档的页标题与列表同轴，顶栏不再重复大标题
                             HistoryPageHeader(
+                                state = state,
                                 compactHeight = compactHeight,
                                 modifier = Modifier.padding(bottom = 16.dp)
                             )
@@ -670,20 +742,24 @@ private fun HistoryDataBody(
                     bottom = bottomInset + 24.dp
                 )
             ) {
-                // 概览是列表头：进编辑态作为一整块收起（不是凭空消失）
+                // 概览是列表头。进编辑态时收成一行摘要而不是整块消失：
+                // 整块收起会把下面的列表整体上移一屏，读起来像页面重排而不是状态切换。
                 item(key = "overview") {
-                    AnimatedVisibility(
-                        visible = !isEditMode,
-                        enter = expandVertically(tween(220)) + fadeIn(tween(160)),
-                        exit = shrinkVertically(tween(220)) + fadeOut(tween(120))
-                    ) {
-                        HistoryOverviewCard(
-                            state = state,
-                            compactHeight = compactHeight,
-                            // 窄窗单列收掉迷你节奏条：让第一张周期卡尽量在首屏露出来
-                            showRhythm = false,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    Box(modifier = Modifier.animateContentSize()) {
+                        if (isEditMode) {
+                            OverviewSummaryRow(
+                                state = state,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            )
+                        } else {
+                            HistoryOverviewCard(
+                                state = state,
+                                compactHeight = compactHeight,
+                                // 窄窗单列收掉迷你节奏条：让第一张周期卡尽量在首屏露出来
+                                showRhythm = false,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
                 historyListItems(
@@ -748,25 +824,47 @@ private fun LazyListScope.historyListItems(
 // 概览卡：全页唯一的高饱和容器
 // ============================================================================
 
+/**
+ * 概览摘要（次数 / 平均经期 / 区间）。
+ *
+ * 单行文本而不是三栏数字块：三栏在 200% 字号下必然截断（每栏 84dp，「平均经期」22sp 要 88dp），
+ * 而且四宫格数字块与分析 tab 的指标卡撞型——历史页的职责是"看明细"，趋势归分析 tab。
+ */
+@Composable
+private fun overviewDigest(state: HistoryUiState.Success): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val parts = mutableListOf<String>()
+    parts += stringResource(R.string.history_cycles_count_format, state.totalCycles)
+    state.avgPeriodLength?.let {
+        parts += stringResource(R.string.history_avg_period_value_format, it)
+    }
+    val shortest = state.shortestCycle
+    val longest = state.longestCycle
+    if (shortest != null && longest != null) {
+        parts += stringResource(
+            R.string.history_range_value_format,
+            "${localizedNumber(shortest, locale)}–${localizedNumber(longest, locale)}"
+        )
+    }
+    return parts.joinToString(" · ")
+}
+
 /** 双栏档的页标题（与左栏卡片同轴）；单列档由顶栏大标题承担 */
 @Composable
 private fun HistoryPageHeader(
+    state: HistoryUiState.Success,
     compactHeight: Boolean,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.history_title),
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontSize = if (compactHeight) 26.sp else 34.sp,
-                lineHeight = if (compactHeight) 30.sp else 38.sp,
-                letterSpacing = (-0.7).sp
-            ),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            style = AppType.historyPageTitle(if (compactHeight) 26.sp else 34.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
         )
         Text(
-            text = stringResource(R.string.history_large_sub),
+            text = historySubtitle(state),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 2.dp)
@@ -782,8 +880,10 @@ private fun HistoryOverviewCard(
     modifier: Modifier = Modifier
 ) {
     val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-    val supportingColor = contentColor.copy(alpha = 0.78f)
+    val supportingColor = extendedColors.onPrimaryContainerSupporting
     val unitDays = stringResource(R.string.history_unit_days)
+    val locale = LocalConfiguration.current.locales[0]
+    val noneText = stringResource(R.string.history_value_none)
     // 迷你节奏条：只取有长度的周期（进行中的最后一个没有长度），按开始日期升序
     val recentLengths = remember(state.cycles) {
         state.cycles
@@ -791,11 +891,10 @@ private fun HistoryOverviewCard(
             .mapNotNull { item -> item.cycleLengthDays }
             .takeLast(8)
     }
-    val rangeText = if (state.longestCycle != null && state.shortestCycle != null) {
-        "${state.shortestCycle}–${state.longestCycle}"
-    } else {
-        "--"
-    }
+    val digest = overviewDigest(state)
+    val avgText = state.avgCycleLength
+        ?.let { localizedNumber(it, locale) }
+        ?: noneText
 
     Surface(
         shape = CardShape,
@@ -805,7 +904,7 @@ private fun HistoryOverviewCard(
         Column(
             modifier = Modifier.padding(
                 horizontal = if (compactHeight) 20.dp else 24.dp,
-                vertical = if (compactHeight) 18.dp else 24.dp
+                vertical = if (compactHeight) 16.dp else 20.dp
             )
         ) {
             Text(
@@ -817,28 +916,26 @@ private fun HistoryOverviewCard(
 
             // 大字号平均周期：整页最重要的数字
             Row(
-                modifier = Modifier.padding(top = if (compactHeight) 6.dp else 10.dp),
+                modifier = Modifier.padding(top = if (compactHeight) 2.dp else 4.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 Text(
-                    text = state.avgCycleLength?.toString() ?: "--",
-                    style = MaterialTheme.typography.displayMedium.copy(
-                        fontSize = if (compactHeight) 38.sp else 46.sp,
-                        lineHeight = if (compactHeight) 42.sp else 50.sp,
-                        letterSpacing = (-1).sp
-                    ),
-                    fontWeight = FontWeight.Bold,
+                    text = avgText,
+                    style = AppType.historyAverageValue(if (compactHeight) 38.sp else 46.sp),
                     color = contentColor
                 )
-                Text(
-                    text = unitDays,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = supportingColor,
-                    modifier = Modifier.padding(
-                        start = 4.dp,
-                        bottom = if (compactHeight) 6.dp else 8.dp
+                // 没有可算的平均周期时只留一个破折号，不要把「天」挂在「—」后面
+                if (state.avgCycleLength != null) {
+                    Text(
+                        text = unitDays,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = supportingColor,
+                        modifier = Modifier.padding(
+                            start = 4.dp,
+                            bottom = if (compactHeight) 6.dp else 8.dp
+                        )
                     )
-                )
+                }
             }
             Text(
                 text = stringResource(R.string.history_avg_cycle),
@@ -846,39 +943,13 @@ private fun HistoryOverviewCard(
                 color = supportingColor
             )
 
-            Spacer(modifier = Modifier.height(if (compactHeight) 14.dp else 20.dp))
-
-            // 三栏摘要：总周期 / 平均经期 / 区间。用间距分组而不是分隔线，
-            // 在 340dp 左栏里给每个值留出足够宽度（分隔线会吃掉约 40dp）
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OverviewStat(
-                    value = "${state.totalCycles}",
-                    unit = null,
-                    label = stringResource(R.string.history_total_cycles),
-                    contentColor = contentColor,
-                    supportingColor = supportingColor,
-                    modifier = Modifier.weight(1f)
-                )
-                OverviewStat(
-                    value = state.avgPeriodLength?.toString() ?: "--",
-                    unit = unitDays,
-                    label = stringResource(R.string.history_avg_period_short),
-                    contentColor = contentColor,
-                    supportingColor = supportingColor,
-                    modifier = Modifier.weight(1f)
-                )
-                OverviewStat(
-                    value = rangeText,
-                    unit = unitDays,
-                    label = stringResource(R.string.history_cycle_range),
-                    contentColor = contentColor,
-                    supportingColor = supportingColor,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // 一行摘要：可换行、不截断，200% 字号下退化成两行而不是省略号
+            Text(
+                text = digest,
+                style = MaterialTheme.typography.bodySmall,
+                color = supportingColor,
+                modifier = Modifier.padding(top = 10.dp)
+            )
 
             if (showRhythm && recentLengths.size >= 3) {
                 Text(
@@ -888,7 +959,7 @@ private fun HistoryOverviewCard(
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     color = supportingColor,
-                    modifier = Modifier.padding(top = 20.dp)
+                    modifier = Modifier.padding(top = 18.dp)
                 )
                 CycleRhythmBars(
                     lengths = recentLengths,
@@ -903,50 +974,20 @@ private fun HistoryOverviewCard(
     }
 }
 
+/** 多选编辑态下替代概览卡的一行摘要：保留"我在哪一批记录里"的上下文，又不占一屏 */
 @Composable
-private fun RowScope.OverviewStat(
-    value: String,
-    unit: String?,
-    label: String,
-    contentColor: Color,
-    supportingColor: Color,
+private fun OverviewSummaryRow(
+    state: HistoryUiState.Success,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.semantics(mergeDescendants = true) {}
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 18.sp,
-                    lineHeight = 22.sp,
-                    letterSpacing = (-0.3).sp
-                ),
-                fontWeight = FontWeight.Bold,
-                color = contentColor,
-                maxLines = 1,
-                softWrap = false
-            )
-            if (unit != null) {
-                Text(
-                    text = unit,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = supportingColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
-                )
-            }
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = supportingColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+    Text(
+        text = overviewDigest(state),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 36.dp)
+    )
 }
 
 /**
@@ -997,6 +1038,7 @@ private fun YearGroupHeader(
     compactHeight: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1004,13 +1046,8 @@ private fun YearGroupHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "$year",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontSize = if (compactHeight) 22.sp else 26.sp,
-                lineHeight = if (compactHeight) 26.sp else 30.sp,
-                letterSpacing = (-0.4).sp
-            ),
-            fontWeight = FontWeight.Bold,
+            text = localizedNumber(year, locale),
+            style = AppType.historyYearHeader(if (compactHeight) 22.sp else 26.sp),
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() }
         )
@@ -1069,7 +1106,8 @@ private fun CycleExpressiveCard(
     val expandAction = stringResource(
         if (isExpanded) R.string.history_collapse else R.string.history_expand
     )
-    val editAction = stringResource(R.string.history_edit)
+    // 长按进的是多选，不是"编辑某条记录"——此前和行内菜单共用「编辑」，一页三种编辑
+    val selectAction = stringResource(R.string.history_enter_multiselect)
 
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) {
@@ -1077,12 +1115,12 @@ private fun CycleExpressiveCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = tween(200),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>(),
         label = "cycleCardColor"
     )
     val arrowRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = tween(220),
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>(),
         label = "cycleCardArrow"
     )
 
@@ -1097,7 +1135,7 @@ private fun CycleExpressiveCard(
         Modifier.combinedClickable(
             role = Role.Button,
             onClickLabel = expandAction,
-            onLongClickLabel = editAction,
+            onLongClickLabel = selectAction,
             onClick = onClick,
             onLongClick = onLongClick
         )
@@ -1106,18 +1144,16 @@ private fun CycleExpressiveCard(
     Surface(
         shape = ListCardShape,
         color = containerColor,
-        border = if (isEditMode) {
-            BorderStroke(
-                1.dp,
-                if (isSelected) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                }
-            )
-        } else {
-            null
-        },
+        // 常态就有 1dp 描边：5% 的明度差（surfaceContainerLow vs surface）只有 1.13:1，
+        // 无描边无投影时卡片边界几乎不可辨；顺带消掉"进编辑态才长出描边"的整列表跳变
+        border = BorderStroke(
+            1.dp,
+            if (isSelected) {
+                MaterialTheme.colorScheme.secondary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+        ),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1156,12 +1192,7 @@ private fun CycleExpressiveCard(
                     )
                     Text(
                         text = dateRange,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = if (compactHeight) 17.sp else 19.sp,
-                            lineHeight = if (compactHeight) 22.sp else 24.sp,
-                            letterSpacing = (-0.2).sp
-                        ),
-                        fontWeight = FontWeight.Bold,
+                        style = AppType.historyCardDateRange(if (compactHeight) 17.sp else 19.sp),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1198,14 +1229,15 @@ private fun CycleExpressiveCard(
                                     R.string.history_period_days_chip,
                                     periodDays
                                 ),
-                                container = MaterialTheme.colorScheme.primaryContainer,
-                                content = MaterialTheme.colorScheme.onPrimaryContainer
+                                // 中性底：primaryContainer 只留给概览卡，不在每一行复制高饱和
+                                container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                content = MaterialTheme.colorScheme.onSurface
                             )
                             if (flowText.isNotEmpty()) {
                                 HistoryLabelPill(
                                     text = flowText,
                                     container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    content = MaterialTheme.colorScheme.onSurface
+                                    content = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1217,13 +1249,8 @@ private fun CycleExpressiveCard(
                     if (cycleLength != null) {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = "$cycleLength",
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontSize = 24.sp,
-                                    lineHeight = 28.sp,
-                                    letterSpacing = (-0.4).sp
-                                ),
-                                fontWeight = FontWeight.Bold,
+                                text = localizedNumber(cycleLength, locale),
+                                style = AppType.historyMetricValue(),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
@@ -1281,8 +1308,12 @@ private fun CycleExpressiveCard(
 
             AnimatedVisibility(
                 visible = isExpanded && !isEditMode,
-                enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                exit = shrinkVertically(tween(200)) + fadeOut(tween(120))
+                enter = expandVertically(
+                    MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+                ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec<Float>()),
+                exit = shrinkVertically(
+                    MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
+                ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec<Float>())
             ) {
                 Column(
                     modifier = Modifier
@@ -1371,7 +1402,14 @@ private fun HistoryLabelPill(
     }
 }
 
-/** 节奏点带：每个经期日一颗点，透明度 = 当日经量（light .40 / medium .70 / heavy 1.0） */
+/**
+ * 节奏点带：每个经期日一颗点，**点径** = 当日经量（light 5 / medium 8 / heavy 11dp）。
+ *
+ * 旧实现只用透明度编码（.40 / .70 / 1.0）：最浅一档对卡面只有 2.17:1（浅）/ 2.71:1（深），
+ * 低于非文本 3:1；而把 alpha 提到过线的 0.60 后，它与 0.70 又只差 1.13:1——**用透明度
+ * 表示三档在数学上走不通**。改尺寸通道后，透明度固定在 0.78（≥4.4:1），档位靠大小区分。
+ * 整条点带合并成一句读屏摘要（"经期 5 天，量多 2 天"），不再只有一个空白节点。
+ */
 @Composable
 private fun RhythmDotStrip(
     records: List<DailyRecord>,
@@ -1380,30 +1418,60 @@ private fun RhythmDotStrip(
 ) {
     val periodRecords = remember(records) { records.filter { it.isPeriod } }
     if (periodRecords.isEmpty()) return
+    val heavyDays = remember(periodRecords) {
+        periodRecords.count { it.flowLevel == FlowLevel.HEAVY }
+    }
+    val baseSummary = stringResource(R.string.history_period_days_chip, periodRecords.size)
+    val heavySummary = stringResource(R.string.history_flow_heavy_summary, heavyDays)
+    val summary = if (heavyDays > 0) "$baseSummary · $heavySummary" else baseSummary
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clearAndSetSemantics {},
+            .clearAndSetSemantics { contentDescription = summary },
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         periodRecords.forEach { record ->
             Box(
                 modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = flowDotAlpha(record.flowLevel)))
-            )
+                    .size(FlowDotMaxSize)
+                    .clip(CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(flowDotSize(record.flowLevel))
+                        .clip(CircleShape)
+                        .background(color.copy(alpha = FlowDotAlpha))
+                )
+            }
         }
     }
 }
 
-private fun flowDotAlpha(level: FlowLevel?): Float = when (level) {
-    FlowLevel.LIGHT -> 0.40f
-    FlowLevel.MEDIUM -> 0.70f
-    FlowLevel.HEAVY -> 1f
-    null -> 0.40f
+/** 点径上限：点带的行高按它对齐，避免量少的点把行高拉低 */
+private val FlowDotMaxSize = 11.dp
+
+/** 经量点的固定不透明度：primary@0.78 对卡片 4.70:1（浅）/ 6.39:1（深），过非文本 3:1 */
+private const val FlowDotAlpha = 0.78f
+
+private fun flowDotSize(level: FlowLevel?): Dp = when (level) {
+    FlowLevel.LIGHT -> 5.dp
+    FlowLevel.MEDIUM -> 8.dp
+    FlowLevel.HEAVY -> FlowDotMaxSize
+    null -> 5.dp
 }
+
+/**
+ * 数字按用户语言格式化（阿拉伯语 / 印地语等会把数字渲染成本地字形）。
+ *
+ * 关掉分组：年份（"2026"）不能被写成 "2,026"；本页的计数最大也就三位数，
+ * 关掉分组不影响可读性。
+ */
+private fun localizedNumber(value: Int, locale: Locale): String =
+    NumberFormat.getIntegerInstance(locale)
+        .apply { isGroupingUsed = false }
+        .format(value)
 
 // ============================================================================
 // 每日记录行（M3 行式 + 行尾溢出菜单）
@@ -1439,21 +1507,24 @@ private fun ExpressiveRecordRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 经量点：非经期为 ghost 占位（保持日期列对齐）
+        // 经量点：非经期为 ghost 占位（保持日期列对齐）；点径表达经量，见 RhythmDotStrip
         Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(
-                    if (record.isPeriod) {
-                        MaterialTheme.colorScheme.primary.copy(
-                            alpha = flowDotAlpha(record.flowLevel)
-                        )
-                    } else {
-                        Color.Transparent
-                    }
-                )
-        )
+            modifier = Modifier.size(FlowDotMaxSize),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (record.isPeriod) flowDotSize(record.flowLevel) else 5.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (record.isPeriod) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = FlowDotAlpha)
+                        } else {
+                            Color.Transparent
+                        }
+                    )
+            )
+        }
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = record.date.format(dayFormatter),
@@ -1494,7 +1565,7 @@ private fun ExpressiveRecordRow(
                 }
                 if (!record.note.isNullOrBlank()) {
                     Icon(
-                        imageVector = Icons.Rounded.Notes,
+                        imageVector = Icons.AutoMirrored.Rounded.Notes,
                         contentDescription = stringResource(R.string.record_note_label),
                         tint = supportingColor,
                         modifier = Modifier.size(14.dp)
@@ -1547,14 +1618,22 @@ private fun ExpressiveRecordRow(
 }
 
 // ============================================================================
-// 空态 / 加载 / 对话框
+// 空态 / 加载 / 错误 / 对话框
 // ============================================================================
 
+/**
+ * 空态。双动作：主「记录今天的经期」，次「补记过去的经期」。
+ *
+ * 空态是**唯一**一种"用户有历史可补"信号最强的场景（刚装、迁移、数据丢失）。
+ * 只给"从今天开始记"会让迁移型用户以为 App 不支持补记——而补记此前只藏在顶栏
+ * 一枚无标签图标里。
+ */
 @Composable
 private fun HistoryEmptyState(
     topInset: Dp,
     bottomInset: Dp,
     onRecordClick: () -> Unit,
+    onBackfillClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
@@ -1593,14 +1672,14 @@ private fun HistoryEmptyState(
             }
             Text(
                 text = stringResource(R.string.history_empty_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = AppType.emptyTitle(),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 24.dp)
             )
             Text(
                 text = stringResource(R.string.history_empty_message),
-                style = MaterialTheme.typography.bodyMedium,
+                style = AppType.emptyBody(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -1609,6 +1688,7 @@ private fun HistoryEmptyState(
             )
             Button(
                 onClick = onRecordClick,
+                shape = CircleShape,
                 modifier = Modifier
                     .padding(top = 28.dp)
                     .heightIn(min = 48.dp)
@@ -1620,6 +1700,21 @@ private fun HistoryEmptyState(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = stringResource(R.string.home_cta_record))
+            }
+            OutlinedButton(
+                onClick = onBackfillClick,
+                shape = CircleShape,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .heightIn(min = 48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EditCalendar,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = stringResource(R.string.history_backfill_empty_action))
             }
         }
     }
@@ -1637,14 +1732,97 @@ private fun HistoryLoading(
         showIndicator = true
     }
     Box(
-        modifier = modifier.padding(top = topInset),
+        modifier = modifier
+            .horizontalCutoutInsets()
+            .padding(top = topInset),
         contentAlignment = Alignment.Center
     ) {
         if (showIndicator) {
-            LoadingIndicator(
-                modifier = Modifier.size(48.dp),
-                color = MaterialTheme.colorScheme.primary
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                LoadingIndicator(
+                    modifier = Modifier.size(48.dp),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(R.string.history_loading),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 错误态：一句原因 + 「重试」+ 备用出口。
+ *
+ * 备用出口是「补记过去的经期」而不是跳分析页/日历页：分析是独立 tab，
+ * 补记才是这条页面上"就算读不到数据也能推进"的动作。
+ */
+@Composable
+private fun HistoryErrorState(
+    message: String,
+    topInset: Dp,
+    bottomInset: Dp,
+    onRetry: () -> Unit,
+    onBackfillClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .horizontalCutoutInsets()
+            .padding(top = topInset, bottom = bottomInset)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 420.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(40.dp)
             )
+            Text(
+                text = stringResource(R.string.history_error_title),
+                style = AppType.cardTitle(),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            FilledTonalButton(
+                onClick = onRetry,
+                shape = CircleShape,
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .heightIn(min = 48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.history_retry),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            TextButton(onClick = onBackfillClick) {
+                Text(text = stringResource(R.string.history_backfill_empty_action))
+            }
         }
     }
 }
@@ -1653,11 +1831,13 @@ private fun HistoryLoading(
 private fun HistoryDeleteDialog(
     title: String,
     message: String,
+    errorMessage: String? = null,
+    confirming: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!confirming) onDismiss() },
         icon = {
             Icon(
                 imageVector = Icons.Rounded.Delete,
@@ -1666,17 +1846,37 @@ private fun HistoryDeleteDialog(
             )
         },
         title = { Text(text = title) },
-        text = { Text(text = message) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = message)
+                // 失败原因落在框内：Snackbar 会被对话框窗口 + 遮罩压住
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = stringResource(R.string.history_delete),
-                    color = MaterialTheme.colorScheme.error
-                )
+            TextButton(onClick = onConfirm, enabled = !confirming) {
+                if (confirming) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.history_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !confirming) {
                 Text(text = stringResource(R.string.history_cancel))
             }
         }
@@ -1821,6 +2021,26 @@ private fun HistoryExpressiveEmptyPreview() {
                 topInset = inner.calculateTopPadding(),
                 bottomInset = inner.calculateBottomPadding(),
                 onRecordClick = {},
+                onBackfillClick = {},
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "历史 · M3E 读取失败")
+@Composable
+private fun HistoryExpressiveErrorPreview() {
+    PeriodVibeTheme {
+        Scaffold(
+            contentWindowInsets = bottomBarContentWindowInsets()
+        ) { inner ->
+            HistoryErrorState(
+                message = stringResource(R.string.error_load_failed),
+                topInset = inner.calculateTopPadding(),
+                bottomInset = inner.calculateBottomPadding(),
+                onRetry = {},
+                onBackfillClick = {},
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1846,8 +2066,8 @@ private fun HistoryExpressiveDataPreviewContent(state: HistoryUiState.Success) {
                 actions = {
                     IconButton(onClick = {}) {
                         Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = stringResource(R.string.history_edit)
+                            imageVector = Icons.Rounded.Checklist,
+                            contentDescription = stringResource(R.string.history_select)
                         )
                     }
                 }
@@ -1856,6 +2076,7 @@ private fun HistoryExpressiveDataPreviewContent(state: HistoryUiState.Success) {
     ) { inner ->
         HistoryDataBody(
             state = state,
+            twoPane = pageContentWidthDp().dp >= TwoPaneMinContentWidth,
             topInset = inner.calculateTopPadding(),
             bottomInset = inner.calculateBottomPadding(),
             isEditMode = false,

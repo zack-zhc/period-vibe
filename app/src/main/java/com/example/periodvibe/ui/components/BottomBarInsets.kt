@@ -6,8 +6,10 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 // ============================================================================
 // 宿主悬浮底栏占位（PeriodBottomNavigation）
@@ -47,6 +49,31 @@ val LocalBottomBarInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0
  * 因此页面的横向挖孔让位要跳过 Start 侧，见 [horizontalCutoutInsets]。
  */
 val LocalNavRailVisible: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/**
+ * 左侧导航轨的**内容宽度**（M3 NavigationRail 规范，与 PeriodNavigationRail 同源）。
+ *
+ * 所有"内容宽"断点都必须减掉它：页面拿到的可用宽度 = 整窗宽 − 本值（轨道可见时）。
+ * 历史页曾用"窗口宽 ≥720 决定顶栏、内容宽 ≥720 决定双栏"两把尺子，窗口 720–799dp
+ * 时顶栏把标题留空、内容又不画页内标题，整页没有标题——统一到这里即可避免。
+ */
+val NavRailWidth: Dp = 80.dp
+
+/**
+ * 页面可用内容宽（整窗宽 − 可见导航轨）。
+ *
+ * 自适应断点请读它，不要各页自己写 `LocalConfiguration.screenWidthDp >= X`：
+ * 导航轨在窗口 ≥600dp 就吃掉 80dp，直接拿整窗宽比阈值会**高估**内容宽。
+ */
+@Composable
+fun pageContentWidthDp(): Int {
+    val windowWidth = LocalConfiguration.current.screenWidthDp
+    return if (LocalNavRailVisible.current) {
+        windowWidth - NavRailWidth.value.roundToInt()
+    } else {
+        windowWidth
+    }
+}
 
 /**
  * 大屏宿主顶栏占位高度。顶部悬浮胶囊（PeriodTopTabBar）已被左侧导航轨取代，

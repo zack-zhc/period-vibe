@@ -45,6 +45,10 @@ data class SettingsEntity(
     @ColumnInfo(name = "theme_mode")
     val themeMode: String,
 
+    // Android 系统动态取色（Material You）开关，默认 0 = 关闭（保持品牌配色）
+    @ColumnInfo(name = "dynamic_color_enabled", defaultValue = "0")
+    val dynamicColorEnabled: Boolean = false,
+
     @ColumnInfo(name = "app_lock_enabled")
     val appLockEnabled: Boolean,
 

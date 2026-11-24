@@ -1,22 +1,14 @@
 package com.example.periodvibe.ui.onboarding
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.example.periodvibe.utils.OnboardingManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class OnboardingViewModel @Inject constructor(
-    private val onboardingManager: OnboardingManager
-) : ViewModel() {
-
-    private val _currentPage = MutableStateFlow(0)
-    val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
+class OnboardingViewModel @Inject constructor() : ViewModel() {
 
     private val _onComplete = MutableStateFlow(false)
     val onComplete: StateFlow<Boolean> = _onComplete.asStateFlow()
@@ -44,39 +36,12 @@ class OnboardingViewModel @Inject constructor(
         )
     )
 
-    val totalPages = pages.size
-
-    fun nextPage() {
-        if (_currentPage.value < totalPages - 1) {
-            _currentPage.value++
-        }
-    }
-
-    fun previousPage() {
-        if (_currentPage.value > 0) {
-            _currentPage.value--
-        }
-    }
-
-    fun onPageChanged(page: Int) {
-        if (page in 0 until totalPages) {
-            _currentPage.value = page
-        }
-    }
-
+    /**
+     * 完成/跳过只发导航事件；完成标记由 NavHost 的 onComplete 调
+     * `MainViewModel.markOnboardingCompleted()` 写一次（同时更新 showOnboarding 流），
+     * 避免"屏幕回调 + ViewModel"各写一遍。
+     */
     fun onComplete() {
-        viewModelScope.launch {
-            onboardingManager.markOnboardingCompleted()
-            _onComplete.value = true
-        }
-    }
-
-    fun resetState() {
-        _currentPage.value = 0
-        _onComplete.value = false
-    }
-
-    fun isLastPage(): Boolean {
-        return _currentPage.value == totalPages - 1
+        _onComplete.value = true
     }
 }

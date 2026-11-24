@@ -1,5 +1,14 @@
 # Period Vibe - UI/UX 设计指南
 
+> ⚠️ **本文件已过期（保留为历史设计讨论记录）。**
+> 其中的色板（`#FF8BA7`、iOS systemPink/Blue）、字体（Roboto）、动态取色示例均与当前代码不一致。
+> 现行权威来源：
+> - 色值与对比度：[色彩体系-M3令牌表.md](色彩体系-M3令牌表.md)（`app/src/main/java/com/example/periodvibe/ui/theme/Color.kt` 为代码真值）
+> - 设计原则与形状/间距：仓库根目录 `DESIGN.md`
+> - 主题装配（M3 Expressive）：`ui/theme/Theme.kt`
+> - 首页专项审查：[首页-Material3-Expressive审查报告.md](首页-Material3-Expressive审查报告.md)
+
+
 ## 1. 设计系统概述
 
 ### 1.1 设计理念

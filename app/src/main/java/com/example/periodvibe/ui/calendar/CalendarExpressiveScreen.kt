@@ -6,8 +6,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +45,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -50,10 +54,10 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Notes
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,9 +67,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -76,6 +79,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -89,7 +93,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -98,9 +105,16 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -108,9 +122,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
@@ -132,13 +148,15 @@ import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
-import com.example.periodvibe.ui.components.LocalTopBarInset
+import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.historyDisplayNameRes
 import com.example.periodvibe.ui.home.RecordSheetM3
+import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.MaterialThemeCalendarColors
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
@@ -162,26 +180,31 @@ import kotlin.math.roundToInt
 // 1. 顶栏：小号 TopAppBar（月名 + 年份一行），左/右翻月，右端溢出菜单（历史/设置）。
 //    月份仍可横向滑动（HorizontalPager）；翻月箭头只是把同一条手势显式化，
 //    读屏与键盘用户不必依赖滑动。
-// 2. 网格：M3 日历语义——实际经期 = 主色实底；预测经期 = 日历预测色实底；
-//    今天 = 主色小圆点 + 粗体数字；选中 = 主色 2dp 外环 + 轻染底；
+// 2. 网格：M3 日历语义——已记录经期 = 相位色实底；预测经期 = 预测色浅底 + 虚线描边
+//    （"还没发生"的线型通道）；今天 = 主色小圆点 + 粗体数字；选中 = 压在日期圆内的
+//    2dp 实心环（颜色取当前填充的 content 色，任何底色上 ≥6:1）；
 //    已记录 = 数字下方小对勾；排卵/易孕、黄体 = 数字下方相位点。
-//    格子固定 6 行高（5 行月份补空行），翻月时页面高度不跳。
+//    行数按真实月历（5 或 6 行），翻月时以弹簧过渡。
 // 3. 选中日面板：网格下方一张 M3 卡片，日期 + 相位/今天/已记录状态 +
 //    主操作（记录/编辑/开始周期）与次级操作（结束周期）。
-// 4. 右栏（≥720dp）：图例 + "本月记录"只读周期卡（复用历史的卡片语汇，
-//    默认折叠、可展开看每日记录）；窄窗按顺序纵向排列。
+// 4. 宽窗（窗口类非 Portrait 且日历列 ≥336dp）：左网格 + 右栏（选中日面板 / 图例 /
+//    本月记录）；窄窗按顺序纵向排列，"本月记录"默认收起。
 // 5. "回到今天"：顶栏里的文字按钮（参考 Google 日历的放置），不是 FAB——
-//    它是导航捷径而非本页主操作。
+//    它是导航捷径而非本页主操作；字号 ≥150% 时收成图标钮。
 // 6. 弹窗全部换 M3：确认框 = AlertDialog，记录 = M3 底部弹窗（RecordSheetM3）。
 // ============================================================================
 
-private val WideBreakpoint = 720.dp
+/** 日历列的最小可用宽度：7 列 × 48dp 触摸目标 */
+private val CalendarMinColumnWidth = 336.dp
 private val WideContentMaxWidth = 900.dp
 private val WideSideColumnWidth = 320.dp
 private val CalendarColumnMaxWidth = 560.dp
 
-/** 日历尺寸把手的触摸/布局高度（M3 抽屉把手区） */
-private val CalendarHandleHeight = 32.dp
+/**
+ * 日历尺寸把手的**命中区**高度：48dp（M3 最小触摸目标）。
+ * 视觉上仍是一条 32×4 的胶囊，多出来的 16dp 是留白，不是可见形体。
+ */
+private val CalendarHandleHeight = 48.dp
 
 
 /**
@@ -324,126 +347,140 @@ fun CalendarExpressiveScreen(
     var overflowExpanded by remember { mutableStateOf(false) }
     // 日历区尺寸：默认整月（现在这样），把手可上滑收成一周、下滑铺满整屏
     var calendarSize by rememberSaveable { mutableStateOf(CalendarSize.MONTH) }
+    // 字号 ≥150%：标题独占一行（MediumTopAppBar），否则 40sp 的"2026年11月"
+    // 与两枚翻月箭头、溢出菜单挤在同一行里会被省略号吃掉。
+    val largeText = LocalDensity.current.fontScale >= 1.5f
     val appBarColors = TopAppBarDefaults.topAppBarColors(
-        containerColor = MaterialTheme.colorScheme.surface,
-        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = MaterialTheme.colorScheme.surface
     )
+    val prevPage: () -> Unit = {
+        coroutineScope.launch {
+            pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+        }
+    }
+    val nextPage: () -> Unit = {
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(
+                (pagerState.currentPage + 1).coerceAtMost(totalMonths - 1)
+            )
+        }
+    }
 
-    MaterialExpressiveTheme(
-        colorScheme = MaterialTheme.colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = MaterialTheme.shapes,
-        typography = MaterialTheme.typography
-    ) {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentWindowInsets = bottomBarContentWindowInsets(),
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            topBar = {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = bottomBarContentWindowInsets(),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            // 翻月是"一组"控件：两枚箭头夹住月份标题（`‹ 2026年11月 ›`）。
+            // 之前一枚在 navigationIcon、一枚在 actions，横屏时相距 ~670dp，读不出是一组。
+            val titleSlot: @Composable () -> Unit = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = prevPage,
+                        enabled = pagerState.currentPage > 0
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronLeft,
+                            contentDescription = stringResource(R.string.cal_prev_month)
+                        )
+                    }
+                    AnimatedContent(
+                        targetState = monthTitle,
+                        transitionSpec = {
+                            fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "calendarMonthTitle"
+                    ) { title ->
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    }
+                    IconButton(
+                        onClick = nextPage,
+                        enabled = pagerState.currentPage < totalMonths - 1
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = stringResource(R.string.cal_next_month)
+                        )
+                    }
+                }
+            }
+            val actionSlot: @Composable RowScope.() -> Unit = {
+                // 「回到今天」：导航捷径而不是本页主操作，所以常驻但不抢焦点。
+                // 常规字号给文字（可读、可点），大字号收成图标把宽度让给月份标题。
+                val todayLabel = stringResource(R.string.cal_today)
+                if (largeText) {
+                    IconButton(onClick = { viewModel.navigateToToday() }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Today,
+                            contentDescription = todayLabel
+                        )
+                    }
+                } else {
+                    TextButton(
+                        onClick = { viewModel.navigateToToday() },
+                        // 顶栏横向预算紧：收窄左右内边距，把宽度让给月份标题
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text(
+                            text = todayLabel,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+                Box {
+                    IconButton(onClick = { overflowExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.home_more),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    AppMenu(
+                        expanded = overflowExpanded,
+                        onDismissRequest = { overflowExpanded = false }
+                    ) {
+                        AppMenuItem(
+                            text = stringResource(R.string.history_title),
+                            leadingIcon = Icons.Rounded.History,
+                            onClick = {
+                                overflowExpanded = false
+                                onNavigateToHistory()
+                            }
+                        )
+                        AppMenuItem(
+                            text = stringResource(R.string.set_title),
+                            leadingIcon = Icons.Rounded.Settings,
+                            onClick = {
+                                overflowExpanded = false
+                                onNavigateToSettings()
+                            }
+                        )
+                    }
+                }
+            }
+            if (largeText) {
+                MediumTopAppBar(
+                    title = titleSlot,
+                    actions = actionSlot,
+                    colors = appBarColors
+                )
+            } else {
                 TopAppBar(
-                    title = {
-                        AnimatedContent(
-                            targetState = monthTitle,
-                            transitionSpec = {
-                                fadeIn(tween(180)) togetherWith fadeOut(tween(120))
-                            },
-                            label = "calendarMonthTitle"
-                        ) { title ->
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(
-                                        (pagerState.currentPage - 1).coerceAtLeast(0)
-                                    )
-                                }
-                            },
-                            enabled = pagerState.currentPage > 0
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronLeft,
-                                contentDescription = stringResource(R.string.cal_prev_month),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(
-                                        (pagerState.currentPage + 1)
-                                            .coerceAtMost(totalMonths - 1)
-                                    )
-                                }
-                            },
-                            enabled = pagerState.currentPage < totalMonths - 1
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = stringResource(R.string.cal_next_month),
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        // 「回到今天」：放在顶栏（参考 Google 日历），而不是 FAB。
-                        // 它是导航捷径、不是本页主操作；FAB 的语义留给"记一笔"这类主动作。
-                        // 常驻显示：即使已在本月，它也会把选中日拉回今天（不是空操作）。
-                        TextButton(
-                            onClick = { viewModel.navigateToToday() },
-                            // 顶栏横向预算紧：收窄左右内边距，把宽度让给月份标题
-                            contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.cal_today),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                        Box {
-                            IconButton(onClick = { overflowExpanded = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = stringResource(R.string.home_more),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            AppMenu(
-                                expanded = overflowExpanded,
-                                onDismissRequest = { overflowExpanded = false }
-                            ) {
-                                AppMenuItem(
-                                    text = stringResource(R.string.history_title),
-                                    leadingIcon = Icons.Rounded.History,
-                                    onClick = {
-                                        overflowExpanded = false
-                                        onNavigateToHistory()
-                                    }
-                                )
-                                AppMenuItem(
-                                    text = stringResource(R.string.set_title),
-                                    leadingIcon = Icons.Rounded.Settings,
-                                    onClick = {
-                                        overflowExpanded = false
-                                        onNavigateToSettings()
-                                    }
-                                )
-                            }
-                        }
-                    },
-                    colors = appBarColors,
-                    modifier = Modifier.padding(top = calendarTopBarExtraTop())
+                    title = titleSlot,
+                    actions = actionSlot,
+                    colors = appBarColors
                 )
             }
-        ) { innerPadding ->
+        }
+    ) { innerPadding ->
             val topInset = innerPadding.calculateTopPadding()
             val bottomInset = innerPadding.calculateBottomPadding()
             Box(modifier = Modifier.fillMaxSize()) {
@@ -487,7 +524,6 @@ fun CalendarExpressiveScreen(
                 )
             }
         }
-    }
 
     // ---------------- 抽屉与弹窗 ----------------
     if (showRecordSheet) {
@@ -538,12 +574,8 @@ fun CalendarExpressiveScreen(
     }
 }
 
-/** 顶部 chrome 占位：宽屏已改为左侧导航轨，顶部不再有悬浮胶囊（恒为 0） */
-@Composable
-private fun calendarTopBarExtraTop(): Dp = LocalTopBarInset.current
-
 // ============================================================================
-// 页面主体：手机单列 / ≥720dp 双栏（左日历 + 右图例与本月记录）
+// 页面主体：手机单列 / 宽窗双栏（左日历 + 右「选中日面板 / 图例 / 本月记录」）
 // ============================================================================
 
 @Composable
@@ -599,17 +631,60 @@ private fun CalendarBody(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val twoPane = maxWidth >= WideBreakpoint
-        val compactHeight = LocalConfiguration.current.screenHeightDp < 520
+        // 「宽窗形态」由窗口类决定（AppFormFactor / WindowSizeClass）：
+        // Portrait = 单列；Wide / WideCompact / Tablet = 宽窗形态。
+        val formFactor = LocalAppFormFactorMetrics.current.factor
+        val wideForm = formFactor != AppFormFactor.Portrait
+        // 矮窗（手机横屏）也由窗口类直接给出，不再另算一遍高度断点。
+        val compactHeight = formFactor == AppFormFactor.WideCompact
+        val density = LocalDensity.current
+        val fontScale = density.fontScale
+
+        // 宽窗形态下再确认"日历列放得下"：7 列 × 48dp 触摸目标 = 336dp，
+        // 加左右 48dp 边距、栏间距 24dp、右栏 320dp。窗口 600–799dp 时导航轨吃掉 80dp，
+        // 内容宽只剩 520–719dp——强行并排会把日期格压到 36dp 以下（低于触摸目标）。
+        // 这是"最小可用列宽"兜底，不是第二套断点。
+        val sideColumnWidth = WideSideColumnWidth
+        val twoPane = wideForm &&
+            (maxWidth - 48.dp - 24.dp - sideColumnWidth) >= CalendarMinColumnWidth
+
+        // 日期圆随系统字号长大（最多 1.45×），再用格子宽兜底：
+        // 2× 字号时数字不能顶出圆，也不能压到相邻格。
+        val calendarWidth = if (twoPane) {
+            minOf(maxWidth, WideContentMaxWidth) - 48.dp - 24.dp - sideColumnWidth
+        } else {
+            maxWidth - 32.dp
+        }
+        val maxBubble = (calendarWidth / 7) - 6.dp
+        val baseBubble = when {
+            compactHeight -> 30.dp
+            LocalConfiguration.current.screenWidthDp >= 1000 -> 44.dp
+            else -> 38.dp
+        }
+        // 日期圆也跟着**可用格宽**长：单列被限宽到 560dp 时，格子约 80dp，
+        // 仍用手机档的 38dp 圆会让整张网格显得空。上限 56dp，再乘系统字号，
+        // 最后按格子宽封顶（保证 2× 字号也不顶到相邻格）。
+        val cellWidth = calendarWidth / 7
+        val naturalBubble = maxOf(baseBubble, minOf(cellWidth * 0.66f, 56.dp))
+        val bubble = minOf(naturalBubble * fontScale.coerceIn(1f, 1.45f), maxBubble)
+        val expandedBubble = minOf(bubble * 46f / 38f, maxBubble)
+        val cellH = bubble + 20.dp
+        val baseNumberSize = when {
+            compactHeight -> 14.sp
+            LocalConfiguration.current.screenWidthDp >= 1000 -> 18.sp
+            else -> 16.sp
+        }
+        // 字号上限按"渲染后不超出圆"反推：dp→sp 的换算本身已除掉 fontScale，
+        // 所以这里得到的是"最终渲染尺寸不超过圆径"的 sp。
+        val numberCap = with(density) { (maxBubble - 8.dp).toSp() }
+        // TextUnit 不实现 Comparable，按 .value 比（两者都是 sp）
+        val numberSize = if (baseNumberSize.value <= numberCap.value) baseNumberSize else numberCap
+
         // 选中日面板的动作组：栏宽不足以并排时改为上下排。
         // 并排时右侧按钮组会吃掉整行宽度（FlowRow 曾 fillMaxWidth），把左侧日期文字
         // 挤成一字一行的竖排——这是横屏窄栏下实际出现的排版事故。
         val panelActionsStacked = run {
-            val panelWidth = if (twoPane) {
-                minOf(maxWidth, WideContentMaxWidth) - 48.dp - 24.dp - WideSideColumnWidth
-            } else {
-                maxWidth - 32.dp
-            }
+            val panelWidth = if (twoPane) sideColumnWidth else maxWidth - 32.dp
             panelWidth < 440.dp
         }
         if (twoPane) {
@@ -638,11 +713,12 @@ private fun CalendarBody(
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.Top
                     ) {
+                        // 左栏只放网格：矮窗（横屏 443dp 高）下"网格 + 面板"会把
+                        // 唯一的主操作挤出首屏，面板改到右栏顶部。
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .widthIn(max = CalendarColumnMaxWidth),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .widthIn(max = CalendarColumnMaxWidth)
                         ) {
                             CalendarPager(
                                 pagerState = pagerState,
@@ -651,8 +727,17 @@ private fun CalendarBody(
                                 calendarPages = calendarPages,
                                 selectedDate = selectedDate,
                                 compactHeight = compactHeight,
+                                bubbleSize = bubble,
+                                expandedBubbleSize = expandedBubble,
+                                cellHeight = cellH,
+                                numberSize = numberSize,
                                 onDateClick = onDateClick
                             )
+                        }
+                        Column(
+                            modifier = Modifier.width(WideSideColumnWidth),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
                             SelectedDayPanel(
                                 day = selectedDayInMonth,
                                 actions = selectedActions,
@@ -664,22 +749,18 @@ private fun CalendarBody(
                                 onBackfillClick = onBackfillClick,
                                 onEndCycleClick = onEndCycleClick
                             )
-                        }
-                        Column(
-                            modifier = Modifier.width(WideSideColumnWidth),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
                             CalendarLegend(compactHeight = compactHeight)
                             MonthRecordsSection(
                                 records = monthRecords,
-                                compactHeight = compactHeight
+                                compactHeight = compactHeight,
+                                collapsible = false
                             )
                         }
                     }
                 }
             }
         } else {
-            // 三档尺寸只在单列（手机）生效：宽屏是「日历 + 右侧图例/记录」双栏，把日历拉满会挤掉右栏。
+            // 三档尺寸只在单列（手机）生效：宽屏是「日历 + 右侧面板/图例/记录」双栏，把日历拉满会挤掉右栏。
             //
             // 交互模型：日历高度是一个**连续量**（liveHeight），拖动时 1:1 跟手变化；
             // 松手后按最近档位弹簧吸附。内容不是三套分支，而是「同一张月网格 + 上下裁切」：
@@ -688,7 +769,6 @@ private fun CalendarBody(
             val heightSpring = motion.defaultSpatialSpec<Float>()
             val sizeSpring = motion.defaultSpatialSpec<IntSize>()
             val resizeFx = motion.defaultEffectsSpec<Float>()
-            val density = LocalDensity.current
             val scope = rememberCoroutineScope()
 
             // 目标高度的三个锚点：一周 / 整月（随行数变）/ 整屏
@@ -696,12 +776,6 @@ private fun CalendarBody(
                 ?.days.orEmpty()
             val rows = remember(monthDays) { monthDays.chunked(7) }
             val rowCount = rows.size.coerceAtLeast(1)
-            val bubble = when {
-                compactHeight -> 30.dp
-                LocalConfiguration.current.screenWidthDp >= 1000 -> 44.dp
-                else -> 38.dp
-            }
-            val cellH = bubble + 20.dp
             var headerH by remember { mutableStateOf(0.dp) }
 
             val weekTarget = with(density) { (headerH + cellH).toPx() }
@@ -731,10 +805,16 @@ private fun CalendarBody(
                 else liveHeight.animateTo(target, heightSpring)
             }
 
-            // 拖动到超过整月高度 → 行按可用高度均分（"铺满"）；
-            // 其余情况：日历保持**自然尺寸**不动，靠上下两扇窗（星期行 / 把手）合拢把它盖住。
-            // 视口中心始终对准"当前这一周"，所以当前周那一行永远不会被切——被盖住的只是相邻周。
-            val stretch = liveHeight.value > monthTarget + 0.5f
+            // 「铺满档」的判定：
+            // - 拖动中：越过**整月与整屏的中点**才算铺满。用"刚过整月"当阈值会让手指在整月附近
+            //   稍微冲过头就把面板收走，松手回弹时再淡入——表现为"下方内容闪一下"。
+            //   中点也正是松手吸附时的分界（更近整月 → 回整月），于是拖动中看到的、
+            //   和松手后落定的，永远是同一个判定。
+            // - 非拖动：直接看**已提交的档位**。弹簧吸附本来就会过冲，用瞬时高度判定的话，
+            //   回到整月的那次回弹会先越过阈值、再退回来，面板就会"消失 → 淡入"闪一次。
+            val expandedMidpoint = (monthTarget + expandedTarget) / 2f
+            val expandedIntent = dragging && liveHeight.value > expandedMidpoint
+            val stretch = if (dragging) expandedIntent else calendarSize == CalendarSize.EXPANDED
             // 「铺满」进度：0 = 整月档，1 = 整屏档。
             // 凡是只属于整屏档的**视觉量**（行距、底部留白、日期圆直径、记录内容）都用它插值。
             // 之前这些量是二值切换，跨过整月高度那一帧会同时跳变（行距 16→0dp、日期圆 38→46dp、
@@ -755,21 +835,29 @@ private fun CalendarBody(
             // 会叠加到日历内容的位移上（表现为"收起后显示的是月末那几周"），
             // 所以松手吸附时把页面滚回顶部
             val pageScroll = rememberScrollState()
-            Column(
+            // 单列也要限宽居中：600–799dp 的窗口（还没宽到能并排）如果直接把单列拉满，
+            // 就是"把手机版横过来"——7 列被摊到 600dp 以上、日期格之间空得能跑马。
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .horizontalCutoutInsets()
-                    .verticalScroll(pageScroll)
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 8.dp,
-                        // 铺满时收窄底部留白，同样按进度插值，避免跨档瞬间整页高度跳变
-                        bottom = bottomInset + lerp(24.dp, 8.dp, expandProgress)
-                    ),
-                // 铺满时日历与把手贴齐：行距 16dp → 0dp 连续过渡（二值切换会让把手跳 16dp）
-                verticalArrangement = Arrangement.spacedBy(lerp(16.dp, 0.dp, expandProgress))
+                    .horizontalCutoutInsets(),
+                contentAlignment = Alignment.TopCenter
             ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = CalendarColumnMaxWidth + 32.dp)
+                        .fillMaxSize()
+                        .verticalScroll(pageScroll)
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            // 铺满时收窄底部留白，同样按进度插值，避免跨档瞬间整页高度跳变
+                            bottom = bottomInset + lerp(24.dp, 8.dp, expandProgress)
+                        ),
+                    // 铺满时日历与把手贴齐：行距 16dp → 0dp 连续过渡（二值切换会让把手跳 16dp）
+                    verticalArrangement = Arrangement.spacedBy(lerp(16.dp, 0.dp, expandProgress))
+                ) {
                 // 高度由 liveHeight 驱动（拖动时逐帧变化），超出部分裁掉
                 Box(
                     modifier = Modifier
@@ -784,6 +872,10 @@ private fun CalendarBody(
                         calendarPages = calendarPages,
                         selectedDate = selectedDate,
                         compactHeight = compactHeight,
+                        bubbleSize = bubble,
+                        expandedBubbleSize = expandedBubble,
+                        cellHeight = cellH,
+                        numberSize = numberSize,
                         stretch = stretch,
                         showRecordDetail = stretch,
                         expandProgress = expandProgress,
@@ -792,7 +884,15 @@ private fun CalendarBody(
                         headerModifier = Modifier.onSizeChanged {
                             headerH = with(density) { it.height.toDp() }
                         },
-                        onDateClick = onDateClick,
+                        // 整屏档没有动作面：点日期先收起日历，让选中日面板出现——
+                        // 否则"点了日期什么都不发生"，主任务在这一档没有入口。
+                        onDateClick = { date ->
+                            if (calendarSize == CalendarSize.EXPANDED) {
+                                onCalendarSizeChange(CalendarSize.MONTH)
+                                scope.launch { pageScroll.animateScrollTo(0) }
+                            }
+                            onDateClick(date)
+                        },
                         // 视口（上：星期行 / 下：把手）只负责裁切，日历本身保持自然尺寸。
                         // 关键：不能让 pager 以自然高度**溢出**视口——溢出的内容会被父级垂直居中
                         // （实测位移恰好是 (视口高 − 内容高) / 2），网格自身的位移再叠一次，
@@ -845,11 +945,15 @@ private fun CalendarBody(
                             onEndCycleClick = onEndCycleClick
                         )
                         CalendarLegend(compactHeight = compactHeight)
+                        // 单列时"本月记录"默认收起：网格已经画了同一批事实，
+                        // 常驻展开会把页面拖到第二屏。
                         MonthRecordsSection(
                             records = monthRecords,
-                            compactHeight = compactHeight
+                            compactHeight = compactHeight,
+                            collapsible = true
                         )
                     }
+                }
                 }
             }
         }
@@ -869,6 +973,34 @@ private fun CalendarBody(
 private fun Modifier.naturalHeightFromTop(): Modifier =
     this.wrapContentHeight(align = Alignment.Top, unbounded = true)
 
+/**
+ * 虚线圆环：预测经期的"还没发生"通道。
+ *
+ * 预测色对页面底只有 1.46:1（浅）/ 1.99:1（深），单靠浅底看不见；线型是与颜色无关的
+ * 第二通道，且在 3:1 对比度要求上用的是深色 ink（`onPredictedPeriod`，≥10:1）。
+ * [inset] 让它落在选中环（贴边实线）内侧，两个状态同时出现时也不会互相覆盖。
+ */
+private fun Modifier.dashedCircle(
+    color: Color,
+    strokeWidth: Dp,
+    inset: Dp = 0.dp
+): Modifier = this.drawBehind {
+    val stroke = strokeWidth.toPx()
+    val radius = (size.minDimension - stroke) / 2f - inset.toPx()
+    if (radius <= 0f) return@drawBehind
+    drawCircle(
+        color = color,
+        radius = radius,
+        style = Stroke(
+            width = stroke,
+            pathEffect = PathEffect.dashPathEffect(
+                floatArrayOf(3.5.dp.toPx(), 2.5.dp.toPx()),
+                0f
+            )
+        )
+    )
+}
+
 @Composable
 private fun CalendarPager(
     pagerState: PagerState,
@@ -877,6 +1009,10 @@ private fun CalendarPager(
     calendarPages: Map<YearMonth, CalendarUiState>,
     selectedDate: LocalDate?,
     compactHeight: Boolean,
+    bubbleSize: Dp,
+    expandedBubbleSize: Dp,
+    cellHeight: Dp,
+    numberSize: TextUnit,
     stretch: Boolean = false,
     showRecordDetail: Boolean = false,
     expandProgress: Float = 0f,
@@ -887,9 +1023,7 @@ private fun CalendarPager(
     headerModifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (stretch) Modifier.fillMaxHeight() else Modifier)
+        modifier = modifier.fillMaxWidth()
     ) {
         WeekdayHeader(compactHeight = compactHeight, modifier = headerModifier)
         // 网格保持自然高度（不缩放、不压扁），由外层视口 clipToBounds 盖住"窗扇"外的部分。
@@ -899,7 +1033,6 @@ private fun CalendarPager(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (stretch) Modifier.weight(1f) else Modifier)
                 .clipToBounds()
         ) {
             HorizontalPager(
@@ -913,11 +1046,14 @@ private fun CalendarPager(
                 val yearMonth = startMonth.plusMonths(page.toLong())
                 when (val uiState = calendarPages[yearMonth]) {
                     is CalendarUiState.Success -> MonthGrid(
-                        modifier = if (stretch) Modifier else Modifier.naturalHeightFromTop(),
+                        modifier = Modifier.naturalHeightFromTop(),
                         days = uiState.days,
                         selectedDate = if (yearMonth == currentPageYearMonth) selectedDate else null,
                         compactHeight = compactHeight,
-                        fillHeight = stretch,
+                        bubbleSize = bubbleSize,
+                        expandedBubbleSize = expandedBubbleSize,
+                        cellHeight = cellHeight,
+                        numberSize = numberSize,
                         showRecordDetail = showRecordDetail,
                         expandProgress = expandProgress,
                         viewportPx = viewportPx,
@@ -926,7 +1062,8 @@ private fun CalendarPager(
                     )
 
                     else -> MonthGridPlaceholder(
-                        compactHeight = compactHeight,
+                        yearMonth = yearMonth,
+                        cellHeight = cellHeight,
                         showIndicator = yearMonth == currentPageYearMonth
                     )
                 }
@@ -935,17 +1072,22 @@ private fun CalendarPager(
     }
 }
 
+/** 占位块按**真实行数**撑高（5 周月份不再占 6 行），数据到达时高度不跳。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MonthGridPlaceholder(
-    compactHeight: Boolean,
+    yearMonth: YearMonth,
+    cellHeight: Dp,
     showIndicator: Boolean
 ) {
-    val cellHeight = if (compactHeight) 50.dp else 58.dp
+    val rows = remember(yearMonth) {
+        val leading = yearMonth.atDay(1).dayOfWeek.value % 7
+        (leading + yearMonth.lengthOfMonth() + 6) / 7
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(cellHeight * 6),
+            .height(cellHeight * rows),
         contentAlignment = Alignment.Center
     ) {
         if (showIndicator) {
@@ -988,11 +1130,7 @@ private fun WeekdayHeader(
         weekdays.forEachIndexed { index, label ->
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = if (compactHeight) 10.sp else 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp
-                ),
+                style = AppType.calendarWeekday(if (compactHeight) 10.sp else 11.sp),
                 color = if (index == sundayIndex) sundayColor else supportingColor,
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center
@@ -1085,67 +1223,79 @@ private fun MonthGrid(
     days: List<CalendarDay>,
     selectedDate: LocalDate?,
     compactHeight: Boolean,
+    bubbleSize: Dp,
+    expandedBubbleSize: Dp,
+    cellHeight: Dp,
+    numberSize: TextUnit,
     onDateClick: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
-    fillHeight: Boolean = false,
     showRecordDetail: Boolean = false,
     expandProgress: Float = 0f,
     viewportPx: Float = 0f,
     anchorDate: LocalDate? = null
 ) {
     val rows = remember(days) { days.chunked(7) }
-    val naturalBubbleSize = when {
-        compactHeight -> 30.dp
-        LocalConfiguration.current.screenWidthDp >= 1000 -> 44.dp
-        else -> 38.dp
-    }
-    // 铺满档的日期圆跟着进度长大，而不是跨过整月高度那一帧从 38dp 直接跳到 46dp
-    val bubbleSize = if (compactHeight) {
-        naturalBubbleSize
+    // 铺满档的日期圆跟着进度长大；上下限由父层按系统字号与格子宽算好，
+    // 所以这里只负责"在上下限之间插值"，2× 字号时不会再顶出格子。
+    val bubble = if (compactHeight) {
+        bubbleSize
     } else {
-        lerp(naturalBubbleSize, 46.dp, expandProgress)
+        lerp(bubbleSize, expandedBubbleSize, expandProgress)
     }
-    val cellHeight = naturalBubbleSize + 20.dp
+    // 数字跟着圆长一点（16→18 的比例），同样受父层给出的上限约束
+    val number = numberSize * (1f + 0.125f * expandProgress)
+    val gridDensity = LocalDensity.current
+    // 行高**连续**跟随视口，而不是跨阈值才切换成"均分"：
+    // 视口比自然高度高多少，就由这几行平均分掉多少（每行至少是自然行高）。
+    // 于是从整月往下拖时，日历是逐帧长大的；不会到某个点才突然铺满。
+    val rowHeight = with(gridDensity) {
+        val naturalPx = cellHeight.toPx()
+        val perRowPx = viewportPx / rows.size.coerceAtLeast(1)
+        maxOf(naturalPx, perRowPx).toDp()
+    }
     // 偏移在**这一层**算：行号、行高、总高都来自同一份 days，不会和父层错位。
     // 锚点行居中 → 收起时视口只有一行高，它就正好铺满视口（当前周）。
-    val gridDensity = LocalDensity.current
     val anchorRow = remember(rows, anchorDate) {
         rows.indexOfFirst { row ->
             row.any { it is CalendarDay.Data && it.date == anchorDate }
         }.coerceAtLeast(0)
     }
-    val contentOffsetPx = remember(rows, anchorDate, viewportPx, cellHeight, fillHeight, anchorRow) {
-        if (fillHeight || viewportPx <= 0f || rows.isEmpty()) {
+    val contentOffsetPx = remember(rows, anchorDate, viewportPx, rowHeight, anchorRow) {
+        if (viewportPx <= 0f || rows.isEmpty()) {
             0f
         } else {
-            val rowPx = with(gridDensity) { cellHeight.toPx() }
+            val rowPx = with(gridDensity) { rowHeight.toPx() }
             val totalPx = rows.size * rowPx
             val raw = viewportPx / 2f - (anchorRow * rowPx + rowPx / 2f)
-            if (totalPx > viewportPx) raw.coerceIn(viewportPx - totalPx, 0f) else 0f
+            if (totalPx > viewportPx + 0.5f) raw.coerceIn(viewportPx - totalPx, 0f) else 0f
         }
     }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
             .offset { IntOffset(0, contentOffsetPx.roundToInt()) }
+            // 读屏要知道"这是一张 5 行 7 列的月历"，否则只能一个格子一个格子地听
+            .semantics {
+                collectionInfo = CollectionInfo(rowCount = rows.size, columnCount = 7)
+            }
     ) {
-        rows.forEach { rowDays ->
+        rows.forEachIndexed { rowIndex, rowDays ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 整屏档：行按剩余高度均分，月份有几行就撑多高
-                    .then(if (fillHeight) Modifier.weight(1f) else Modifier),
+                    .height(rowHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                rowDays.forEach { day ->
+                rowDays.forEachIndexed { columnIndex, day ->
                     DayCell(
                         day = day,
                         isSelected = day is CalendarDay.Data && day.date == selectedDate,
-                        bubbleSize = bubbleSize,
-                        cellHeight = cellHeight,
+                        bubbleSize = bubble,
+                        cellHeight = rowHeight,
+                        numberSize = number,
                         compactHeight = compactHeight,
-                        fillCell = fillHeight,
+                        rowIndex = rowIndex,
+                        columnIndex = columnIndex,
                         showRecordDetail = showRecordDetail,
                         detailProgress = expandProgress,
                         onClick = { if (day is CalendarDay.Data) onDateClick(day.date) },
@@ -1163,10 +1313,12 @@ private fun DayCell(
     isSelected: Boolean,
     bubbleSize: Dp,
     cellHeight: Dp,
+    numberSize: TextUnit,
     compactHeight: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    fillCell: Boolean = false,
+    rowIndex: Int = 0,
+    columnIndex: Int = 0,
     showRecordDetail: Boolean = false,
     detailProgress: Float = 0f
 ) {
@@ -1178,25 +1330,32 @@ private fun DayCell(
     val calendarColors = MaterialThemeCalendarColors
     val primary = MaterialTheme.colorScheme.primary
     val onSurface = MaterialTheme.colorScheme.onSurface
+    val isPredicted = day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD
+    val isPeriod = day.dayType == CalendarDayType.PERIOD
 
-    val periodFill = calendarColors.period
-    val predictedFill = calendarColors.predictedPeriod
+    // 填充只用来表达"这天的周期事实"（已记录经期 / 预测经期）。
+    // 选中是**交互状态**，不再占用 primaryContainer —— 那个色与预测经期同色，
+    // 会把"我选中了"读成"这天预计来经期"。
     val fill = when {
-        day.dayType == CalendarDayType.PERIOD -> periodFill
-        day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD -> predictedFill
-        // 选中态用 tonal 容器角色，不再手工把 primary 调成 8% 透明
-        isSelected -> MaterialTheme.colorScheme.primaryContainer
+        isPeriod -> calendarColors.period
+        isPredicted -> calendarColors.predictedPeriod
         else -> Color.Transparent
     }
+    // 选中环画在圆内、用填充的 content 色：经期日 1.00:1 的同色环问题就此消失。
+    // 预测日例外：它已经有一条"虚线"（见下），选中环改用主色实线——线型与颜色都不同，
+    // 两个状态不会互相吞掉。
+    val ringColor = when {
+        isPeriod -> calendarColors.onPeriod
+        isPredicted -> primary
+        else -> primary
+    }
     val textColor = when {
-        day.dayType == CalendarDayType.PERIOD -> calendarColors.onPeriod
-        day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD -> calendarColors.onPredictedPeriod
+        isPeriod -> calendarColors.onPeriod
+        isPredicted -> calendarColors.onPredictedPeriod
         day.date.dayOfWeek == java.time.DayOfWeek.SUNDAY -> calendarColors.sundayInk
         else -> onSurface
     }
-    val phaseDotColor: Color? = if (
-        day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD
-    ) {
+    val phaseDotColor: Color? = if (isPredicted) {
         // 预测经期已经是"下一段经期"的语义，不再叠一个黄体/卵泡相位点
         null
     } else {
@@ -1206,9 +1365,21 @@ private fun DayCell(
             else -> null
         }
     }
+    // 记录状态把流量一起念出来："已记录 · 量少"，与格子里的文字摘要一致
+    val recordedText = day.record?.let { record ->
+        val flow = record.flowLevel
+        if (flow != null) {
+            stringResource(
+                R.string.cal_recorded_flow,
+                stringResource(flow.historyDisplayNameRes())
+            )
+        } else {
+            stringResource(R.string.cal_recorded)
+        }
+    }
     val stateText = listOfNotNull(
         if (day.isToday) stringResource(R.string.cal_today) else null,
-        if (day.record != null) stringResource(R.string.cal_recorded) else null,
+        recordedText,
         when (day.dayType) {
             CalendarDayType.PERIOD -> stringResource(R.string.cal_period)
             CalendarDayType.PREDICTED_PERIOD -> stringResource(R.string.cal_predicted_period)
@@ -1218,57 +1389,80 @@ private fun DayCell(
             CalendarDayType.NORMAL -> null
         }
     ).joinToString(" · ")
+    // 读屏名称：只有"23"是听不出是哪个月的；补完整日期 + 星期 + 网格位置
+    val locale = LocalConfiguration.current.locales[0]
+    val dateLabel = remember(day.date, locale) {
+        val full = AppDateFormats.fullDateFormatter(locale).format(day.date)
+        val weekday = AppDateFormats.weekdayFormatter(locale).format(day.date)
+        "$full $weekday"
+    }
+    val openDayLabel = stringResource(R.string.cal_open_day)
+    val numberWeight = when {
+        day.isToday -> FontWeight.Bold
+        isPeriod -> FontWeight.SemiBold
+        else -> FontWeight.Medium
+    }
 
     Box(
         modifier = modifier
-            .then(if (fillCell) Modifier.fillMaxHeight() else Modifier.height(cellHeight))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {
+            .height(cellHeight)
+            // 用 clearAndSetSemantics 把这一格压成**一个**节点：
+            // 直接叠 semantics + clickable 会在无障碍树里留下三个同尺寸节点
+            // （可点节点 / 名称节点 / 按钮节点），读屏会先念一个没有名称的按钮。
+            // 点击仍由 clickable 负责（触摸 + 涟漪），语义动作由下面的 onClick 提供。
+            .clearAndSetSemantics {
+                contentDescription = dateLabel
                 selected = isSelected
                 stateDescription = stateText
-            },
+                role = Role.Button
+                onClick(label = openDayLabel) {
+                    onClick()
+                    true
+                }
+                collectionItemInfo = CollectionItemInfo(
+                    rowIndex = rowIndex,
+                    rowSpan = 1,
+                    columnIndex = columnIndex,
+                    columnSpan = 1
+                )
+            }
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // 选中环常驻同一尺寸容器：有无环都不改变格子的布局位置
             Box(
-                modifier = Modifier.size(bubbleSize + 8.dp),
+                modifier = Modifier
+                    .size(bubbleSize)
+                    .clip(CircleShape)
+                    .background(fill)
+                    // 预测经期：除了浅底，再加一条**虚线**——线型是与颜色无关的第二通道，
+                    // "还没发生"的语义不依赖那块 1.46:1 的浅粉。虚线内缩 3dp，
+                    // 与选中环（实线、贴边）不会重叠。
+                    .then(
+                        if (isPredicted) {
+                            Modifier.dashedCircle(
+                                color = calendarColors.onPredictedPeriod,
+                                strokeWidth = 1.5.dp,
+                                inset = 3.dp
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .then(
+                        if (isSelected) {
+                            Modifier.border(2.dp, ringColor, CircleShape)
+                        } else {
+                            Modifier
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                if (isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .border(2.dp, primary, CircleShape)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(bubbleSize)
-                        .clip(CircleShape)
-                        .background(fill),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = day.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            // 字号同样跟铺满进度插值：宽度 ≥1000dp 本来就是 18sp，不变
-                            fontSize = when {
-                                compactHeight -> 14.sp
-                                LocalConfiguration.current.screenWidthDp >= 1000 -> 18.sp
-                                else -> lerp(16.sp, 18.sp, detailProgress)
-                            },
-                            lineHeight = 20.sp,
-                            letterSpacing = 0.sp
-                        ),
-                        fontWeight = when {
-                            day.isToday -> FontWeight.Bold
-                            day.dayType == CalendarDayType.PERIOD -> FontWeight.SemiBold
-                            else -> FontWeight.Medium
-                        },
-                        color = textColor
-                    )
-                }
+                Text(
+                    text = day.dayOfMonth.toString(),
+                    style = AppType.calendarDayNumber(numberSize, numberWeight),
+                    color = textColor
+                )
             }
             // 数字下方的事件点：今天（主色）/ 相位 / 已记录对勾
             Row(
@@ -1303,50 +1497,53 @@ private fun DayCell(
                     )
                 }
             }
-            // 整屏档：格子变高后把记录内容（流量 1–3 点）直接画在日期下面。
+            // 整屏档：格子变高后把记录摘要画在日期下面——流量**写成文字**（量少/量中等/量多），
+            // 不再用 1–3 个小点：点没有语义，用户读不出来（"我都不知道是什么意思"）。
+            // "有备注"仍用一枚 8dp 小图标（不随字号放大，宽度可控）。
             // 高度和透明度都跟着铺满进度长出来：二值出现会让整格内容在跨档瞬间多出一行、
             // 把日期圆顶出去（那一帧行高才 58dp，内容却有 73dp）。
             if (showRecordDetail && detailProgress > 0f) {
                 val flow = day.record?.flowLevel
-                if (flow != null) {
-                    Box(
-                        modifier = Modifier
-                            .height(7.dp * detailProgress)
-                            .graphicsLayer { alpha = detailProgress },
-                        contentAlignment = Alignment.Center
+                val hasNote = !day.record?.note.isNullOrBlank()
+                if (flow != null || hasNote) {
+                    // 格子宽固定（屏宽的 1/7），这行小字把字号钳在 1.3×：
+                    // 系统 2× 时"量中等"三个字也不会顶到相邻格。
+                    val density = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(
+                            density = density.density,
+                            fontScale = minOf(density.fontScale, 1.3f)
+                        )
                     ) {
-                        FlowDots(level = flow, color = textColor)
+                        Row(
+                            modifier = Modifier
+                                .height(16.dp * detailProgress)
+                                .graphicsLayer { alpha = detailProgress }
+                                .padding(horizontal = 1.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (flow != null) {
+                                Text(
+                                    text = stringResource(flow.historyDisplayNameRes()),
+                                    style = AppType.calendarCellMeta(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            if (hasNote) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Notes,
+                                    contentDescription = stringResource(R.string.record_note_label),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(8.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-}
-
-/** 记录内容标记：流量三档 = 1–3 个实心点（浅/中/多），不靠透明度表达档位 */
-@Composable
-private fun FlowDots(
-    level: FlowLevel,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    val count = when (level) {
-        FlowLevel.LIGHT -> 1
-        FlowLevel.MEDIUM -> 2
-        FlowLevel.HEAVY -> 3
-    }
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        repeat(count) {
-            Box(
-                modifier = Modifier
-                    .size(3.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
         }
     }
 }
@@ -1373,26 +1570,49 @@ private fun SelectedDayPanel(
     val dateFormatter: DateTimeFormatter =
         remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
     val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
+    // 这一天的周期事实：今天 / 预测经期或相位 / 已记录。
+    // 未来日也要给——用户点未来某天，多半就是想问"那天大概会怎样"。
+    val statusText = listOfNotNull(
+        if (day.isToday) stringResource(R.string.cal_today) else null,
+        if (day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD) {
+            stringResource(R.string.cal_predicted_period)
+        } else {
+            stringResource(day.phase.displayNameRes())
+        },
+        if (day.record != null) stringResource(R.string.cal_recorded) else null
+    ).joinToString(" · ")
+    // 卡面与页面底只差 1.13:1 且没有投影：给"选中日面板"这一张加 1dp 描边，
+    // 让它从底色里立起来（只描这一张，避免"每个区块都套一个框"）。
+    val panelBorder = androidx.compose.foundation.BorderStroke(
+        1.dp,
+        MaterialTheme.colorScheme.outlineVariant
+    )
 
-    // 未来日期：只给日期与一句说明，不提供任何写入动作
+    // 未来日期：只给日期、阶段与一句说明，不提供任何写入动作
     if (actions.isEmpty()) {
         Surface(
             shape = ListCardShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = panelBorder,
             modifier = modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Text(
                     text = day.date.format(dateFormatter),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = AppType.calendarPanelDate(),
                     color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = supportingColor,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
                 Text(
                     text = stringResource(R.string.cal_future_date),
                     style = MaterialTheme.typography.bodySmall,
                     color = supportingColor,
-                    modifier = Modifier.padding(top = 2.dp)
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }
@@ -1428,19 +1648,11 @@ private fun SelectedDayPanel(
             onPrimaryClick = { onRecordClick(day.date) }
         }
     }
-    val statusText = listOfNotNull(
-        if (day.isToday) stringResource(R.string.cal_today) else null,
-        if (day.isPredictedPeriod || day.dayType == CalendarDayType.PREDICTED_PERIOD) {
-            stringResource(R.string.cal_predicted_period)
-        } else {
-            stringResource(day.phase.displayNameRes())
-        },
-        if (day.record != null) stringResource(R.string.cal_recorded) else null
-    ).joinToString(" · ")
 
     Surface(
         shape = ListCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = panelBorder,
         modifier = modifier.fillMaxWidth()
     ) {
         if (compactHeight && !stackActions) {
@@ -1452,13 +1664,12 @@ private fun SelectedDayPanel(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = day.date.format(dateFormatter),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = AppType.calendarPanelDate(),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = statusText,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = supportingColor
                     )
                 }
@@ -1481,13 +1692,12 @@ private fun SelectedDayPanel(
             ) {
                 Text(
                     text = day.date.format(dateFormatter),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = AppType.calendarPanelDate(),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = statusText,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = supportingColor,
                     modifier = Modifier.padding(top = 2.dp)
                 )
@@ -1541,7 +1751,8 @@ private fun SelectedDayButtons(
                 } else {
                     ButtonDefaults.ContentPadding
                 },
-                modifier = Modifier.heightIn(min = if (compact) 44.dp else 48.dp)
+                // 44dp < M3 的 48dp 最小触摸目标：矮窗也保持 48dp
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Stop,
@@ -1559,7 +1770,7 @@ private fun SelectedDayButtons(
             } else {
                 ButtonDefaults.ContentPadding
             },
-            modifier = Modifier.heightIn(min = if (compact) 44.dp else 48.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Icon(
                 imageVector = icon,
@@ -1603,10 +1814,14 @@ private fun CalendarLegend(
                 label = stringResource(R.string.cal_period),
                 compactHeight = compactHeight
             )
+            // 预测经期=浅底 + 虚线：线型是"还没发生"的第二通道，把 1.46:1 的浅底
+            // 从"看不见"变成"看得出是一个空心的预测圈"。
             LegendDot(
                 color = calendarColors.predictedPeriod,
                 label = stringResource(R.string.cal_predicted_period),
-                compactHeight = compactHeight
+                compactHeight = compactHeight,
+                borderColor = calendarColors.onPredictedPeriod,
+                dashed = true
             )
             LegendDot(
                 color = calendarColors.ovulation,
@@ -1618,9 +1833,16 @@ private fun CalendarLegend(
                 label = stringResource(R.string.cal_legend_luteal),
                 compactHeight = compactHeight
             )
-            LegendOutlinedDot(
+            // 今天与已选中是两个语义，图元必须和网格一致：
+            // 今天是数字下方的实心点，已选中是压在日期上的 2dp 环。
+            LegendDot(
                 color = primary,
                 label = stringResource(R.string.cal_today),
+                compactHeight = compactHeight
+            )
+            LegendRing(
+                color = primary,
+                label = stringResource(R.string.cal_legend_selected),
                 compactHeight = compactHeight
             )
             LegendCheck(
@@ -1636,7 +1858,9 @@ private fun CalendarLegend(
 private fun LegendDot(
     color: Color,
     label: String,
-    compactHeight: Boolean
+    compactHeight: Boolean,
+    borderColor: Color? = null,
+    dashed: Boolean = false
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1647,13 +1871,21 @@ private fun LegendDot(
                 .size(if (compactHeight) 8.dp else 10.dp)
                 .clip(CircleShape)
                 .background(color)
+                .then(
+                    when {
+                        borderColor == null -> Modifier
+                        dashed -> Modifier.dashedCircle(borderColor, 1.2.dp, 1.dp)
+                        else -> Modifier.border(1.dp, borderColor, CircleShape)
+                    }
+                )
         )
         LegendText(label = label, compactHeight = compactHeight)
     }
 }
 
+/** 已选中：与网格里的选中环同形（2dp 环），不是"今天"的空心圈 */
 @Composable
-private fun LegendOutlinedDot(
+private fun LegendRing(
     color: Color,
     label: String,
     compactHeight: Boolean
@@ -1664,8 +1896,8 @@ private fun LegendOutlinedDot(
     ) {
         Box(
             modifier = Modifier
-                .size(if (compactHeight) 9.dp else 11.dp)
-                .border(1.5.dp, color, CircleShape)
+                .size(if (compactHeight) 10.dp else 12.dp)
+                .border(2.dp, color, CircleShape)
         )
         LegendText(label = label, compactHeight = compactHeight)
     }
@@ -1695,10 +1927,7 @@ private fun LegendCheck(
 private fun LegendText(label: String, compactHeight: Boolean) {
     Text(
         text = label,
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontSize = if (compactHeight) 11.sp else 12.sp,
-            fontWeight = FontWeight.Medium
-        ),
+        style = AppType.calendarLegendLabel(if (compactHeight) 11.sp else 12.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1
     )
@@ -1712,24 +1941,84 @@ private fun LegendText(label: String, compactHeight: Boolean) {
 private fun MonthRecordsSection(
     records: List<CycleWithRecords>,
     compactHeight: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    collapsible: Boolean = false
 ) {
-    if (records.isEmpty()) return
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.cal_month_records),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { heading() }
-        )
-        records.forEach { record ->
-            MonthRecordCard(
-                cycleWithRecords = record,
-                compactHeight = compactHeight
+    // 单列时默认收起：网格已经画了同一批事实，常驻展开会把页面拖到第二屏；
+    // 双栏时右栏有空间，常驻展开。
+    var expanded by rememberSaveable { mutableStateOf(!collapsible) }
+    val expandLabel = stringResource(
+        if (expanded) R.string.history_collapse else R.string.history_expand
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(200),
+        label = "monthRecordsChevron"
+    )
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (collapsible) {
+                        Modifier
+                            .clickable(role = Role.Button, onClickLabel = expandLabel) {
+                                expanded = !expanded
+                            }
+                            .semantics { stateDescription = expandLabel }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.cal_month_records),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
             )
+            if (collapsible) {
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
+                )
+            }
+        }
+        if (records.isEmpty()) {
+            // 空态也要有话说：这里以前是整块 return，新用户看不到"怎么开始"
+            Text(
+                text = stringResource(R.string.cal_empty_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        } else {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(120))
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    records.forEach { record ->
+                        MonthRecordCard(
+                            cycleWithRecords = record,
+                            compactHeight = compactHeight
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1843,12 +2132,7 @@ private fun MonthRecordCard(
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     text = "$cycleLength",
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontSize = 20.sp,
-                                        lineHeight = 24.sp,
-                                        letterSpacing = (-0.3).sp
-                                    ),
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppType.calendarMetricValue(),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
@@ -1949,15 +2233,15 @@ private fun MonthRecordRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // 经期日标记：完整色，不透明度不再承载"流量档"（那只有颜色一个通道，
+        // 0.4 alpha 压在深色卡面上不足 2:1）。档位由右侧的文字承担。
         Box(
             modifier = Modifier
                 .size(7.dp)
                 .clip(CircleShape)
                 .background(
                     if (record.isPeriod) {
-                        MaterialThemeCalendarColors.period.copy(
-                            alpha = flowAlpha(record.flowLevel)
-                        )
+                        MaterialThemeCalendarColors.period
                     } else {
                         Color.Transparent
                     }
@@ -2003,7 +2287,7 @@ private fun MonthRecordRow(
                 }
                 if (!record.note.isNullOrBlank()) {
                     Icon(
-                        imageVector = Icons.Rounded.Notes,
+                        imageVector = Icons.AutoMirrored.Rounded.Notes,
                         contentDescription = stringResource(R.string.record_note_label),
                         tint = supportingColor,
                         modifier = Modifier.size(13.dp)
@@ -2022,13 +2306,6 @@ private fun MonthRecordRow(
             }
         }
     }
-}
-
-private fun flowAlpha(level: FlowLevel?): Float = when (level) {
-    FlowLevel.LIGHT -> 0.40f
-    FlowLevel.MEDIUM -> 0.70f
-    FlowLevel.HEAVY -> 1f
-    null -> 0.40f
 }
 
 // ============================================================================
@@ -2167,6 +2444,10 @@ private fun CalendarGridPreview() {
                 days = days,
                 selectedDate = LocalDate.of(2026, 11, 19),
                 compactHeight = false,
+                bubbleSize = 38.dp,
+                expandedBubbleSize = 46.dp,
+                cellHeight = 58.dp,
+                numberSize = 16.sp,
                 onDateClick = {}
             )
         }

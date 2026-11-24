@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.ui.theme.extendedColors
 import com.example.periodvibe.ui.theme.phaseData
 import kotlin.math.cos
 import kotlin.math.sin
@@ -119,7 +120,7 @@ fun OnboardingIllustration(
         onBrand = scheme.onPrimary,
         gold = scheme.tertiaryContainer,
         goldDeep = scheme.tertiaryFixedDim,
-        neutral = scheme.surfaceContainerLowest,
+        neutral = extendedColors.illustrationNeutral,
         hairline = scheme.outlineVariant,
         cool = luteal.accent,
         coolSoft = luteal.container,

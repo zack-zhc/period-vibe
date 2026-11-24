@@ -2,10 +2,10 @@ package com.example.periodvibe.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ColorScheme
 import com.example.periodvibe.domain.model.CyclePhase
 
 /**
@@ -41,7 +41,7 @@ data class CalendarColors(
 
 /** 当前日历配色。未在 [PeriodVibeTheme] 下使用会抛出异常。 */
 val LocalCalendarColors = staticCompositionLocalOf<CalendarColors> {
-    error("CalendarColors not provided. Wrap content in PeriodVibeTheme or ProvideCalendarColors.")
+    error("CalendarColors not provided. Wrap content in PeriodVibeTheme.")
 }
 
 /** 浅色主题日历配色 */
@@ -71,17 +71,15 @@ val DarkCalendarColors = CalendarColors(
 )
 
 /**
- * 按主题提供日历配色。通常由 [PeriodVibeTheme] 统一调用，
- * 单独使用（如预览、测试）时也可手动包裹。
+ * 动态取色（Material You）下的日历配色。
+ *
+ * 只替换「由品牌 primary 派生」的 [CalendarColors.sundayInk]：动态取色开启后品牌粉已被
+ * 壁纸色板替换，周日墨水色必须跟着走，否则同一屏里会出现两套主色。
+ * 相位色（经期 / 排卵 / 卵泡 / 黄体）是**内容语义**，不随壁纸变色——经期不能因为壁纸是
+ * 蓝色就变蓝；它们继续用固定 tone 板，对比度已在令牌表里校验过。
  */
-@Composable
-fun ProvideCalendarColors(
-    darkTheme: Boolean,
-    content: @Composable () -> Unit
-) {
-    val colors = if (darkTheme) DarkCalendarColors else LightCalendarColors
-    CompositionLocalProvider(LocalCalendarColors provides colors, content = content)
-}
+fun CalendarColors.withDynamicColorScheme(colorScheme: ColorScheme): CalendarColors =
+    copy(sundayInk = colorScheme.primary)
 
 /** 读取当前日历配色。 */
 val MaterialThemeCalendarColors: CalendarColors

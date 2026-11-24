@@ -82,6 +82,10 @@ object AppDateFormats {
     fun yearFormatter(locale: Locale): DateTimeFormatter =
         DateTimeFormatter.ofPattern(if (isChinese(locale)) "yyyy年" else "yyyy", locale)
 
+    /** 星期一 / Monday（读屏的完整日期 = fullDateFormatter + 本格式） */
+    fun weekdayFormatter(locale: Locale): DateTimeFormatter =
+        DateTimeFormatter.ofPattern("EEEE", locale)
+
     /** 中文界面判定（AppDateFormats pattern 串与其共用的语言族判定） */
     fun isChinese(locale: Locale): Boolean =
         locale.language == Locale.CHINESE.language
