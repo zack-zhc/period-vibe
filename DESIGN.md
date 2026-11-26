@@ -2,7 +2,7 @@
 name: Aura Flow
 colors:
   # Material 3 tone 板（tone = CIELAB L*），种子色 = 品牌粉 #FF2D55
-  # 权威表：docs/色彩体系-M3令牌表.md ｜ 实现：ui/theme/Color.kt
+  # 实现（唯一真值）：ui/theme/Color.kt
   primary: '#BD0437'
   on-primary: '#FFFFFF'
   primary-container: '#FFDAD9'
@@ -96,8 +96,7 @@ spacing:
 这是 **Period Vibe** 的核心视觉规范，定义了颜色、文字及布局规则。
 
 > **色彩部分已迁到 Material 3 tone 板**（2026-11）。本文件只保留决策摘要，
-> 每个角色的完整色值、tone、对比度复核见 [docs/色彩体系-M3令牌表.md](docs/色彩体系-M3令牌表.md)，
-> 代码实现见 [Color.kt](app/src/main/java/com/example/periodvibe/ui/theme/Color.kt)。
+> 每个角色的完整色值、tone 与对比度以 [Color.kt](app/src/main/java/com/example/periodvibe/ui/theme/Color.kt) 为准。
 > 三处若不一致，以 `Color.kt` 为准并回来修文档。
 
 ---

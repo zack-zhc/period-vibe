@@ -25,7 +25,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 
 // ============================================================================
-// 设置页 list/detail 双栏的详情栏空态（PeriodVibeNavHost 的
+// 设置页 list/detail 双栏的详情栏空态（由 SettingsListDetailMetadata.ListPane 经
 // ListDetailSceneStrategy.listPane(detailPlaceholder = ...) 提供）：
 // 宽屏分栏时列表栏未选中任何设置项，详情栏显示本占位。
 // 窄窗（Compact/Medium）由 SceneStrategy 落回单栏，本页不会出现。

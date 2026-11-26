@@ -186,11 +186,18 @@ private fun RecordSheetM3Content(
         !hasCurrentCycle -> R.string.record_new_cycle_title
         else -> R.string.record_today_title
     }
-    // 日期只读：记录/编辑显示「9月22日 · 星期二」；开始新周期换成一句说明
+    // 日期只读：记录/编辑显示「9月22日 · 星期二」；开始新周期显示「日期 · 一句说明」，
+    // 从日历回填到过去日期时必须能确认是哪一天。
     val subtitle = if (existingRecord == null && !hasCurrentCycle) {
-        stringResource(R.string.record_new_cycle_sub)
+        stringResource(R.string.record_new_cycle_sub_dated, selectedDate.format(dateFormatter))
     } else {
         selectedDate.format(dateFormatter)
+    }
+    // 补记历史日期时不能再用「今日情绪」
+    val moodLabelRes = if (selectedDate == LocalDate.now()) {
+        R.string.record_mood_label
+    } else {
+        R.string.record_mood_label_dated
     }
 
     Column(
@@ -279,8 +286,8 @@ private fun RecordSheetM3Content(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 今日情绪：emoji + 文案；再点一次取消
-        RecordSectionHeader(text = stringResource(R.string.record_mood_label))
+        // 情绪：emoji + 文案；再点一次取消
+        RecordSectionHeader(text = stringResource(moodLabelRes))
         Spacer(modifier = Modifier.height(10.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -337,7 +344,7 @@ private fun RecordSheetM3Content(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 52.dp),
+                .heightIn(min = 56.dp),
             shape = CircleShape
         ) {
             Icon(

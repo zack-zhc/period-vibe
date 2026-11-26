@@ -74,6 +74,18 @@ app/src/main/java/com/example/periodvibe/
 ./gradlew assembleRelease
 ```
 
+### Fast iteration (avoid rebuilds)
+Looking at UI changes does **not** require a full build. In short:
+
+- Composable body edits → **Live Edit** (Settings → Editor → Live Edit, run app via Run ▶).
+- Logic-only method bodies → **Apply Code Changes**.
+- Page layout / states → **Compose Preview** (main screens already have `@Preview`).
+- Anything structural (new composable/method, signatures, Hilt/Room/DI, resources, manifest)
+  still needs a full Run.
+
+Incremental compile is ~4s (`./gradlew :app:compileDebugKotlin`) thanks to
+`enableAggregatingTask = true`; use it for compile-only verification.
+
 ### Project Structure
 - **Root `build.gradle.kts`**: Project-wide build configuration
 - **App `app/build.gradle.kts`**: App-specific build configuration

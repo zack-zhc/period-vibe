@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -736,6 +737,8 @@ private fun MetricSummaryCard(
     modifier: Modifier = Modifier
 ) {
     val unitDays = stringResource(R.string.history_unit_days)
+    val unitDay = stringResource(R.string.history_unit_day)
+    fun dayUnitFor(count: Int?): String? = count?.let { if (it == 1) unitDay else unitDays }
     val rangeText = if (state.longestCycle != null && state.shortestCycle != null) {
         "${state.shortestCycle}–${state.longestCycle}"
     } else {
@@ -751,19 +754,19 @@ private fun MetricSummaryCard(
         MetricItem(
             label = stringResource(R.string.history_avg_cycle),
             value = state.avgCycleLength?.toString() ?: "--",
-            unit = unitDays,
+            unit = dayUnitFor(state.avgCycleLength),
             accent = MaterialTheme.colorScheme.secondary
         ),
         MetricItem(
             label = stringResource(R.string.history_avg_period),
             value = state.avgPeriodLength?.toString() ?: "--",
-            unit = unitDays,
+            unit = dayUnitFor(state.avgPeriodLength),
             accent = MaterialTheme.colorScheme.tertiary
         ),
         MetricItem(
             label = stringResource(R.string.history_cycle_range),
             value = rangeText,
-            unit = unitDays,
+            unit = dayUnitFor(state.longestCycle),
             accent = MaterialTheme.colorScheme.outline
         )
     )
@@ -1231,7 +1234,17 @@ private fun SymptomStatsCard(
     StatsCard(
         title = stringResource(R.string.stat_symptom_title),
         supporting = if (records.isNotEmpty()) {
-            stringResource(R.string.stat_symptom_subtitle, records.size, daysWithSymptoms)
+            buildString {
+                append(pluralStringResource(R.plurals.stat_days_logged, records.size, records.size))
+                append(" · ")
+                append(
+                    pluralStringResource(
+                        R.plurals.stat_symptom_days,
+                        daysWithSymptoms,
+                        daysWithSymptoms
+                    )
+                )
+            }
         } else {
             null
         },
@@ -1272,8 +1285,9 @@ private fun SymptomStatsCard(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = stringResource(
-                                    R.string.stat_occurrences_format,
+                                text = pluralStringResource(
+                                    R.plurals.stat_occurrences_format,
+                                    stat.count,
                                     stat.count
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
@@ -1319,7 +1333,7 @@ private fun MoodStatsCard(
     StatsCard(
         title = stringResource(R.string.stat_mood_title),
         supporting = if (daysWithMood > 0) {
-            stringResource(R.string.stat_mood_subtitle, daysWithMood)
+            pluralStringResource(R.plurals.stat_mood_subtitle, daysWithMood, daysWithMood)
         } else {
             null
         },
@@ -1359,8 +1373,9 @@ private fun MoodStatsCard(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = stringResource(
-                                R.string.stat_mood_legend_format,
+                            text = pluralStringResource(
+                                R.plurals.stat_mood_legend_format,
+                                stat.count,
                                 stat.count,
                                 (stat.ratio * 100).toInt()
                             ),

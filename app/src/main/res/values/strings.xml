@@ -108,7 +108,9 @@
     <string name="home_next_phase">下一阶段</string>
     <string name="home_pregnancy_status">受孕状态</string>
     <string name="home_today_tip">今日贴士</string>
-    <string name="home_days_later">%1$d 天后</string>
+    <plurals name="home_days_later">
+        <item quantity="other">%1$d 天后</item>
+    </plurals>
     <string name="home_greeting_morning">早上好</string>
     <string name="home_greeting_afternoon">下午好</string>
     <string name="home_greeting_evening">晚上好</string>
@@ -130,7 +132,7 @@
     <string name="home_ring_day_prefix">经期进度</string>
     <string name="home_ring_day_prefix_short">第 </string>
     <string name="home_ring_day_suffix_short"> 天</string>
-    <string name="home_ring_day_unit">第 %1$d 天 · 共 %2$d 天</string>
+    <string name="home_ring_day_unit">第 %1$d 天，共 %2$d 天</string>
     <string name="home_ring_day_sub">周期共 %1$d 天</string>
     <string name="home_ring_left_prefix">距下次月经</string>
     <string name="home_ring_left_prefix_short">还有 </string>
@@ -149,7 +151,9 @@
     <string name="home_menu_close">关闭菜单</string>
     <string name="home_overview_title">今日概览</string>
     <string name="home_next_period">下次经期</string>
-    <string name="home_next_period_value">%1$s · 还有 %2$d 天</string>
+    <plurals name="home_next_period_value">
+        <item quantity="other">%1$s · 还有 %2$d 天</item>
+    </plurals>
     <string name="home_next_period_overdue">已推迟 %1$d 天</string>
     <string name="home_next_period_today">预计今天来</string>
     <string name="home_ovulation_day">预计排卵日</string>
@@ -163,6 +167,7 @@
     <string name="home_expressive_passed">已过</string>
     <string name="home_expressive_preview">预览</string>
     <string name="home_expressive_days_unit">天</string>
+    <string name="home_expressive_day_unit">天</string>
     <string name="home_cta_record">记录今日状态</string>
     <string name="home_back_to_today">回到今天</string>
     <string name="home_pill_preview">预览 · %1$s（第 %2$d 天）</string>
@@ -183,7 +188,7 @@
     <!-- 设置页错误态（读设置失败） -->
     <string name="settings_error_title">暂时读不到设置</string>
     <string name="settings_error_message">设置都存在本机，重试通常就能恢复。</string>
-    <string name="home_record_saved">今日记录已保存</string>
+    <string name="home_record_saved">记录已保存</string>
     <string name="home_cycle_started">已开始新的经期</string>
     <string name="home_cycle_ended">经期已结束</string>
     <string name="home_end_cycle_cta">结束本次经期</string>
@@ -263,7 +268,9 @@
     <string name="record_flow_label">经期经量</string>
     <string name="record_symptoms_label">身体症状</string>
     <string name="record_mood_label">今日情绪</string>
+    <string name="record_mood_label_dated">心情</string>
     <string name="record_new_cycle_sub">这天将作为本次经期的第一天</string>
+    <string name="record_new_cycle_sub_dated">%1$s · 这天将作为本次经期的第一天</string>
     <string name="record_note_label">备注</string>
     <string name="record_note_hint">想记点什么…</string>
     <string name="record_note_more">%1$d…</string>
@@ -309,7 +316,7 @@
     <string name="phase_desc_luteal">黄体期激素波动可能带来情绪起伏或身体不适，注意放松、清淡饮食。</string>
     <string name="phase_desc_safe">安全期受孕几率较低，身心相对平稳，适合休息与规划。</string>
     <string name="home_phase_dialog_title">当前阶段</string>
-    <string name="home_phase_dialog_tips">今日小贴士</string>
+    <string name="home_phase_dialog_tips">本阶段贴士</string>
     <string name="home_phase_dialog_ok">知道了</string>
     <string name="home_phase_progress">当前阶段进度 %1$d%%</string>
     <string name="flow_label_light">经量少</string>
@@ -337,11 +344,14 @@
     <string name="history_total_cycles">经期次数</string>
     <string name="history_avg_cycle">平均周期</string>
     <string name="history_avg_period">平均经期</string>
-    <string name="history_avg_period_value_format">平均经期 %1$d 天</string>
+    <plurals name="history_avg_period_value_format">
+        <item quantity="other">平均经期 %1$d 天</item>
+    </plurals>
     <string name="history_range_value_format">区间 %1$s 天</string>
     <string name="history_value_none">—</string>
     <string name="history_cycle_range">周期区间</string>
     <string name="history_unit_days">天</string>
+    <string name="history_unit_day">天</string>
     <string name="history_cycle_in_progress">进行中</string>
     <string name="history_flow_light">量少</string>
     <string name="history_flow_medium">量中等</string>
@@ -351,8 +361,12 @@
     <string name="history_cycles_count_format">%1$d 次经期</string>
     <string name="history_rhythm_recent_format">最近 %1$d 个周期</string>
     <string name="history_cycle_length_label">周期长度</string>
-    <string name="history_period_days_chip">经期 %1$d 天</string>
-    <string name="history_record_count_format">%1$d 条记录</string>
+    <plurals name="history_period_days_chip">
+        <item quantity="other">经期 %1$d 天</item>
+    </plurals>
+    <plurals name="history_record_count_format">
+        <item quantity="other">%1$d 条记录</item>
+    </plurals>
     <string name="history_expanded_state">已展开</string>
     <string name="history_collapsed_state">已收起</string>
     <string name="history_record_actions">记录操作</string>
@@ -398,13 +412,24 @@
     <string name="stat_chart_previous">上一个</string>
     <string name="stat_chart_next">下一个</string>
     <string name="stat_symptom_title">症状统计</string>
-    <string name="stat_symptom_subtitle">%1$d 天记录 · 其中 %2$d 天有症状</string>
+    <plurals name="stat_days_logged">
+        <item quantity="other">记录了 %1$d 天</item>
+    </plurals>
+    <plurals name="stat_symptom_days">
+        <item quantity="other">其中 %1$d 天有症状</item>
+    </plurals>
     <string name="stat_symptom_empty">记录症状后，这里会显示你最常出现的症状</string>
     <string name="stat_mood_title">情绪分布</string>
-    <string name="stat_mood_subtitle">%1$d 天记录了情绪</string>
+    <plurals name="stat_mood_subtitle">
+        <item quantity="other">%1$d 天记录了情绪</item>
+    </plurals>
     <string name="stat_mood_empty">记录情绪后，这里会显示情绪分布</string>
-    <string name="stat_occurrences_format">%1$d 次</string>
-    <string name="stat_mood_legend_format">%1$d 次 · %2$d%%</string>
+    <plurals name="stat_occurrences_format">
+        <item quantity="other">%1$d 次</item>
+    </plurals>
+    <plurals name="stat_mood_legend_format">
+        <item quantity="other">%1$d 次 · %2$d%%</item>
+    </plurals>
 
     <!-- 设置页通用 -->
     <string name="set_group_cycle">周期</string>
@@ -733,8 +758,12 @@
     <string name="period_start_date_label">开始日</string>
     <string name="period_end_date_label">结束日</string>
     <string name="period_range_format">将把 %1$s – %2$s 记为经期</string>
-    <string name="period_days_format">共 %1$d 天</string>
-    <string name="period_autofill_format">自动补记 %1$d 天</string>
+    <plurals name="period_days_format">
+        <item quantity="other">共 %1$d 天</item>
+    </plurals>
+    <plurals name="period_autofill_format">
+        <item quantity="other">自动补记 %1$d 天</item>
+    </plurals>
     <string name="period_end_confirm">结束经期</string>
     <string name="period_backfill_title">补记经期</string>
     <string name="period_backfill_desc">补记一次已经结束的经期。</string>
@@ -742,7 +771,9 @@
     <string name="period_edit_title">调整经期起止日</string>
     <string name="period_edit_desc">修改这次经期的开始日与结束日。</string>
     <string name="period_edit_ongoing">经期仍在进行中</string>
-    <string name="period_edit_remove_warning">区间外的 %1$d 条记录将被删除</string>
+    <plurals name="period_edit_remove_warning">
+        <item quantity="other">区间外的 %1$d 条记录将被删除</item>
+    </plurals>
     <string name="period_edit_confirm">保存</string>
     <string name="period_edit_error_future">日期不能在未来</string>
     <string name="period_edit_error_range">结束日不能早于开始日</string>
@@ -762,4 +793,31 @@
     <string name="history_edit_period_action">调整起止日</string>
     <string name="set_group_reminders">提醒</string>
     <string name="home_period_started">经期来了</string>
-</resources>
+    <!-- 首页 v2 · 相位天色 -->
+    <string name="home_remaining_label">本阶段还剩</string>
+    <string name="home_section_next">接下来</string>
+    <string name="home_timeline_this_period">本次经期</string>
+    <string name="home_timeline_horizon">未来 %1$d 天</string>
+    <string name="home_timeline_today">今天</string>
+    <string name="home_countdown_to_period">距下次经期</string>
+    <string name="home_expected_date">预计 %1$s</string>
+    <plurals name="home_late_with_date">
+        <item quantity="other">预计 %1$s · 已推迟 %2$d 天</item>
+    </plurals>
+    <string name="home_tip_more">查看本阶段全部贴士</string>
+    <string name="home_progress_a11y">本阶段还剩 %1$d 天，共 %2$d 天</string>
+    <plurals name="home_ring_a11y_v2">
+        <item quantity="other">%1$s，本阶段还剩 %2$d 天，共 %3$d 天</item>
+    </plurals>
+    <plurals name="home_ring_a11y_late">
+        <item quantity="other">经期推迟 %1$d 天</item>
+    </plurals>
+    <plurals name="home_ring_a11y_countdown">
+        <item quantity="other">距下次经期 %1$d 天</item>
+    </plurals>
+    <string name="home_timeline_a11y">接下来 %1$d 天：下次经期 %2$s，预计排卵 %3$s</string>
+    <string name="home_empty_cta">开始记录</string>    <string name="home_record_today_cta">记录今天</string>
+    <string name="home_edit_today_cta">编辑今日记录</string>
+    <string name="home_start_period_cta">记录经期开始</string>
+    <string name="home_backfill_yesterday">补记昨天</string>    <string name="home_split_more">更多选项</string>
+    <string name="home_split_more_expanded">更多选项，已展开</string>    <string name="home_empty_eyebrow">还没有记录</string></resources>

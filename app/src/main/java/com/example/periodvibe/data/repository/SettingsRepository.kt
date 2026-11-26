@@ -47,10 +47,15 @@ class SettingsRepository @Inject constructor(
         periodLength: Int,
         autoCalculateCycle: Boolean = true
     ) {
+        // 首启流程：引导页已经先写过 onboardingVersion（见 updateOnboardingVersion），
+        // 这里用 REPLACE 插入初始设置时必须把完成标记带上，否则会被默认值 0 覆盖，
+        // 表现为"完成引导后每次冷启动又回到引导页"。
+        val existing = getSettingsSync()
         val settings = Settings(
             autoCalculateCycle = autoCalculateCycle,
             cycleLengthDefault = cycleLength,
-            periodLengthDefault = periodLength
+            periodLengthDefault = periodLength,
+            onboardingVersion = existing?.onboardingVersion ?: 0
         )
         insertSettings(settings)
     }

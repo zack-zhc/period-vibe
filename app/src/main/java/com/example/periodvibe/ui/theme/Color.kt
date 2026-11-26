@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.Color
 //   primary 40/80 · onPrimary 100/20 · primaryContainer 90/30 · onPrimaryContainer 10/90
 //   surface 94/6 · onSurface 10/90 · onSurfaceVariant 30/80
 //   outline 50/60 · outlineVariant 80/30 · 容器阶梯 100/99/90/87/84 ↔ 4/12/15/19/24
-// 对比度实测见 docs/色彩体系-M3令牌表.md（全部角色对已逐条校验）。
+// 对比度实测：全部角色对已逐条校验。
 //
 // 两处有意偏离 M3 基线，理由写在对应位置：
 //   1. 浅色 surface 取 tone 94（基线 98）、卡面 Low 取 99：本项目卡面无描边/无投影，

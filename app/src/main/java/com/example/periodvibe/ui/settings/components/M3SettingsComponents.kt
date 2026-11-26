@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,7 +37,9 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
@@ -77,6 +82,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,11 +102,11 @@ import kotlin.math.roundToInt
 // 设置流程的 M3 组件库（根页 SettingsExpressiveScreen 与各子页共用）。
 //
 // 与 iOS 版（AppleSettingsComponents）的分工：这一支只做 Material 3 的形状/状态/
-// 语义——section header + 单卡分组、标准列表行、Switch、分段按钮、M3 对话框；
+// 语义——section header + 单卡分组、标准列表行、Switch、连接式按钮组、M3 对话框；
 // 不提供 iOS 的瓷贴实底/自绘分段/玻璃弹窗。
 //
 // 组件自带状态：pressed（ripple）、disabled（内容 0.38α + 不响应）、selected
-// （分段按钮的形状形变）都由 Material 本身承担，页面只负责语义与文案。
+// （连接式按钮组的形状形变）都由 Material 本身承担，页面只负责语义与文案。
 // ============================================================================
 
 // ----------------------------------------------------------------------------
@@ -695,11 +701,18 @@ fun M3SliderRow(
 }
 
 /**
- * 分段选择行：标签 + 副标题在上，整宽 SingleChoiceSegmentedButtonRow 在下。
- * 2–5 个互斥选项的标准控件（M3 语义是单选，不是一排开关）。
+ * 连接式按钮组（connected button group）设置行：标签 + 副标题在上，整宽单选按钮组在下。
+ *
+ * 2–5 个互斥选项的 M3 Expressive 标准控件。组内按钮共用一条容器轮廓：首尾外侧是大圆角、
+ * 相邻内侧是小圆角，按钮之间只留 [ButtonGroupDefaults.ConnectedSpaceBetween]（2dp）的连接缝，
+ * 选中项形变为全圆角胶囊。
+ *
+ * 语义仍是"单选"而不是"一排独立开关"：每个按钮声明 [Role.RadioButton]，
+ * 整组用 `selectableGroup()` 让读屏把它当作一组单选按钮来朗读。
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun M3SegmentedSetting(
+fun M3ConnectedButtonGroupSetting(
     label: String,
     options: List<String>,
     selectedIndex: Int,
@@ -728,21 +741,32 @@ fun M3SegmentedSetting(
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            SingleChoiceSegmentedButtonRow(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .heightIn(min = 48.dp)
-                // 禁用态只由 SegmentedButton 自身的 enabled 处理（M3 disabled 色 = 38%）：
-                // 此前外层再叠一层 alpha(0.38)，两段相乘把有效对比压到 1.3:1，标签与选中对勾不可读
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
             ) {
                 options.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = selectedIndex == index,
-                        onClick = { onSelect(index) },
+                    ToggleButton(
+                        checked = selectedIndex == index,
+                        // 单选组不允许点空：选中项再点一下（回调 false）时保持原选中
+                        onCheckedChange = { checked -> if (checked) onSelect(index) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { role = Role.RadioButton },
                         enabled = enabled,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
+                        shapes = when {
+                            // 单选项没有"首/尾"之分，用中性小圆角；选中态仍是全圆角胶囊
+                            options.size == 1 -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            index == options.lastIndex ->
+                                ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                        // 默认 16dp 侧内边距会在窄屏三档文字里挤掉字，收到 12dp
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(text = option, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

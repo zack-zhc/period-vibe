@@ -33,9 +33,9 @@
 
 ### 执行预期（避免误判为卡死）
 
-- Gradle 单次执行通常需要 **1~2 分钟**（配置阶段 + KSP 注解处理 + Kotlin 编译），期间可能长时间无输出，**属正常现象，不要中断**。
+- 增量编译（只改了几个文件）通常 **5~20 秒**；Gradle 守护进程冷启动、或改了构建脚本/依赖时 **1~2 分钟**，期间可能长时间无输出，**属正常现象，不要中断**。
 - 命令以 `BUILD SUCCESSFUL` 或 `BUILD FAILED` 结尾即为完成；工具返回前 agent 不会输出内容，这是执行中而非出错。
-- 执行前应告知用户"正在执行编译验证，预计 1~2 分钟"。
+- 执行前应告知用户"正在执行编译验证，预计几十秒"（冷启动或改构建脚本时说明需要 1~2 分钟）。
 - **批量修改代码后只跑一次验证**，避免多次启动 Gradle（每次都有固定开销）。
 
 ### 选择原则
@@ -44,6 +44,9 @@
 - 导航/状态/数据/仓库逻辑改动：`compileDebugKotlin` + `testDebugUnitTest`。
 - 需要产出 APK（发布/装机测试）：才跑 `assembleDebug`。
 
-## 适配系统亮色/暗色切换
+### 看 UI 效果（不要为看效果跑 assembleDebug）
 
-详见 [docs/适配系统亮色暗色切换.md](../docs/适配系统亮色暗色切换.md)。
+- 页面视觉/布局微调：在 Android Studio 里用 **Live Edit**（只改 composable 函数体）或 **Compose Preview** 查看，主要页面都有 `@Preview`。
+- 逻辑方法体改动：**Apply Code Changes**。
+- 新增 composable/方法、改签名、Hilt/Room/资源/Manifest 等结构改动才需要 Run。
+

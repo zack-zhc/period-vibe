@@ -19,6 +19,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -52,6 +55,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.ui.applock.AppLockScreen
@@ -77,7 +81,6 @@ import com.example.periodvibe.ui.settings.PrivacyM3Screen
 import com.example.periodvibe.ui.settings.RemindersM3Screen
 import com.example.periodvibe.ui.settings.SettingsExpressiveScreen
 import com.example.periodvibe.ui.settings.SettingsDetailItem
-import com.example.periodvibe.ui.settings.SettingsDetailPlaceholder
 import com.example.periodvibe.ui.settings.SettingsViewModel
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
@@ -170,7 +173,8 @@ private val LockTransitionMetadata = metadata {
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalAnimationApi::class,
-    ExperimentalMaterial3WindowSizeClassApi::class
+    ExperimentalMaterial3WindowSizeClassApi::class,
+    ExperimentalMaterial3AdaptiveApi::class
 )
 @Composable
 fun PeriodVibeNavHost(
@@ -339,24 +343,32 @@ fun PeriodVibeNavHost(
         navState.resetTo(screen)
     }
 
-    // ==================== 设置页 list/detail 双栏（自适应 skill §3.1） ====================
-    // 列表栏 = 设置根页（Screen.Settings），详情栏 = 4 个设置子页（见下方 entry metadata）。
+    // ==================== 设置页 list/detail 双栏（Material3 Adaptive × Nav3 Scene） ====================
+    // 列表栏 = 设置根页（Screen.Settings），详情栏 = 4 个设置子页（见下方 entry metadata，
+    // 角色定义集中在 SettingsListDetailMetadata）。
     // 分栏门限 = Tablet 档（宽 ≥840dp 且高 ≥600dp 的常规大屏，见 supportsListDetailPanes）：
     // - Medium 档（600~839dp，典型书本式折叠展开 773dp）并排两栏后放不下
     //   360dp 列表 + 360dp 详情，分栏只会让详情比现状整页推入更挤，故不分栏；
     // - 手机横屏（如 914×411dp）宽度虽落 Expanded，但高 Compact —— 矮窗保留 WideCompact
     //   的"根页双列零滚动 + 纵向压缩"专用构图，不分栏。
-    // 场景策略在 enabled=false 时返回 null，自动落回 Nav3 单栏
+    // 门限不满足时不注册策略，Nav3 自动落回单栏
     // （手机竖/横、折叠展开渲染与改造前逐帧一致，含子页滑入动画）。
     val settingsListDetail = supportsListDetailPanes(
         calculateWindowSizeClass(LocalContext.current as android.app.Activity)
     )
-    val listDetailStrategy = remember(settingsListDetail) {
-        SettingsListDetailSceneStrategy<Screen>(
-            enabled = settingsListDetail,
-            detailPlaceholder = { SettingsDetailPlaceholder() }
-        )
-    }
+    // 不覆盖 directive，直接用官方默认：Expanded 档给 2 分区 / 24dp 分区留白 / 360dp 列表栏，
+    // Large/XLarge 档给 3 分区 / 24dp 留白 / 412dp 列表栏。本场景只有列表 + 详情两栏，
+    // 实测 851dp 与 1280dp 两种窗口下官方默认都不会空出第三栏，故无需任何偏移。
+    val listDetailStrategy = rememberListDetailSceneStrategy<Screen>(
+        // 关键：默认的 PopUntilScaffoldValueChange 在 list/detail 下感知不到"列表 → 列表+详情"
+        // （两种状态都是两栏，scaffold value 相同），返回会被判成"离开场景"直接弹出整个设置组。
+        // PopUntilContentChange 按内容变判断：详情 → 占位、连续详情 → 上一个详情，逐层后退。
+        backNavigationBehavior = BackNavigationBehavior.PopUntilContentChange
+    )
+    // 官方策略默认在 Expanded 档（宽 ≥840dp）就会分栏，本项目额外要求高 ≥600dp
+    // （见 supportsListDetailPanes），所以门限仍由这里控制：不满足就不把策略放进链里
+    val sceneStrategies: List<SceneStrategy<Screen>> =
+        if (settingsListDetail) listOf(listDetailStrategy) else emptyList()
 
     // 使用 entryProvider DSL 定义目的地
     val entryProvider = entryProvider<Screen> {
@@ -450,7 +462,7 @@ fun PeriodVibeNavHost(
         // 设置已从底栏移除：由首页/日历的 3 点菜单压栈进入，窄窗整页滑入（顶栏带返回钮），
         // 返回回来源页；宽屏仍走 list/detail——本页是列表栏，未选中设置项时详情栏显示占位
         entry<Screen.Settings>(
-            metadata = settingsListPaneMetadata() + SlideInFromRightMetadata
+            metadata = SettingsListDetailMetadata.ListPane + SlideInFromRightMetadata
         ) {
             // 底部导航栏由宿主层常驻提供；inset 仍交给页面内滚动体 contentPadding
             Scaffold(
@@ -526,7 +538,7 @@ fun PeriodVibeNavHost(
 
         // 子页面 - 周期参数设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.CycleParameters>(
-            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
                 CycleParametersM3Screen(
@@ -537,7 +549,7 @@ fun PeriodVibeNavHost(
 
         // 子页面 - 提醒设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.Reminders>(
-            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
                 RemindersM3Screen(
@@ -548,7 +560,7 @@ fun PeriodVibeNavHost(
 
         // 子页面 - 隐私设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.Privacy>(
-            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
                 PrivacyM3Screen(
@@ -566,7 +578,7 @@ fun PeriodVibeNavHost(
 
         // 子页面 - 数据管理（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.DataManagement>(
-            metadata = SlideInFromRightMetadata + settingsDetailPaneMetadata()
+            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
             CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
                 DataManagementM3Screen(
@@ -652,9 +664,9 @@ fun PeriodVibeNavHost(
                         rememberSaveableStateHolderNavEntryDecorator(),
                         rememberViewModelStoreNavEntryDecorator()
                     ),
-                    // 设置页 list/detail：整窗 Expanded 时列表栏 + 详情栏并排；
-                    // 其余档位该策略返回 null，由 Nav3 默认单栏渲染
-                    sceneStrategies = listOf(listDetailStrategy),
+                    // 设置页 list/detail：Tablet 档（宽 ≥840dp 且高 ≥600dp）列表栏 + 详情栏并排；
+                    // 其余档位不注册策略，由 Nav3 默认单栏渲染
+                    sceneStrategies = sceneStrategies,
                     // 默认没有动画，子页面通过 metadata 设置自己的动画
                     transitionSpec = {
                         ContentTransform(EnterTransition.None, ExitTransition.None)
@@ -665,7 +677,13 @@ fun PeriodVibeNavHost(
                     predictivePopTransitionSpec = {
                         ContentTransform(EnterTransition.None, ExitTransition.None)
                     },
-                    modifier = Modifier.fillMaxSize()
+                    // 场景底色：Material 的 ListDetailPaneScaffold 自己不画底，官方 24dp 分区留白会
+                    // 直接露出 windowBackground（深色下是纯黑，两栏之间形成一条黑缝）。
+                    // 给 NavDisplay 铺主题 surface 后，留白变成同色呼吸感；单栏页面的滑入/返回是
+                    // 纯位移、页面本身不透明，铺底不改变原有观感。
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface)
                 )
             }
         }

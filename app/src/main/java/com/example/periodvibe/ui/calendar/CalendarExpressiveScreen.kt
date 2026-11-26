@@ -104,6 +104,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -2100,8 +2101,9 @@ private fun MonthRecordCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 HistoryPill(
-                                    text = stringResource(
-                                        R.string.history_period_days_chip,
+                                    text = pluralStringResource(
+                                        R.plurals.history_period_days_chip,
+                                        periodDays,
                                         periodDays
                                     ),
                                     container = MaterialTheme.colorScheme.primaryContainer,
@@ -2117,8 +2119,9 @@ private fun MonthRecordCard(
                             }
                         }
                         Text(
-                            text = stringResource(
-                                R.string.history_record_count_format,
+                            text = pluralStringResource(
+                                R.plurals.history_record_count_format,
+                                cycleWithRecords.records.size,
                                 cycleWithRecords.records.size
                             ),
                             style = MaterialTheme.typography.labelSmall,

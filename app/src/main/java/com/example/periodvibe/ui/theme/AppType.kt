@@ -36,6 +36,38 @@ object AppType {
         letterSpacing = 0.6.sp
     )
 
+    /** 环心大数字后的单位：字号随环径缩放，静态部分与数字同族 */
+    @Composable
+    fun ringUnit(size: TextUnit): TextStyle = MaterialTheme.typography.labelLarge.copy(
+        fontSize = size,
+        fontWeight = FontWeight.SemiBold
+    )
+
+    /**
+     * 首页 / 空态的眉心标签（eyebrow）：12–14sp、全大写式字距。
+     *
+     * 此前首页相位眉心 6sp 字距、空态 2sp，两处不一致；统一走这一档。
+     */
+    @Composable
+    fun eyebrow(): TextStyle = MaterialTheme.typography.labelLarge.copy(
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 2.sp
+    )
+
+    /** 首页主 CTA 文案（空态按钮与分隔主按钮共用 16sp Medium） */
+    @Composable
+    fun primaryActionLabel(): TextStyle = MaterialTheme.typography.titleMedium.copy(
+        fontWeight = FontWeight.Medium
+    )
+
+    /** 首页时间线卡片的次级标签（12sp） */
+    @Composable
+    fun timelineLabel(): TextStyle = MaterialTheme.typography.labelMedium
+
+    /** 首页时间线卡片的数值（14sp SemiBold） */
+    @Composable
+    fun timelineValue(): TextStyle = MaterialTheme.typography.labelLarge
+
     /** 环心次级说明（周期共 N 天 / 预览） */
     @Composable
     fun ringCaption(): TextStyle = MaterialTheme.typography.labelMedium.copy(

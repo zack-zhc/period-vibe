@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -265,10 +266,10 @@ fun EndPeriodDialog(
                     start = start,
                     end = endDate,
                     supporting = buildString {
-                        append(stringResource(R.string.period_days_format, days))
+                        append(pluralStringResource(R.plurals.period_days_format, days, days))
                         if (autoFill > 0) {
                             append(" · ")
-                            append(stringResource(R.string.period_autofill_format, autoFill))
+                            append(pluralStringResource(R.plurals.period_autofill_format, autoFill, autoFill))
                         }
                     }
                 )
@@ -358,7 +359,7 @@ fun BackfillPeriodDialog(
                 DialogRangeSummary(
                     start = startDate,
                     end = endDate,
-                    supporting = stringResource(R.string.period_days_format, days),
+                    supporting = pluralStringResource(R.plurals.period_days_format, days, days),
                     warning = errorText
                 )
             }
@@ -485,16 +486,17 @@ fun EditPeriodDialog(
                     start = startDate,
                     end = if (ongoing) today else endDate,
                     supporting = buildString {
-                        append(stringResource(R.string.period_days_format, days))
+                        append(pluralStringResource(R.plurals.period_days_format, days, days))
                         if (autoFill > 0) {
                             append(" · ")
-                            append(stringResource(R.string.period_autofill_format, autoFill))
+                            append(pluralStringResource(R.plurals.period_autofill_format, autoFill, autoFill))
                         }
                     },
                     warning = when {
                         errorText != null -> errorText
-                        removedCount > 0 -> stringResource(
-                            R.string.period_edit_remove_warning,
+                        removedCount > 0 -> pluralStringResource(
+                            R.plurals.period_edit_remove_warning,
+                            removedCount,
                             removedCount
                         )
                         else -> null

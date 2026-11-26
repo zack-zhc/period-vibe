@@ -103,6 +103,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -836,7 +837,7 @@ private fun overviewDigest(state: HistoryUiState.Success): String {
     val parts = mutableListOf<String>()
     parts += stringResource(R.string.history_cycles_count_format, state.totalCycles)
     state.avgPeriodLength?.let {
-        parts += stringResource(R.string.history_avg_period_value_format, it)
+        parts += pluralStringResource(R.plurals.history_avg_period_value_format, it, it)
     }
     val shortest = state.shortestCycle
     val longest = state.longestCycle
@@ -1203,7 +1204,7 @@ private fun CycleExpressiveCard(
                         // 选择时扫读更快，也避免粉色经期胶囊压在蓝色选中底上
                         val summary = listOfNotNull(
                             if (periodDays > 0) {
-                                stringResource(R.string.history_period_days_chip, periodDays)
+                                pluralStringResource(R.plurals.history_period_days_chip, periodDays, periodDays)
                             } else {
                                 null
                             },
@@ -1225,8 +1226,9 @@ private fun CycleExpressiveCard(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             HistoryLabelPill(
-                                text = stringResource(
-                                    R.string.history_period_days_chip,
+                                text = pluralStringResource(
+                                    R.plurals.history_period_days_chip,
+                                    periodDays,
                                     periodDays
                                 ),
                                 // 中性底：primaryContainer 只留给概览卡，不在每一行复制高饱和
@@ -1361,8 +1363,9 @@ private fun CycleExpressiveCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = stringResource(
-                                R.string.history_record_count_format,
+                            text = pluralStringResource(
+                                R.plurals.history_record_count_format,
+                                cycleWithRecords.records.size,
                                 cycleWithRecords.records.size
                             ),
                             style = MaterialTheme.typography.labelMedium,
@@ -1421,7 +1424,7 @@ private fun RhythmDotStrip(
     val heavyDays = remember(periodRecords) {
         periodRecords.count { it.flowLevel == FlowLevel.HEAVY }
     }
-    val baseSummary = stringResource(R.string.history_period_days_chip, periodRecords.size)
+    val baseSummary = pluralStringResource(R.plurals.history_period_days_chip, periodRecords.size, periodRecords.size)
     val heavySummary = stringResource(R.string.history_flow_heavy_summary, heavyDays)
     val summary = if (heavyDays > 0) "$baseSummary · $heavySummary" else baseSummary
     Row(

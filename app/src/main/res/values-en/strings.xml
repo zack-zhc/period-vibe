@@ -108,7 +108,10 @@
     <string name="home_next_phase">Next phase</string>
     <string name="home_pregnancy_status">Pregnancy status</string>
     <string name="home_today_tip">Tip of the day</string>
-    <string name="home_days_later">in %1$d days</string>
+    <plurals name="home_days_later">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
     <string name="home_greeting_morning">Good morning</string>
     <string name="home_greeting_afternoon">Good afternoon</string>
     <string name="home_greeting_evening">Good evening</string>
@@ -130,7 +133,7 @@
     <string name="home_ring_day_prefix">Period progress</string>
     <string name="home_ring_day_prefix_short">Day </string>
     <string name="home_ring_day_suffix_short"> </string>
-    <string name="home_ring_day_unit">Day %1$d · of %2$d</string>
+    <string name="home_ring_day_unit">Day %1$d of %2$d</string>
     <string name="home_ring_day_sub">%1$d-day cycle</string>
     <string name="home_ring_left_prefix">Next period</string>
     <string name="home_ring_left_prefix_short">in </string>
@@ -149,7 +152,10 @@
     <string name="home_menu_close">Close menu</string>
     <string name="home_overview_title">TODAY AT A GLANCE</string>
     <string name="home_next_period">Next period</string>
-    <string name="home_next_period_value">%1$s · in %2$d days</string>
+    <plurals name="home_next_period_value">
+        <item quantity="one">%1$s · in %2$d day</item>
+        <item quantity="other">%1$s · in %2$d days</item>
+    </plurals>
     <string name="home_next_period_overdue">%1$d days late</string>
     <string name="home_next_period_today">Expected today</string>
     <string name="home_ovulation_day">Predicted ovulation</string>
@@ -163,6 +169,7 @@
     <string name="home_expressive_passed">Passed</string>
     <string name="home_expressive_preview">Preview</string>
     <string name="home_expressive_days_unit">days</string>
+    <string name="home_expressive_day_unit">day</string>
     <string name="home_cta_record">Log today\'s status</string>
     <string name="home_back_to_today">Back to today</string>
     <string name="home_pill_preview">Preview · %1$s (Day %2$d)</string>
@@ -183,7 +190,7 @@
     <!-- Settings error state -->
     <string name="settings_error_title">Can\'t load settings right now</string>
     <string name="settings_error_message">Settings are stored on this device, so retrying usually fixes it.</string>
-    <string name="home_record_saved">Today\'s record saved</string>
+    <string name="home_record_saved">Record saved</string>
     <string name="home_cycle_started">New period started</string>
     <string name="home_cycle_ended">Period ended</string>
     <string name="home_end_cycle_cta">End this period</string>
@@ -263,7 +270,9 @@
     <string name="record_flow_label">Period flow</string>
     <string name="record_symptoms_label">Body symptoms</string>
     <string name="record_mood_label">Today\'s mood</string>
+    <string name="record_mood_label_dated">Mood</string>
     <string name="record_new_cycle_sub">This day will be the first day of the period</string>
+    <string name="record_new_cycle_sub_dated">%1$s · This day will be the first day of the period</string>
     <string name="record_note_label">Note</string>
     <string name="record_note_hint">Anything to note…</string>
     <string name="record_note_more">%1$d more…</string>
@@ -309,7 +318,7 @@
     <string name="phase_desc_luteal">Hormone shifts may bring mood swings or discomfort. Relax and eat lightly.</string>
     <string name="phase_desc_safe">A calmer phase with a low chance of conception — good for rest and planning.</string>
     <string name="home_phase_dialog_title">Current phase</string>
-    <string name="home_phase_dialog_tips">Tips for today</string>
+    <string name="home_phase_dialog_tips">Tips for this phase</string>
     <string name="home_phase_dialog_ok">Got it</string>
     <string name="home_phase_progress">Phase progress %1$d%%</string>
     <string name="flow_label_light">Light</string>
@@ -337,11 +346,15 @@
     <string name="history_total_cycles">Periods</string>
     <string name="history_avg_cycle">Average cycle</string>
     <string name="history_avg_period">Average period</string>
-    <string name="history_avg_period_value_format">Avg period %1$d days</string>
+    <plurals name="history_avg_period_value_format">
+        <item quantity="one">Avg period %1$d day</item>
+        <item quantity="other">Avg period %1$d days</item>
+    </plurals>
     <string name="history_range_value_format">range %1$s days</string>
     <string name="history_value_none">—</string>
     <string name="history_cycle_range">Cycle range</string>
     <string name="history_unit_days">days</string>
+    <string name="history_unit_day">day</string>
     <string name="history_cycle_in_progress">In progress</string>
     <string name="history_flow_light">Light</string>
     <string name="history_flow_medium">Medium</string>
@@ -351,8 +364,14 @@
     <string name="history_cycles_count_format">%1$d periods</string>
     <string name="history_rhythm_recent_format">Last %1$d cycles</string>
     <string name="history_cycle_length_label">Cycle length</string>
-    <string name="history_period_days_chip">Period %1$d days</string>
-    <string name="history_record_count_format">%1$d records</string>
+    <plurals name="history_period_days_chip">
+        <item quantity="one">Period %1$d day</item>
+        <item quantity="other">Period %1$d days</item>
+    </plurals>
+    <plurals name="history_record_count_format">
+        <item quantity="one">%1$d record</item>
+        <item quantity="other">%1$d records</item>
+    </plurals>
     <string name="history_expanded_state">Expanded</string>
     <string name="history_collapsed_state">Collapsed</string>
     <string name="history_record_actions">Record actions</string>
@@ -398,13 +417,29 @@
     <string name="stat_chart_previous">Previous</string>
     <string name="stat_chart_next">Next</string>
     <string name="stat_symptom_title">Symptom stats</string>
-    <string name="stat_symptom_subtitle">%1$d days logged · symptoms on %2$d</string>
+    <plurals name="stat_days_logged">
+        <item quantity="one">%1$d day logged</item>
+        <item quantity="other">%1$d days logged</item>
+    </plurals>
+    <plurals name="stat_symptom_days">
+        <item quantity="one">%1$d day with symptoms</item>
+        <item quantity="other">%1$d days with symptoms</item>
+    </plurals>
     <string name="stat_symptom_empty">Log symptoms to see which ones you experience most</string>
     <string name="stat_mood_title">Mood distribution</string>
-    <string name="stat_mood_subtitle">Mood logged on %1$d days</string>
+    <plurals name="stat_mood_subtitle">
+        <item quantity="one">Mood logged on %1$d day</item>
+        <item quantity="other">Mood logged on %1$d days</item>
+    </plurals>
     <string name="stat_mood_empty">Log your mood to see its distribution here</string>
-    <string name="stat_occurrences_format">%1$d times</string>
-    <string name="stat_mood_legend_format">%1$d times · %2$d%%</string>
+    <plurals name="stat_occurrences_format">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <plurals name="stat_mood_legend_format">
+        <item quantity="one">%1$d time · %2$d%%</item>
+        <item quantity="other">%1$d times · %2$d%%</item>
+    </plurals>
 
     <!-- Settings common -->
     <string name="set_group_cycle">Cycle</string>
@@ -733,8 +768,14 @@
     <string name="period_start_date_label">Start date</string>
     <string name="period_end_date_label">End date</string>
     <string name="period_range_format">%1$s – %2$s will be recorded as a period</string>
-    <string name="period_days_format">%1$d days total</string>
-    <string name="period_autofill_format">%1$d days auto-filled</string>
+    <plurals name="period_days_format">
+        <item quantity="one">%1$d day total</item>
+        <item quantity="other">%1$d days total</item>
+    </plurals>
+    <plurals name="period_autofill_format">
+        <item quantity="one">%1$d day auto-filled</item>
+        <item quantity="other">%1$d days auto-filled</item>
+    </plurals>
     <string name="period_end_confirm">End period</string>
     <string name="period_backfill_title">Backfill a period</string>
     <string name="period_backfill_desc">Add a past period that has already ended.</string>
@@ -742,7 +783,10 @@
     <string name="period_edit_title">Adjust period dates</string>
     <string name="period_edit_desc">Fix the start and end dates of this period.</string>
     <string name="period_edit_ongoing">Still ongoing</string>
-    <string name="period_edit_remove_warning">%1$d records outside the range will be deleted</string>
+    <plurals name="period_edit_remove_warning">
+        <item quantity="one">%1$d record outside the range will be deleted</item>
+        <item quantity="other">%1$d records outside the range will be deleted</item>
+    </plurals>
     <string name="period_edit_confirm">Save</string>
     <string name="period_edit_error_future">Date cannot be in the future</string>
     <string name="period_edit_error_range">End date cannot be before start date</string>
@@ -762,4 +806,35 @@
     <string name="history_edit_period_action">Adjust dates</string>
     <string name="set_group_reminders">Reminders</string>
     <string name="home_period_started">Period started</string>
-</resources>
+    <!-- Home v2 · Phase Sky -->
+    <string name="home_remaining_label">Left in this phase</string>
+    <string name="home_section_next">Up next</string>
+    <string name="home_timeline_this_period">This period</string>
+    <string name="home_timeline_horizon">Next %1$d days</string>
+    <string name="home_timeline_today">Today</string>
+    <string name="home_countdown_to_period">Until next period</string>
+    <string name="home_expected_date">Expected %1$s</string>
+    <plurals name="home_late_with_date">
+        <item quantity="one">Expected %1$s · %2$d day late</item>
+        <item quantity="other">Expected %1$s · %2$d days late</item>
+    </plurals>
+    <string name="home_tip_more">See all tips for this phase</string>
+    <string name="home_progress_a11y">%1$d days left in this phase, %2$d total</string>
+    <plurals name="home_ring_a11y_v2">
+        <item quantity="one">%1$s, %2$d day left in this phase, %3$d total</item>
+        <item quantity="other">%1$s, %2$d days left in this phase, %3$d total</item>
+    </plurals>
+    <plurals name="home_ring_a11y_late">
+        <item quantity="one">Period is %1$d day late</item>
+        <item quantity="other">Period is %1$d days late</item>
+    </plurals>
+    <plurals name="home_ring_a11y_countdown">
+        <item quantity="one">%1$d day until the next period</item>
+        <item quantity="other">%1$d days until the next period</item>
+    </plurals>
+    <string name="home_timeline_a11y">Next %1$d days: next period %2$s, expected ovulation %3$s</string>
+    <string name="home_empty_cta">Start tracking</string>    <string name="home_record_today_cta">Log today</string>
+    <string name="home_edit_today_cta">Edit today\'s record</string>
+    <string name="home_start_period_cta">Log period start</string>
+    <string name="home_backfill_yesterday">Backfill yesterday</string>    <string name="home_split_more">More options</string>
+    <string name="home_split_more_expanded">More options, expanded</string>    <string name="home_empty_eyebrow">No records yet</string></resources>

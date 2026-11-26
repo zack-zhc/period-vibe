@@ -41,9 +41,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+    // Hilt 聚合任务保持开启（Hilt 2.40+ 默认值）。关掉会让每次改文件都全量重跑 KSP、
+    // 连带整模块 Kotlin 重编译，单文件增量编译从 ~4s 退化到 ~35s。
     //noinspection WrongGradleMethod
     hilt {
-        enableAggregatingTask = false
+        enableAggregatingTask = true
     }
 }
 
@@ -67,6 +69,9 @@ dependencies {
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    // 设置页 list/detail 双栏：Navigation 3 的 Scene 策略（替代原先自绘的
+    // SettingsListDetailSceneStrategy），理由与版本约束见 libs.versions.toml
+    implementation(libs.androidx.material3.adaptive.navigation3)
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     ksp(libs.hilt.compiler)
     implementation(libs.room.runtime)

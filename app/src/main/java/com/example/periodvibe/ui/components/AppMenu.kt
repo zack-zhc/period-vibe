@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 // ============================================================================
@@ -33,18 +34,21 @@ import androidx.compose.ui.unit.dp
  *
  * @param expanded 是否展开
  * @param onDismissRequest 外点 / 返回键关闭
+ * @param offset 相对锚点的偏移。M3 SplitButton 规范要求菜单与按钮间隔 4dp。
  */
 @Composable
 fun AppMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset.Zero,
     content: @Composable ColumnScope.() -> Unit
 ) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        offset = offset,
         shape = MaterialTheme.shapes.large,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 2.dp,

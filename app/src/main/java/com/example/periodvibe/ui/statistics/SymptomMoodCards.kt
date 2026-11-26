@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -92,11 +93,23 @@ internal fun SymptomStatsCard(
             StatCardLabel(text = stringResource(R.string.stat_symptom_title))
             if (records.isNotEmpty()) {
                 Text(
-                    text = stringResource(
-                        R.string.stat_symptom_subtitle,
-                        records.size,
-                        daysWithSymptoms
-                    ),
+                    text = buildString {
+                        append(
+                            pluralStringResource(
+                                R.plurals.stat_days_logged,
+                                records.size,
+                                records.size
+                            )
+                        )
+                        append(" · ")
+                        append(
+                            pluralStringResource(
+                                R.plurals.stat_symptom_days,
+                                daysWithSymptoms,
+                                daysWithSymptoms
+                            )
+                        )
+                    },
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = metrics.cardSubFontSize,
                         letterSpacing = (-0.14).sp
@@ -169,7 +182,7 @@ private fun SymptomRow(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = stringResource(R.string.stat_occurrences_format, stat.count),
+                text = pluralStringResource(R.plurals.stat_occurrences_format, stat.count, stat.count),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = 12.5.sp,
                     letterSpacing = 0.sp
@@ -227,7 +240,7 @@ internal fun MoodStatsCard(
             StatCardLabel(text = stringResource(R.string.stat_mood_title))
             if (daysWithMood > 0) {
                 Text(
-                    text = stringResource(R.string.stat_mood_subtitle, daysWithMood),
+                    text = pluralStringResource(R.plurals.stat_mood_subtitle, daysWithMood, daysWithMood),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = metrics.cardSubFontSize,
                         letterSpacing = (-0.14).sp
@@ -316,8 +329,9 @@ private fun MoodLegendRow(stat: MoodStat, metrics: StatisticsMetrics) {
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = stringResource(
-                R.string.stat_mood_legend_format,
+            text = pluralStringResource(
+                R.plurals.stat_mood_legend_format,
+                stat.count,
                 stat.count,
                 (stat.ratio * 100).toInt()
             ),

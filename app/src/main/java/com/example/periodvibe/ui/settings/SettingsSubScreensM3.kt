@@ -52,12 +52,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.ui.displayNameRes
+import com.example.periodvibe.ui.settings.components.M3ConnectedButtonGroupSetting
 import com.example.periodvibe.ui.settings.components.M3ConfirmDialog
 import com.example.periodvibe.ui.settings.components.M3ExportFormatDialog
 import com.example.periodvibe.ui.settings.components.M3ImportConfirmDialog
 import com.example.periodvibe.ui.settings.components.M3ProcessingOverlay
 import com.example.periodvibe.ui.settings.components.M3ResultDialog
-import com.example.periodvibe.ui.settings.components.M3SegmentedSetting
 import com.example.periodvibe.ui.settings.components.M3SettingRow
 import com.example.periodvibe.ui.settings.components.SettingsIconTone
 import com.example.periodvibe.ui.settings.components.M3SettingsPage
@@ -536,6 +536,8 @@ fun PrivacyM3Screen(
             return@M3SettingsPage
         }
         val lockOn = state.appLockEnabled
+        // 自动锁定时机：库里只存分钟数，界面固定三档（立即 / 1 分钟 / 5 分钟）
+        val lockDelayOptions = listOf(0, 1, 5)
 
         // 应用锁不是"即时开关"：开启要先走 PIN 设置流程，关闭要先验证 PIN。
         // 用列表行（值显示当前状态）而不是 Switch——Switch 点了不翻转会被读成坏控件。
@@ -564,18 +566,20 @@ fun PrivacyM3Screen(
 
         M3SettingsSection(title = stringResource(R.string.set_group_lock)) {
             item {
-                M3SegmentedSetting(
+                // 连接式按钮组（Connected button group）：M3 Expressive 的单选控件，
+                // 三段共用一条容器轮廓，选中项形变为胶囊
+                M3ConnectedButtonGroupSetting(
                     label = stringResource(R.string.set_app_lock_delay),
                     options = listOf(
                         stringResource(R.string.set_app_lock_delay_immediate),
                         stringResource(R.string.set_app_lock_delay_1min),
                         stringResource(R.string.set_app_lock_delay_5min)
                     ),
-                    selectedIndex = listOf(0, 1, 5)
+                    selectedIndex = lockDelayOptions
                         .indexOf(state.appLockDelayMinutes)
                         .coerceAtLeast(0),
                     onSelect = { index ->
-                        viewModel.updateAppLockDelay(listOf(0, 1, 5)[index])
+                        viewModel.updateAppLockDelay(lockDelayOptions[index])
                     },
                     enabled = lockOn
                 )

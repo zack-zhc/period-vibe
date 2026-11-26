@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class CyclePhaseWheelTest {
+class PhaseSegmentsTest {
 
     // 截图回归场景：预测模式、周期第 14 天（排卵前的安全期），
     // 高亮弧必须落在当日所在的卵泡期弧，而不是黄体期弧

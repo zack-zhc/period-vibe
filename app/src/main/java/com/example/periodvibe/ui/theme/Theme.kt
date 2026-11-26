@@ -20,7 +20,7 @@ import androidx.core.view.WindowCompat
 // Material 3 主题装配
 // ----------------------------------------------------------------------------
 // 默认色板全部来自 Color.kt 的 tone 板（tone = CIELAB L*），角色 → tone 的映射即 M3 基线；
-// 对比度逐条校验见 docs/色彩体系-M3令牌表.md。
+// 对比度逐条校验：角色成对给出，均达 WCAG AA。
 //
 // 动态取色（Material You）：设置页「外观 → 系统动态取色」开启后，colorScheme 改用
 // `dynamicLight/DarkColorScheme`（系统壁纸色板），品牌粉随之让位。这是**用户显式选择**，
