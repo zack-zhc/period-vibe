@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 
 // ============================================================================
-// Aura Flow 设计标准字体（DESIGN.md）
+// Aura Flow 设计标准字体
 // 字体族：Quicksand — 圆润、亲和。静态字重资源放入 res/font/。
 //   400 -> Regular，500 -> Medium，600 -> SemiBold，700 -> Bold。
 // 行高刻意放宽，营造"呼吸感"，避免拥挤。
