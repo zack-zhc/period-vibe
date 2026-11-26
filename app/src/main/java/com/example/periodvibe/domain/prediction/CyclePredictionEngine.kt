@@ -5,6 +5,7 @@ import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.Settings
+import com.example.periodvibe.domain.model.clampLutealPhase
 import kotlin.math.pow
 import javax.inject.Inject
 import java.time.LocalDate
@@ -83,8 +84,7 @@ class CyclePredictionEngine @Inject constructor() {
 
         val nextPeriodStart = latestCycle.startDate.plusDays(cycleLength.toLong())
         // 黄体期天数（排卵到下次经期的固定间隔），取决定位排卵日/窗口的基准
-        val lutealPhase = (settings?.lutealPhaseDefault ?: DEFAULT_LUTEAL_PHASE)
-            .coerceIn(MIN_LUTEAL_PHASE, MAX_LUTEAL_PHASE)
+        val lutealPhase = clampLutealPhase(settings?.lutealPhaseDefault)
 
         val confidence = computeConfidence(
             cycleLengths = buildCycleLengthSeries(cycles),
@@ -242,9 +242,6 @@ class CyclePredictionEngine @Inject constructor() {
     private companion object {
         const val DEFAULT_CYCLE_LENGTH = 28
         const val DEFAULT_PERIOD_LENGTH = 5
-        const val DEFAULT_LUTEAL_PHASE = 14
-        const val MIN_LUTEAL_PHASE = 10
-        const val MAX_LUTEAL_PHASE = 16
         const val MIN_PLAUSIBLE_CYCLE = 15
         const val MAX_PLAUSIBLE_CYCLE = 60
         const val MAX_PLAUSIBLE_PERIOD_LENGTH = 15

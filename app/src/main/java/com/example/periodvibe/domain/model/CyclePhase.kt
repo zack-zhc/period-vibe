@@ -29,23 +29,21 @@ enum class CyclePhase(
             }
 
             if (currentCycle != null && currentCycle.isCurrentCycle) {
-                val cycleDay = Period.between(currentCycle.startDate, date).days
-                val periodLength = currentCycle.periodLength ?: 5
-                val cycleLength = currentCycle.cycleLength ?: 28
-                val effLuteal = lutealPhase.coerceIn(10, 16)
-
-                return when {
-                    cycleDay < periodLength -> MENSTRATION
-                    cycleDay < cycleLength - effLuteal - 3 -> FOLLICULAR
-                    cycleDay < cycleLength - effLuteal + 3 -> OVULATION
-                    else -> LUTEAL
-                }
+                val cycleDay = Period.between(currentCycle.startDate, date).days + 1
+                // 优先用预测值：进行中周期的 periodLength 要到结束经期才写入（常为 null），
+                // 若退回 5 天，会和首页/时间线的预测口径分叉
+                val periodLength = prediction?.predictedPeriodLength ?: currentCycle.periodLength ?: 5
+                val cycleLength = prediction?.predictedCycleLength ?: currentCycle.cycleLength ?: 28
+                // 与首页环 / 28 天时间线共用 domain 的相位窗口，避免同一天在两处得到不同阶段
+                return phaseWindowForDay(cycleDay, cycleLength, periodLength, lutealPhase)?.phase
+                    ?: if (cycleDay <= 0) MENSTRATION else LUTEAL
             }
 
             prediction?.let {
                 return when {
-                    date in it.fertileWindow -> FERTILE
+                    // 易孕窗口包含排卵窗口，必须先判排卵，否则 OVULATION 永远不可达
                     date in it.ovulationWindow -> OVULATION
+                    date in it.fertileWindow -> FERTILE
                     date in it.nextPeriodStart..it.nextPeriodEnd -> MENSTRATION
                     else -> SAFE
                 }

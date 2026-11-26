@@ -6,6 +6,7 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.Prediction
+import com.example.periodvibe.domain.model.clampLutealPhase
 import com.example.periodvibe.domain.prediction.CyclePredictionEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -54,7 +55,7 @@ class GetCalendarDataUseCase @Inject constructor(
         val recordsByDate = records.associateBy { it.date }
 
         val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
-        val lutealPhase = (settings?.lutealPhaseDefault ?: 14).coerceIn(10, 16)
+        val lutealPhase = clampLutealPhase(settings?.lutealPhaseDefault)
 
         for (i in 0 until firstDayOfWeek) {
             days.add(CalendarDay.Empty)

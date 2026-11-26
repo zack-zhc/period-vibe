@@ -3,32 +3,50 @@ package com.example.periodvibe.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.R
-import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.domain.model.ActivePeriod
+import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
-import com.example.periodvibe.domain.model.Symptom
+import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.RecordMode
+import com.example.periodvibe.domain.model.Symptom
+import com.example.periodvibe.domain.usecase.EndCycleUseCase
 import com.example.periodvibe.domain.usecase.GetActivePeriodUseCase
+import com.example.periodvibe.domain.usecase.GetDailyRecordByDateUseCase
 import com.example.periodvibe.domain.usecase.GetHomeDataUseCase
-import com.example.periodvibe.utils.NotificationScheduler
+import com.example.periodvibe.domain.usecase.SaveRecordUseCase
 import com.example.periodvibe.ui.periodEditErrorRes
+import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import javax.inject.Inject
 
+/**
+ * 首页逻辑层：数据编排、提交、错误/提示事件都在这里。
+ *
+ * 约定：
+ *   · 不 import 任何 Compose / Android View 类型（只依赖 lifecycle + coroutines + Hilt）；
+ *   · 数据访问全部走 UseCase，不直接注入 Repository；
+ *   · `today` 由 [getHomeDataUseCase] 一次算出并随状态下发，跨零点在这里重新取数，
+ *     UI 不再自己读系统时钟（旧实现里 UI 每 30 秒轮询 LocalDateTime.now()）。
+ */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val getHomeDataUseCase: GetHomeDataUseCase,
-    private val cycleRepository: CycleRepository,
-    private val saveRecordUseCase: com.example.periodvibe.domain.usecase.SaveRecordUseCase,
-    private val endCycleUseCase: com.example.periodvibe.domain.usecase.EndCycleUseCase,
+    private val getDailyRecordByDateUseCase: GetDailyRecordByDateUseCase,
+    private val saveRecordUseCase: SaveRecordUseCase,
+    private val endCycleUseCase: EndCycleUseCase,
     private val getActivePeriodUseCase: GetActivePeriodUseCase,
     private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
@@ -45,11 +63,11 @@ class HomeViewModel @Inject constructor(
     private val _selectedDate = MutableStateFlow(LocalDate.now())
     val selectedDate: StateFlow<LocalDate> = _selectedDate.asStateFlow()
 
-    private val _recordMode = MutableStateFlow<RecordMode>(RecordMode.AUTO)
+    private val _recordMode = MutableStateFlow(RecordMode.AUTO)
     val recordMode: StateFlow<RecordMode> = _recordMode.asStateFlow()
 
-    private val _existingRecord = MutableStateFlow<com.example.periodvibe.domain.model.DailyRecord?>(null)
-    val existingRecord: StateFlow<com.example.periodvibe.domain.model.DailyRecord?> = _existingRecord.asStateFlow()
+    private val _existingRecord = MutableStateFlow<DailyRecord?>(null)
+    val existingRecord: StateFlow<DailyRecord?> = _existingRecord.asStateFlow()
 
     /** 结束经期对话框的上下文（开始日 + 已记录经期日）；非空即显示对话框 */
     private val _endPeriodInfo = MutableStateFlow<ActivePeriod?>(null)
@@ -80,6 +98,9 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadHomeData()
+        // 跨零点自动换日：首页所有日期派生都依赖 HomeData.today，
+        // 由逻辑层定时重取，UI 不需要再自己轮询系统时间
+        scheduleDateRolloverRefresh()
     }
 
     private fun loadHomeData() {
@@ -94,16 +115,16 @@ class HomeViewModel @Inject constructor(
                 .collect { data ->
                     _homeData.value = if (data.cycleInfo != null) {
                         HomeUiState.Success(
+                            today = data.today,
                             cycleDay = data.cycleInfo.dayInCycle,
                             daysUntilPeriod = data.cycleInfo.daysUntilNextPeriod ?: 0,
                             phase = data.cycleInfo.phase,
-                            totalCycles = data.totalCycles,
-                            hasData = data.hasData,
                             hasCurrentCycle = data.cycleInfo.cycle.isCurrentCycle,
                             cycleLength = data.cycleLength,
                             periodLength = data.periodLength,
-                            daysUntilNextPhase = data.daysUntilNextPhase,
-                            nextPhase = data.nextPhase,
+                            phaseStartDay = data.phaseStartDay,
+                            phaseLength = (data.phaseEndDay - data.phaseStartDay + 1).coerceAtLeast(1),
+                            lutealPhase = data.lutealPhase,
                             ovulationDate = data.ovulationDate,
                             overdueDays = data.overdueDays,
                             hasTodayRecord = data.hasTodayRecord,
@@ -112,16 +133,29 @@ class HomeViewModel @Inject constructor(
                             suggestEndPeriod = data.suggestEndPeriod
                         )
                     } else {
-                        HomeUiState.NoData
+                        HomeUiState.NoData(today = data.today)
                     }
                 }
+        }
+    }
+
+    /** 到下一个零点重新取数：让 `today`、相位天数、贴士在不重启的情况下换日。 */
+    private fun scheduleDateRolloverRefresh() {
+        viewModelScope.launch {
+            while (isActive) {
+                val now = LocalDateTime.now()
+                val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
+                val waitMillis = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
+                delay(waitMillis)
+                loadHomeData()
+            }
         }
     }
 
     fun showRecordSheet(date: LocalDate = LocalDate.now()) {
         _selectedDate.value = date
         viewModelScope.launch {
-            val record = cycleRepository.getDailyRecordByDate(date)
+            val record = getDailyRecordByDateUseCase(date)
             _existingRecord.value = record
             _recordMode.value = if (record != null) RecordMode.EDIT else RecordMode.AUTO
         }
@@ -146,7 +180,7 @@ class HomeViewModel @Inject constructor(
 
     fun saveDailyRecord(
         date: LocalDate,
-        flowLevel: com.example.periodvibe.domain.model.FlowLevel?,
+        flowLevel: FlowLevel?,
         symptoms: Set<Symptom> = emptySet(),
         mood: Mood? = null,
         note: String? = null
@@ -174,14 +208,15 @@ class HomeViewModel @Inject constructor(
 
     fun saveNewCycle(
         date: LocalDate,
-        flowLevel: com.example.periodvibe.domain.model.FlowLevel?,
+        flowLevel: FlowLevel?,
         symptoms: Set<Symptom> = emptySet(),
         mood: Mood? = null,
         note: String? = null
     ) {
         if (_isSaving.value) return
         viewModelScope.launch {
-            val hasActiveCycle = cycleRepository.getActiveCycle() != null
+            // "是否已有进行中经期"是领域事实，走 UseCase 而不是直接查 Repository
+            val hasActiveCycle = getActivePeriodUseCase() != null
             if (hasActiveCycle) {
                 pendingNewCycleDate = date
                 pendingNewCycleFlowLevel = flowLevel
@@ -224,7 +259,7 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun saveNewCycleInternal(
         date: LocalDate,
-        flowLevel: com.example.periodvibe.domain.model.FlowLevel?,
+        flowLevel: FlowLevel?,
         symptoms: Set<Symptom> = emptySet(),
         mood: Mood? = null,
         note: String? = null
@@ -272,7 +307,7 @@ class HomeViewModel @Inject constructor(
                     }
                     .onFailure { e ->
                         e.printStackTrace()
-                        _errorMessage.value = com.example.periodvibe.R.string.error_end_cycle_failed
+                        _errorMessage.value = R.string.error_end_cycle_failed
                     }
             } finally {
                 _isSaving.value = false
@@ -293,31 +328,40 @@ class HomeViewModel @Inject constructor(
     }
 }
 
+/**
+ * 首页 UI 状态：只放 UI 真正会读的字段（不再镜像 domain 的整张表）。
+ *
+ * `today` / 阶段起止天 / 可信度都由逻辑层算好，UI 只做纯展示。
+ */
 sealed class HomeUiState {
     object Loading : HomeUiState()
 
     /** 读不到数据（数据库/IO 异常）：给"重试"，不停在 Loading */
     data class Error(val messageRes: Int) : HomeUiState()
 
-    object NoData : HomeUiState()
+    data class NoData(val today: LocalDate) : HomeUiState()
+
     data class Success(
+        /** 本屏统一使用的"今天"：日期文案、补记昨天、贴士轮换都基于它 */
+        val today: LocalDate,
         val cycleDay: Int,
         val daysUntilPeriod: Int,
-        val phase: com.example.periodvibe.domain.model.CyclePhase,
-        val totalCycles: Int,
-        val hasData: Boolean,
+        val phase: CyclePhase,
         val hasCurrentCycle: Boolean,
         val cycleLength: Int,
         val periodLength: Int,
-        val daysUntilNextPhase: Int,
-        val nextPhase: com.example.periodvibe.domain.model.CyclePhase?,
-        val ovulationDate: java.time.LocalDate?,
+        /** 当前阶段第几天（从 1 开始）及总天数：域层算好，UI 不再自己切相位 */
+        val phaseStartDay: Int,
+        val phaseLength: Int,
+        /** 设置里的黄体期天数（时间线未来相位投影用） */
+        val lutealPhase: Int,
+        val ovulationDate: LocalDate?,
         // 预测已过经期开始日的推迟天数（>0 有效）
         val overdueDays: Int? = null,
         // 今天是否已有记录（记录入口的图标据此在 + / 铅笔之间换形）
         val hasTodayRecord: Boolean = false,
         // 预测可信度（样本不足时为 null，首页不展示）
-        val confidence: com.example.periodvibe.domain.model.Prediction.ConfidenceLevel? = null,
+        val confidence: Prediction.ConfidenceLevel? = null,
         val confidenceSampleCount: Int = 0,
         // 经期已超过预测长度 +2 天：首页提示"是否已结束"
         val suggestEndPeriod: Boolean = false

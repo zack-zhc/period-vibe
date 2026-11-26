@@ -1,46 +1,92 @@
 package com.example.periodvibe.domain.usecase
 
 import com.example.periodvibe.data.repository.CycleRepository
+import com.example.periodvibe.data.repository.SettingsRepository
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CycleInfo
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.Prediction
+import com.example.periodvibe.domain.model.clampLutealPhase
+import com.example.periodvibe.domain.model.phaseWindowForDay
 import com.example.periodvibe.domain.prediction.CyclePredictionEngine
 import kotlinx.coroutines.flow.Flow
-import javax.inject.Inject
+import kotlinx.coroutines.flow.combine
 import java.time.LocalDate
 import java.time.Period
+import javax.inject.Inject
 
+/**
+ * 首页数据（逻辑层）。
+ *
+ * 只产出"事实 + 已算好的派生值"，不产出任何文案/颜色：
+ *   · 相位天数由 domain 的 [phaseWindowForDay] 统一算出（与设置里的黄体期一致），
+ *     UI 不再自己再切一遍，避免"阶段名和阶段天数各按一套口径"；
+ *   · [today] 在这里定一次，UI 全屏共用（不再各自 `LocalDate.now()`）。
+ */
 class GetHomeDataUseCase @Inject constructor(
     private val cycleRepository: CycleRepository,
-    private val settingsRepository: com.example.periodvibe.data.repository.SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val predictionEngine: CyclePredictionEngine
 ) {
 
     operator fun invoke(): Flow<HomeData> {
-        return kotlinx.coroutines.flow.combine(
+        return combine(
             cycleRepository.getAllCycles(),
             cycleRepository.getAllDailyRecords(),
             settingsRepository.getSettings()
         ) { cycles, records, settings ->
-            val cycleInfo = if (cycles.isEmpty()) {
-                null
-            } else {
-                val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
+            // 本次发射的唯一时钟：所有派生都基于它，跨零点由 HomeViewModel 重新取数
+            val today = LocalDate.now()
+            val lutealPhase = clampLutealPhase(settings?.lutealPhaseDefault)
 
-                if (currentCycle != null) {
-                    createCurrentCycleInfo(currentCycle, cycles, records, settings)
-                } else {
-                    val latestCycle = cycles.maxByOrNull { it.startDate }
-                    if (latestCycle != null) {
-                        createPredictionBasedInfo(latestCycle, cycles, records, settings)
-                    } else {
-                        null
-                    }
-                }
+            val activeCycle = cycles.firstOrNull { it.isCurrentCycle }
+            val latestCycle = cycles.maxByOrNull { it.startDate }
+            val prediction: Prediction? =
+                if (cycles.isEmpty()) null else predictionEngine.predict(cycles, records, settings)
+
+            val cycleLength = when {
+                activeCycle != null -> predictionEngine.predictCycleLength(cycles, settings)
+                cycles.isEmpty() -> predictionEngine.predictCycleLength(emptyList(), settings)
+                else -> prediction?.predictedCycleLength
+                    ?: predictionEngine.predictCycleLength(cycles, settings)
             }
 
-            val today = LocalDate.now()
+            val periodLength = when {
+                cycles.isEmpty() -> predictionEngine.predictPeriodLength(emptyList(), emptyList(), settings)
+                activeCycle == null -> prediction?.predictedPeriodLength
+                    ?: predictionEngine.predictPeriodLength(cycles, records, settings)
+                else -> predictionEngine.predictPeriodLength(cycles, records, settings)
+            }
+
+            val dayInCycle = activeCycle?.let { Period.between(it.startDate, today).days + 1 }
+
+            val currentPhaseBounds: PhaseBounds? = when {
+                activeCycle != null && dayInCycle != null -> phaseBoundsForCycle(
+                    dayInCycle = dayInCycle,
+                    cycleLength = cycleLength,
+                    // 用预测经期长度而不是"周期存储值 ?: 5"：进行中周期的 periodLength 要到
+                    // 结束经期才写入（常为 null），若按 5 天切相位，会和下方时间线（用预测值）
+                    // 在同一天给出不同阶段。两者必须同源。
+                    periodLength = periodLength,
+                    lutealPhase = lutealPhase
+                )
+                prediction != null && latestCycle != null ->
+                    phaseBoundsForPrediction(prediction, latestCycle.startDate, today, lutealPhase)
+                else -> null
+            }
+
+            val cycleInfo: CycleInfo? = when {
+                activeCycle != null && dayInCycle != null -> CycleInfo(
+                    cycle = activeCycle,
+                    phase = currentPhaseBounds?.phase ?: CyclePhase.LUTEAL,
+                    dayInCycle = dayInCycle,
+                    daysUntilNextPeriod = (cycleLength - dayInCycle).takeIf { it > 0 },
+                    prediction = null
+                )
+                latestCycle != null -> createPredictionBasedInfo(latestCycle, prediction, today, lutealPhase)
+                else -> null
+            }
+
             val overdueDays = if (cycleInfo == null) {
                 null
             } else {
@@ -53,75 +99,35 @@ class GetHomeDataUseCase @Inject constructor(
                 )
             }
 
-            val (cycleLength, phaseInfo, ovulationDate) = if (cycles.isEmpty()) {
-                Triple(predictionEngine.predictCycleLength(emptyList(), settings), null, null)
-            } else {
-                val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
-                val lutealPhase = effectiveLutealPhase(settings)
-                val today = LocalDate.now()
-                if (currentCycle != null) {
-                    val dayInCycle = Period.between(currentCycle.startDate, today).days + 1
-                    val cycleLength = predictionEngine.predictCycleLength(cycles, settings)
-                    val phaseInfo = getPhaseInfo(currentCycle, dayInCycle, cycleLength, lutealPhase)
-                    val ovulationDate = currentCycle.startDate.plusDays((cycleLength - lutealPhase).toLong())
-                    Triple(cycleLength, phaseInfo, ovulationDate)
-                } else {
-                    val latestCycle = cycles.maxByOrNull { it.startDate }
-                    if (latestCycle != null) {
-                        val prediction = predictionEngine.predict(cycles, records, settings)
-                        val today2 = LocalDate.now()
-                        val dayInCycle = Period.between(latestCycle.startDate, today2).days + 1
-                        val phaseInfo = prediction?.let { getPhaseInfoForPrediction(it, latestCycle.startDate, dayInCycle) }
-                        Triple(
-                            prediction?.predictedCycleLength ?: predictionEngine.predictCycleLength(cycles, settings),
-                            phaseInfo,
-                            prediction?.ovulationDate
-                        )
-                    } else {
-                        Triple(predictionEngine.predictCycleLength(emptyList(), settings), null, null)
-                    }
-                }
+            val ovulationDate = when {
+                activeCycle != null -> activeCycle.startDate.plusDays((cycleLength - lutealPhase).toLong())
+                cycles.isEmpty() -> null
+                else -> prediction?.ovulationDate
             }
 
-            val periodLength = if (cycles.isEmpty()) {
-                predictionEngine.predictPeriodLength(emptyList(), emptyList(), settings)
+            val confidenceSampleCount = if (cycles.isEmpty()) {
+                0
             } else {
-                val currentCycle = cycles.firstOrNull { it.isCurrentCycle }
-                if (currentCycle != null) {
-                    predictionEngine.predictPeriodLength(cycles, records, settings)
-                } else {
-                    val latestCycle = cycles.maxByOrNull { it.startDate }
-                    if (latestCycle != null) {
-                        predictionEngine.predict(cycles, records, settings)?.predictedPeriodLength
-                            ?: predictionEngine.predictPeriodLength(cycles, records, settings)
-                    } else {
-                        5
-                    }
-                }
+                predictionEngine.buildCycleLengthSeries(cycles).size
             }
+            // 样本不足 2 个周期时不给可信度：首页据此不展示
+            // （这条判断原先写在 Composable 的 ConfidenceRow 里，属于领域约定）
+            val confidence = if (confidenceSampleCount >= 2) prediction?.confidenceLevel else null
 
             HomeData(
+                today = today,
                 cycleInfo = cycleInfo,
-                totalCycles = cycles.size,
-                hasData = cycles.isNotEmpty(),
                 cycleLength = cycleLength,
                 periodLength = periodLength,
-                currentPhaseStartDay = phaseInfo?.startDay ?: 1,
-                currentPhaseEndDay = phaseInfo?.endDay ?: 28,
-                nextPhase = phaseInfo?.nextPhase,
-                daysUntilNextPhase = phaseInfo?.let { it.endDay - (cycleInfo?.dayInCycle ?: 1) + 1 } ?: 0,
+                phaseStartDay = currentPhaseBounds?.startDay ?: 1,
+                phaseEndDay = currentPhaseBounds?.endDay ?: cycleLength,
+                lutealPhase = lutealPhase,
                 ovulationDate = ovulationDate,
                 overdueDays = overdueDays,
-                // 今天是否已有记录：首页悬浮记录钮据此在 +（新建）/ 铅笔（编辑）之间换形
                 hasTodayRecord = records.any { it.date == today },
-                // 预测可信度（置信度 + 参与计算的周期长度样本数）：首页"下次经期"下方一句说明
-                confidence = if (cycles.isEmpty()) null else {
-                    predictionEngine.predict(cycles, records, settings)?.confidenceLevel
-                },
-                confidenceSampleCount = if (cycles.isEmpty()) 0 else {
-                    predictionEngine.buildCycleLengthSeries(cycles).size
-                },
-                // 经期进行中且已超过"预测经期长度 + 2 天"：提示用户是否已经结束（带结束日选择）
+                confidence = confidence,
+                confidenceSampleCount = confidenceSampleCount,
+                // 经期进行中且已超过"预测经期长度 + 2 天"：首页提示用户是否已经结束
                 suggestEndPeriod = cycleInfo != null &&
                     cycleInfo.cycle.isCurrentCycle &&
                     cycleInfo.dayInCycle > periodLength + 2
@@ -129,179 +135,133 @@ class GetHomeDataUseCase @Inject constructor(
         }
     }
 
-    private fun createCurrentCycleInfo(
-        cycle: Cycle,
-        cycles: List<Cycle>,
-        records: List<com.example.periodvibe.domain.model.DailyRecord>,
-        settings: com.example.periodvibe.domain.model.Settings?
-    ): CycleInfo {
-        val today = LocalDate.now()
-        val dayInCycle = Period.between(cycle.startDate, today).days + 1
-        val cycleLength = predictionEngine.predictCycleLength(cycles, settings)
-        val lutealPhase = effectiveLutealPhase(settings)
-        val phase = determinePhase(cycle, dayInCycle, cycleLength, lutealPhase)
-        val daysUntilNextPeriod = cycleLength - dayInCycle
+    /** 相位窗口（周期第几天，闭区间）——首页环/详情/时间线共用的一份口径。 */
+    private data class PhaseBounds(
+        val phase: CyclePhase,
+        val startDay: Int,
+        val endDay: Int
+    )
 
-        return CycleInfo(
-            cycle = cycle,
-            phase = phase,
-            dayInCycle = dayInCycle,
-            daysUntilNextPeriod = if (daysUntilNextPeriod > 0) daysUntilNextPeriod else null,
-            prediction = null
-        )
+    private fun phaseBoundsForCycle(
+        dayInCycle: Int,
+        cycleLength: Int,
+        periodLength: Int,
+        lutealPhase: Int
+    ): PhaseBounds? = phaseWindowForDay(
+        day = dayInCycle,
+        cycleLength = cycleLength,
+        periodLength = periodLength,
+        lutealPhase = lutealPhase
+    )?.let { window -> PhaseBounds(window.phase, window.startDay, window.endDay) }
+
+    /**
+     * 没有进行中周期时：用预测窗口换算成"周期第几天"。
+     *
+     * 判定顺序必须与 [CyclePhase.fromDate] 的预测分支保持一致（排卵窗口包含于易孕窗口，
+     * 先判排卵、再判易孕、再判下次经期，其余为安全期），否则会出现
+     * "阶段名说易孕期、阶段天数却按排卵窗口算"的自我矛盾。
+     */
+    private fun phaseBoundsForPrediction(
+        prediction: Prediction,
+        latestCycleStart: LocalDate,
+        today: LocalDate,
+        lutealPhase: Int
+    ): PhaseBounds {
+        val cycleLength = prediction.predictedCycleLength
+        val periodLength = prediction.predictedPeriodLength
+
+        fun dayOf(date: LocalDate): Int = Period.between(latestCycleStart, date).days + 1
+
+        val dayInCycle = dayOf(today)
+        val fertileStartDay = dayOf(prediction.fertileWindow.start).coerceAtLeast(1)
+        val fertileEndDay = dayOf(prediction.fertileWindow.endInclusive)
+            .coerceAtLeast(fertileStartDay)
+            .coerceAtMost(cycleLength.coerceAtLeast(fertileStartDay))
+
+        return when {
+            today in prediction.ovulationWindow -> PhaseBounds(
+                phase = CyclePhase.OVULATION,
+                startDay = dayOf(prediction.ovulationWindow.start),
+                endDay = dayOf(prediction.ovulationWindow.endInclusive)
+            )
+            today in prediction.fertileWindow -> PhaseBounds(
+                phase = CyclePhase.FERTILE,
+                startDay = fertileStartDay,
+                endDay = fertileEndDay
+            )
+            today in prediction.nextPeriodStart..prediction.nextPeriodEnd -> PhaseBounds(
+                phase = CyclePhase.MENSTRATION,
+                // 今天已经进入"下一周期"的预计经期：坐标要接着上一周期算（c+1 起），
+                // 否则 UI 的 phaseDayIndex = cycleDay - startDay + 1 会恒等于最后一天
+                startDay = cycleLength + 1,
+                endDay = cycleLength + periodLength
+            )
+            else -> {
+                // 安全期没有单一窗口：退回当日所属的四段相位窗口，只用于展示"第 X 天 / 共 Y 天"
+                val window = phaseWindowForDay(dayInCycle, cycleLength, periodLength, lutealPhase)
+                PhaseBounds(
+                    phase = CyclePhase.SAFE,
+                    startDay = window?.startDay ?: 1,
+                    endDay = window?.endDay ?: cycleLength
+                )
+            }
+        }
     }
 
     private fun createPredictionBasedInfo(
         latestCycle: Cycle,
-        cycles: List<Cycle>,
-        records: List<com.example.periodvibe.domain.model.DailyRecord>,
-        settings: com.example.periodvibe.domain.model.Settings?
+        prediction: Prediction?,
+        today: LocalDate,
+        lutealPhase: Int
     ): CycleInfo {
-        val today = LocalDate.now()
-        val prediction = predictionEngine.predict(cycles, records, settings)
         val daysUntilNextPeriod = prediction?.let { Period.between(today, it.nextPeriodStart).days }
 
-        val phase = prediction?.let { CyclePhase.fromDate(today, it, null, lutealPhase = effectiveLutealPhase(settings)) } ?: CyclePhase.SAFE
+        // 预测窗口能给出相位时以它为准；没有预测时退回 SAFE
+        val phase = prediction?.let {
+            CyclePhase.fromDate(today, it, null, lutealPhase = lutealPhase)
+        } ?: CyclePhase.SAFE
         val dayInCycle = Period.between(latestCycle.startDate, today).days + 1
 
         return CycleInfo(
             cycle = latestCycle,
             phase = phase,
             dayInCycle = dayInCycle,
-            daysUntilNextPeriod = if (daysUntilNextPeriod != null && daysUntilNextPeriod > 0) daysUntilNextPeriod else null,
+            daysUntilNextPeriod = if (daysUntilNextPeriod != null && daysUntilNextPeriod > 0) {
+                daysUntilNextPeriod
+            } else {
+                null
+            },
             prediction = prediction
         )
     }
 
-    private fun determinePhase(
-        cycle: Cycle,
-        dayInCycle: Int,
-        cycleLength: Int,
-        lutealPhase: Int
-    ): CyclePhase {
-        val periodLength = cycle.periodLength ?: 5
-
-        return when {
-            dayInCycle <= periodLength -> CyclePhase.MENSTRATION
-            dayInCycle <= cycleLength - lutealPhase - 3 -> CyclePhase.FOLLICULAR
-            dayInCycle <= cycleLength - lutealPhase + 3 -> CyclePhase.OVULATION
-            else -> CyclePhase.LUTEAL
-        }
-    }
-
-    private data class PhaseInfo(
-        val phase: CyclePhase,
-        val startDay: Int,
-        val endDay: Int,
-        val nextPhase: CyclePhase
-    )
-
-    private fun getPhaseInfo(
-        cycle: Cycle,
-        dayInCycle: Int,
-        cycleLength: Int,
-        lutealPhase: Int
-    ): PhaseInfo {
-        val periodLength = cycle.periodLength ?: 5
-
-        return when {
-            dayInCycle <= periodLength -> PhaseInfo(
-                phase = CyclePhase.MENSTRATION,
-                startDay = 1,
-                endDay = periodLength,
-                nextPhase = CyclePhase.FOLLICULAR
-            )
-            dayInCycle <= cycleLength - lutealPhase - 3 -> PhaseInfo(
-                phase = CyclePhase.FOLLICULAR,
-                startDay = periodLength + 1,
-                endDay = cycleLength - lutealPhase - 3,
-                nextPhase = CyclePhase.OVULATION
-            )
-            dayInCycle <= cycleLength - lutealPhase + 3 -> PhaseInfo(
-                phase = CyclePhase.OVULATION,
-                startDay = cycleLength - lutealPhase - 2,
-                endDay = cycleLength - lutealPhase + 3,
-                nextPhase = CyclePhase.LUTEAL
-            )
-            else -> PhaseInfo(
-                phase = CyclePhase.LUTEAL,
-                startDay = cycleLength - lutealPhase + 4,
-                endDay = cycleLength,
-                nextPhase = CyclePhase.MENSTRATION
-            )
-        }
-    }
-
-    private fun getPhaseInfoForPrediction(
-        prediction: Prediction,
-        latestCycleStart: LocalDate,
-        dayInCycle: Int
-    ): PhaseInfo {
-        val cycleLength = prediction.predictedCycleLength
-        val periodLength = prediction.predictedPeriodLength
-        val today = LocalDate.now()
-
-        // 把排卵窗口的起止日期换算成周期第几天（用于展示每个阶段的起止天数）
-        fun dayOf(date: LocalDate): Int =
-            Period.between(latestCycleStart, date).days + 1
-
-        val ovulationStartDay = dayOf(prediction.ovulationWindow.start)
-        val ovulationEndDay = dayOf(prediction.ovulationWindow.endInclusive)
-        val fertileEndDay = dayOf(prediction.fertileWindow.endInclusive)
-
-        return when {
-            today in prediction.nextPeriodStart..prediction.nextPeriodEnd -> PhaseInfo(
-                phase = CyclePhase.MENSTRATION,
-                startDay = 1,
-                endDay = periodLength,
-                nextPhase = CyclePhase.FOLLICULAR
-            )
-            today in prediction.fertileWindow && today !in prediction.ovulationWindow -> PhaseInfo(
-                phase = CyclePhase.FERTILE,
-                startDay = periodLength + 1,
-                endDay = (ovulationStartDay - 1).coerceAtLeast(periodLength + 1),
-                nextPhase = CyclePhase.OVULATION
-            )
-            today in prediction.ovulationWindow -> PhaseInfo(
-                phase = CyclePhase.OVULATION,
-                startDay = ovulationStartDay,
-                endDay = ovulationEndDay,
-                nextPhase = CyclePhase.LUTEAL
-            )
-            else -> PhaseInfo(
-                phase = CyclePhase.LUTEAL,
-                startDay = (fertileEndDay + 1).coerceAtMost(cycleLength),
-                endDay = cycleLength,
-                nextPhase = CyclePhase.MENSTRATION
-            )
-        }
-    }
-
-    /** 从设置中读取黄体期天数并钳制在合理范围（10~16），防止脏数据破坏相位计算。 */
-    private fun effectiveLutealPhase(settings: com.example.periodvibe.domain.model.Settings?): Int {
-        return (settings?.lutealPhaseDefault ?: 14).coerceIn(10, 16)
-    }
-
+    /**
+     * 首页渲染所需的领域事实与派生值。
+     *
+     * 注意：这里刻意不包含文案、颜色或 Composable 专用结构；需要展示的
+     * 派生值（阶段起止天、可信度、是否建议结束经期）都在领域层算好。
+     */
     data class HomeData(
+        /** 本次计算使用的"今天"（逻辑层唯一时钟来源） */
+        val today: LocalDate,
         val cycleInfo: CycleInfo?,
-        val totalCycles: Int,
-        val hasData: Boolean,
         val cycleLength: Int,
         val periodLength: Int,
-        val currentPhaseStartDay: Int,
-        val currentPhaseEndDay: Int,
-        val nextPhase: CyclePhase?,
-        val daysUntilNextPhase: Int,
+        /** 当前阶段的起止天（周期第几天，闭区间；无数据时为 1..cycleLength） */
+        val phaseStartDay: Int,
+        val phaseEndDay: Int,
+        /** 设置里的黄体期天数（已钳制）：时间线做未来相位投影时用 */
+        val lutealPhase: Int,
         val ovulationDate: LocalDate?,
-        // 预测已过经期开始日但仍未记录新周期的推迟天数（>0 有效，null 表示未推迟）
+        /** 预测已过经期开始日但仍未记录新周期的推迟天数（>0 有效） */
         val overdueDays: Int? = null,
-        // 今天是否已有日常记录（首页记录入口的图标状态用）
+        /** 今天是否已有日常记录（首页记录入口的图标状态用） */
         val hasTodayRecord: Boolean = false,
-        // 预测可信度（由样本量与周期长度变异系数决定）；样本不足时为 null
+        /** 预测可信度（样本不足 2 个周期时为 null） */
         val confidence: Prediction.ConfidenceLevel? = null,
-        // 参与可信度计算的周期长度样本数（< 2 时不在首页展示）
+        /** 参与可信度计算的周期长度样本数 */
         val confidenceSampleCount: Int = 0,
-        // 经期已超过预测长度 +2 天：首页提示"是否已结束"
+        /** 经期已超过预测长度 +2 天：首页提示"是否已结束" */
         val suggestEndPeriod: Boolean = false
     )
 }

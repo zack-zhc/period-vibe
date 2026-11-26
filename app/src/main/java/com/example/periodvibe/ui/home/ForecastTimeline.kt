@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.domain.model.phaseWindowForDay
 import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.phaseData
@@ -46,7 +47,7 @@ import java.time.temporal.ChronoUnit
 //   1. 取代原来两枚统计瓦片：把"下次经期 / 预计排卵"放进一条从今天出发的时间轴；
 //   2. 充当相位色的图例：四个阶段怎么分布，一眼看到，不再需要环上画四段弧。
 //
-// 口径与首页环、日历一致：相位来源是 [phaseForDay] / [buildPhaseSegments]。
+// 口径与首页环、日历一致：相位来源是 domain 的 phaseWindowForDay（黄体期来自设置）。
 // ============================================================================
 
 /** 从今天起 [days] 天，逐日所属阶段（与环/日历同一套分段函数） */
@@ -54,10 +55,11 @@ fun forecastPhases(
     cycleDay: Int,
     cycleLength: Int,
     periodLength: Int,
+    lutealPhase: Int,
     days: Int = 28
 ): List<CyclePhase> = List(days) { offset ->
     val day = ((cycleDay - 1 + offset) % cycleLength) + 1
-    phaseForDay(day, cycleLength, periodLength)
+    phaseWindowForDay(day, cycleLength, periodLength, lutealPhase)?.phase ?: CyclePhase.LUTEAL
 }
 
 @Composable
@@ -65,6 +67,7 @@ fun ForecastTimelineCard(
     cycleDay: Int,
     cycleLength: Int,
     periodLength: Int,
+    lutealPhase: Int,
     today: LocalDate,
     ovulationDate: LocalDate?,
     overdueDays: Int?,
@@ -75,8 +78,8 @@ fun ForecastTimelineCard(
     val cs = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
-    val cells = remember(cycleDay, cycleLength, periodLength) {
-        forecastPhases(cycleDay, cycleLength, periodLength)
+    val cells = remember(cycleDay, cycleLength, periodLength, lutealPhase) {
+        forecastPhases(cycleDay, cycleLength, periodLength, lutealPhase)
     }
     val todayPhase = cells.first()
     val nextPeriodIndex = cells.indexOfFirst { it == CyclePhase.MENSTRATION }

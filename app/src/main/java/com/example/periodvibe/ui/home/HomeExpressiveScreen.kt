@@ -111,10 +111,12 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.Prediction
+import com.example.periodvibe.domain.model.phaseWindowForDay
 import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
@@ -132,9 +134,7 @@ import com.example.periodvibe.ui.theme.PhaseData
 import com.example.periodvibe.ui.theme.PillShape
 import com.example.periodvibe.ui.theme.phaseData
 import com.example.periodvibe.utils.AppDateFormats
-import kotlinx.coroutines.delay
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 // ============================================================================
@@ -215,7 +215,21 @@ fun HomeExpressiveScreen(
     val bottomInset = if (bottomBarInset > 0.dp) bottomBarInset else navBarInset
 
     val successState = homeData as? HomeUiState.Success
-    val now = rememberCurrentDateTime()
+
+    // 逻辑层的跨零点定时刷新在设备深睡时会被推迟（delay 走 uptime，睡眠期不前进）：
+    // 回到前台再补一次取数，保证页头日期 / 贴士 / "补记昨天" / 相位天数不滞留在昨天
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
+
+    // 面板/对话框共用的"今天"：优先取逻辑层随状态下发的日期（空态也带），
+    // 只有状态尚未就绪时才退回当前选中日期，避免 UI 自己再读系统时钟
+    val screenToday = when (val state = homeData) {
+        is HomeUiState.Success -> state.today
+        is HomeUiState.NoData -> state.today
+        else -> selectedDate
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -238,6 +252,7 @@ fun HomeExpressiveScreen(
             )
 
             is HomeUiState.NoData -> HomeEmptyBody(
+                today = state.today,
                 bottomInset = bottomInset,
                 onStartClick = { viewModel.showNewCycleSheet() },
                 onSettingsClick = onSettingsClick
@@ -245,7 +260,8 @@ fun HomeExpressiveScreen(
 
             is HomeUiState.Success -> PhaseSkySuccessBody(
                 state = state,
-                today = now.toLocalDate(),
+                // 全屏共用一个"今天"（来自逻辑层），UI 不再自己读系统时钟
+                today = state.today,
                 bottomInset = bottomInset,
                 isSaving = isSaving,
                 showOverflowMenu = showOverflowMenu,
@@ -254,7 +270,7 @@ fun HomeExpressiveScreen(
                 onRecordClick = { viewModel.showRecordSheet() },
                 onStartCycleClick = { viewModel.showNewCycleSheet() },
                 onEndCycleClick = { viewModel.showEndCycleDialog() },
-                onBackfillClick = { viewModel.showRecordSheet(LocalDate.now().minusDays(1)) },
+                onBackfillClick = { viewModel.showRecordSheet(state.today.minusDays(1)) },
                 onOpenCalendar = onOpenCalendar,
                 onPhaseClick = { showPhaseDetail = true }
             )
@@ -264,6 +280,8 @@ fun HomeExpressiveScreen(
     if (showRecordSheet || showNewCycleSheet) {
         RecordSheetM3(
             initialDate = selectedDate,
+            // 日期标签以逻辑层的 "today" 为基准，避免 UI 自己再读一次系统时间
+            today = screenToday,
             hasCurrentCycle = successState?.hasCurrentCycle == true,
             existingRecord = existingRecord,
             onDismiss = {
@@ -301,17 +319,13 @@ fun HomeExpressiveScreen(
     }
 
     if (showPhaseDetail && successState != null) {
-        val cycleDay = successState.cycleDay
-        val phaseSegment = remember(cycleDay, successState.cycleLength, successState.periodLength) {
-            buildPhaseSegments(successState.cycleLength, successState.periodLength)
-                .firstOrNull { cycleDay in it.startDay..it.endDay }
-        }
-        val phaseDayIndex = phaseSegment?.let { cycleDay - it.startDay + 1 } ?: cycleDay
-        val phaseLength = phaseSegment?.let { it.endDay - it.startDay + 1 } ?: successState.cycleLength
         PhaseDetailSheet(
             phase = successState.phase,
-            phaseDayIndex = phaseDayIndex,
-            phaseLength = phaseLength,
+            // 阶段第几天 / 总天数由 domain 算好（phaseStartDay / phaseLength），
+            // UI 不再按自己的一套四段算法重算，避免和阶段名口径不一致
+            phaseDayIndex = (successState.cycleDay - successState.phaseStartDay + 1)
+                .coerceIn(1, successState.phaseLength),
+            phaseLength = successState.phaseLength,
             onDismiss = { showPhaseDetail = false }
         )
     }
@@ -645,23 +659,23 @@ private fun rememberCountdown(
             a11y = pluralStringResource(R.plurals.home_ring_a11y_countdown, state.daysUntilPeriod, state.daysUntilPeriod)
         )
     }
-    val segment = buildPhaseSegments(state.cycleLength, state.periodLength)
-        .firstOrNull { state.cycleDay in it.startDay..it.endDay }
-    val phaseDay = if (segment != null) state.cycleDay - segment.startDay + 1 else state.cycleDay
-    val phaseLength = if (segment != null) segment.endDay - segment.startDay + 1 else state.cycleLength
-    val remaining = (phaseLength - phaseDay).coerceAtLeast(0)
+    // 阶段第几天 / 总天数：直接消费 domain 算好的 phaseStartDay / phaseLength。
+    // 旧实现在这里用 UI 层的四段算法重算一遍（且硬编码黄体期 14 天），
+    // 用户改设置里的黄体期后会出现"阶段名与天数各按一套口径"。
+    val phaseDay = (state.cycleDay - state.phaseStartDay + 1).coerceIn(1, state.phaseLength)
+    val remaining = (state.phaseLength - phaseDay).coerceAtLeast(0)
     return CountdownUi(
         label = stringResource(R.string.home_remaining_label),
         number = "$remaining",
         suffix = dayUnit(remaining),
-        sub = stringResource(R.string.home_ring_day_unit, phaseDay, phaseLength),
-        progress = (phaseDay.toFloat() / phaseLength).coerceIn(0f, 1f),
+        sub = stringResource(R.string.home_ring_day_unit, phaseDay, state.phaseLength),
+        progress = (phaseDay.toFloat() / state.phaseLength).coerceIn(0f, 1f),
         a11y = pluralStringResource(
             R.plurals.home_ring_a11y_v2,
             remaining,
             stringResource(state.phase.displayNameRes()),
             remaining,
-            phaseLength
+            state.phaseLength
         )
     )
 }
@@ -789,6 +803,7 @@ private fun FactsPane(
             cycleDay = state.cycleDay,
             cycleLength = state.cycleLength,
             periodLength = state.periodLength,
+            lutealPhase = state.lutealPhase,
             today = today,
             ovulationDate = state.ovulationDate,
             overdueDays = state.overdueDays,
@@ -807,7 +822,7 @@ private fun FactsPane(
         Spacer(Modifier.height(24.dp))
         TipCard(
             phase = state.phase,
-            tip = todayTip(state.phase),
+            tip = todayTip(state.phase, today),
             onClick = onPhaseClick
         )
 
@@ -1087,8 +1102,8 @@ private fun SplitPrimaryButton(
 
 @Composable
 private fun ConfidenceRow(state: HomeUiState.Success) {
-    val confidence = state.confidence
-    if (confidence == null || state.confidenceSampleCount < 2) return
+    // 样本不足的过滤已在 GetHomeDataUseCase 完成（confidence 为 null 即不展示）
+    val confidence = state.confidence ?: return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1266,6 +1281,7 @@ private fun SkyBackdrop(
 
 @Composable
 private fun HomeEmptyBody(
+    today: LocalDate,
     bottomInset: Dp,
     onStartClick: () -> Unit,
     onSettingsClick: () -> Unit
@@ -1314,7 +1330,7 @@ private fun HomeEmptyBody(
                     .padding(horizontal = 20.dp)
             ) {
                 HomeHeader(
-                    today = LocalDate.now(),
+                    today = today,
                     showOverflowMenu = showOverflowMenu,
                     onOverflowChange = { showOverflowMenu = it },
                     onSettingsClick = onSettingsClick,
@@ -1746,10 +1762,10 @@ private fun phaseEyebrow(state: HomeUiState.Success): String = when {
 
 /** 今日贴士：按阶段取 string-array，按一年中的第几天取一条（当天稳定、隔天换一条） */
 @Composable
-private fun todayTip(phase: CyclePhase): String {
+private fun todayTip(phase: CyclePhase, today: LocalDate): String {
     val tips = stringArrayResource(getTodayTipResArray(phase))
-    return remember(phase, tips.size) {
-        if (tips.isEmpty()) "" else tips[LocalDate.now().dayOfYear % tips.size]
+    return remember(phase, tips.size, today.dayOfYear) {
+        if (tips.isEmpty()) "" else tips[today.dayOfYear % tips.size]
     }
 }
 
@@ -1771,19 +1787,6 @@ private fun expressivePhaseDescriptionRes(phase: CyclePhase): Int = when (phase)
     CyclePhase.SAFE -> R.string.phase_desc_safe
 }
 
-/** 时钟：每 30 秒对齐一次系统时间，跨零点自动换日 */
-@Composable
-private fun rememberCurrentDateTime(): LocalDateTime {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            now = LocalDateTime.now()
-        }
-    }
-    return now
-}
-
 // ============================================================================
 // 预览
 // ============================================================================
@@ -1796,24 +1799,31 @@ private fun previewState(
     overdueDays: Int? = null,
     hasCurrentCycle: Boolean = true,
     suggestEndPeriod: Boolean = false
-) = HomeUiState.Success(
-    cycleDay = cycleDay,
-    daysUntilPeriod = daysUntilPeriod,
-    phase = phase,
-    totalCycles = 8,
-    hasData = true,
-    hasCurrentCycle = hasCurrentCycle,
-    cycleLength = 28,
-    periodLength = 5,
-    daysUntilNextPhase = 3,
-    nextPhase = CyclePhase.OVULATION,
-    ovulationDate = LocalDate.now().plusDays(19),
-    overdueDays = overdueDays,
-    hasTodayRecord = hasTodayRecord,
-    confidence = Prediction.ConfidenceLevel.MEDIUM,
-    confidenceSampleCount = 8,
-    suggestEndPeriod = suggestEndPeriod
-)
+): HomeUiState.Success {
+    // 预览也走同一份 domain 相位窗口，避免预览示例和真实口径不一致
+    val cycleLength = 28
+    val periodLength = 5
+    val lutealPhase = 14
+    val window = phaseWindowForDay(cycleDay, cycleLength, periodLength, lutealPhase)
+    return HomeUiState.Success(
+        today = LocalDate.now(),
+        cycleDay = cycleDay,
+        daysUntilPeriod = daysUntilPeriod,
+        phase = phase,
+        hasCurrentCycle = hasCurrentCycle,
+        cycleLength = cycleLength,
+        periodLength = periodLength,
+        phaseStartDay = window?.startDay ?: 1,
+        phaseLength = window?.let { it.endDay - it.startDay + 1 } ?: cycleLength,
+        lutealPhase = lutealPhase,
+        ovulationDate = LocalDate.now().plusDays(19),
+        overdueDays = overdueDays,
+        hasTodayRecord = hasTodayRecord,
+        confidence = Prediction.ConfidenceLevel.MEDIUM,
+        confidenceSampleCount = 8,
+        suggestEndPeriod = suggestEndPeriod
+    )
+}
 
 @Preview(showBackground = true, name = "首页 Phase Sky · 浅色（黄体期）")
 @Composable

@@ -101,6 +101,8 @@ private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entrie
 @Composable
 fun RecordSheetM3(
     initialDate: LocalDate = LocalDate.now(),
+    /** 逻辑层的"今天"：日期标签用它判断是否补记历史日期，UI 不再自己读系统时钟 */
+    today: LocalDate = LocalDate.now(),
     initialFlowLevel: FlowLevel? = FlowLevel.LIGHT,
     hasCurrentCycle: Boolean = false,
     existingRecord: DailyRecord? = null,
@@ -142,6 +144,7 @@ fun RecordSheetM3(
         ) {
             RecordSheetM3Content(
                 initialDate = initialDate,
+                today = today,
                 initialFlowLevel = initialFlowLevel,
                 hasCurrentCycle = hasCurrentCycle,
                 existingRecord = existingRecord,
@@ -162,6 +165,7 @@ fun RecordSheetM3(
 @Composable
 private fun RecordSheetM3Content(
     initialDate: LocalDate,
+    today: LocalDate,
     initialFlowLevel: FlowLevel?,
     hasCurrentCycle: Boolean,
     existingRecord: DailyRecord?,
@@ -194,7 +198,7 @@ private fun RecordSheetM3Content(
         selectedDate.format(dateFormatter)
     }
     // 补记历史日期时不能再用「今日情绪」
-    val moodLabelRes = if (selectedDate == LocalDate.now()) {
+    val moodLabelRes = if (selectedDate == today) {
         R.string.record_mood_label
     } else {
         R.string.record_mood_label_dated
@@ -440,6 +444,7 @@ private fun RecordSheetM3Preview_New() {
         Column(modifier = Modifier.padding(16.dp)) {
             RecordSheetM3Content(
                 initialDate = LocalDate.now(),
+                today = LocalDate.now(),
                 initialFlowLevel = FlowLevel.LIGHT,
                 hasCurrentCycle = false,
                 existingRecord = null,
