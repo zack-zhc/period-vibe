@@ -44,9 +44,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -82,6 +79,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
+import com.example.periodvibe.ui.components.ConnectedButtonGroup
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.DailyRecord
@@ -116,7 +114,7 @@ import androidx.compose.runtime.setValue
 //    5 段刻度、样本量徽标——颜色 + 字号 + 容器三种杠杆共同建立首屏优先级。
 // 3. 指标从 4 张卡收成一张"数据卡"（竖屏 2×2 / 宽屏 1×4），用分隔线分组，
 //    避免"每一块都包一张卡"的模板感。
-// 4. 范围切换换成 M3 SingleChoiceSegmentedButtonRow（单选语义、选中态形状形变）。
+// 4. 范围切换用 connected button group（单选语义、选中项形变为全圆胶囊，不影响相邻按钮）。
 // 5. 趋势图重画为 M3 折线：圆滑曲线 + 主色渐变面积 + 正常范围带 + 平均虚线；
 //    分类同时由图例文字与纵轴刻度表达，不只靠颜色。
 // 6. 症状频率用 M3 的 LinearProgressIndicator（圆头比例条，密集数据里长度可比较）；
@@ -982,30 +980,11 @@ private fun RangeSelector(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 6.dp)
         )
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-        ) {
-            options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = selectedIndex == index,
-                    onClick = { onRangeChange(option.first) },
-                    // M3 分段按钮容器高 40dp，这里补到 48dp 的可点区
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = options.size
-                    )
-                ) {
-                    Text(
-                        text = stringResource(option.second),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+        ConnectedButtonGroup(
+            options = options.map { stringResource(it.second) },
+            selectedIndex = selectedIndex,
+            onSelect = { index -> onRangeChange(options[index].first) }
+        )
     }
 }
 

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,9 +35,7 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,10 +49,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
@@ -90,6 +84,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 import com.example.periodvibe.data.exportimport.ExportFormat
+import com.example.periodvibe.ui.components.AppSwitch
+import com.example.periodvibe.ui.components.ConnectedButtonGroup
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.settings.ImportMode
 import com.example.periodvibe.ui.theme.AppType
@@ -613,10 +609,11 @@ fun M3SwitchRow(
                     )
                 }
             }
-            Switch(
+            AppSwitch(
                 checked = checked,
                 onCheckedChange = null,
-                enabled = enabled
+                enabled = enabled,
+                interactionSource = interaction
             )
         }
     }
@@ -702,15 +699,7 @@ fun M3SliderRow(
 
 /**
  * 连接式按钮组（connected button group）设置行：标签 + 副标题在上，整宽单选按钮组在下。
- *
- * 2–5 个互斥选项的 M3 Expressive 标准控件。组内按钮共用一条容器轮廓：首尾外侧是大圆角、
- * 相邻内侧是小圆角，按钮之间只留 [ButtonGroupDefaults.ConnectedSpaceBetween]（2dp）的连接缝，
- * 选中项形变为全圆角胶囊。
- *
- * 语义仍是"单选"而不是"一排独立开关"：每个按钮声明 [Role.RadioButton]，
- * 整组用 `selectableGroup()` 让读屏把它当作一组单选按钮来朗读。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3ConnectedButtonGroupSetting(
     label: String,
@@ -741,37 +730,15 @@ fun M3ConnectedButtonGroupSetting(
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            Row(
+            ConnectedButtonGroup(
+                options = options,
+                selectedIndex = selectedIndex,
+                onSelect = onSelect,
+                enabled = enabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-            ) {
-                options.forEachIndexed { index, option ->
-                    ToggleButton(
-                        checked = selectedIndex == index,
-                        // 单选组不允许点空：选中项再点一下（回调 false）时保持原选中
-                        onCheckedChange = { checked -> if (checked) onSelect(index) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { role = Role.RadioButton },
-                        enabled = enabled,
-                        shapes = when {
-                            // 单选项没有"首/尾"之分，用中性小圆角；选中态仍是全圆角胶囊
-                            options.size == 1 -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            index == options.lastIndex ->
-                                ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        // 默认 16dp 侧内边距会在窄屏三档文字里挤掉字，收到 12dp
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text(text = option, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            )
         }
     }
 }

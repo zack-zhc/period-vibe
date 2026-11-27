@@ -6,13 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -54,6 +48,8 @@ import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
+import com.example.periodvibe.ui.components.sheetContentWindowInsets
+import com.example.periodvibe.ui.components.sheetTopGap
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.recordDisplayNameRes
@@ -119,27 +115,20 @@ fun RecordSheetM3(
     val scope = rememberCoroutineScope()
 
         // 横屏手机（矮窗）：面板不顶到屏幕边——顶部留出状态栏 + 8dp 呼吸，
-        // 两个上圆角因此可见；此时系统栏 inset 换成就地处理（底部导航条），
-        // 否则表面已让开状态栏、内容又被状态栏 inset 压一次，顶端会多一块空白。
-        val isCompactHeight = LocalConfiguration.current.screenHeightDp < 520
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val sheetTopGap = if (isCompactHeight) statusBarTop + 8.dp else 0.dp
+        // 两个上圆角因此可见；内容系统栏 inset 相应只保留底部导航条
+        // （规则集中定义在 ui/components/AdaptiveSheet.kt 的 sheetTopGap /
+        // sheetContentWindowInsets，阶段详情抽屉等其它底部抽屉共用同一套）。
+        val topGap = sheetTopGap()
 
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            modifier = Modifier.padding(top = sheetTopGap),
+            modifier = Modifier.padding(top = topGap),
             sheetState = sheetState,
             // 平板上限宽居中，手机满宽；内容只有三节，不收成半高
             sheetMaxWidth = 640.dp,
             shape = RecordSheetShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentWindowInsets = {
-                if (isCompactHeight) {
-                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-                } else {
-                    BottomSheetDefaults.windowInsets
-                }
-            },
+            contentWindowInsets = { sheetContentWindowInsets() },
             dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
             RecordSheetM3Content(

@@ -78,6 +78,40 @@ class AdaptiveSheetContentScope internal constructor(
 }
 
 /**
+ * 手机横屏（矮窗）底部抽屉的顶部让位：面板不顶到屏幕边，顶部留出状态栏 + 8dp，
+ * 上圆角与拖拽条因此完整可见；其余形态返回 0.dp（贴屏，内容由系统栏 inset 让位）。
+ *
+ * 形态度量口径与 [AdaptiveSheet] 一致（[AppFormFactorMetrics.isCompactHeight]）。
+ * 记录抽屉、阶段详情抽屉等直接使用 `ModalBottomSheet` 的地方也复用它，
+ * 保证同一台设备上所有底部抽屉的顶边规则相同。
+ *
+ * 用法：`ModalBottomSheet(modifier = Modifier.padding(top = sheetTopGap()), ...)`，
+ * 并配套 [sheetContentWindowInsets]。
+ */
+@Composable
+fun sheetTopGap(metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current): Dp =
+    if (metrics.isCompactHeight) {
+        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
+    } else {
+        0.dp
+    }
+
+/**
+ * 底部抽屉的内容系统栏 inset：矮窗下顶边已由 [sheetTopGap] 让开状态栏，
+ * 这里只保留底部导航条——否则表面已让开状态栏、内容又被状态栏 inset 压一次，
+ * 顶端会多出一块空白；其余形态沿用 M3 默认（上下系统栏都让）。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun sheetContentWindowInsets(
+    metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current
+): WindowInsets = if (metrics.isCompactHeight) {
+    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+} else {
+    BottomSheetDefaults.windowInsets
+}
+
+/**
  * 自适应模态外壳。
  *
  * @param metrics 形态度量；默认取根节点 provide 的 [LocalAppFormFactorMetrics]
@@ -123,25 +157,18 @@ fun AdaptiveSheet(
     // 横屏手机（矮窗）：与记录抽屉同一规则——面板不顶到屏幕边，
     // 顶部留出状态栏 + 8dp，上圆角保持可见；系统栏 inset 只留底部导航条，
     // 避免表面已让开状态栏后内容又被 inset 压一次。
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val sheetTopGap = if (metrics.isCompactHeight) statusBarTop + 8.dp else 0.dp
+    val topGap = sheetTopGap(metrics)
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier.padding(top = sheetTopGap),
+        modifier = modifier.padding(top = topGap),
         sheetState = sheetState,
         sheetMaxWidth = sheetMaxWidthOverride ?: metrics.bottomSheetMaxWidth,
         shape = sheetShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 1.dp,
-        contentWindowInsets = {
-            if (metrics.isCompactHeight) {
-                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-            } else {
-                BottomSheetDefaults.windowInsets
-            }
-        },
+        contentWindowInsets = { sheetContentWindowInsets(metrics) },
         // 拖拽条放进内容列：固定高度档（phoneHeightFraction）要连它一起量，
         // 否则 1f 的内容再加一条 M3 手柄会顶出屏幕
         dragHandle = null

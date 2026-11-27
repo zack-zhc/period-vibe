@@ -21,7 +21,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
@@ -93,6 +93,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -126,6 +127,8 @@ import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.rememberReducedMotion
+import com.example.periodvibe.ui.components.sheetContentWindowInsets
+import com.example.periodvibe.ui.components.sheetTopGap
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.ListCardShape
@@ -152,10 +155,14 @@ import java.time.format.DateTimeFormatter
 //   4. 纸面：接下来（28 天时间线，兼相位图例）+ 预测可信度 +（经期过长提示卡）+ 今日贴士卡。
 //
 // 自适应：
-//   · 手机竖屏（Portrait）：单列，天色在上、纸面在下；
+//   · 手机竖屏（Portrait）：单列，天色在上、纸面在下，**整页一起滚动**
+//     （天色、环、主操作与纸面同属一个滚动容器，不再出现"上半屏钉死、
+//     只有下半屏能滚"的双层滚动）；
 //   · 宽窗 / 平板（Wide 以上）：左侧"封面"天色竖栏 + 右侧事实栏；
-//   · 手机横屏（WideCompact）：同样双栏（高度只有 400dp 上下，纵向放不下单列）；
-//   · 字号放大：环心文字随环径缩放，整页纸面可滚动，不钳字号。
+//   · 手机横屏（WideCompact）：同样双栏（高度只有 400dp 上下，纵向放不下单列），
+//     两栏都消费整窗安全区（含挖孔），右栏纵向节奏压缩并收起"当前阶段"长文，
+//     保证一屏读完、不被屏幕下沿或挖孔切掉；
+//   · 字号放大：环心文字随环径缩放，整页可滚动，不钳字号。
 //
 // 无障碍：
 //   · 环合并为单个语义节点，一句话播报「本阶段还剩 N 天，共 M 天」；
@@ -377,10 +384,14 @@ private fun PhaseSkySuccessBody(
     }
 
     if (twoPane) {
+        // 双栏（平板 / 手机横屏）：左右两栏都让出整窗安全区——状态栏、导航条以及
+        // **挖孔**（displayCutout）都在其中。旧实现只消费 systemBars，而挖孔不属于
+        // systemBars：横屏朝向转到另一半时（相机落到屏幕下沿/右下角），右侧纸面的
+        // 最后几行会被挖孔区域盖住或切掉，这正是"横屏后右栏内容被截断"的来源。
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
             CoverPane(
                 state = state,
@@ -401,7 +412,13 @@ private fun PhaseSkySuccessBody(
                 info = info,
                 today = today,
                 bottomInset = 0.dp,
-                showPhaseDetails = true,
+                // 矮窗（手机横屏 ≈443dp 高）一屏放不下"当前阶段"长文：旧实现把它
+                // 排在可视区下沿之外，用户看到的是被切在半截的最后一行（还得盲滚）。
+                // 与竖屏口径一致：长文留在阶段详情抽屉里（点今日贴士卡打开），
+                // 一屏只保留能完整读完的"接下来 + 今日贴士"。
+                showPhaseDetails = !form.isCompactHeight,
+                // 矮窗整体压缩纵向节奏，把可读内容收进一屏
+                compact = form.isCompactHeight,
                 onOpenCalendar = onOpenCalendar,
                 onEndCycleClick = onEndCycleClick,
                 onPhaseClick = onPhaseClick,
@@ -412,22 +429,32 @@ private fun PhaseSkySuccessBody(
             )
         }
     } else {
+        // 单列（手机竖屏）：整页是一条连续长页——天色、环、主操作与下方纸面同属
+        // 一个滚动容器，滚动时一起上移。旧实现把天色区钉死在上半屏、只让下半屏
+        // 自己滚（最多只挪几十 dp），读起来像"页面里套了个小滚动框"。
         val compactHeight = form.isCompactHeight
         val skyHeight = if (compactHeight) CompactHeightSkyHeight else CompactSkyHeight
         val dip = if (compactHeight) CompactHeightHorizonDip else HorizonDip
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .background(MaterialTheme.colorScheme.surface)
         ) {
-            SkyBackdrop(
-                skyHeight = skyHeight,
-                dip = dip,
-                container = heroColor,
-                glow = accentColor
-            )
-            Column(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 天色底色 + 地平线下凸的圆弧一起成为滚动内容的第一屏。
+                    // 高度多留一个 HorizonDip，圆弧最低点（h + dip）不会被 Box 裁断。
+                    .height(skyHeight + dip)
+            ) {
+                SkyBackdrop(
+                    skyHeight = skyHeight,
+                    dip = dip,
+                    container = heroColor,
+                    glow = accentColor
+                )
                 HeroArea(
                     state = state,
                     info = animatedInfo,
@@ -445,21 +472,26 @@ private fun PhaseSkySuccessBody(
                         .height(skyHeight)
                         .padding(horizontal = 20.dp)
                 )
-                FactsPane(
-                    state = state,
-                    info = info,
-                    today = today,
-                    bottomInset = bottomInset,
-                    showPhaseDetails = false,
-                    onOpenCalendar = onOpenCalendar,
-                    onEndCycleClick = onEndCycleClick,
-                    onPhaseClick = onPhaseClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .horizontalCutoutInsets()
-                )
             }
+            FactsPane(
+                state = state,
+                info = info,
+                today = today,
+                // 宿主 Scaffold 的页面内容铺满整窗（大屏是导航轨，手机是压在内容之上的
+                // 底栏）：页面必须自己把底栏高度让出来，滚动内容尾部才不会藏进底栏后面。
+                bottomInset = bottomInset,
+                showPhaseDetails = false,
+                // 外层已经是滚动容器：这里不能再套一层竖向滚动
+                scrollable = false,
+                // 天色容器已把地平线的下凸计入高度，纸面首行从弧底开始即可
+                topSpacer = 0.dp,
+                onOpenCalendar = onOpenCalendar,
+                onEndCycleClick = onEndCycleClick,
+                onPhaseClick = onPhaseClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalCutoutInsets()
+            )
         }
     }
 }
@@ -781,23 +813,33 @@ private fun FactsPane(
     onOpenCalendar: () -> Unit,
     onEndCycleClick: () -> Unit,
     onPhaseClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 矮窗（手机横屏）：纵向节奏整体压缩，保证一屏内能完整读完 */
+    compact: Boolean = false,
+    /** false 时由外层页面统一滚动（竖屏整页滚动），本组件不再自带竖向滚动 */
+    scrollable: Boolean = true,
+    topSpacer: Dp = if (compact) 16.dp else 32.dp
 ) {
+    val sectionGap = if (compact) 8.dp else 12.dp
+    val blockGap = if (compact) 14.dp else 24.dp
+    val promptGap = if (compact) 10.dp else 16.dp
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = 20.dp)
     ) {
         // 与天色下沿的圆弧留出呼吸：地平线最低点比天际线低 HorizonDip，
-        // 纸面首行不能再贴边（16dp 时会和弧线黏在一起）
-        Spacer(Modifier.height(32.dp))
+        // 纸面首行不能再贴边（16dp 时会和弧线黏在一起）。
+        // 竖屏整页滚动时，天色容器已把 HorizonDip 计入高度，调用方传 0。
+        Spacer(Modifier.height(topSpacer))
         Text(
             text = stringResource(R.string.home_section_next),
             style = AppType.sectionLabel(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
 
         ForecastTimelineCard(
             cycleDay = state.cycleDay,
@@ -811,15 +853,15 @@ private fun FactsPane(
             onClick = onOpenCalendar
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(sectionGap))
         ConfidenceRow(state = state)
 
         if (state.suggestEndPeriod) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(promptGap))
             EndPeriodPromptCard(dayCount = state.cycleDay, onClick = onEndCycleClick)
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(blockGap))
         TipCard(
             phase = state.phase,
             tip = todayTip(state.phase, today),
@@ -862,7 +904,7 @@ private fun FactsPane(
             }
         }
 
-        Spacer(Modifier.height(bottomInset + 24.dp))
+        Spacer(Modifier.height(bottomInset + if (compact) 16.dp else 24.dp))
     }
 }
 
@@ -922,14 +964,19 @@ private fun HomeHeader(
 }
 
 /**
- * M3 SplitButton（L 号 · filled 变体）：前段 = 记录/编辑今日（或开始经期），尾段 = 相关动作菜单。
+ * M3 Expressive SplitButton（**M 号** · filled 变体）：前段 = 记录/编辑今日（或开始经期），
+ * 尾段 = 相关动作菜单。
  *
- * 几何/行为对齐 m3.material.io/components/split-button/specs 与 guidelines：
- *   · 尺寸 L：高 56dp；两段之间**间距 2dp**（透出天色），内角 **8dp**、外角全圆（28dp）；
- *   · 尾段是独立按钮（≥48×48 目标），展开/收起时图标都保持**几何居中**，只做 180° 旋转；
- *   · 展开时图标**向内旋转 180°**（标准动效，不是 expressive 弹簧），内角同步形变到 4dp；
- *   · 菜单与按钮间距 **4dp**，并对齐尾段；
- *   · 前段按下时内角 8dp → 4dp（M3 的按压形变），不缩放；
+ * 几何对齐 m3.material.io/components/split-button/specs 的 measurements 图：
+ *   · 尺寸：spec 分 XS/S/M/L/XL（高 32/40/56/96/136dp），本按钮高 56dp = **M 号**；
+ *   · 外角全圆 = 高/2（28dp）；两段间距 **2dp**；
+ *   · 内角按尺寸固定：XS/S/M = **4dp**，L = 8dp，XL = 12dp（M 号取 4dp，不随按压变化）；
+ *   · 尾段与按钮等高、等宽（56×56），展开菜单时按 spec 做 **shape morph**：
+ *     前段内角 4dp → 全圆（前段变成完整药丸）、尾段四角全圆（变成正圆），
+ *     读作两段"拆开"；收起后回到 4dp 的内角拼接态；
+ *   · 展开/收起时图标**向内旋转 180°**（guidelines：用标准动效，不用 expressive 弹簧），
+ *     展开后容器不换颜色角色，只叠 12% onPrimary 状态层（见下）；
+ *   · 菜单与按钮间距 **4dp**，并对齐尾段（guidelines: "The menu should be 4dp from the split button"）；
  *   · 颜色取 filled 变体（primary / onPrimary），禁用态走 onSurface 12% / 38%。
  *
  * 无障碍：两段是各自独立的按钮节点（读屏先前段、再尾段）；尾段的描述随展开状态变化。
@@ -946,26 +993,35 @@ private fun SplitPrimaryButton(
     onBackfill: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // spec 尺寸表：XS 32 / S 40 / M 56 / L 96 / XL 136（本按钮 = M）
     val height = 56.dp
+    // 外角 = 高/2（全圆）；内角 = M 号固定 4dp（spec：XS/S/M 4dp，L 8dp，XL 12dp）
     val outerCorner = height / 2
+    val innerCorner = 4.dp
     var menuOpen by remember { mutableStateOf(false) }
 
     val leadingInteraction = remember { MutableInteractionSource() }
-    val leadingPressed by leadingInteraction.collectIsPressedAsState()
     val reducedMotion = rememberReducedMotion()
-    val shapeDuration = if (reducedMotion) 0 else 120
     val rotationDuration = if (reducedMotion) 0 else 200
 
+    // 展开态 shape morph：内角 4dp → 全圆（前段成完整药丸、尾段成 56×56 正圆）。
+    // 动效走主题 spatial 曲线（expressive 弹簧）；减弱动效时瞬时切换。
+    val morphSpec = if (reducedMotion) {
+        tween<Dp>(durationMillis = 0)
+    } else {
+        MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
+    }
     val leadingInner by animateDpAsState(
-        targetValue = if (leadingPressed) 4.dp else 8.dp,
-        animationSpec = tween(durationMillis = shapeDuration),
+        targetValue = if (menuOpen) outerCorner else innerCorner,
+        animationSpec = morphSpec,
         label = "leadingInnerCorner"
     )
     val trailingInner by animateDpAsState(
-        targetValue = if (menuOpen || leadingPressed) 4.dp else 8.dp,
-        animationSpec = tween(durationMillis = shapeDuration),
+        targetValue = if (menuOpen) outerCorner else innerCorner,
+        animationSpec = morphSpec,
         label = "trailingInnerCorner"
     )
+    // guidelines：菜单按钮 180° 向内旋转用**标准动效**（不是 expressive 弹簧）
     val iconRotation by animateFloatAsState(
         targetValue = if (menuOpen) 180f else 0f,
         animationSpec = tween(durationMillis = rotationDuration),
@@ -982,6 +1038,18 @@ private fun SplitPrimaryButton(
     } else {
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     }
+    // M3 SplitButton：尾段菜单展开时容器**不换颜色角色**，只叠一层 onPrimary 12% 状态层
+    // （split-button spec 的 selected 态；参考实现里 primary 叠 12% onPrimary 得到浅一档的同族色）。
+    // 用 compositeOver 而不是 lerp：状态层是"压在容器上"的，不是换成另一个角色色。
+    val trailingContainer by animateColorAsState(
+        targetValue = if (enabled && menuOpen) {
+            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f).compositeOver(container)
+        } else {
+            container
+        },
+        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120),
+        label = "trailingMenuStateLayer"
+    )
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -1051,7 +1119,7 @@ private fun SplitPrimaryButton(
                     topEnd = outerCorner,
                     bottomEnd = outerCorner
                 ),
-                color = container,
+                color = trailingContainer,
                 contentColor = content,
                 modifier = Modifier.size(width = height, height = height)
             ) {
@@ -1604,11 +1672,17 @@ private fun PhaseDetailSheet(
     val info = phaseData(phase)
     val tips = stringArrayResource(getTodayTipResArray(phase))
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // 与记录抽屉同一条规则（ui/components/AdaptiveSheet.kt）：手机横屏（矮窗）时
+    // 面板不顶到屏幕边，顶部让出状态栏 + 8dp，上圆角与拖拽条完整可见；
+    // 内容 inset 相应只保留底部导航条，避免顶端再被状态栏 inset 压一次。
+    val topGap = sheetTopGap()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = Modifier.padding(top = topGap),
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentWindowInsets = { sheetContentWindowInsets() }
     ) {
         Column(
             modifier = Modifier
