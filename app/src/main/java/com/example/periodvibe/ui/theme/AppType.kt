@@ -246,13 +246,43 @@ object AppType {
             fontWeight = FontWeight.Bold
         )
 
-    /** 周期卡右侧的周期长度（24sp 粗体，卡面上第二个数值层级） */
+    /** 周期卡右侧的周期长度（22sp 粗体，比日期区间高半档，不与卡面标题抢层级） */
     @Composable
     fun historyMetricValue(): TextStyle = MaterialTheme.typography.headlineSmall.copy(
-        fontSize = 24.sp,
-        lineHeight = 28.sp,
+        fontSize = 22.sp,
+        lineHeight = 26.sp,
         letterSpacing = (-0.4).sp,
         fontWeight = FontWeight.Bold
+    )
+
+    // ------------------------------------------------------------------
+    // 历史列表行（M3 list 文本档）
+    //
+    // 列表行按 M3 list 的 label / supporting / trailing text 三档取字：
+    // 行高 72dp（双行），不再用 18–22sp 的"卡片标题"字号，保证列表是"行"而不是迷你卡。
+    // ------------------------------------------------------------------
+
+    /** 列表行主标签（M3 label text 档：16sp） */
+    @Composable
+    fun historyRowLabel(): TextStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold
+    )
+
+    /** 列表行 supporting text（M3 supporting text 档：14sp） */
+    @Composable
+    fun historyRowSupporting(): TextStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    )
+
+    /** 列表行 trailing text（M3 trailing text 档：16sp，补足信息强度） */
+    @Composable
+    fun historyRowTrailing(): TextStyle = MaterialTheme.typography.titleMedium.copy(
+        fontSize = 16.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold
     )
 
     // ------------------------------------------------------------------

@@ -72,6 +72,7 @@ import com.example.periodvibe.ui.home.HomeExpressiveScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
 import com.example.periodvibe.ui.home.PeriodNavigationRail
 import com.example.periodvibe.ui.home.RecordSheetHeightFraction
+import com.example.periodvibe.ui.history.HistoryExpressiveDetailScreen
 import com.example.periodvibe.ui.history.HistoryExpressiveScreen
 import com.example.periodvibe.ui.onboarding.OnboardingM3Screen
 import com.example.periodvibe.ui.settings.CycleParametersM3Screen
@@ -328,6 +329,15 @@ fun PeriodVibeNavHost(
         navState.navigateToDetail(screen)
     }
 
+    // 历史列表 → 单次经期详情：宽屏 list/detail 下反复点行时"替换详情"而不是层层压栈，
+    // 否则返回会先回到上一个被点开的经期（用户预期是回到列表/占位）。
+    val openHistoryDetail: (Long) -> Unit = { cycleId ->
+        if (navState.currentDestination is Screen.HistoryDetail) {
+            navState.goBack()
+        }
+        navState.navigateToDetail(Screen.HistoryDetail(cycleId))
+    }
+
     // 底部导航栏切换
     val navigateToTopLevel: (Screen) -> Unit = { screen ->
         navState.navigateToTopLevel(screen)
@@ -343,9 +353,10 @@ fun PeriodVibeNavHost(
         navState.resetTo(screen)
     }
 
-    // ==================== 设置页 list/detail 双栏（Material3 Adaptive × Nav3 Scene） ====================
-    // 列表栏 = 设置根页（Screen.Settings），详情栏 = 4 个设置子页（见下方 entry metadata，
-    // 角色定义集中在 SettingsListDetailMetadata）。
+    // ==================== 设置页 / 历史页 list/detail 双栏（Material3 Adaptive × Nav3 Scene） ====================
+    // 两处 list/detail 共用同一档门限与同一个 Scene 策略：
+    // - 设置：列表栏 = 设置根页，详情栏 = 4 个设置子页；
+    // - 历史：列表栏 = 历史记录页，详情栏 = 单次经期详情。
     // 分栏门限 = Tablet 档（宽 ≥840dp 且高 ≥600dp 的常规大屏，见 supportsListDetailPanes）：
     // - Medium 档（600~839dp，典型书本式折叠展开 773dp）并排两栏后放不下
     //   360dp 列表 + 360dp 详情，分栏只会让详情比现状整页推入更挤，故不分栏；
@@ -353,12 +364,11 @@ fun PeriodVibeNavHost(
     //   的"根页双列零滚动 + 纵向压缩"专用构图，不分栏。
     // 门限不满足时不注册策略，Nav3 自动落回单栏
     // （手机竖/横、折叠展开渲染与改造前逐帧一致，含子页滑入动画）。
-    val settingsListDetail = supportsListDetailPanes(
+    val listDetailPanes = supportsListDetailPanes(
         calculateWindowSizeClass(LocalContext.current as android.app.Activity)
     )
     // 不覆盖 directive，直接用官方默认：Expanded 档给 2 分区 / 24dp 分区留白 / 360dp 列表栏，
-    // Large/XLarge 档给 3 分区 / 24dp 留白 / 412dp 列表栏。本场景只有列表 + 详情两栏，
-    // 实测 851dp 与 1280dp 两种窗口下官方默认都不会空出第三栏，故无需任何偏移。
+    // Large/XLarge 档给 3 分区 / 24dp 留白 / 412dp 列表栏。
     val listDetailStrategy = rememberListDetailSceneStrategy<Screen>(
         // 关键：默认的 PopUntilScaffoldValueChange 在 list/detail 下感知不到"列表 → 列表+详情"
         // （两种状态都是两栏，scaffold value 相同），返回会被判成"离开场景"直接弹出整个设置组。
@@ -368,7 +378,7 @@ fun PeriodVibeNavHost(
     // 官方策略默认在 Expanded 档（宽 ≥840dp）就会分栏，本项目额外要求高 ≥600dp
     // （见 supportsListDetailPanes），所以门限仍由这里控制：不满足就不把策略放进链里
     val sceneStrategies: List<SceneStrategy<Screen>> =
-        if (settingsListDetail) listOf(listDetailStrategy) else emptyList()
+        if (listDetailPanes) listOf(listDetailStrategy) else emptyList()
 
     // 使用 entryProvider DSL 定义目的地
     val entryProvider = entryProvider<Screen> {
@@ -470,7 +480,7 @@ fun PeriodVibeNavHost(
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentWindowInsets = bottomBarContentWindowInsets()
             ) { paddingValues ->
-                CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+                CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
                     // 设置主页 = M3 Expressive 版（原 iOS 分组列表版已删除）
                     SettingsExpressiveScreen(
                         onNavigateToCycleParameters = { navigateToDetail(Screen.CycleParameters) },
@@ -498,16 +508,41 @@ fun PeriodVibeNavHost(
             }
         }
 
-        // 子页面 - 历史记录（带滑动动画）
-        entry<Screen.History>(metadata = SlideInFromRightMetadata) {
-            // 历史页 = M3 Expressive 版（旧 iOS 版已删除）
+        // 子页面 - 历史记录（列表；宽屏为 list/detail 的列表栏，详情栏为单次经期详情）
+        entry<Screen.History>(
+            metadata = HistoryListDetailMetadata.ListPane + SlideInFromRightMetadata
+        ) {
+            // 历史页 = M3 Expressive 列表版：行点进详情，每日记录/编辑/删除在详情页
             HistoryExpressiveScreen(
                 onNavigateBack = goBack,
+                // 浏览态点一行：压入详情（宽屏 Tablet 档进详情栏）
+                onCycleClick = openHistoryDetail,
                 // 多选编辑态：宿主底栏下滑收起，批量选择时保专注（删除入口在顶栏）
-                onEditModeChange = { bottomBarHidden = it }
+                onEditModeChange = { bottomBarHidden = it },
+                // 进入多选前先关掉详情栏：批量选择与单条详情不同时出现
+                onRequestExitDetail = {
+                    if (navState.currentDestination is Screen.HistoryDetail) goBack()
+                },
+                // 双栏列表栏：隐藏返回钮（返回语义交给详情栏与系统返回），并高亮当前详情行
+                listDetailPane = listDetailPanes,
+                selectedCycleId = (navState.backStack.lastOrNull() as? Screen.HistoryDetail)?.cycleId
             )
             // 离开本条目时兜底复位，避免带着"已收起"回到其它页
             DisposableEffect(Unit) { onDispose { bottomBarHidden = false } }
+        }
+
+        // 子页面 - 单次经期详情（宽屏为 list/detail 的详情栏；窄窗整页滑入）
+        entry<Screen.HistoryDetail>(
+            metadata = HistoryListDetailMetadata.DetailPane + SlideInFromRightMetadata
+        ) { key ->
+            HistoryExpressiveDetailScreen(
+                cycleId = key.cycleId,
+                listDetailPane = listDetailPanes,
+                onNavigateBack = goBack,
+                // 删除成功后：双栏下退回占位、单栏下退回列表
+                onDeleted = goBack,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         // 顶部级路由 - 分析（底栏第三个 tab）
@@ -540,7 +575,7 @@ fun PeriodVibeNavHost(
         entry<Screen.CycleParameters>(
             metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
                 CycleParametersM3Screen(
                     onNavigateBack = goBack
                 )
@@ -551,7 +586,7 @@ fun PeriodVibeNavHost(
         entry<Screen.Reminders>(
             metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
                 RemindersM3Screen(
                     onNavigateBack = goBack
                 )
@@ -562,7 +597,7 @@ fun PeriodVibeNavHost(
         entry<Screen.Privacy>(
             metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
                 PrivacyM3Screen(
                     onNavigateBack = goBack,
                     onNavigateToPinSetup = { mode ->
@@ -580,7 +615,7 @@ fun PeriodVibeNavHost(
         entry<Screen.DataManagement>(
             metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides settingsListDetail) {
+            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
                 DataManagementM3Screen(
                     onNavigateBack = goBack
                 )

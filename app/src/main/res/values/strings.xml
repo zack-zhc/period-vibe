@@ -327,6 +327,9 @@
     <string name="history_title">历史记录</string>
     <string name="history_large_sub">每一次经期，都在这里</string>
     <string name="history_large_sub_data">共 %1$d 次经期 · 平均 %2$d 天</string>
+    <string name="history_span_format">%1$s–%2$s</string>
+    <string name="history_need_more_title">还差一次记录</string>
+    <string name="history_need_more_body">记录下一个完整周期后，这里会显示平均周期、区间和节奏。</string>
     <string name="history_back">返回</string>
     <string name="history_edit">编辑</string>
     <string name="history_cancel">取消</string>
@@ -334,6 +337,9 @@
     <string name="history_delete_cycle_title">删除经期记录</string>
     <string name="history_delete_cycle_message">确定要删除这次经期记录吗？此操作无法撤销。</string>
     <string name="history_delete_selected_message">确定要删除选中的 %1$d 次经期吗？此操作无法撤销。</string>
+    <plurals name="history_delete_selected_title">
+        <item quantity="other">删除 %1$d 次经期记录</item>
+    </plurals>
     <string name="history_delete_record_title">删除记录</string>
     <string name="history_delete_record_message">确定要删除这条记录吗？此操作无法撤销。</string>
     <string name="history_empty_title">暂无记录</string>
@@ -358,7 +364,9 @@
     <string name="history_flow_heavy">量多</string>
     <string name="history_selected_count">已选择 %1$d 个</string>
     <string name="history_overview_title">记录概览</string>
-    <string name="history_cycles_count_format">%1$d 次经期</string>
+    <plurals name="history_cycles_count">
+        <item quantity="other">%1$d 次经期</item>
+    </plurals>
     <string name="history_rhythm_recent_format">最近 %1$d 个周期</string>
     <string name="history_cycle_length_label">周期长度</string>
     <plurals name="history_period_days_chip">
@@ -376,6 +384,21 @@
     <string name="history_error_title">读取记录失败</string>
     <string name="history_retry">重试</string>
     <string name="history_flow_heavy_summary">量多 %1$d 天</string>
+
+    <!-- 经期详情 -->
+    <string name="history_detail_title">经期详情</string>
+    <string name="history_detail_placeholder_title">选择一次经期</string>
+    <string name="history_detail_placeholder_desc">在左侧列表中点选一次经期，查看每日记录</string>
+    <string name="history_detail_not_found">这次经期已被删除</string>
+    <string name="history_detail_back_to_list">返回列表</string>
+    <string name="history_detail_records_empty">这个周期还没有每日记录</string>
+    <string name="history_detail_records_empty_hint">每日记录在首页或日历页添加</string>
+    <string name="history_detail_current_period">本次经期</string>
+    <string name="history_detail_period_length">经期长度</string>
+    <string name="history_detail_cycle_length_pending">记录下一次经期后计算周期长度</string>
+    <string name="history_detail_actions">经期操作</string>
+    <string name="history_detail_delete_cycle">删除这次经期</string>
+    <string name="history_view_detail">查看详情</string>
 
     <!-- 统计 -->
     <string name="stat_title">分析</string>

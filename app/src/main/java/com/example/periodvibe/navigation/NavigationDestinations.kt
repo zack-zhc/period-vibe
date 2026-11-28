@@ -34,6 +34,15 @@ sealed interface Screen : NavKey, java.io.Serializable {
     @Serializable
     data object History : Screen
 
+    /**
+     * 单次经期详情：历史列表点行进入。
+     *
+     * 只带 [cycleId] 而不是整个对象：数据由详情页按 id 从数据流重新取，
+     * 进程恢复 / 外部导入后仍能自洽刷新；宽屏 list/detail 直接把它当详情栏内容。
+     */
+    @Serializable
+    data class HistoryDetail(val cycleId: Long) : Screen
+
     // 设置页不再是 tab：改为从首页/日历的 3 点菜单进入的子页面，
     // 压在当前顶部级栈上（返回即回到来源页）
     @Serializable

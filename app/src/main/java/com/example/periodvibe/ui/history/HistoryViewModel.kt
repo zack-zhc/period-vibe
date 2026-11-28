@@ -11,7 +11,6 @@ import com.example.periodvibe.domain.usecase.BackfillPeriodUseCase
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
 import com.example.periodvibe.domain.usecase.SaveRecordUseCase
-import com.example.periodvibe.domain.usecase.UpdatePeriodDatesUseCase
 import com.example.periodvibe.ui.periodEditErrorRes
 import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,33 +24,22 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 
+/**
+ * 历史记录列表页：只负责"列出经期 + 批量清理 + 补记"。
+ *
+ * 单次经期的每日记录、编辑、调整起止日、单条删除都在 [HistoryDetailViewModel]，
+ * 通过 [com.example.periodvibe.navigation.Screen.HistoryDetail] 进入。
+ */
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val getHistoryDataUseCase: GetHistoryDataUseCase,
     private val saveRecordUseCase: SaveRecordUseCase,
     private val backfillPeriodUseCase: BackfillPeriodUseCase,
-    private val updatePeriodDatesUseCase: UpdatePeriodDatesUseCase,
     private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
     private val _historyData = MutableStateFlow<HistoryUiState>(HistoryUiState.Loading)
     val historyData: StateFlow<HistoryUiState> = _historyData.asStateFlow()
-
-    private val _selectedCycleId = MutableStateFlow<Long?>(null)
-    val selectedCycleId: StateFlow<Long?> = _selectedCycleId.asStateFlow()
-
-    private val _showDeleteDialog = MutableStateFlow<Long?>(null)
-    val showDeleteDialog: StateFlow<Long?> = _showDeleteDialog.asStateFlow()
-
-    private val _showDeleteRecordDialog = MutableStateFlow<Long?>(null)
-    val showDeleteRecordDialog: StateFlow<Long?> = _showDeleteRecordDialog.asStateFlow()
-
-    private val _showEditDialog = MutableStateFlow<com.example.periodvibe.domain.model.DailyRecord?>(null)
-    val showEditDialog: StateFlow<com.example.periodvibe.domain.model.DailyRecord?> = _showEditDialog.asStateFlow()
-
-    // 空态"去记录"就地弹的记录抽屉（不再回首页）
-    private val _showRecordSheet = MutableStateFlow(false)
-    val showRecordSheet: StateFlow<Boolean> = _showRecordSheet.asStateFlow()
 
     // 编辑模式状态
     private val _isEditMode = MutableStateFlow(false)
@@ -69,9 +57,9 @@ class HistoryViewModel @Inject constructor(
     private val _showBackfillDialog = MutableStateFlow(false)
     val showBackfillDialog: StateFlow<Boolean> = _showBackfillDialog.asStateFlow()
 
-    // 编辑经期起止日：非空 = 打开对话框，值为目标经期（含其每日记录）
-    private val _editPeriodTarget = MutableStateFlow<CycleWithRecords?>(null)
-    val editPeriodTarget: StateFlow<CycleWithRecords?> = _editPeriodTarget.asStateFlow()
+    // 空态"去记录"就地弹的记录抽屉（不再回首页）
+    private val _showRecordSheet = MutableStateFlow(false)
+    val showRecordSheet: StateFlow<Boolean> = _showRecordSheet.asStateFlow()
 
     // 错误消息资源 ID，用于 Snackbar 反馈
     private val _errorMessage = MutableStateFlow<Int?>(null)
@@ -81,8 +69,7 @@ class HistoryViewModel @Inject constructor(
     private val _isDeleting = MutableStateFlow(false)
     val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
 
-    // 删除失败的原因：落在确认框内而不是 Snackbar——Snackbar 挂在页面 Scaffold 上，
-    // 会被 AlertDialog 的独立窗口 + 遮罩压住，用户什么都看不到
+    // 删除失败的原因：落在确认框内而不是 Snackbar
     private val _deleteError = MutableStateFlow<Int?>(null)
     val deleteError: StateFlow<Int?> = _deleteError.asStateFlow()
 
@@ -121,42 +108,6 @@ class HistoryViewModel @Inject constructor(
     /** 错误态里的「重试」 */
     fun retry() = loadHistoryData()
 
-    fun selectCycle(cycleId: Long) {
-        _selectedCycleId.value = cycleId
-    }
-
-    fun deselectCycle() {
-        _selectedCycleId.value = null
-    }
-
-    fun showDeleteDialog(cycleId: Long) {
-        _deleteError.value = null
-        _showDeleteDialog.value = cycleId
-    }
-
-    fun hideDeleteDialog() {
-        _deleteError.value = null
-        _showDeleteDialog.value = null
-    }
-
-    fun showDeleteRecordDialog(recordId: Long) {
-        _deleteError.value = null
-        _showDeleteRecordDialog.value = recordId
-    }
-
-    fun hideDeleteRecordDialog() {
-        _deleteError.value = null
-        _showDeleteRecordDialog.value = null
-    }
-
-    fun showEditDialog(record: com.example.periodvibe.domain.model.DailyRecord) {
-        _showEditDialog.value = record
-    }
-
-    fun hideEditDialog() {
-        _showEditDialog.value = null
-    }
-
     fun showRecordSheet() {
         _showRecordSheet.value = true
     }
@@ -188,60 +139,6 @@ class HistoryViewModel @Inject constructor(
                     _errorMessage.value = periodEditErrorRes(e)
                 }
         }
-    }
-
-    fun deleteCycle(cycleId: Long) {
-        if (_isDeleting.value) return
-        viewModelScope.launch {
-            _isDeleting.value = true
-            _deleteError.value = null
-            try {
-                getHistoryDataUseCase.deleteCycle(cycleId)
-                _showDeleteDialog.value = null
-                if (_selectedCycleId.value == cycleId) {
-                    _selectedCycleId.value = null
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                // 对话框保持打开：原因写在框内（Snackbar 会被对话框窗口压住），用户可原地重试
-                _deleteError.value = R.string.error_delete_failed
-            } finally {
-                _isDeleting.value = false
-            }
-        }
-    }
-
-    fun deleteDailyRecord(recordId: Long) {
-        if (_isDeleting.value) return
-        viewModelScope.launch {
-            _isDeleting.value = true
-            _deleteError.value = null
-            try {
-                getHistoryDataUseCase.deleteDailyRecord(recordId)
-                _showDeleteRecordDialog.value = null
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _deleteError.value = R.string.error_delete_failed
-            } finally {
-                _isDeleting.value = false
-            }
-        }
-    }
-
-    fun updateDailyRecord(record: com.example.periodvibe.domain.model.DailyRecord) {
-        viewModelScope.launch {
-            try {
-                getHistoryDataUseCase.updateDailyRecord(record)
-                _showEditDialog.value = null
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _errorMessage.value = periodEditErrorRes(e)
-            }
-        }
-    }
-
-    fun consumeError() {
-        _errorMessage.value = null
     }
 
     fun toggleEditMode() {
@@ -311,11 +208,7 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
-    fun clearSelection() {
-        _selectedCycles.value = emptySet()
-    }
-
-    // ==================== 补记经期 / 编辑经期起止日 ====================
+    // ==================== 补记经期 ====================
 
     fun showBackfillDialog() {
         _showBackfillDialog.value = true
@@ -342,32 +235,8 @@ class HistoryViewModel @Inject constructor(
     /** 补记对话框的默认开始日（往前看 30 天）：口径留在状态层，屏幕不再写魔法天数 */
     fun defaultBackfillStartDate(): LocalDate = LocalDate.now().minusDays(DefaultBackfillLookbackDays)
 
-    /** 打开某次经期的起止日编辑框；数据已随 historyData 在内存里，不必再查库 */
-    fun showEditPeriod(cycleId: Long) {
-        val data = _historyData.value as? HistoryUiState.Success ?: return
-        _editPeriodTarget.value = data.cycles.firstOrNull { it.cycle.id == cycleId }
-    }
-
-    fun hideEditPeriod() {
-        _editPeriodTarget.value = null
-    }
-
-    fun updatePeriodDates(
-        cycleId: Long,
-        startDate: LocalDate,
-        endDate: LocalDate?
-    ) {
-        viewModelScope.launch {
-            updatePeriodDatesUseCase(cycleId, startDate, endDate)
-                .onSuccess {
-                    hideEditPeriod()
-                    notificationScheduler.rescheduleAllNotifications()
-                }
-                .onFailure { e ->
-                    e.printStackTrace()
-                    _errorMessage.value = periodEditErrorRes(e)
-                }
-        }
+    fun consumeError() {
+        _errorMessage.value = null
     }
 }
 
@@ -381,7 +250,7 @@ sealed class HistoryUiState {
     data class Error(val messageRes: Int) : HistoryUiState()
 
     data class Success(
-        val cycles: List<com.example.periodvibe.domain.usecase.CycleWithRecords>,
+        val cycles: List<CycleWithRecords>,
         val totalCycles: Int,
         val hasData: Boolean,
         val avgCycleLength: Int? = null,

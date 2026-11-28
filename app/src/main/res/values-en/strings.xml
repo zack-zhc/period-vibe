@@ -329,6 +329,9 @@
     <string name="history_title">History</string>
     <string name="history_large_sub">Every period you record lives here</string>
     <string name="history_large_sub_data">%1$d periods · %2$d-day average</string>
+    <string name="history_span_format">%1$s – %2$s</string>
+    <string name="history_need_more_title">One more cycle</string>
+    <string name="history_need_more_body">Record one more full cycle and this card will show your average cycle, range and rhythm.</string>
     <string name="history_back">Back</string>
     <string name="history_edit">Edit</string>
     <string name="history_cancel">Cancel</string>
@@ -336,6 +339,10 @@
     <string name="history_delete_cycle_title">Delete period record</string>
     <string name="history_delete_cycle_message">Delete this period record? This action cannot be undone.</string>
     <string name="history_delete_selected_message">Delete the %1$d selected period records? This action cannot be undone.</string>
+    <plurals name="history_delete_selected_title">
+        <item quantity="one">Delete %1$d period record</item>
+        <item quantity="other">Delete %1$d period records</item>
+    </plurals>
     <string name="history_delete_record_title">Delete record</string>
     <string name="history_delete_record_message">Delete this record? This action cannot be undone.</string>
     <string name="history_empty_title">No records yet</string>
@@ -361,7 +368,10 @@
     <string name="history_flow_heavy">Heavy</string>
     <string name="history_selected_count">%1$d selected</string>
     <string name="history_overview_title">Overview</string>
-    <string name="history_cycles_count_format">%1$d periods</string>
+    <plurals name="history_cycles_count">
+        <item quantity="one">%1$d period</item>
+        <item quantity="other">%1$d periods</item>
+    </plurals>
     <string name="history_rhythm_recent_format">Last %1$d cycles</string>
     <string name="history_cycle_length_label">Cycle length</string>
     <plurals name="history_period_days_chip">
@@ -381,6 +391,21 @@
     <string name="history_error_title">Couldn\'t load records</string>
     <string name="history_retry">Retry</string>
     <string name="history_flow_heavy_summary">%1$d heavy days</string>
+
+    <!-- Period detail -->
+    <string name="history_detail_title">Period details</string>
+    <string name="history_detail_placeholder_title">Select a period</string>
+    <string name="history_detail_placeholder_desc">Choose a period on the left to see its daily records</string>
+    <string name="history_detail_not_found">This period has been deleted</string>
+    <string name="history_detail_back_to_list">Back to list</string>
+    <string name="history_detail_records_empty">No daily records for this period</string>
+    <string name="history_detail_records_empty_hint">Add daily records from Home or Calendar</string>
+    <string name="history_detail_current_period">This period</string>
+    <string name="history_detail_period_length">Period length</string>
+    <string name="history_detail_cycle_length_pending">Record the next period to see cycle length</string>
+    <string name="history_detail_actions">Period actions</string>
+    <string name="history_detail_delete_cycle">Delete this period</string>
+    <string name="history_view_detail">View details</string>
 
     <!-- Statistics -->
     <string name="stat_title">Analytics</string>
