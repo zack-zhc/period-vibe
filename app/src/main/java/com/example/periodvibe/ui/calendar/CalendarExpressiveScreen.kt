@@ -775,8 +775,16 @@ private fun CalendarBody(
             // 目标高度的三个锚点：一周 / 整月（随行数变）/ 整屏
             val monthDays = (calendarPages[currentPageYearMonth] as? CalendarUiState.Success)
                 ?.days.orEmpty()
-            val rows = remember(monthDays) { monthDays.chunked(7) }
-            val rowCount = rows.size.coerceAtLeast(1)
+            // 数据未到时按真实月历行数撑高（与 MonthGridPlaceholder 同一算法）：
+            // 若先按 1 行占位、等数据到了再弹到整月，进场时下方内容会整体往下滑一段。
+            val rowCount = remember(monthDays, currentPageYearMonth) {
+                if (monthDays.isNotEmpty()) {
+                    (monthDays.size + 6) / 7
+                } else {
+                    val leading = currentPageYearMonth.atDay(1).dayOfWeek.value % 7
+                    (leading + currentPageYearMonth.lengthOfMonth() + 6) / 7
+                }
+            }
             var headerH by remember { mutableStateOf(0.dp) }
 
             val weekTarget = with(density) { (headerH + cellH).toPx() }
@@ -791,19 +799,35 @@ private fun CalendarBody(
             var dragging by remember { mutableStateOf(false) }
             // 松手吸附：与档位变化共用同一个 LaunchedEffect（避免两处动画抢同一个 Animatable）
             var settleRequest by remember { mutableStateOf(0) }
+            // 入场落位：月份数据与星期行高度都到位之前不做高度动画——进入页面时高度直接落到
+            // 最终值，日历（以及它下方的选中日面板）不会再有"往下滑"的弹性生长。
+            var layoutSettled by remember { mutableStateOf(false) }
+            val monthDataReady = calendarPages[currentPageYearMonth] is CalendarUiState.Success
+            val headerMeasured = headerH > 0.dp
 
             // 点击把手 / 松手吸附 / 翻月（行数变化）→ 弹簧到当前档位的目标高度
-            LaunchedEffect(calendarSize, weekTarget, monthTarget, expandedTarget, settleRequest) {
+            LaunchedEffect(
+                calendarSize,
+                weekTarget,
+                monthTarget,
+                expandedTarget,
+                settleRequest,
+                monthDataReady,
+                headerMeasured
+            ) {
                 if (dragging) return@LaunchedEffect
                 val target = when (calendarSize) {
                     CalendarSize.WEEK -> weekTarget
                     CalendarSize.MONTH -> monthTarget
                     CalendarSize.EXPANDED -> expandedTarget
                 }
+                if (!layoutSettled || liveHeight.value < 1f) {
+                    liveHeight.snapTo(target)
+                    layoutSettled = monthDataReady && headerMeasured
+                    return@LaunchedEffect
+                }
                 if (abs(liveHeight.value - target) < 1f) return@LaunchedEffect
-                // 首帧还没有高度（也是 header 未测量的阶段）：直接落到目标，不做入场动画
-                if (liveHeight.value < 1f) liveHeight.snapTo(target)
-                else liveHeight.animateTo(target, heightSpring)
+                liveHeight.animateTo(target, heightSpring)
             }
 
             // 「铺满档」的判定：
