@@ -2,6 +2,10 @@
     <string name="app_name">Bloom</string>
 
     <!-- 日历 -->
+    <string name="cal_no_data">还没有记录</string>
+    <string name="cal_loading">正在读取…</string>
+    <string name="cal_expected_period">预计 %1$s 来经期</string>
+    <string name="cal_cycle_day_count">周期第 %1$d 天</string>
     <string name="cal_prev_month">上个月</string>
     <string name="cal_next_month">下个月</string>
     <string name="cal_title">日历</string>
@@ -46,6 +50,7 @@
     <string name="cal_legend_fertile">易孕期</string>
     <string name="cal_legend_ovulation_fertile">排卵期/易孕期</string>
     <string name="cal_legend_luteal">黄体期</string>
+    <string name="cal_legend_other_month">非本月</string>
     <string name="cal_luteal_short">黄体</string>
     <string name="cal_legend_hint">提示：数字下方的对勾表示该日期有记录</string>
     <string name="cal_legend_ok">知道了</string>

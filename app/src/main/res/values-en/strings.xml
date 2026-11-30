@@ -2,6 +2,10 @@
     <string name="app_name">Bloom</string>
 
     <!-- Calendar -->
+    <string name="cal_no_data">No records yet</string>
+    <string name="cal_loading">Loading…</string>
+    <string name="cal_expected_period">Period expected %1$s</string>
+    <string name="cal_cycle_day_count">Cycle day %1$d</string>
     <string name="cal_prev_month">Previous month</string>
     <string name="cal_next_month">Next month</string>
     <string name="cal_title">Calendar</string>
@@ -49,6 +53,7 @@
     <string name="cal_legend_ovulation_fertile">Ovulation / Fertile</string>
     <string name="cal_legend_luteal">Luteal</string>
     <string name="cal_luteal_short">Luteal</string>
+    <string name="cal_legend_other_month">Other month</string>
     <string-array name="cal_weekdays_cn">
         <item>日</item>
         <item>一</item>
