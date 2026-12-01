@@ -1,17 +1,16 @@
 package com.example.periodvibe.ui.history
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +46,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,8 +89,8 @@ import com.example.periodvibe.utils.AppDateFormats
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 // ============================================================================
@@ -237,6 +234,9 @@ private val RecordSwipeRevealWidth = RecordSwipeActionSize * 2 + RecordSwipeActi
 /** 行被拉到的三个位置：收起 / 露出动作 / 整行滑出（松手即触发主操作） */
 private enum class RecordSwipeState { Settled, Revealed, Dismissed }
 
+/** 松手后的归位 / 露出动画：220ms 标准减速 */
+private val RecordSwipeSnapSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HistoryRecordRow(
@@ -257,52 +257,68 @@ internal fun HistoryRecordRow(
 
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val swipeState = remember { AnchoredDraggableState(RecordSwipeState.Settled) }
     var rowWidthPx by remember { mutableFloatStateOf(0f) }
+    // 行沿 end 方向被拉开的距离（0..行宽）。不用 AnchoredDraggable：它在这版
+    // Compose 里 settle 后会把 isAnimationRunning 卡在 true，下一次点击的 DOWN
+    // 会被拖动节点在 Initial 阶段消费，整行的点击（编辑）就再也收不到了。
+    var revealedAmount by remember { mutableFloatStateOf(0f) }
+    var settledState by remember { mutableStateOf(RecordSwipeState.Settled) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
 
-    // 锚点随行宽更新：收起 / 露出两个动作 / 整行滑出
-    SideEffect {
-        if (rowWidthPx > 0f) {
-            swipeState.updateAnchors(
-                DraggableAnchors {
-                    RecordSwipeState.Settled at 0f
-                    RecordSwipeState.Revealed at endSign * revealWidthPx
-                    RecordSwipeState.Dismissed at endSign * rowWidthPx
+    fun settleTo(target: RecordSwipeState) {
+        settleJob?.cancel()
+        when (target) {
+            RecordSwipeState.Settled -> {
+                settledState = RecordSwipeState.Settled
+                settleJob = scope.launch {
+                    animate(revealedAmount, 0f, animationSpec = RecordSwipeSnapSpec) { value, _ ->
+                        revealedAmount = value
+                    }
+                    onRevealedChange(false)
                 }
-            )
+            }
+
+            RecordSwipeState.Revealed -> {
+                settledState = RecordSwipeState.Revealed
+                settleJob = scope.launch {
+                    animate(
+                        revealedAmount,
+                        revealWidthPx,
+                        animationSpec = RecordSwipeSnapSpec
+                    ) { value, _ ->
+                        revealedAmount = value
+                    }
+                    onRevealedChange(true)
+                }
+            }
+
+            RecordSwipeState.Dismissed -> {
+                // 整行滑出：松手即触发主操作（删除确认），然后回到原位
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onDeleteClick()
+                settleTo(RecordSwipeState.Settled)
+            }
         }
     }
 
     // 别的行滑开时，这一行自动收起（同一组里只留一行露出动作）
     LaunchedEffect(revealed) {
-        if (!revealed && swipeState.settledValue == RecordSwipeState.Revealed) {
-            swipeState.animateTo(RecordSwipeState.Settled)
-        }
-    }
-
-    LaunchedEffect(swipeState.settledValue) {
-        when (swipeState.settledValue) {
-            RecordSwipeState.Settled -> onRevealedChange(false)
-            RecordSwipeState.Revealed -> onRevealedChange(true)
-            RecordSwipeState.Dismissed -> {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onDeleteClick()
-                swipeState.animateTo(RecordSwipeState.Settled)
-            }
+        if (!revealed && settledState == RecordSwipeState.Revealed) {
+            settleTo(RecordSwipeState.Settled)
         }
     }
 
     // 动作按钮只在行被拉开时参与组合：收起态它们被行盖住，不该进读屏与命中测试
-    val actionsVisible by remember(swipeState) {
-        derivedStateOf {
-            val offset = swipeState.offset
-            !offset.isNaN() && abs(offset) > 0.5f
-        }
-    }
+    val actionsVisible = revealedAmount > 0.5f
 
     fun closeThen(action: () -> Unit) {
         action()
-        scope.launch { swipeState.animateTo(RecordSwipeState.Settled) }
+        settleTo(RecordSwipeState.Settled)
+    }
+
+    val draggableState = rememberDraggableState { delta ->
+        settleJob?.cancel()
+        revealedAmount = (revealedAmount + delta * endSign).coerceIn(0f, rowWidthPx)
     }
 
     Box(
@@ -315,10 +331,7 @@ internal fun HistoryRecordRow(
             RecordSwipeActions(
                 modifier = Modifier.matchParentSize(),
                 // 在测量阶段读偏移：拖动时按钮尺寸逐帧跟随，但只重新布局、不重组
-                gapPx = {
-                    val offset = swipeState.offset
-                    if (offset.isNaN()) 0f else abs(offset)
-                },
+                gapPx = { revealedAmount },
                 isRtl = isRtl,
                 secondary = {
                     RecordSwipeActionButton(
@@ -345,8 +358,8 @@ internal fun HistoryRecordRow(
             shape = shape,
             onClick = {
                 // 动作已露出时点行先收起；收起态点行才是编辑
-                if (swipeState.settledValue == RecordSwipeState.Revealed) {
-                    scope.launch { swipeState.animateTo(RecordSwipeState.Settled) }
+                if (settledState == RecordSwipeState.Revealed) {
+                    settleTo(RecordSwipeState.Settled)
                 } else {
                     onEditClick()
                 }
@@ -355,18 +368,26 @@ internal fun HistoryRecordRow(
             onDeleteClick = onDeleteClick,
             modifier = Modifier
                 .fillMaxWidth()
-                .offset {
-                    val offset = swipeState.offset
-                    IntOffset(if (offset.isNaN()) 0 else offset.roundToInt(), 0)
-                }
-                .anchoredDraggable(
-                    state = swipeState,
-                    reverseDirection = false,
+                .offset { IntOffset((endSign * revealedAmount).roundToInt(), 0) }
+                .draggable(
+                    state = draggableState,
                     orientation = Orientation.Horizontal,
-                    flingBehavior = AnchoredDraggableDefaults.flingBehavior(
-                        state = swipeState,
-                        positionalThreshold = { distance -> distance * 0.45f }
-                    )
+                    onDragStopped = { velocity ->
+                        settleJob?.cancel()
+                        val width = rowWidthPx.coerceAtLeast(revealWidthPx)
+                        // 松手时按「当前拉开距离 + 速度投影」选落点
+                        val projected =
+                            (revealedAmount + velocity * endSign * 0.1f).coerceAtLeast(0f)
+                        when {
+                            projected >= width * 0.6f ->
+                                settleTo(RecordSwipeState.Dismissed)
+
+                            projected >= revealWidthPx * 0.45f ->
+                                settleTo(RecordSwipeState.Revealed)
+
+                            else -> settleTo(RecordSwipeState.Settled)
+                        }
+                    }
                 )
         )
     }
@@ -480,7 +501,7 @@ private fun RecordRowSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 72.dp)
-                .combinedClickable(
+                .clickable(
                     role = Role.Button,
                     onClickLabel = editLabel,
                     onClick = onClick
