@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material3.AlertDialog
@@ -55,9 +57,13 @@ import com.example.periodvibe.ui.components.BackfillPeriodDialog
 import com.example.periodvibe.ui.components.EndPeriodDialog
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalBottomBarInset
+import com.example.periodvibe.ui.components.bottomSheetSpecMaxWidth
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.rememberReducedMotion
+import com.example.periodvibe.ui.components.sheetContentWindowInsets
+import com.example.periodvibe.ui.components.sheetTopGap
 import com.example.periodvibe.ui.home.RecordSheetM3
+import com.example.periodvibe.ui.theme.BottomSheetTopShape
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -240,7 +246,6 @@ fun CalendarExpressiveScreen(
                     yearMonth = currentPageYearMonth,
                     phase = pagePhase,
                     isCurrentMonth = currentPageYearMonth == YearMonth.from(today),
-                    compact = compactHeight,
                     reducedMotion = reducedMotion,
                     onToday = { viewModel.navigateToToday() },
                     overflowExpanded = overflowExpanded,
@@ -286,8 +291,12 @@ fun CalendarExpressiveScreen(
         val day = selectedDay
         ModalBottomSheet(
             onDismissRequest = { showDaySheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            modifier = Modifier.padding(top = sheetTopGap()),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetMaxWidth = bottomSheetSpecMaxWidth(),
+            shape = BottomSheetTopShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentWindowInsets = { sheetContentWindowInsets() }
         ) {
             DayDetailsSheetContent(
                 day = day,
@@ -348,12 +357,17 @@ fun CalendarExpressiveScreen(
     if (monthRecordsVisible) {
         ModalBottomSheet(
             onDismissRequest = { monthRecordsVisible = false },
+            modifier = Modifier.padding(top = sheetTopGap()),
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            sheetMaxWidth = bottomSheetSpecMaxWidth(),
+            shape = BottomSheetTopShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentWindowInsets = { sheetContentWindowInsets() }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 32.dp)
             ) {

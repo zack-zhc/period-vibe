@@ -99,9 +99,6 @@ interface AppFormFactorMetrics {
 
     /** 大屏：底部抽屉升级为 iPad 式居中 form sheet（模态任务配遮罩渐暗，§12） */
     val useCenteredFormSheet: Boolean get() = isTabletForm
-
-    /** 宽屏底部抽屉限宽 600 居中（内容区拇指可及）；竖屏维持 M3 默认（640） */
-    val bottomSheetMaxWidth: Dp get() = if (isWide) 600.dp else 640.dp
 }
 
 /**

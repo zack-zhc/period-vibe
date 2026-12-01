@@ -16,12 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -34,25 +32,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.periodvibe.ui.theme.ExtraLargeShapeRadius
+import com.example.periodvibe.ui.theme.BottomSheetTopShape
 import kotlinx.coroutines.launch
 
 // ============================================================================
 // 自适应模态外壳（M3）：手机 / 宽屏 = ModalBottomSheet，平板 = 居中大对话框。
 //
-// 原来的玻璃抽屉（haze Backdrop + 自绘材质 + form sheet）已换成语义化 M3：
-// - 表面：`surfaceContainerLow`（底部抽屉）/ `surfaceContainerHigh` + tonalElevation
-//   （居中对话框），不再有背景采样、内缘亮线与玻璃降级路径；
-// - 形状：`MaterialTheme.shapes.extraLarge`（Expressive 的大圆角），
-//   贴屏态只保留上方两角，浮起态四角同径；
-// - 拖拽条：M3 标准 `BottomSheetDefaults.DragHandle`，不再自绘 60×4 胶囊；
+// 底部抽屉按 m3.material.io/components/bottom-sheets 的 specs / guidelines 收口：
+// - 容器：`surfaceContainerLow`；形状只圆上方两角 28dp（见 Shape.kt 的 [BottomSheetTopShape]）；
+// - 宽度：满宽，上限 640dp；窗口宽 >640dp 时左右各留至少 56dp；
+// - 顶边：≤640dp 窗口留 72dp，>640dp 窗口留 56dp；全屏抽屉与横屏矮窗留「状态栏 + 8dp」，
+//   保证面板永远不压到状态栏、上圆角与拖拽条可见（见 [sheetTopGap]）；
+// - 拖拽条：交给 ModalBottomSheet 默认槽（居中、32×4、上下各 22dp、48dp 触控 + 展开/收起语义）；
+// - 初始高度：按内容高度起始，内容超高时直接贴到顶边以内（72/56dp），不先停在半高。
+//   这是对 guidelines「modal bottom sheet 初始位置不超过半屏」的有意偏离：该条的前提是
+//   让抽屉上方的 App 内容保持可见（照片分享、筛选等对照场景），而本应用的抽屉都是用户
+//   主动点按后进入的聚焦任务；表单类抽屉（记录/编辑）的 CTA 在底部，半屏起始会把
+//   "保存"推到屏幕外，反而看不全表单；
+// - 关闭：点遮罩 / 下滑 / 返回键都由组件承担，全屏抽屉另带关闭钮；
 // - 动作：`FilledTonalIconButton`（关闭 / 确认），48dp 触控目标、自带状态层与涟漪。
 //
 // 形态度量仍由 [AppFormFactorMetrics] 决定：`useCenteredFormSheet` 为 true 时
 // （Tablet）走居中对话框——M3 的大屏模态惯例；其余档位是底部抽屉。
 // ============================================================================
+
+private val BottomSheetMaxWidth = 640.dp
+private val BottomSheetWideMargin = 56.dp
+private val BottomSheetTopMargin = 72.dp
 
 /**
  * 内容槽作用域：暴露"收起动画后回调"助手，替代散落在调用点的
@@ -78,46 +87,61 @@ class AdaptiveSheetContentScope internal constructor(
 }
 
 /**
- * 手机横屏（矮窗）底部抽屉的顶部让位：面板不顶到屏幕边，顶部留出状态栏 + 8dp，
- * 上圆角与拖拽条因此完整可见；其余形态返回 0.dp（贴屏，内容由系统栏 inset 让位）。
+ * 抽屉限宽（specs：Width = full width, up to max-width 640dp；窗口宽 >640dp 时
+ * 左右至少各 56dp）。上限取 640dp 与"窗宽 - 112dp"的较小者。
  *
- * 形态度量口径与 [AdaptiveSheet] 一致（[AppFormFactorMetrics.isCompactHeight]）。
  * 记录抽屉、阶段详情抽屉等直接使用 `ModalBottomSheet` 的地方也复用它，
- * 保证同一台设备上所有底部抽屉的顶边规则相同。
+ * 保证同一台设备上所有底部抽屉的宽度规则相同。
+ */
+@Composable
+fun bottomSheetSpecMaxWidth(): Dp {
+    val windowWidth = LocalConfiguration.current.screenWidthDp.dp
+    return if (windowWidth > BottomSheetMaxWidth) {
+        minOf(BottomSheetMaxWidth, windowWidth - BottomSheetWideMargin * 2)
+    } else {
+        windowWidth
+    }
+}
+
+/**
+ * 抽屉顶部让位（specs：Top margin 72dp；窗口宽 >640dp 时 56dp）。
+ * 手机横屏（矮窗）改为状态栏 + 8dp：面板不顶到屏幕边，上圆角与拖拽条因此完整可见。
+ *
+ * 全屏模态抽屉（`fullScreen = true`，如 PIN 录入/验证）同样保留状态栏距离：
+ * 面板不压到状态栏，上方留出状态栏 + 8dp，上圆角与拖拽条完整可见。
  *
  * 用法：`ModalBottomSheet(modifier = Modifier.padding(top = sheetTopGap()), ...)`，
  * 并配套 [sheetContentWindowInsets]。
  */
 @Composable
-fun sheetTopGap(metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current): Dp =
-    if (metrics.isCompactHeight) {
+fun sheetTopGap(
+    metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current,
+    fullScreen: Boolean = false
+): Dp = when {
+    metrics.isCompactHeight || fullScreen ->
         WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
-    } else {
-        0.dp
-    }
+    LocalConfiguration.current.screenWidthDp.dp > BottomSheetMaxWidth -> BottomSheetWideMargin
+    else -> BottomSheetTopMargin
+}
 
 /**
- * 底部抽屉的内容系统栏 inset：矮窗下顶边已由 [sheetTopGap] 让开状态栏，
- * 这里只保留底部导航条——否则表面已让开状态栏、内容又被状态栏 inset 压一次，
- * 顶端会多出一块空白；其余形态沿用 M3 默认（上下系统栏都让）。
+ * 底部抽屉的内容系统栏 inset：所有抽屉的顶边都已由 [sheetTopGap] 让开
+ * （含状态栏与 8dp 呼吸），这里只保留底部导航条——否则内容会被顶部 inset 再压一次，
+ * 顶端多出一块空白。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun sheetContentWindowInsets(
-    metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current
-): WindowInsets = if (metrics.isCompactHeight) {
+fun sheetContentWindowInsets(): WindowInsets =
     WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-} else {
-    BottomSheetDefaults.windowInsets
-}
 
 /**
  * 自适应模态外壳。
  *
  * @param metrics 形态度量；默认取根节点 provide 的 [LocalAppFormFactorMetrics]
- * @param sheetMaxWidthOverride 限宽覆盖（缺省取 metrics.bottomSheetMaxWidth）
+ * @param sheetMaxWidthOverride 限宽覆盖（缺省按 specs 取 [bottomSheetSpecMaxWidth]）
+ * @param sheetState 抽屉状态；缺省按内容高度起始、内容超高时贴顶（不先停在半高，
+ *   原因见文件头注释）。
  * @param phoneHeightFraction 手机贴屏态占窗高的比例（0..1）；null = 按内容包裹。
- *   1f = 面板顶端停在系统栏之下，余下空间全归面板。
+ *   1f = 面板顶端停在系统栏之下，余下空间全归面板（全屏模态抽屉）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,40 +162,22 @@ fun AdaptiveSheet(
     }
 
     val scope = rememberCoroutineScope()
-    // 贴屏态（手机竖屏 / 横屏矮窗）：抽屉贴住屏幕下缘，只保留上方两角。
-    // 宽屏（600–839dp）：M3 的限宽居中抽屉，四角同径。
+    // 贴屏态（手机竖屏 / 横屏矮窗）才吃固定高度档；其余档按内容包裹。
     val docked = metrics.factor == AppFormFactor.Portrait || metrics.isCompactHeight
-    val radii = MaterialTheme.shapes.extraLarge
-    val sheetShape = if (docked) {
-        // 贴屏态只保留上方两角：与主题 extraLarge 同一圆角值（单一来源见 Shape.kt）
-        RoundedCornerShape(
-            topStart = ExtraLargeShapeRadius,
-            topEnd = ExtraLargeShapeRadius
-        )
-    } else {
-        radii
-    }
     val fixedHeightFraction =
         if (docked) phoneHeightFraction?.coerceIn(0f, 1f) else null
-
-    // 横屏手机（矮窗）：与记录抽屉同一规则——面板不顶到屏幕边，
-    // 顶部留出状态栏 + 8dp，上圆角保持可见；系统栏 inset 只留底部导航条，
-    // 避免表面已让开状态栏后内容又被 inset 压一次。
-    val topGap = sheetTopGap(metrics)
+    val fullScreen = phoneHeightFraction != null
+    val topGap = sheetTopGap(metrics, fullScreen = fullScreen)
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier.padding(top = topGap),
         sheetState = sheetState,
-        sheetMaxWidth = sheetMaxWidthOverride ?: metrics.bottomSheetMaxWidth,
-        shape = sheetShape,
+        sheetMaxWidth = sheetMaxWidthOverride ?: bottomSheetSpecMaxWidth(),
+        shape = BottomSheetTopShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 1.dp,
-        contentWindowInsets = { sheetContentWindowInsets(metrics) },
-        // 拖拽条放进内容列：固定高度档（phoneHeightFraction）要连它一起量，
-        // 否则 1f 的内容再加一条 M3 手柄会顶出屏幕
-        dragHandle = null
+        contentWindowInsets = { sheetContentWindowInsets() }
     ) {
         Column(
             modifier = Modifier
@@ -184,7 +190,6 @@ fun AdaptiveSheet(
                     }
                 )
         ) {
-            BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally))
             content(AdaptiveSheetContentScope(sheetState = sheetState, scope = scope))
         }
     }

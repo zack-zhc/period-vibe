@@ -53,7 +53,6 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -125,12 +124,14 @@ import com.example.periodvibe.ui.components.EndPeriodDialog
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
 import com.example.periodvibe.ui.components.LocalBottomBarInset
+import com.example.periodvibe.ui.components.bottomSheetSpecMaxWidth
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.components.sheetContentWindowInsets
 import com.example.periodvibe.ui.components.sheetTopGap
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppType
+import com.example.periodvibe.ui.theme.BottomSheetTopShape
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
@@ -1671,16 +1672,17 @@ private fun PhaseDetailSheet(
 ) {
     val info = phaseData(phase)
     val tips = stringArrayResource(getTodayTipResArray(phase))
+    // 阶段详情：按内容/满高起始，不先停在半高（原因见 ui/components/AdaptiveSheet.kt）；
+    // 形状 / 限宽 / 顶边让位 / 系统栏 inset 统一走 ui/components/AdaptiveSheet.kt。
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // 与记录抽屉同一条规则（ui/components/AdaptiveSheet.kt）：手机横屏（矮窗）时
-    // 面板不顶到屏幕边，顶部让出状态栏 + 8dp，上圆角与拖拽条完整可见；
-    // 内容 inset 相应只保留底部导航条，避免顶端再被状态栏 inset 压一次。
     val topGap = sheetTopGap()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.padding(top = topGap),
         sheetState = sheetState,
+        sheetMaxWidth = bottomSheetSpecMaxWidth(),
+        shape = BottomSheetTopShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentWindowInsets = { sheetContentWindowInsets() }
     ) {
@@ -1693,51 +1695,39 @@ private fun PhaseDetailSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(info.container),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(info.container),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = info.icon,
-                            contentDescription = null,
-                            tint = info.accentText,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = stringResource(phase.displayNameRes()),
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.home_ring_day_unit,
-                                phaseDayIndex,
-                                phaseLength
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                IconButton(onClick = onDismiss) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.set_close),
-                        tint = MaterialTheme.colorScheme.onSurface
+                        imageVector = info.icon,
+                        contentDescription = null,
+                        tint = info.accentText,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = stringResource(phase.displayNameRes()),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.home_ring_day_unit,
+                            phaseDayIndex,
+                            phaseLength
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -2,7 +2,6 @@ package com.example.periodvibe.ui.calendar
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,10 +31,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -56,15 +52,17 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,9 +77,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -132,14 +128,12 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlin.math.min
 
-private val HeaderDip = 16.dp
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CalendarPageHeader(
     yearMonth: YearMonth,
     phase: CyclePhase?,
     isCurrentMonth: Boolean,
-    compact: Boolean,
     reducedMotion: Boolean,
     onToday: () -> Unit,
     overflowExpanded: Boolean,
@@ -152,18 +146,7 @@ internal fun CalendarPageHeader(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val chinese = AppDateFormats.isChinese(locale)
-    val phaseInfo = phase?.let { phaseData(it) }
     val motion = MaterialTheme.motionScheme
-    val heroColor by animateColorAsState(
-        targetValue = phaseInfo?.heroContainer ?: MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = if (reducedMotion) tween(0) else motion.defaultEffectsSpec(),
-        label = "calendarHeaderHero"
-    )
-    val accentColor by animateColorAsState(
-        targetValue = phaseInfo?.accent ?: MaterialTheme.colorScheme.primary,
-        animationSpec = if (reducedMotion) tween(0) else motion.defaultEffectsSpec(),
-        label = "calendarHeaderAccent"
-    )
     val phaseLabel = phase?.let { stringResource(it.displayNameRes()) }
         ?: stringResource(R.string.cal_no_data)
     val yearName = remember(yearMonth, locale) {
@@ -182,49 +165,8 @@ internal fun CalendarPageHeader(
         "$monthName $yearName · $phaseLabel"
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val dip = HeaderDip.toPx()
-                val baseline = (size.height - dip).coerceAtLeast(0f)
-                val path = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(size.width, 0f)
-                    lineTo(size.width, baseline)
-                    cubicTo(
-                        size.width * 0.72f, size.height,
-                        size.width * 0.28f, size.height,
-                        0f, baseline
-                    )
-                    close()
-                }
-                drawPath(path, color = heroColor)
-                val glowCenter = Offset(size.width * 0.86f, dip * 0.3f)
-                val glowRadius = size.width * 0.8f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.16f),
-                            accentColor.copy(alpha = 0f)
-                        ),
-                        center = glowCenter,
-                        radius = glowRadius
-                    ),
-                    radius = glowRadius,
-                    center = glowCenter
-                )
-            }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 16.dp)
-                .padding(top = 4.dp, bottom = HeaderDip)
-                .height(if (compact) 52.dp else 56.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    TopAppBar(
+        title = {
             AnimatedContent(
                 targetState = yearMonth,
                 transitionSpec = {
@@ -246,12 +188,11 @@ internal fun CalendarPageHeader(
                     }
                 },
                 label = "calendarHeaderMonth",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = titleText,
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
@@ -261,36 +202,21 @@ internal fun CalendarPageHeader(
                         .semantics { heading() }
                 )
             }
-            Spacer(Modifier.size(8.dp))
-            FilledTonalIconButton(
-                onClick = onToday,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = if (isCurrentMonth) {
-                        MaterialTheme.colorScheme.surface
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    contentColor = if (isCurrentMonth) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onPrimary
-                    }
-                )
-            ) {
+        },
+        actions = {
+            IconButton(onClick = onToday) {
                 Icon(
                     imageVector = Icons.Rounded.Today,
-                    contentDescription = stringResource(R.string.cal_today)
+                    contentDescription = stringResource(R.string.cal_today),
+                    tint = if (isCurrentMonth) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                 )
             }
-            Spacer(Modifier.size(4.dp))
             Box {
-                FilledTonalIconButton(
-                    onClick = { onOverflowChange(true) },
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
+                IconButton(onClick = { onOverflowChange(true) }) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = stringResource(R.string.home_more)
@@ -334,8 +260,14 @@ internal fun CalendarPageHeader(
                     )
                 }
             }
-        }
-    }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        modifier = modifier
+    )
 }
 
 @Composable

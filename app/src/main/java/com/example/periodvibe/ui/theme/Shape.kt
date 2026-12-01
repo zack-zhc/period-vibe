@@ -12,6 +12,15 @@ import androidx.compose.ui.unit.dp
 // ============================================================================
 val ExtraLargeShapeRadius = 32.dp
 
+// M3 底部抽屉规制（m3.material.io/components/bottom-sheets/specs）：只圆上方两角，半径 28dp。
+// 抽屉始终贴住屏幕下缘，下方两角因此保持 0；与主题 extraLarge（32dp，对话/卡片用）分开取值。
+val BottomSheetShapeRadius = 28.dp
+
+val BottomSheetTopShape = RoundedCornerShape(
+    topStart = BottomSheetShapeRadius,
+    topEnd = BottomSheetShapeRadius
+)
+
 val Shapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),

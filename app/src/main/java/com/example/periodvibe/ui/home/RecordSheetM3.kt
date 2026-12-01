@@ -14,18 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -48,11 +44,13 @@ import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
+import com.example.periodvibe.ui.components.bottomSheetSpecMaxWidth
 import com.example.periodvibe.ui.components.sheetContentWindowInsets
 import com.example.periodvibe.ui.components.sheetTopGap
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.recordDisplayNameRes
+import com.example.periodvibe.ui.theme.BottomSheetTopShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.utils.AppDateFormats
 import kotlinx.coroutines.launch
@@ -76,9 +74,6 @@ import androidx.compose.runtime.setValue
 // 颜色：选中 = primaryContainer 药丸 + onPrimaryContainer 图文；未选中 = surfaceContainerHigh
 // 实底（本主题 outline 过淡，实底比描边更清楚），选中态同时用勾选图标表达，不只靠颜色。
 // ============================================================================
-
-/** 弹窗顶部两角（M3 expanded sheet 口径，与全局 32/34 圆角卡同一档） */
-private val RecordSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
 /** 经量选项：无（null）+ 全部档位 */
 private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entries
@@ -111,43 +106,38 @@ fun RecordSheetM3(
         note: String?
     ) -> Unit
 ) {
+    // 表单类抽屉：按内容/满高起始，不先停在半高——本表单的主操作「保存记录」在底部，
+    // 半屏起始会把它推到屏幕外（原因见 ui/components/AdaptiveSheet.kt 文件头）。
+    // 形状 / 限宽 / 顶边让位 / 系统栏 inset 统一走 ui/components/AdaptiveSheet.kt。
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val topGap = sheetTopGap()
 
-        // 横屏手机（矮窗）：面板不顶到屏幕边——顶部留出状态栏 + 8dp 呼吸，
-        // 两个上圆角因此可见；内容系统栏 inset 相应只保留底部导航条
-        // （规则集中定义在 ui/components/AdaptiveSheet.kt 的 sheetTopGap /
-        // sheetContentWindowInsets，阶段详情抽屉等其它底部抽屉共用同一套）。
-        val topGap = sheetTopGap()
-
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            modifier = Modifier.padding(top = topGap),
-            sheetState = sheetState,
-            // 平板上限宽居中，手机满宽；内容只有三节，不收成半高
-            sheetMaxWidth = 640.dp,
-            shape = RecordSheetShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentWindowInsets = { sheetContentWindowInsets() },
-            dragHandle = { BottomSheetDefaults.DragHandle() }
-        ) {
-            RecordSheetM3Content(
-                initialDate = initialDate,
-                today = today,
-                initialFlowLevel = initialFlowLevel,
-                hasCurrentCycle = hasCurrentCycle,
-                existingRecord = existingRecord,
-                onClose = onDismiss,
-                onSave = { date, flowLevel, symptoms, mood, note ->
-                    // 先收起再落库：列表/首页在保存后立刻刷新，面板已滑出不会闪
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        if (!sheetState.isVisible) {
-                            onSave(date, flowLevel, symptoms, mood, note)
-                        }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.padding(top = topGap),
+        sheetState = sheetState,
+        sheetMaxWidth = bottomSheetSpecMaxWidth(),
+        shape = BottomSheetTopShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentWindowInsets = { sheetContentWindowInsets() }
+    ) {
+        RecordSheetM3Content(
+            initialDate = initialDate,
+            today = today,
+            initialFlowLevel = initialFlowLevel,
+            hasCurrentCycle = hasCurrentCycle,
+            existingRecord = existingRecord,
+            onSave = { date, flowLevel, symptoms, mood, note ->
+                // 先收起再落库：列表/首页在保存后立刻刷新，面板已滑出不会闪
+                scope.launch { sheetState.hide() }.invokeOnCompletion {
+                    if (!sheetState.isVisible) {
+                        onSave(date, flowLevel, symptoms, mood, note)
                     }
                 }
-            )
-        }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -158,7 +148,6 @@ private fun RecordSheetM3Content(
     initialFlowLevel: FlowLevel?,
     hasCurrentCycle: Boolean,
     existingRecord: DailyRecord?,
-    onClose: () -> Unit,
     onSave: (LocalDate, FlowLevel?, Set<Symptom>, Mood?, String?) -> Unit
 ) {
     val selectedDate = existingRecord?.date ?: initialDate
@@ -200,37 +189,20 @@ private fun RecordSheetM3Content(
             .padding(horizontal = 24.dp)
             .padding(top = 4.dp, bottom = 28.dp)
     ) {
-        // 标题 + 日期 + 关闭
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(titleRes),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.padding(top = 2.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.set_close),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
+        // 标题 + 日期；关闭靠点遮罩 / 下滑 / 返回键（M3：关闭按钮只在全屏抽屉里需要）
+        Text(
+            text = stringResource(titleRes),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Bold
+            ),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -437,7 +409,6 @@ private fun RecordSheetM3Preview_New() {
                 initialFlowLevel = FlowLevel.LIGHT,
                 hasCurrentCycle = false,
                 existingRecord = null,
-                onClose = {},
                 onSave = { _, _, _, _, _ -> }
             )
         }

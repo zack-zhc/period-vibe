@@ -130,7 +130,6 @@ fun VerifyPinSheet(
     AdaptiveSheet(
         onDismissRequest = onDismiss,
         metrics = metrics,
-        // 手柄走记录弹窗同档（60×4 中性灰、贴卡顶 6dp）
         // 竖屏高度与记录抽屉同档（满高）
         phoneHeightFraction = RecordSheetHeightFraction
     ) { sheetScope ->
