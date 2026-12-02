@@ -54,6 +54,7 @@ import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.ui.components.BackfillPeriodDialog
+import com.example.periodvibe.ui.components.ContentWidthPolicy
 import com.example.periodvibe.ui.components.EndPeriodDialog
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalBottomBarInset
@@ -79,7 +80,7 @@ import kotlinx.coroutines.launch
 // - 翻月只靠横向滑动（不放 ‹ › 按钮）。
 // ============================================================================
 
-private val CalendarContentMaxWidth = 900.dp
+private val CalendarContentMaxWidth = ContentWidthPolicy.CalendarMaxWidth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

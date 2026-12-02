@@ -8,19 +8,21 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.navigation.PeriodVibeNavHost
 import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
+import com.example.periodvibe.ui.components.LocalWindowSizeClass
 import com.example.periodvibe.ui.components.SimpleAppFormFactorMetrics
 import com.example.periodvibe.ui.components.appFormFactorFor
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
@@ -49,6 +51,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -95,22 +98,22 @@ class MainActivity : FragmentActivity() {
                 darkTheme = darkTheme,
                 dynamicColorEnabled = settings?.dynamicColorEnabled == true
             ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    // 宽 ≥600dp 用左侧导航轨；手机档用底部导航栏（M3 自适应）
-                    val wideWindow = maxWidth >= 600.dp
-                    // 组件库的默认形态度量：全 App 只在此处 provide 一次，
-                    // 于是 AdaptiveSheet 等组件不传 metrics 也能按当前窗口摆对
-                    CompositionLocalProvider(
-                        LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(
-                            appFormFactorFor(maxWidth, maxHeight)
-                        )
-                    ) {
-                        PeriodVibeNavHost(
-                            mainViewModel = mainViewModel,
-                            navigationRail = wideWindow,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                // 整窗 WSC 是全 App 唯一的窗口断点来源：这里取一次档，页面形态
+                // （LocalAppFormFactorMetrics）与需要 WSC 的组件（LocalWindowSizeClass）同源
+                val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
+                CompositionLocalProvider(
+                    LocalWindowSizeClass provides windowSizeClass,
+                    LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(
+                        appFormFactorFor(windowSizeClass)
+                    )
+                ) {
+                    PeriodVibeNavHost(
+                        mainViewModel = mainViewModel,
+                        // 宽 ≥600dp（WSC 宽非 Compact）用左侧导航轨；手机档用底部导航栏
+                        navigationRail =
+                            windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
         }

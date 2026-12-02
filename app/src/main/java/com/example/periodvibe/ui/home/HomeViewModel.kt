@@ -7,6 +7,7 @@ import com.example.periodvibe.domain.model.ActivePeriod
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.HomeWeekBar
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.RecordMode
@@ -128,6 +129,8 @@ class HomeViewModel @Inject constructor(
                             ovulationDate = data.ovulationDate,
                             overdueDays = data.overdueDays,
                             hasTodayRecord = data.hasTodayRecord,
+                            weekBars = data.weekBars,
+                            weekRecords = data.weekRecords,
                             confidence = data.confidence,
                             confidenceSampleCount = data.confidenceSampleCount,
                             suggestEndPeriod = data.suggestEndPeriod
@@ -360,6 +363,10 @@ sealed class HomeUiState {
         val overdueDays: Int? = null,
         // 今天是否已有记录（记录入口的图标据此在 + / 铅笔之间换形）
         val hasTodayRecord: Boolean = false,
+        // 以今天为中心、前后各三天的每日事实（首页 Hero 柱状图）
+        val weekBars: List<HomeWeekBar> = emptyList(),
+        // 窗口内已有的完整日常记录：点选某一天时展示症状/情绪/备注
+        val weekRecords: Map<LocalDate, DailyRecord> = emptyMap(),
         // 预测可信度（样本不足时为 null，首页不展示）
         val confidence: Prediction.ConfidenceLevel? = null,
         val confidenceSampleCount: Int = 0,

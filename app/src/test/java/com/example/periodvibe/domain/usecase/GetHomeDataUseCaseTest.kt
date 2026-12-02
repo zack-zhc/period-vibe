@@ -4,6 +4,8 @@ import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.data.repository.SettingsRepository
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.domain.model.DailyRecord
+import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.domain.prediction.CyclePredictionEngine
 import io.mockk.every
@@ -144,6 +146,33 @@ class GetHomeDataUseCaseTest {
 
         assertEquals(2, data.confidenceSampleCount)
         assertNotNull(data.confidence)
+    }
+
+    @Test
+    fun `柱状图窗口内记录随首页数据一起下发`() = runTest {
+        val today = LocalDate.now()
+        val inside = DailyRecord(
+            date = today.minusDays(1),
+            cycleId = 2,
+            isPeriod = true,
+            flowLevel = FlowLevel.MEDIUM
+        )
+        val outside = DailyRecord(
+            date = today.minusDays(120),
+            cycleId = 2,
+            isPeriod = true,
+            flowLevel = FlowLevel.HEAVY
+        )
+        every { cycleRepository.getAllDailyRecords() } returns flowOf(listOf(inside, outside))
+        stub(listOf(activeCycle(today.minusDays(5))), fixedSettings())
+
+        val data = useCase().first()
+
+        assertEquals(90 + 45 + 1, data.weekBars.size)
+        assertEquals(today.minusDays(90), data.weekBars.first().date)
+        assertEquals(today.plusDays(45), data.weekBars.last().date)
+        assertEquals(FlowLevel.MEDIUM, data.weekRecords[today.minusDays(1)]?.flowLevel)
+        assertNull(data.weekRecords[today.minusDays(120)])
     }
 
     @Test

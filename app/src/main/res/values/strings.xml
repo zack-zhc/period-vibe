@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">Bloom</string>
 
     <!-- 日历 -->
@@ -327,6 +327,33 @@
     <string name="flow_label_light">经量少</string>
     <string name="flow_label_medium">经量中</string>
     <string name="flow_label_heavy">经量大</string>
+
+    <!-- 首页 · 今天前后一周柱状图 -->
+    <string name="home_week_chart_day_flow">%1$s · %2$s</string>
+    <string name="home_week_chart_day_predicted">%1$s · 预测经期</string>
+    <string name="home_week_chart_day_recorded">%1$s · 已记录</string>
+    <string name="home_week_chart_day_empty">%1$s · 无记录</string>
+    <string name="home_week_chart_legend_flow">经期</string>
+    <string name="home_week_chart_legend_predicted">预测</string>
+    <string name="home_week_chart_legend_empty">无记录</string>
+    <string name="home_week_chart_guide_medium">量中</string>
+    <string name="home_week_chart_open_day">查看这一天的记录</string>
+
+    <!-- 首页 · 点选某一天后的当日记录 -->
+    <string name="home_selected_day_section">当日记录</string>
+    <string name="home_selected_day_empty">这一天还没有记录</string>
+    <string name="home_selected_day_add">补记这一天</string>
+    <string name="home_selected_day_edit">编辑这一天</string>
+    <string name="home_selected_day_future">未来日期，仅作预测参考</string>
+    <string name="home_selected_day_unrecordable">早于首次经期记录的日期不可补记</string>
+    <string name="home_selected_day_tip">当日贴士</string>
+    <string name="home_selected_day_no_flow">无经量记录</string>
+    <string name="home_selected_day_flow_label">经量</string>
+    <string name="home_selected_day_dash">—</string>
+    <string name="home_selected_day_today">今天</string>
+    <string name="home_selected_day_separator">、</string>
+    <string name="home_record_day_cta">补记 %1$s</string>
+    <string name="home_edit_day_cta">编辑 %1$s 的记录</string>
 
     <!-- 历史记录 -->
     <string name="history_title">历史记录</string>

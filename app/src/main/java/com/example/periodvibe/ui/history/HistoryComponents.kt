@@ -81,6 +81,7 @@ import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
+import com.example.periodvibe.ui.components.ContentWidthPolicy
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.historyDisplayNameRes
@@ -100,6 +101,15 @@ import kotlinx.coroutines.launch
 // 详情页；两边用同一套件，避免"列表一套行、详情另一套行"的漂移。
 // ============================================================================
 
+
+/**
+ * 历史列表与详情共用的内容列宽：取 ContentWidthPolicy.ReadingMaxWidth（640dp）。
+ *
+ * M3 Lists – Adaptive design（Line length）：容器变宽时应限制行宽或改多列，而不是把单行
+ * 拉满整屏。两页共用同一列宽后，横屏单栏下不再出现"列表通栏、详情收窄"的跳变；
+ * 竖屏（<640dp）内容仍是全宽，平板双栏仍走 list/detail 策略。
+ */
+internal val HistoryContentMaxWidth = ContentWidthPolicy.ReadingMaxWidth
 
 /** 点径上限：点带的行高按它对齐，避免量少的点把行高拉低 */
 internal val FlowDotMaxSize: Dp = 11.dp

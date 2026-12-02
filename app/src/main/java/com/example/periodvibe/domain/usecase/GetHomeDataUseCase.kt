@@ -5,7 +5,12 @@ import com.example.periodvibe.data.repository.SettingsRepository
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CycleInfo
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.domain.model.DailyRecord
+import com.example.periodvibe.domain.model.HOME_CHART_SCROLL_FUTURE_DAYS
+import com.example.periodvibe.domain.model.HOME_CHART_SCROLL_PAST_DAYS
+import com.example.periodvibe.domain.model.HomeWeekBar
 import com.example.periodvibe.domain.model.Prediction
+import com.example.periodvibe.domain.model.buildHomeWeekBars
 import com.example.periodvibe.domain.model.clampLutealPhase
 import com.example.periodvibe.domain.model.phaseWindowForDay
 import com.example.periodvibe.domain.prediction.CyclePredictionEngine
@@ -114,6 +119,19 @@ class GetHomeDataUseCase @Inject constructor(
             // （这条判断原先写在 Composable 的 ConfidenceRow 里，属于领域约定）
             val confidence = if (confidenceSampleCount >= 2) prediction?.confidenceLevel else null
 
+            // 首页 Hero 柱状图：可滚动的每日事实（UI 一次只露 7 根，滚轮前后拨动）
+            val weekBars = buildHomeWeekBars(
+                today = today,
+                cycles = cycles,
+                records = records,
+                cycleLength = cycleLength,
+                periodLength = periodLength,
+                lutealPhase = lutealPhase,
+                pastDays = HOME_CHART_SCROLL_PAST_DAYS,
+                futureDays = HOME_CHART_SCROLL_FUTURE_DAYS
+            )
+            val weekDates = weekBars.mapTo(HashSet()) { it.date }
+
             HomeData(
                 today = today,
                 cycleInfo = cycleInfo,
@@ -125,6 +143,9 @@ class GetHomeDataUseCase @Inject constructor(
                 ovulationDate = ovulationDate,
                 overdueDays = overdueDays,
                 hasTodayRecord = records.any { it.date == today },
+                weekBars = weekBars,
+                // 点选柱状图某一天时，UI 直接读这一天的完整记录（症状/情绪/备注）
+                weekRecords = records.filter { it.date in weekDates }.associateBy { it.date },
                 confidence = confidence,
                 confidenceSampleCount = confidenceSampleCount,
                 // 经期进行中且已超过"预测经期长度 + 2 天"：首页提示用户是否已经结束
@@ -257,6 +278,10 @@ class GetHomeDataUseCase @Inject constructor(
         val overdueDays: Int? = null,
         /** 今天是否已有日常记录（首页记录入口的图标状态用） */
         val hasTodayRecord: Boolean = false,
+        /** 以今天为中心、前后各三天的每日事实（首页 Hero 柱状图） */
+        val weekBars: List<HomeWeekBar> = emptyList(),
+        /** 柱状图窗口内已有的完整日常记录（点选某天时展示详情） */
+        val weekRecords: Map<LocalDate, DailyRecord> = emptyMap(),
         /** 预测可信度（样本不足 2 个周期时为 null） */
         val confidence: Prediction.ConfidenceLevel? = null,
         /** 参与可信度计算的周期长度样本数 */

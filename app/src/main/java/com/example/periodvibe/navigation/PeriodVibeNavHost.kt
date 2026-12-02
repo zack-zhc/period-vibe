@@ -44,8 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +64,7 @@ import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.LocalNavRailVisible
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
+import com.example.periodvibe.ui.components.currentWindowSizeClass
 import com.example.periodvibe.ui.components.supportsListDetailPanes
 import com.example.periodvibe.ui.calendar.CalendarExpressiveScreen
 import com.example.periodvibe.ui.home.HomeExpressiveScreen
@@ -174,7 +173,6 @@ private val LockTransitionMetadata = metadata {
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalAnimationApi::class,
-    ExperimentalMaterial3WindowSizeClassApi::class,
     ExperimentalMaterial3AdaptiveApi::class
 )
 @Composable
@@ -357,16 +355,15 @@ fun PeriodVibeNavHost(
     // 两处 list/detail 共用同一档门限与同一个 Scene 策略：
     // - 设置：列表栏 = 设置根页，详情栏 = 4 个设置子页；
     // - 历史：列表栏 = 历史记录页，详情栏 = 单次经期详情。
-    // 分栏门限 = Tablet 档（宽 ≥840dp 且高 ≥600dp 的常规大屏，见 supportsListDetailPanes）：
-    // - Medium 档（600~839dp，典型书本式折叠展开 773dp）并排两栏后放不下
-    //   360dp 列表 + 360dp 详情，分栏只会让详情比现状整页推入更挤，故不分栏；
-    // - 手机横屏（如 914×411dp）宽度虽落 Expanded，但高 Compact —— 矮窗保留 WideCompact
-    //   的"根页双列零滚动 + 纵向压缩"专用构图，不分栏。
+    // 分栏门限 = WSC 派生的 Tablet 档（宽 Expanded ≥840dp 且高度非 Compact ≥480dp，
+    // 见 supportsListDetailPanes），与页面形态、PIN 度量同源：
+    // - 宽 Medium（600~839dp，典型书本式折叠展开 773dp）落 Wide，并排两栏后放不下
+    //   360dp 列表 + 360dp 详情，故不分栏；
+    // - 手机横屏（如 914×411dp）宽 Expanded 但高度 Compact → WideCompact，
+    //   矮窗保留"根页双列零滚动 + 纵向压缩"专用构图，不分栏。
     // 门限不满足时不注册策略，Nav3 自动落回单栏
     // （手机竖/横、折叠展开渲染与改造前逐帧一致，含子页滑入动画）。
-    val listDetailPanes = supportsListDetailPanes(
-        calculateWindowSizeClass(LocalContext.current as android.app.Activity)
-    )
+    val listDetailPanes = supportsListDetailPanes(currentWindowSizeClass())
     // 不覆盖 directive，直接用官方默认：Expanded 档给 2 分区 / 24dp 分区留白 / 360dp 列表栏，
     // Large/XLarge 档给 3 分区 / 24dp 留白 / 412dp 列表栏。
     val listDetailStrategy = rememberListDetailSceneStrategy<Screen>(
@@ -375,8 +372,9 @@ fun PeriodVibeNavHost(
         // PopUntilContentChange 按内容变判断：详情 → 占位、连续详情 → 上一个详情，逐层后退。
         backNavigationBehavior = BackNavigationBehavior.PopUntilContentChange
     )
-    // 官方策略默认在 Expanded 档（宽 ≥840dp）就会分栏，本项目额外要求高 ≥600dp
-    // （见 supportsListDetailPanes），所以门限仍由这里控制：不满足就不把策略放进链里
+    // 官方策略默认在 Expanded 档（宽 ≥840dp）就会分栏，本项目按同一份 WSC 的
+    // Tablet 档（高度非 Compact）控制门限（见 supportsListDetailPanes）：
+    // 不满足就不把策略放进链里
     val sceneStrategies: List<SceneStrategy<Screen>> =
         if (listDetailPanes) listOf(listDetailStrategy) else emptyList()
 
@@ -699,8 +697,8 @@ fun PeriodVibeNavHost(
                         rememberSaveableStateHolderNavEntryDecorator(),
                         rememberViewModelStoreNavEntryDecorator()
                     ),
-                    // 设置页 list/detail：Tablet 档（宽 ≥840dp 且高 ≥600dp）列表栏 + 详情栏并排；
-                    // 其余档位不注册策略，由 Nav3 默认单栏渲染
+                    // 设置页 list/detail：WSC 派生的 Tablet 档（宽 ≥840dp 且高度非 Compact）
+                    // 列表栏 + 详情栏并排；其余档位不注册策略，由 Nav3 默认单栏渲染
                     sceneStrategies = sceneStrategies,
                     // 默认没有动画，子页面通过 metadata 设置自己的动画
                     transitionSpec = {
@@ -727,9 +725,8 @@ fun PeriodVibeNavHost(
 
     if (showPinSetupSheet) {
         // PIN 设置抽屉：AdaptiveSheet 按窗口形态给底部抽屉（手机 / 宽屏）或居中大对话框（平板）。
-        // 度量按整窗 WSC 取档（模态盖满全窗，整窗口径天然覆盖）。
-        val pinWindowClass =
-            calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+        // 度量读根节点 provide 的整窗 WSC，与页面形态同源。
+        val pinWindowClass = currentWindowSizeClass()
         val pinMetrics = remember(pinWindowClass) {
             SettingsMetrics.forWindowSizeClass(pinWindowClass)
         }

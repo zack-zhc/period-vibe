@@ -81,7 +81,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
-import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
+import com.example.periodvibe.ui.components.isCompactHeightWindow
 import com.example.periodvibe.ui.settings.components.LocalSettingsListDetailPane
 import com.example.periodvibe.ui.settings.components.M3SettingIcon
 import com.example.periodvibe.ui.settings.components.M3SettingRow
@@ -107,9 +107,10 @@ import com.example.periodvibe.utils.AppUtils
 // 脚手架，所以加载与错误态也有返回钮）。内容体 = 概览卡（全页唯一高饱和表达）+ 三个
 // 分组（section header + 单张列表卡 + 标准 M3 列表行）。
 //
-// 自适应：形态一律读 LocalAppFormFactorMetrics（AppFormFactor 的窗口分档），不再自写
-// 720dp / screenHeightDp 断点——双列只在 WideCompact（手机横屏这类矮窗，纵向放不下、
-// 需横向逃逸）成立；Wide/Tablet 回落 640dp 单列居中。平板走 list-detail：本页是列表栏，
+// 自适应：宽度上限读 ContentWidthPolicy（与历史页同一张表），矮窗判定读
+// isCompactHeightWindow()（WSC 高度 Compact，<480dp），不再各页自写 720dp / screenHeightDp 断点——
+// 双列只在矮窗（手机横屏这类纵向放不下、需横向逃逸的窗口）成立；
+// Wide/Tablet 回落 640dp 单列居中。平板走 list-detail：本页是列表栏，
 // 选中项由 PeriodVibeNavHost 传入（selectedItem），行画 secondaryContainer 选中底 +
 // selected 语义。
 //
@@ -181,8 +182,8 @@ private fun SettingsExpressiveScaffold(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     // 双栏的列表栏里不出返回钮（返回语义交给详情栏与系统返回）
     val listDetailPane = LocalSettingsListDetailPane.current
-    // 形态读全局机位度量：矮窗（手机横屏等）用单行顶栏，避免顶栏吃掉四成高度
-    val compactHeight = LocalAppFormFactorMetrics.current.isCompactHeight
+    // 矮窗判定读统一入口（WSC 高度 Compact，<480dp）：与历史/分析同一口径
+    val compactHeight = isCompactHeightWindow()
     val topBarExtraTop = settingsTopBarExtraTop()
     val backIcon: @Composable () -> Unit = {
         if (onNavigateBack != null && !listDetailPane) {

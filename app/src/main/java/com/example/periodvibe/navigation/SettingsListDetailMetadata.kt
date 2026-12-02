@@ -18,8 +18,8 @@ import com.example.periodvibe.ui.settings.SettingsDetailPlaceholder
 // 升级此依赖前必须重新核对 aar-metadata 的 minCompileSdk（1.3.0 就是 37）。
 //
 // 产品语义不变：
-// - 分栏门限仍由 supportsListDetailPanes（Tablet 档：宽 ≥840dp 且高 ≥600dp）决定，
-//   由 PeriodVibeNavHost 决定是否把策略放进 sceneStrategies 链；
+// - 分栏门限仍由 supportsListDetailPanes（WSC 派生的 Tablet 档：宽 Expanded ≥840dp
+//   且高度非 Compact ≥480dp）决定，由 PeriodVibeNavHost 决定是否把策略放进 sceneStrategies 链；
 // - 仅"列表栏在栈顶（详情占位）"或"列表栏 + 紧邻的详情"分栏。
 //   注意官方策略只收集"栈顶往下连续的 pane 入口"：本项目所有路径都保证详情栏紧邻
 //   列表栏（设置详情只能从设置列表进入），所以不会出现"列表栏与详情栏之间插入其它

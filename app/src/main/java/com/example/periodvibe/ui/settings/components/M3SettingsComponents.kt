@@ -86,6 +86,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.ui.components.AppSwitch
 import com.example.periodvibe.ui.components.ConnectedButtonGroup
+import com.example.periodvibe.ui.components.ContentWidthPolicy
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.settings.ImportMode
 import com.example.periodvibe.ui.theme.AppType
@@ -109,15 +110,16 @@ import kotlin.math.roundToInt
 // 设置页布局常量（单一来源）
 //
 // 根页与子页共用同一套限宽/边距/行高；屏幕层不再出现 640/1080/24/16/72 这类字面量。
-// 断点不在这里：形态一律读 LocalAppFormFactorMetrics（AppFormFactor 的窗口分档）。
+// 宽度值来自 ContentWidthPolicy（全 App 内容宽度口径），断点不在这里：
+// 形态一律读 LocalAppFormFactorMetrics（AppFormFactor 的窗口分档）。
 // ----------------------------------------------------------------------------
-val SettingsContentMaxWidth = 640.dp
+val SettingsContentMaxWidth = ContentWidthPolicy.ReadingMaxWidth
 
 /** 子页/窄窗内容区左右边距 */
 val SettingsContentHPadding = 16.dp
 
 /** 双列（矮窗）内容总限宽 */
-val SettingsWideContentMaxWidth = 1080.dp
+val SettingsWideContentMaxWidth = ContentWidthPolicy.SettingsTwoColumnMaxWidth
 
 /** 双列（矮窗）左右边距 */
 val SettingsWideContentHPadding = 24.dp

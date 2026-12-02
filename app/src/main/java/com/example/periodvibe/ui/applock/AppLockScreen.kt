@@ -32,8 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.ui.components.ConfirmDialog
+import com.example.periodvibe.ui.components.currentWindowSizeClass
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.settings.SettingsMetrics
 import com.example.periodvibe.utils.AppLockGuard
@@ -91,7 +90,6 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
 // LockTransitionMetadata 同帧交叉（门 fadeOut+scaleOut / 内容 fadeIn+scaleIn）。
 // ============================================================================
 
-@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun AppLockScreen(
     onUnlock: () -> Unit,
@@ -196,11 +194,10 @@ fun AppLockScreen(
                     .fillMaxSize()
                     .horizontalCutoutInsets()
             ) {
-                // 锁门三机位排布复用 SettingsMetrics 四档，按整窗 WSC 取档
+                // 锁门三机位排布复用 SettingsMetrics 四档，读根节点 provide 的整窗 WSC
                 //（design-preview/applock-adaptive-preview.html：竖屏纵向居中 / 横屏左文右键盘 /
                 // 平板限宽 360 居中 + 光学留白）；门在 ChromeHiddenScreens 中无常驻栏，整窗即内容区
-                val lockWindowClass =
-                    calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+                val lockWindowClass = currentWindowSizeClass()
                 val metrics = remember(lockWindowClass) {
                     SettingsMetrics.forWindowSizeClass(lockWindowClass)
                 }

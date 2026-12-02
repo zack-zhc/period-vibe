@@ -1,4 +1,4 @@
-<resources>
+﻿<resources>
     <string name="app_name">Bloom</string>
 
     <!-- Calendar -->
@@ -329,6 +329,33 @@
     <string name="flow_label_light">Light</string>
     <string name="flow_label_medium">Medium</string>
     <string name="flow_label_heavy">Heavy</string>
+
+    <!-- Home · week bar chart around today -->
+    <string name="home_week_chart_day_flow">%1$s · %2$s</string>
+    <string name="home_week_chart_day_predicted">%1$s · Predicted period</string>
+    <string name="home_week_chart_day_recorded">%1$s · Logged</string>
+    <string name="home_week_chart_day_empty">%1$s · No log</string>
+    <string name="home_week_chart_legend_flow">Period</string>
+    <string name="home_week_chart_legend_predicted">Predicted</string>
+    <string name="home_week_chart_legend_empty">No log</string>
+    <string name="home_week_chart_guide_medium">Medium</string>
+    <string name="home_week_chart_open_day">View this day\'s record</string>
+
+    <!-- Home · selected day record -->
+    <string name="home_selected_day_section">Day record</string>
+    <string name="home_selected_day_empty">No record for this day</string>
+    <string name="home_selected_day_add">Log this day</string>
+    <string name="home_selected_day_edit">Edit this day</string>
+    <string name="home_selected_day_future">Future date · forecast only</string>
+    <string name="home_selected_day_unrecordable">Dates before your first period can\'t be logged</string>
+    <string name="home_selected_day_tip">Tip for this day</string>
+    <string name="home_selected_day_no_flow">No flow logged</string>
+    <string name="home_selected_day_flow_label">Flow</string>
+    <string name="home_selected_day_dash">—</string>
+    <string name="home_selected_day_today">Today</string>
+    <string name="home_selected_day_separator">, </string>
+    <string name="home_record_day_cta">Log %1$s</string>
+    <string name="home_edit_day_cta">Edit %1$s</string>
 
     <!-- History -->
     <string name="history_title">History</string>

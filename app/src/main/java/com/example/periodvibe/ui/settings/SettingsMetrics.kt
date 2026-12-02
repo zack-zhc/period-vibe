@@ -52,7 +52,7 @@ class SettingsMetrics(override val factor: AppFormFactor) : AppFormFactorMetrics
         /** 默认竖屏度量（参数默认值用） */
         val Default: SettingsMetrics = SettingsMetrics(AppFormFactor.Portrait)
 
-        /** 运行时入口：整窗 Material Window Size Class 取档（calculateWindowSizeClass()） */
+        /** 运行时入口：整窗 Material Window Size Class 取档（currentWindowSizeClass()） */
         fun forWindowSizeClass(windowSizeClass: WindowSizeClass): SettingsMetrics =
             SettingsMetrics(appFormFactorFor(windowSizeClass))
     }

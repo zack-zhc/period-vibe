@@ -4,6 +4,8 @@ import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
+import com.example.periodvibe.domain.model.PeriodEditError
+import com.example.periodvibe.domain.model.PeriodEditException
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.model.Symptom
 import java.time.LocalDate
@@ -24,6 +26,10 @@ class SaveRecordUseCase @Inject constructor(
         note: String? = null,
         existingRecord: DailyRecord? = null
     ): Result<Unit> {
+        // 日记录只能记今天或过去（时间机器可以滚到未来，但未来只读）
+        if (date.isAfter(LocalDate.now())) {
+            return Result.failure(PeriodEditException(PeriodEditError.FUTURE_DATE))
+        }
         return try {
             when (mode) {
                 RecordMode.EDIT -> {

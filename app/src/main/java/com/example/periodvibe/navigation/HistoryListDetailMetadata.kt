@@ -11,9 +11,9 @@ import com.example.periodvibe.ui.history.HistoryDetailPlaceholder
 // - 列表栏 = Screen.History（历史记录列表）
 // - 详情栏 = Screen.HistoryDetail(cycleId)（单次经期详情）
 //
-// 分栏门限仍由 PeriodVibeNavHost 的 supportsListDetailPanes 统一控制（Tablet 档：
-// 宽 ≥840dp 且高 ≥600dp）。门限不满足时不注册策略，Nav3 自动落回单栏：
-// 列表整页 + 详情整页滑入，返回即回列表。
+// 分栏门限仍由 PeriodVibeNavHost 的 supportsListDetailPanes 统一控制（WSC 派生的
+// Tablet 档：宽 Expanded ≥840dp 且高度非 Compact ≥480dp）。门限不满足时不注册策略，
+// Nav3 自动落回单栏：列表整页 + 详情整页滑入，返回即回列表。
 //
 // 详情栏占位用相位花 + 一句引导，而不是空白或列表的概览卡：占位只回答
 // "为什么右边是空的、点哪里"，数据读数留在列表页顶部。

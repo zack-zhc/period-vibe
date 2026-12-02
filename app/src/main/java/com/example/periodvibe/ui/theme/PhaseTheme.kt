@@ -129,6 +129,14 @@ private data class PhaseSet(val light: PhaseFamily, val dark: PhaseFamily)
 @Composable
 fun primaryInk(): Color = MaterialTheme.colorScheme.primary
 
+/** 首页 Hero 柱状图的中性柱色（无记录日），随明暗主题取 tone 70 / 40 的暖灰。 */
+@Composable
+fun heroBarNeutral(): Color = if (isDarkTheme()) HeroBarNeutralDark else HeroBarNeutralLight
+
+/** 首页 Hero 柱状图「已记录」徽章的底色（塞在柱顶的花形印章）。 */
+@Composable
+fun heroBadgeSurface(): Color = if (isDarkTheme()) HeroBadgeSurfaceDark else HeroBadgeSurfaceLight
+
 private fun phaseIcon(phase: CyclePhase): ImageVector = when (phase) {
     CyclePhase.MENSTRATION -> PhaseIcons.Menstruation
     CyclePhase.FOLLICULAR -> PhaseIcons.Follicular

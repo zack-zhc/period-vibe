@@ -72,6 +72,7 @@ import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
+import com.example.periodvibe.ui.components.isCompactHeightWindow
 import com.example.periodvibe.ui.home.RecordSheetM3
 import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.CardShape
@@ -91,9 +92,6 @@ import java.util.Locale
 //   行尾溢出菜单是等价的非手势入口；
 // - 状态：加载 / 读取失败（可重试）/ 已被删除（给返回出口）/ 正常。
 // ============================================================================
-
-/** 详情内容最大行宽：与设置子页同一口径，平板宽栏里不把一行拉成一条长线 */
-private val DetailContentMaxWidth = 640.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -359,7 +357,7 @@ internal fun HistoryDetailContent(
     modifier: Modifier = Modifier,
     useTonalHero: Boolean = false
 ) {
-    val compactHeight = LocalConfiguration.current.screenHeightDp < 520
+    val compactHeight = isCompactHeightWindow()
     // 同一分组里只留一行滑开：动作按钮是原地露出的，多行同时开着会互相打架
     var revealedRecordId by remember { mutableStateOf<Long?>(null) }
     Box(
@@ -370,7 +368,7 @@ internal fun HistoryDetailContent(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = DetailContentMaxWidth)
+                .widthIn(max = HistoryContentMaxWidth)
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(
@@ -662,6 +660,14 @@ private fun HistoryDetailDarkPreview() {
 )
 @Composable
 private fun HistoryDetailWidePreview() {
+    PeriodVibeTheme {
+        HistoryDetailPreviewContent(previewDetailState())
+    }
+}
+
+@Preview(showBackground = true, name = "经期详情 · 横屏", widthDp = 844, heightDp = 390)
+@Composable
+private fun HistoryDetailLandscapePreview() {
     PeriodVibeTheme {
         HistoryDetailPreviewContent(previewDetailState())
     }

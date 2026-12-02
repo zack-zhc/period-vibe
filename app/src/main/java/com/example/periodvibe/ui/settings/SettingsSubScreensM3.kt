@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.data.exportimport.ExportFormat
+import com.example.periodvibe.ui.components.currentWindowSizeClass
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.settings.components.M3ConnectedButtonGroupSetting
 import com.example.periodvibe.ui.settings.components.M3ConfirmDialog
@@ -76,7 +77,6 @@ import com.example.periodvibe.utils.BatteryOptimization
 import com.example.periodvibe.utils.NotificationPermissions
 import java.time.LocalDateTime
 import java.time.LocalTime
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -502,7 +502,6 @@ fun RemindersM3Screen(
 }
 
 // ==================== 隐私设置 ====================
-@OptIn(androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun PrivacyM3Screen(
     onNavigateBack: () -> Unit,
@@ -637,7 +636,7 @@ fun PrivacyM3Screen(
 
     if (showDisableAppLockSheet) {
         // 验证 PIN 复用全站共用的 M3 模态抽屉（AdaptiveSheet：底部抽屉 / 平板居中对话框）
-        val verifyWindowClass = calculateWindowSizeClass(LocalContext.current as android.app.Activity)
+        val verifyWindowClass = currentWindowSizeClass()
         val verifyMetrics = remember(verifyWindowClass) {
             SettingsMetrics.forWindowSizeClass(verifyWindowClass)
         }

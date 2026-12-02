@@ -108,6 +108,7 @@ import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
+import com.example.periodvibe.ui.components.isCompactHeightWindow
 import com.example.periodvibe.ui.home.PhaseBloomFlower
 import com.example.periodvibe.ui.home.RecordSheetM3
 import com.example.periodvibe.ui.theme.AppType
@@ -140,6 +141,9 @@ import java.util.Locale
 //    数据不足 / 删除中。空态"记录今天"就地弹记录抽屉。
 // 7. 无障碍：行是按钮语义并带"查看详情"动作标签；年份是 heading；多选行是 Checkbox 语义；
 //    当前打开详情的行带 selected 状态；点带合并成读屏摘要；字号/动效走主题令牌。
+// 8. 自适应宽度：内容列与详情页共用 ContentWidthPolicy.ReadingMaxWidth（640dp）——竖屏
+//    （<640dp）两页都自然全宽，横屏单栏两页都限宽居中，宽度再够（Tablet 档）交给
+//    list/detail 双栏。
 // ============================================================================
 
 private const val LoadingIndicatorDelayMillis = 200L
@@ -188,7 +192,7 @@ fun HistoryExpressiveScreen(
 
     val historyState = historyData as? HistoryUiState.Success
     val hasData = historyState?.hasData == true
-    val compactHeight = LocalConfiguration.current.screenHeightDp < 520
+    val compactHeight = isCompactHeightWindow()
     // 大标题栏只在"浏览态 + 非矮窗 + 单栏"使用；形态不依赖 hasData，避免数据到达时闪一下。
     // 双栏列表栏用单行顶栏：与详情栏的 TopAppBar 同高，两栏页头对齐（大标题只留给整页形态）。
     val useLargeTopBar = !isEditMode && !compactHeight && !listDetailPane
@@ -549,64 +553,72 @@ internal fun HistoryListBody(
         state.cycles.groupBy { it.year }.toSortedMap(reverseOrder())
     }
 
-    LazyColumn(
-        state = listState,
+    Box(
         modifier = modifier
             .fillMaxSize()
             // 横向挖孔在滚动体消费：顶栏材质通栏贴齐屏边
             .horizontalCutoutInsets(),
-        contentPadding = PaddingValues(
-            start = ListHorizontalPadding,
-            end = ListHorizontalPadding,
-            top = topInset + 8.dp,
-            bottom = bottomInset + 24.dp
-        )
+        contentAlignment = Alignment.TopCenter
     ) {
-        item(key = "overview") {
-            Box(modifier = Modifier.animateContentSize()) {
-                if (isEditMode) {
-                    OverviewSummaryRow(
-                        state = state,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
-                } else {
-                    HistoryOverviewCard(
-                        state = state,
-                        compactHeight = compactHeight,
-                        showRhythm = !compactHeight,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+        LazyColumn(
+            state = listState,
+            // 内容列与详情页共用同一列宽：竖屏自然全宽，横屏单栏两页同为限宽居中
+            modifier = Modifier
+                .widthIn(max = HistoryContentMaxWidth)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = ListHorizontalPadding,
+                end = ListHorizontalPadding,
+                top = topInset + 8.dp,
+                bottom = bottomInset + 24.dp
+            )
+        ) {
+            item(key = "overview") {
+                Box(modifier = Modifier.animateContentSize()) {
+                    if (isEditMode) {
+                        OverviewSummaryRow(
+                            state = state,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    } else {
+                        HistoryOverviewCard(
+                            state = state,
+                            compactHeight = compactHeight,
+                            showRhythm = !compactHeight,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             }
-        }
-        cyclesByYear.forEach { (year, yearCycles) ->
-            item(key = "year-$year") {
-                YearGroupHeader(
-                    year = year,
-                    cycleCount = yearCycles.size,
-                    compactHeight = compactHeight
-                )
-            }
-            item(key = "group-$year") {
-                // 一个年份 = 一个分段组：行间 2dp gap（不用 divider），
-                // 首/中/末行按 16dp 外角、4dp 内角出形；选中行 16dp 全圆。
-                Column(verticalArrangement = Arrangement.spacedBy(HistorySegmentGap)) {
-                    yearCycles.forEachIndexed { index, item ->
-                        val cycleId = item.cycle.id
-                        val isSelected = if (isEditMode) {
-                            selectedCycles.contains(cycleId)
-                        } else {
-                            selectedPaneCycleId == cycleId
+            cyclesByYear.forEach { (year, yearCycles) ->
+                item(key = "year-$year") {
+                    YearGroupHeader(
+                        year = year,
+                        cycleCount = yearCycles.size,
+                        compactHeight = compactHeight
+                    )
+                }
+                item(key = "group-$year") {
+                    // 一个年份 = 一个分段组：行间 2dp gap（不用 divider），
+                    // 首/中/末行按 16dp 外角、4dp 内角出形；选中行 16dp 全圆。
+                    Column(verticalArrangement = Arrangement.spacedBy(HistorySegmentGap)) {
+                        yearCycles.forEachIndexed { index, item ->
+                            val cycleId = item.cycle.id
+                            val isSelected = if (isEditMode) {
+                                selectedCycles.contains(cycleId)
+                            } else {
+                                selectedPaneCycleId == cycleId
+                            }
+                            HistoryRow(
+                                cycleWithRecords = item,
+                                isEditMode = isEditMode,
+                                isSelected = isSelected,
+                                shape = historySegmentShape(index, yearCycles.lastIndex, isSelected),
+                                compactHeight = compactHeight,
+                                onClick = { onRowClick(cycleId) },
+                                onLongClick = { onRowLongClick(cycleId) }
+                            )
                         }
-                        HistoryRow(
-                            cycleWithRecords = item,
-                            isEditMode = isEditMode,
-                            isSelected = isSelected,
-                            shape = historySegmentShape(index, yearCycles.lastIndex, isSelected),
-                            compactHeight = compactHeight,
-                            onClick = { onRowClick(cycleId) },
-                            onLongClick = { onRowLongClick(cycleId) }
-                        )
                     }
                 }
             }
@@ -1217,7 +1229,8 @@ private fun HistoryErrorState(
 private fun HistoryListPreviewContent(
     state: HistoryUiState.Success,
     isEditMode: Boolean = false,
-    selectedCycles: Set<Long> = emptySet()
+    selectedCycles: Set<Long> = emptySet(),
+    compactHeight: Boolean = false
 ) {
     Scaffold(
         contentWindowInsets = bottomBarContentWindowInsets(),
@@ -1240,7 +1253,7 @@ private fun HistoryListPreviewContent(
             isEditMode = isEditMode,
             selectedPaneCycleId = null,
             selectedCycles = selectedCycles,
-            compactHeight = false,
+            compactHeight = compactHeight,
             topInset = inner.calculateTopPadding(),
             bottomInset = inner.calculateBottomPadding(),
             onRowClick = {},
@@ -1278,6 +1291,25 @@ private fun HistoryListEditPreview() {
             isEditMode = true,
             selectedCycles = setOf(1L, 3L)
         )
+    }
+}
+
+@Preview(showBackground = true, name = "历史列表 · 横屏", widthDp = 844, heightDp = 390)
+@Composable
+private fun HistoryListLandscapePreview() {
+    PeriodVibeTheme {
+        HistoryListPreviewContent(
+            state = previewHistoryState(),
+            compactHeight = true
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "历史列表 · 折叠/宽屏", widthDp = 773, heightDp = 820)
+@Composable
+private fun HistoryListWidePreview() {
+    PeriodVibeTheme {
+        HistoryListPreviewContent(state = previewHistoryState())
     }
 }
 

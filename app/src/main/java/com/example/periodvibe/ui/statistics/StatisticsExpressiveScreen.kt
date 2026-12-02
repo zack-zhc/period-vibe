@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.ui.components.ConnectedButtonGroup
+import com.example.periodvibe.ui.components.ContentWidthPolicy
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CycleStatistics
 import com.example.periodvibe.domain.model.DailyRecord
@@ -90,6 +91,7 @@ import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
+import com.example.periodvibe.ui.components.isCompactHeightWindow
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.home.RecordSheetM3
@@ -104,8 +106,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 // ============================================================================
-// 分析页 · Material 3 Expressive 版（旧 iOS 版 StatisticsScreen.kt 保留可回滚：
-// PeriodVibeNavHost 只切换入口，两版共用 ViewModel / 数据 / 字符串）。
+// 分析页 · Material 3 Expressive 版（旧 iOS 版及其图表/卡片已删除）。
 //
 // 这不是"给旧页换圆角"，而是把信息结构、组件语义与自适应一起换成 M3：
 // 1. 顶栏用 M3 的 LargeFlexibleTopAppBar（大标题 + 副标题随滚动收起），
@@ -119,8 +120,10 @@ import androidx.compose.runtime.setValue
 //    分类同时由图例文字与纵轴刻度表达，不只靠颜色。
 // 6. 症状频率用 M3 的 LinearProgressIndicator（圆头比例条，密集数据里长度可比较）；
 //    情绪分布 = 堆叠比例条 + 图例行；两卡共用同一时间区间。
-// 7. 自适应：≥720dp 指标 1×4、症状/情绪并排、图表加高、内容限宽 1000dp；
-//    窄窗单列 640dp 限宽；矮窗（横屏）压缩纵向度量，优先保证一屏能读到结论。
+// 7. 自适应：宽度断点与上限统一读 ContentWidthPolicy（内容宽口径，与历史/设置同一张表）：
+//    宽窗重排（指标 1×4、症状/情绪并排、图表加高）不设页宽上限，双栏合计超过可读上限
+//    才限宽居中，窄窗单列按阅读列宽 640dp；矮窗判定读 isCompactHeightWindow()
+//    （WSC 高度 Compact，<480dp），纵向度量压缩，优先保证一屏能读到结论。
 // 8. 无障碍：可点区 ≥48dp；装饰图形不进读屏（clearAndSetSemantics）；
 //    图表有整体描述、读数与图例都是真实文字；不写死文本高度（支持字体放大）；
 //    深浅色两套主题全部走语义角色。
@@ -197,7 +200,7 @@ private fun StatisticsExpressiveScaffold(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier
 ) {
-    val compactHeight = LocalConfiguration.current.screenHeightDp < 520
+    val compactHeight = isCompactHeightWindow()
     // 矮窗的单行顶栏用 pinned：exitUntilCollapsed 在"本身就已是收起态"的小顶栏上
     // 会整条随滚动移出屏幕，页面失去标题、内容还会钻到状态栏下面
     val topAppBarState = rememberTopAppBarState()
@@ -379,16 +382,20 @@ private fun StatisticsExpressiveContent(
     val showRange = state.trendPoints.size > MIN_POINTS_FOR_RANGE_SWITCH
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val wide = maxWidth >= 720.dp
+        // 内容宽断点（= 已扣左侧导航轨的可用宽）决定"换布局还是换列"，阈值统一在
+        // ContentWidthPolicy；窗口形态归 AppFormFactor，这里不再另写窗口断点。
+        val wide = maxWidth >= ContentWidthPolicy.DashboardWideMinContentWidth
         // 展开档：双栏（左摘要 / 右明细），宽窗承担"对照"而不只是"拉宽"
-        val twoPane = maxWidth >= 1000.dp
+        val twoPane = maxWidth >= ContentWidthPolicy.DashboardTwoPaneMinContentWidth
         // 矮窗（手机横屏 / 分屏）纵向压缩：横屏不是"把竖屏拉宽"，一屏读得到结论更重要
-        val compactHeight = LocalConfiguration.current.screenHeightDp < 520
+        val compactHeight = isCompactHeightWindow()
         val horizontalPadding = if (maxWidth >= 600.dp) 24.dp else 16.dp
-        val contentMaxWidth = when {
-            twoPane -> 1200.dp
-            wide -> 1000.dp
-            else -> 640.dp
+        // 宽窗单列不设页宽上限：多出来的宽度用于重排（指标 1×4 / 两卡并排 / 图表加高），
+        // 不做"把手机版拉宽"；只有双栏合计超过可读上限时才限宽居中。
+        val contentWidthModifier = when {
+            twoPane -> Modifier.widthIn(max = ContentWidthPolicy.DashboardTwoPaneMaxWidth)
+            wide -> Modifier
+            else -> Modifier.widthIn(max = ContentWidthPolicy.ReadingMaxWidth)
         }
         val itemSpacing = when {
             compactHeight -> 12.dp
@@ -405,8 +412,7 @@ private fun StatisticsExpressiveContent(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                modifier = Modifier
-                    .widthIn(max = contentMaxWidth)
+                modifier = contentWidthModifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
                     .padding(top = topInset + 8.dp, bottom = bottomInset + 32.dp),
@@ -1629,6 +1635,20 @@ private fun StatisticsExpressiveDarkPreview() {
 )
 @Composable
 private fun StatisticsExpressiveWidePreview() {
+    PeriodVibeTheme {
+        StatisticsExpressiveScaffold(
+            uiState = expressivePreviewState(),
+            onNavigateBack = null,
+            onNavigateToSettings = {},
+            onRecordClick = {},
+            snackbarHostState = remember { SnackbarHostState() }
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "分析 · M3E 横屏", widthDp = 844, heightDp = 390)
+@Composable
+private fun StatisticsExpressiveLandscapePreview() {
     PeriodVibeTheme {
         StatisticsExpressiveScaffold(
             uiState = expressivePreviewState(),

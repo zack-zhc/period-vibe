@@ -1,8 +1,10 @@
-package com.example.periodvibe.domain.usecase
+﻿package com.example.periodvibe.domain.usecase
 
 import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.DailyRecord
+import com.example.periodvibe.domain.model.PeriodEditError
+import com.example.periodvibe.domain.model.PeriodEditException
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.RecordMode
@@ -49,7 +51,21 @@ class SaveRecordUseCaseTest {
     )
 
     @Test
-    fun `EDIT updates record by its id and reassigns cycle for changed date`() = runTest {
+    fun `rejects future dates`() = runTest {
+        val future = LocalDate.now().plusDays(1)
+
+        val result = useCase(
+            date = future,
+            mode = RecordMode.AUTO,
+            flowLevel = FlowLevel.MEDIUM
+        )
+
+        assertTrue(result.isFailure)
+        val error = (result.exceptionOrNull() as PeriodEditException).error
+        assertEquals(PeriodEditError.FUTURE_DATE, error)
+    }
+
+    @Test    fun `EDIT updates record by its id and reassigns cycle for changed date`() = runTest {
         val original = DailyRecord(
             id = 5,
             date = LocalDate.of(2024, 1, 3),

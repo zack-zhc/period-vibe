@@ -1,4 +1,4 @@
-package com.example.periodvibe.ui.theme
+﻿package com.example.periodvibe.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -28,13 +28,6 @@ object AppType {
         letterSpacing = (-1.6).sp
     )
 
-    /** 环心相位标签（13sp 半粗，带一点字距，小字要撑得开） */
-    @Composable
-    fun ringPhaseLabel(): TextStyle = MaterialTheme.typography.labelLarge.copy(
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.6.sp
-    )
 
     /** 环心大数字后的单位：字号随环径缩放，静态部分与数字同族 */
     @Composable

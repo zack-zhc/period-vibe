@@ -1,11 +1,13 @@
 package com.example.periodvibe.ui.components
 
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 
@@ -21,20 +23,26 @@ import androidx.compose.ui.unit.dp
 // - WideCompact  宽屏 + 矮高度（手机横屏 ≈844×390）：双列 + 纵向度量全压缩
 // - Tablet       平板/大屏：双列放大、限宽居中、居中 form sheet
 //
-// 取档链路（2026-11 实现口径）：
-// 1) 运行时统一一处：MainActivity 用**整窗 dp** 走 appFormFactorFor(width, height)，
-//    provide 到 LocalAppFormFactorMetrics；各页（首页/日历/历史/设置…）读它。
-// 2) 日历额外叠加"内容宽 ≥720dp"才分双栏：导航轨在窗口 ≥600dp 就吃掉 80dp，
+// 取档链路（Android 推荐的 Window Size Class 口径，全局唯一来源）：
+// 1) MainActivity 用 calculateWindowSizeClass() 取**整窗 WSC**，一次 provide 到
+//    [LocalWindowSizeClass] 与 [LocalAppFormFactorMetrics]；各页（首页/日历/历史/设置…）
+//    读 CompositionLocal，不再各自按 dp 阈值重算。
+// 2) 页面形态、list/detail 分栏门限、PIN 度量都从同一个 WSC 派生，不会出现
+//    "页面认为 Wide、分栏认为 Tablet" 的双口径。
+// 3) @Preview / 无宿主场景由 [currentWindowSizeClass] 回落到 LocalConfiguration 的
+//    整窗 dp 尺寸换算（与运行时同一套 WSC 分桶）。
+// 4) 日历额外叠加"内容宽 ≥720dp"才分双栏：导航轨在窗口 ≥600dp 就吃掉 80dp，
 //    600–799dp 的窗口只剩 520–719dp，硬分栏会把日历列压到 300dp 以下。
 //    也就是说窗口类决定"形态"，可用内容宽决定"两栏放不放得下"。
+//
+// 页面内容宽度（列宽上限 / 换列阈值）不在这里：统一见 ContentWidthPolicy。
+// 页面"纵向够不够"（顶栏降级 / 度量压缩）读 isCompactHeightWindow()（WSC 高度 Compact）。
 // ============================================================================
 
 enum class AppFormFactor { Portrait, Wide, WideCompact, Tablet }
 
 /**
- * 按 Material Window Size Class 判定机位形态（首页/日历，design-preview 各自适应
- * 预览 WSC 驱动方案同源；日历预览的 Fold 档即本映射的 Wide）。档位基于整窗宽高
- * （整窗），与预览帧视口口径一致：
+ * 按 Material Window Size Class 判定机位形态（运行时唯一取档函数）：
  * - 宽 Compact（<600dp）                    → Portrait：单列 + 半透明底栏
  * - 宽 ≥ Medium × 高 Compact（<480dp）      → WideCompact：底栏紧凑档 + 双列，纵向度量全压缩
  * - 宽 Medium（<840dp）× 高 ≥ Medium        → Wide：顶部胶囊 + 双列基础度量
@@ -50,7 +58,7 @@ fun appFormFactorFor(windowSizeClass: WindowSizeClass): AppFormFactor = when {
 /**
  * 由整窗 dp 尺寸换算 [WindowSizeClass]（官方 calculateFromSize，断点即 Material
  * 标准：宽 Compact <600dp ≤ Medium <840dp ≤ Expanded；高 Compact <480dp ≤ Medium
- * <900dp ≤ Expanded）。供非组合路径（@Preview 机位规格）使用，与运行时
+ * <900dp ≤ Expanded）。供 @Preview 机位规格使用，与运行时
  * calculateWindowSizeClass() 同一套分桶。
  */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -58,24 +66,39 @@ fun windowSizeClassFor(windowSize: DpSize): WindowSizeClass =
     WindowSizeClass.calculateFromSize(windowSize)
 
 /**
- * 按整窗宽高判定机位形态（历史/设置/统计/引导等页走 dp 断点链路；
- * 首页/日历已切整窗 WSC 取档）。
+ * 运行时整窗 Window Size Class：由 MainActivity 用 calculateWindowSizeClass() 取一次后
+ * provide。null = 无宿主（@Preview / 单独预览组件），由 [currentWindowSizeClass] 回落换算。
  */
-fun appFormFactorFor(width: Dp, height: Dp): AppFormFactor = when {
-    width >= 840.dp && height >= 600.dp -> AppFormFactor.Tablet
-    width >= 600.dp && height < 520.dp -> AppFormFactor.WideCompact
-    width >= 600.dp -> AppFormFactor.Wide
-    else -> AppFormFactor.Portrait
+val LocalWindowSizeClass = staticCompositionLocalOf<WindowSizeClass?> { null }
+
+/** 当前整窗 WSC：全局唯一的窗口断点来源。 */
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+@Composable
+fun currentWindowSizeClass(): WindowSizeClass {
+    LocalWindowSizeClass.current?.let { return it }
+    val config = LocalConfiguration.current
+    return remember(config.screenWidthDp, config.screenHeightDp) {
+        windowSizeClassFor(DpSize(config.screenWidthDp.dp, config.screenHeightDp.dp))
+    }
 }
 
 /**
- * 设置页 list/detail 分栏门限（整窗 WSC 判定）：仅 [AppFormFactor.Tablet] 档
- * （宽 ≥840dp **且** 高 ≥600dp 的常规大屏）分栏，其余档位一律单栏。
+ * 页面"矮窗"判定：WSC 高度档为 Compact（高 <480dp），与宽度无关。
  *
- * 为什么宽度够还要卡高度：两栏并排时栏高 = 窗口高，矮窗分栏没有纵向余量；
- * 手机横屏（如 914×411dp）虽然窗宽落 Expanded，但高度是 Compact，本应用在
- * WideCompact 档已有"根页双列零滚动 + 纵向度量全压缩"的专用构图，
- * 分栏会把它换成两个未压缩的窄栏，反而更挤。桌面矮窗（如 1200×450dp）同理。
+ * 与 [AppFormFactorMetrics.isCompactHeight] 的区别：后者表示 WideCompact **机位**
+ * （宽 ≥600 且高 Compact，用于"横屏双列"这类形态判断）；本函数只回答"纵向够不够"。
+ */
+@Composable
+fun isCompactHeightWindow(): Boolean =
+    currentWindowSizeClass().heightSizeClass == WindowHeightSizeClass.Compact
+
+/**
+ * list/detail 分栏门限（整窗 WSC）：仅 [AppFormFactor.Tablet] 档分栏，
+ * 即宽 Expanded（≥840dp）且高度非 Compact（≥480dp）。
+ *
+ * 高度 Compact（<480dp）的宽窗落 WideCompact：本应用在那里用"根页双列零滚动 +
+ * 纵向度量全压缩"的构图（手机横屏 914×411、桌面矮窗 1200×450），并排两栏反而更挤，
+ * 因此不分栏。
  */
 fun supportsListDetailPanes(windowSizeClass: WindowSizeClass): Boolean =
     appFormFactorFor(windowSizeClass) == AppFormFactor.Tablet
@@ -94,7 +117,7 @@ interface AppFormFactorMetrics {
     /** 大屏形态：限宽居中构图 + 居中 form sheet */
     val isTabletForm: Boolean get() = factor == AppFormFactor.Tablet
 
-    /** 矮高度（手机横屏）：纵向度量全压缩 */
+    /** WideCompact 机位（宽 ≥600 且 WSC 高度 Compact）：纵向度量全压缩 */
     val isCompactHeight: Boolean get() = factor == AppFormFactor.WideCompact
 
     /** 大屏：底部抽屉升级为 iPad 式居中 form sheet（模态任务配遮罩渐暗，§12） */
@@ -115,7 +138,7 @@ val DefaultAppFormFactorMetrics: AppFormFactorMetrics =
     SimpleAppFormFactorMetrics(AppFormFactor.Portrait)
 
 /**
- * 当前窗口的形态度量。App 根节点（PeriodVibeNavHost）按真实 WindowSizeClass provide；
- * 未 provide 时退回 [DefaultAppFormFactorMetrics]（竖屏形态）。
+ * 当前窗口的形态度量。App 根节点（MainActivity）按 calculateWindowSizeClass() 取档后
+ * provide；未 provide 时退回 [DefaultAppFormFactorMetrics]（竖屏形态）。
  */
 val LocalAppFormFactorMetrics = staticCompositionLocalOf { DefaultAppFormFactorMetrics }
