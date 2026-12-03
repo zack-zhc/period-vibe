@@ -6,6 +6,8 @@
 package com.example.periodvibe.ui.home
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -129,8 +131,8 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
-import com.example.periodvibe.domain.model.HOME_WEEK_BAR_FUTURE_DAYS
-import com.example.periodvibe.domain.model.HOME_WEEK_BAR_PAST_DAYS
+import com.example.periodvibe.domain.model.HOME_CHART_SCROLL_FUTURE_DAYS
+import com.example.periodvibe.domain.model.HOME_CHART_SCROLL_PAST_DAYS
 import com.example.periodvibe.domain.model.HomeWeekBar
 import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.buildHomeWeekBars
@@ -287,17 +289,21 @@ fun HomeExpressiveScreen(
         AnimatedContent(
             targetState = homeData,
             modifier = Modifier.fillMaxSize(),
-            // 以状态类型作内容 key：同类型的数据刷新（保存记录、跨零点重取）只重组、不重放进场，
-            // 否则每次刷新都会把整页天色和纸面再淡入一次。
-            contentKey = { it::class },
+            // 空态与有数据是同一棵树（同一个 contentKey）：切换时只换槽位内容，
+            // 天色 / 柱状图 / CTA 由 PhaseSkyHomeBody 内部原地过渡，不能在这里重建。
+            // Loading / Error ↔ 首页才是整页换骨架，走 fade-through。
+            contentKey = { state ->
+                if (state is HomeUiState.NoData || state is HomeUiState.Success) {
+                    "homeScene"
+                } else {
+                    state::class
+                }
+            },
             transitionSpec = {
                 if (reducedMotion) {
                     fadeIn(tween(durationMillis = 0)) togetherWith fadeOut(tween(durationMillis = 0))
                 } else {
                     // M3 fade-through：旧页 60ms 淡出，新页延迟 60ms 淡入并轻微放大。
-                    // 空态 ↔ 有数据是整页换骨架（空白滚轮 ⇄ 相位天色），交叉过渡比硬切连贯；
-                    // 两侧骨架一致、文字完全不同，所以用 fade-through 而不是纯 crossfade，
-                    // 避免两层文字叠在一起发虚。淡出/延迟取 60ms（spec 90ms）以缩短空场时间。
                     (fadeIn(tween(durationMillis = 240, delayMillis = 60)) +
                         scaleIn(
                             animationSpec = tween(durationMillis = 240, delayMillis = 60),
@@ -318,28 +324,26 @@ fun HomeExpressiveScreen(
                     onOpenCalendar = onOpenCalendar
                 )
 
-                is HomeUiState.NoData -> HomeEmptyBody(
-                    today = state.today,
-                    bottomInset = bottomInset,
-                    onStartClick = { viewModel.showNewCycleSheet() },
-                    onSettingsClick = onSettingsClick
-                )
-
-                is HomeUiState.Success -> PhaseSkySuccessBody(
-                    state = state,
-                    // 全屏共用一个"今天"（来自逻辑层），UI 不再自己读系统时钟
-                    today = state.today,
-                    bottomInset = bottomInset,
-                    isSaving = isSaving,
-                    showOverflowMenu = showOverflowMenu,
-                    onOverflowChange = { showOverflowMenu = it },
-                    onSettingsClick = onSettingsClick,
-                    onStartCycleClick = { viewModel.showNewCycleSheet() },
-                    onEndCycleClick = { viewModel.showEndCycleDialog() },
-                    onBackfillClick = { viewModel.showRecordSheet(state.today.minusDays(1)) },
-                    onPhaseClick = { showPhaseDetail = true },
-                    onRecordDate = { date -> viewModel.showRecordSheet(date) }
-                )
+                is HomeUiState.NoData, is HomeUiState.Success -> {
+                    val today = when (state) {
+                        is HomeUiState.NoData -> state.today
+                        is HomeUiState.Success -> state.today
+                        else -> return@AnimatedContent
+                    }
+                    PhaseSkyHomeBody(
+                        homeState = state,
+                        bottomInset = bottomInset,
+                        isSaving = isSaving,
+                        showOverflowMenu = showOverflowMenu,
+                        onOverflowChange = { showOverflowMenu = it },
+                        onSettingsClick = onSettingsClick,
+                        onStartCycleClick = { viewModel.showNewCycleSheet() },
+                        onEndCycleClick = { viewModel.showEndCycleDialog() },
+                        onBackfillClick = { viewModel.showRecordSheet(today.minusDays(1)) },
+                        onPhaseClick = { showPhaseDetail = true },
+                        onRecordDate = { date -> viewModel.showRecordSheet(date) }
+                    )
+                }
             }
         }
     }
@@ -399,13 +403,173 @@ fun HomeExpressiveScreen(
 }
 
 // ============================================================================
-// 有数据：天色 + 纸面
+// 首页主体：空态与有数据共用同一棵「天色 + 纸面」骨架
+//
+// 两种状态不是两棵树互相淡入淡出，而是同一棵树换内容：天色颜色、眉心、倒计时/主张、
+// 柱状图数据、主按钮、纸面各在自己槽位里原地过渡。柱高由 HomeWeekChart 内部
+// animateFloatAsState 插值，所以第一根经期柱是"从空柱长出来"的，而不是换了一张图。
+// Loading / Error ↔ 首页仍是整页 fade-through（那才是整页换骨架）。
 // ============================================================================
 
+private class HomeHeroModel(
+    val success: HomeUiState.Success?,
+    val today: LocalDate,
+    val weekBars: List<HomeWeekBar>,
+    val subjectDate: LocalDate,
+    val subjectPhase: CyclePhase,
+    val focusedBar: HomeWeekBar?,
+    val isTodayFocused: Boolean,
+    val isFutureFocused: Boolean,
+    val info: PhaseData,
+    val cta: FocusedDayCta,
+    val countdown: CountdownUi?,
+    val isWheelScrolling: Boolean,
+    val onWheelScrollChange: (Boolean) -> Unit,
+    val backToToday: () -> Unit,
+    val onCenterDayChange: ((LocalDate) -> Unit)?,
+    val onCenterDayClick: ((LocalDate) -> Unit)?
+)
+
+/**
+ * 空态的滚轮：与有数据共用同一段 90/45 天窗口，只是每天都是「无记录」。
+ *
+ * 窗口必须和有数据一致（而不是只取 7 根）：这样数据到达时柱状图条目按日期对齐，
+ * 柱高能原地插值长出来，滚动列表也不会因为条目数变化而丢掉"今天居中"。
+ */
+private fun emptyWeekBars(today: LocalDate): List<HomeWeekBar> =
+    (-HOME_CHART_SCROLL_PAST_DAYS..HOME_CHART_SCROLL_FUTURE_DAYS).map { offset ->
+        HomeWeekBar(
+            date = today.plusDays(offset.toLong()),
+            phase = CyclePhase.LUTEAL,
+            isToday = offset == 0,
+            canRecord = offset <= 0
+        )
+    }
+
 @Composable
-private fun PhaseSkySuccessBody(
-    state: HomeUiState.Success,
+private fun emptySkyInfo(): PhaseData {
+    val container = MaterialTheme.colorScheme.secondaryContainer
+    val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    val accent = MaterialTheme.colorScheme.primary
+    return PhaseData(
+        container = container,
+        onContainer = MaterialTheme.colorScheme.onSecondaryContainer,
+        accent = accent,
+        onAccent = MaterialTheme.colorScheme.onPrimary,
+        accentText = accent,
+        heroContainer = container,
+        ink = ink,
+        icon = Icons.Rounded.Add
+    )
+}
+
+@Composable
+private fun rememberHomeHeroModel(
+    success: HomeUiState.Success?,
     today: LocalDate,
+    initialFocusedDate: LocalDate?
+): HomeHeroModel {
+    // 滚轮被拨动时查看日实时跟随，但下方当日卡片的进退场动画要先关掉：
+    // 否则一次快速滚动会连续叠出十几份卡片内容
+    var isWheelScrolling by remember { mutableStateOf(false) }
+    val onWheelScrollChange: (Boolean) -> Unit = { isWheelScrolling = it }
+    val weekBars = remember(success, today) {
+        success?.weekBars ?: emptyWeekBars(today)
+    }
+
+    // 时间机器：整页只有一个日期主语 focusedDate（默认今天）。
+    // 空态只有今天可选，滚轮回调为 null（列表不可拨动）。
+    var focusedEpochDay by rememberSaveable {
+        mutableStateOf((initialFocusedDate ?: today).toEpochDay())
+    }
+    val focusedDate = LocalDate.ofEpochDay(focusedEpochDay)
+    val weekDates = remember(weekBars) { weekBars.map { it.date } }
+    LaunchedEffect(weekDates, today) {
+        if (weekBars.none { it.date.toEpochDay() == focusedEpochDay }) {
+            focusedEpochDay = today.toEpochDay()
+        }
+    }
+    val focusedBar = weekBars.firstOrNull { it.date == focusedDate }
+        ?: weekBars.firstOrNull { it.isToday }
+    val subjectDate = focusedBar?.date ?: focusedDate
+    val subjectPhase = focusedBar?.phase ?: success?.phase ?: CyclePhase.LUTEAL
+    val isTodayFocused = subjectDate == today
+    val isFutureFocused = subjectDate.isAfter(today)
+
+    // 空态用无相位的中性天色；数据到达后同一组 animateColorAsState 原地过渡到相位色
+    val targetInfo = if (success == null) emptySkyInfo() else phaseData(subjectPhase)
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val heroColor by animateColorAsState(targetInfo.heroContainer, effectsSpec, label = "skyHero")
+    val accentColor by animateColorAsState(targetInfo.accent, effectsSpec, label = "skyAccent")
+    val inkColor by animateColorAsState(targetInfo.ink, effectsSpec, label = "skyInk")
+    val info = targetInfo.copy(
+        heroContainer = heroColor,
+        accent = accentColor,
+        ink = inkColor
+    )
+
+    val locale = LocalConfiguration.current.locales[0]
+    val dateFormatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
+    val countdown = if (success != null) {
+        if (isTodayFocused) {
+            rememberCountdown(success, today, dateFormatter)
+        } else {
+            rememberFocusedCountdown(focusedBar)
+        }
+    } else {
+        null
+    }
+
+    val hasRecord = success?.weekRecords?.get(subjectDate) != null
+    val cta = if (success != null) {
+        resolveFocusedDayCta(
+            focusedDate = subjectDate,
+            today = today,
+            hasRecord = hasRecord,
+            hasCurrentCycle = success.hasCurrentCycle,
+            canRecord = focusedBar?.canRecord ?: false
+        )
+    } else {
+        FocusedDayCta.StartCycle
+    }
+
+    val backToToday: () -> Unit = { focusedEpochDay = today.toEpochDay() }
+    return HomeHeroModel(
+        success = success,
+        today = today,
+        weekBars = weekBars,
+        subjectDate = subjectDate,
+        subjectPhase = subjectPhase,
+        focusedBar = focusedBar,
+        isTodayFocused = isTodayFocused,
+        isFutureFocused = isFutureFocused,
+        info = info,
+        cta = cta,
+        countdown = countdown,
+        isWheelScrolling = isWheelScrolling,
+        onWheelScrollChange = onWheelScrollChange,
+        backToToday = backToToday,
+        onCenterDayChange = if (success == null) {
+            null
+        } else {
+            { date -> focusedEpochDay = date.toEpochDay() }
+        },
+        onCenterDayClick = if (success == null) {
+            null
+        } else {
+            { if (!isTodayFocused) backToToday() }
+        }
+    )
+}
+
+/**
+ * 首页主体（空态 / 有数据共用）：`homeState` 只会是 [HomeUiState.NoData] 或
+ * [HomeUiState.Success]，由 HomeExpressiveScreen 以同一个 contentKey 挂载，
+ * 状态切换时这棵树不重建，槽位内的动画才有连续的主语。
+ */
+@Composable
+private fun PhaseSkyHomeBody(
+    homeState: HomeUiState,
     bottomInset: Dp,
     isSaving: Boolean,
     showOverflowMenu: Boolean,
@@ -421,66 +585,30 @@ private fun PhaseSkySuccessBody(
 ) {
     val form = LocalAppFormFactorMetrics.current
     val twoPane = form.isTabletForm || form.isCompactHeight
-
-    // 滚轮被拨动时查看日实时跟随，但下方当日卡片的进退场动画要先关掉：
-    // 否则一次快速滚动会连续叠出十几份卡片内容
-    var isWheelScrolling by remember { mutableStateOf(false) }
-    val onWheelScrollChange: (Boolean) -> Unit = { isWheelScrolling = it }
-
-    // 时间机器：整页只有一个日期主语 focusedDate（默认今天）。
-    // 滚轮居中 / 点击侧边柱 → 换主语；点正中柱 / 「回到今天」→ 回到今天。
-    var focusedEpochDay by rememberSaveable {
-        mutableStateOf((initialFocusedDate ?: today).toEpochDay())
+    val today = when (homeState) {
+        is HomeUiState.NoData -> homeState.today
+        is HomeUiState.Success -> homeState.today
+        else -> return
     }
-    val focusedDate = LocalDate.ofEpochDay(focusedEpochDay)
-    val weekDates = remember(state.weekBars) { state.weekBars.map { it.date } }
-    LaunchedEffect(weekDates, today) {
-        if (state.weekBars.none { it.date.toEpochDay() == focusedEpochDay }) {
-            focusedEpochDay = today.toEpochDay()
-        }
-    }
-    val focusedBar = state.weekBars.firstOrNull { it.date == focusedDate }
-        ?: state.weekBars.firstOrNull { it.isToday }
-    val subjectDate = focusedBar?.date ?: focusedDate
-    val subjectPhase = focusedBar?.phase ?: state.phase
-    val isTodayFocused = subjectDate == today
-    val isFutureFocused = subjectDate.isAfter(today)
-    val hasRecord = state.weekRecords[subjectDate] != null
-    val focusedInfo = phaseData(subjectPhase)
+    val success = homeState as? HomeUiState.Success
+    val empty = success == null
+    val reducedMotion = rememberReducedMotion()
+    val model = rememberHomeHeroModel(success, today, initialFocusedDate)
 
-    // 换查看日时：天色 / 强调色 / ink 一起过渡到那一天的相位色（减弱动效下时长 0）
-    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val heroColor by animateColorAsState(focusedInfo.heroContainer, effectsSpec, label = "skyHero")
-    val accentColor by animateColorAsState(focusedInfo.accent, effectsSpec, label = "skyAccent")
-    val inkColor by animateColorAsState(focusedInfo.ink, effectsSpec, label = "skyInk")
-    val animatedInfo = focusedInfo.copy(
-        heroContainer = heroColor,
-        accent = accentColor,
-        ink = inkColor
-    )
-
-    val cta = resolveFocusedDayCta(
-        focusedDate = subjectDate,
-        today = today,
-        hasRecord = hasRecord,
-        hasCurrentCycle = state.hasCurrentCycle,
-        canRecord = focusedBar?.canRecord ?: false
-    )
-    val backToToday: () -> Unit = { focusedEpochDay = today.toEpochDay() }
     val onCtaClick: () -> Unit = {
-        when (cta) {
-            FocusedDayCta.EditRecord, FocusedDayCta.LogRecord -> onRecordDate(subjectDate)
+        when (model.cta) {
+            FocusedDayCta.EditRecord, FocusedDayCta.LogRecord -> onRecordDate(model.subjectDate)
             FocusedDayCta.StartCycle -> onStartCycleClick()
-            FocusedDayCta.BackToToday -> backToToday()
+            FocusedDayCta.BackToToday -> model.backToToday()
         }
     }
 
     val header = @Composable { modifier: Modifier ->
         HomeHeader(
-            focusedDate = subjectDate,
-            isToday = isTodayFocused,
-            showBackToToday = !isTodayFocused && !isFutureFocused,
-            onBackToToday = backToToday,
+            focusedDate = model.subjectDate,
+            isToday = model.isTodayFocused,
+            showBackToToday = !model.isTodayFocused && !model.isFutureFocused && success != null,
+            onBackToToday = model.backToToday,
             showOverflowMenu = showOverflowMenu,
             onOverflowChange = onOverflowChange,
             onSettingsClick = onSettingsClick,
@@ -488,64 +616,61 @@ private fun PhaseSkySuccessBody(
         )
     }
 
-    // 滚轮滚到某天 → 那天成为主语；点正中那天 → 回到今天
-    val onCenterDayChange: (LocalDate) -> Unit = { date -> focusedEpochDay = date.toEpochDay() }
-    val onCenterDayClick: (LocalDate) -> Unit = { if (!isTodayFocused) backToToday() }
-
     if (twoPane) {
         // 双栏（平板 / 手机横屏）：左右两栏都让出整窗安全区——状态栏、导航条以及
-        // **挖孔**（displayCutout）都在其中。旧实现只消费 systemBars，而挖孔不属于
-        // systemBars：横屏朝向转到另一半时（相机落到屏幕下沿/右下角），右侧纸面的
-        // 最后几行会被挖孔区域盖住或切掉，这正是"横屏后右栏内容被截断"的来源。
+        // **挖孔**（displayCutout）都在其中：横屏朝向转到另一半时，右侧纸面的最后几行
+        // 会被挖孔区域盖住或切掉。
         Row(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
-            CoverPane(
-                state = state,
-                info = animatedInfo,
-                today = today,
-                focusedDate = subjectDate,
-                isTodayFocused = isTodayFocused,
-                isFutureFocused = isFutureFocused,
-                focusedBar = focusedBar,
-                phase = subjectPhase,
-                cta = cta,
-                isSaving = isSaving,
+            SkyCoverPane(
+                model = model,
                 header = header,
+                isSaving = isSaving,
+                onStartCycleClick = onStartCycleClick,
                 onCtaClick = onCtaClick,
                 onEndCycleClick = onEndCycleClick,
                 onBackfillClick = onBackfillClick,
-                onBackToToday = backToToday,
-                selectedDate = subjectDate,
-                initialCenterDate = subjectDate,
-                onCenterDayChange = onCenterDayChange,
-                onCenterDayClick = onCenterDayClick,
-                onScrollInProgressChange = onWheelScrollChange,
                 modifier = Modifier
                     .weight(if (form.isTabletForm) 1f else 1.05f)
                     .fillMaxHeight()
             )
-            FactsPane(
-                state = state,
-                focusedDate = subjectDate,
-                focusedBar = focusedBar,
-                today = today,
-                bottomInset = 0.dp,
-                // 矮窗（手机横屏 ≈443dp 高）一屏放不下"当前阶段"长文：与竖屏口径一致，
-                // 长文留在阶段详情抽屉里，一屏只保留能完整读完的"当日记录 + 当日贴士"。
-                showPhaseDetails = !form.isCompactHeight,
-                compact = form.isCompactHeight,
-                animateDayChange = !isWheelScrolling,
-                onRecordDate = onRecordDate,
-                onEndCycleClick = onEndCycleClick,
-                onPhaseClick = onPhaseClick,
+            AnimatedContent(
+                targetState = empty,
+                transitionSpec = { homePaperTransition(reducedMotion) },
+                label = "homePaperWide",
                 modifier = Modifier
                     .weight(if (form.isTabletForm) 1.05f else 1f)
                     .fillMaxHeight()
                     .padding(horizontal = 24.dp, vertical = 20.dp)
-            )
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyFactsPane(
+                        bottomInset = 0.dp,
+                        compact = form.isCompactHeight,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    FactsPane(
+                        state = success!!,
+                        focusedDate = model.subjectDate,
+                        focusedBar = model.focusedBar,
+                        today = today,
+                        bottomInset = 0.dp,
+                        // 矮窗（手机横屏 ≈443dp 高）一屏放不下"当前阶段"长文：与竖屏口径一致，
+                        // 长文留在阶段详情抽屉里，一屏只保留能完整读完的"当日记录 + 当日贴士"。
+                        showPhaseDetails = !form.isCompactHeight,
+                        compact = form.isCompactHeight,
+                        animateDayChange = !model.isWheelScrolling,
+                        onRecordDate = onRecordDate,
+                        onEndCycleClick = onEndCycleClick,
+                        onPhaseClick = onPhaseClick,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
         }
     } else {
         // 单列（手机竖屏）：整页是一条连续长页——天色、图表、主操作与下方纸面同属
@@ -569,94 +694,95 @@ private fun PhaseSkySuccessBody(
                 SkyBackdrop(
                     skyHeight = skyHeight,
                     dip = dip,
-                    container = heroColor,
-                    glow = accentColor
+                    container = model.info.heroContainer,
+                    glow = model.info.accent
                 )
-                HeroArea(
-                    state = state,
-                    info = animatedInfo,
-                    today = today,
-                    focusedDate = subjectDate,
-                    isTodayFocused = isTodayFocused,
-                    isFutureFocused = isFutureFocused,
-                    focusedBar = focusedBar,
-                    phase = subjectPhase,
-                    cta = cta,
-                    isSaving = isSaving,
+                SkyHeroColumn(
+                    model = model,
                     header = header,
-                    skyHeight = skyHeight,
+                    isSaving = isSaving,
+                    onStartCycleClick = onStartCycleClick,
                     onCtaClick = onCtaClick,
                     onEndCycleClick = onEndCycleClick,
                     onBackfillClick = onBackfillClick,
-                    onBackToToday = backToToday,
-                    selectedDate = subjectDate,
-                    initialCenterDate = subjectDate,
-                    onCenterDayChange = onCenterDayChange,
-                    onCenterDayClick = onCenterDayClick,
-                    onScrollInProgressChange = onWheelScrollChange,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(skyHeight)
                         .padding(horizontal = 20.dp)
                 )
             }
-            FactsPane(
-                state = state,
-                focusedDate = subjectDate,
-                focusedBar = focusedBar,
-                today = today,
-                // 宿主 Scaffold 的页面内容铺满整窗：页面必须自己把底栏高度让出来
-                bottomInset = bottomInset,
-                showPhaseDetails = false,
-                scrollable = false,
-                animateDayChange = !isWheelScrolling,
-                topSpacer = 0.dp,
-                compact = compactHeight,
-                onRecordDate = onRecordDate,
-                onEndCycleClick = onEndCycleClick,
-                onPhaseClick = onPhaseClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalCutoutInsets()
-            )
+            AnimatedContent(
+                targetState = empty,
+                transitionSpec = { homePaperTransition(reducedMotion) },
+                label = "homePaper",
+                modifier = Modifier.fillMaxWidth()
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyFactsPane(
+                        bottomInset = bottomInset,
+                        scrollable = false,
+                        topSpacer = 0.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalCutoutInsets()
+                    )
+                } else {
+                    FactsPane(
+                        state = success!!,
+                        focusedDate = model.subjectDate,
+                        focusedBar = model.focusedBar,
+                        today = today,
+                        // 宿主 Scaffold 的页面内容铺满整窗：页面必须自己把底栏高度让出来
+                        bottomInset = bottomInset,
+                        showPhaseDetails = false,
+                        scrollable = false,
+                        animateDayChange = !model.isWheelScrolling,
+                        topSpacer = 0.dp,
+                        compact = compactHeight,
+                        onRecordDate = onRecordDate,
+                        onEndCycleClick = onEndCycleClick,
+                        onPhaseClick = onPhaseClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalCutoutInsets()
+                    )
+                }
+            }
         }
     }
 }
+
+/** 纸面槽位（当日记录 ⇄ 记录后可获得）的原地过渡：淡入 + 轻微上移，高度平滑。 */
+private fun homePaperTransition(reducedMotion: Boolean): ContentTransform {
+    val enterMs = if (reducedMotion) 0 else 240
+    val enterDelay = if (reducedMotion) 0 else 60
+    val exitMs = if (reducedMotion) 0 else 120
+    return (fadeIn(tween(durationMillis = enterMs, delayMillis = enterDelay)) +
+        slideInVertically(tween(durationMillis = enterMs, delayMillis = enterDelay)) { it / 16 }) togetherWith
+        (fadeOut(tween(durationMillis = exitMs)) +
+            slideOutVertically(tween(durationMillis = exitMs)) { -it / 16 })
+}
+
 // ----------------------------------------------------------------------------
-// 手机：天色区（Header + eyebrow + 倒计时 + 柱状图 + 主操作）
+// 手机：天色区（Header + 眉心 + 倒计时/主张 + 柱状图 + 主操作）
 // ----------------------------------------------------------------------------
 @Composable
-private fun HeroArea(
-    state: HomeUiState.Success,
-    info: PhaseData,
-    today: LocalDate,
-    focusedDate: LocalDate,
-    isTodayFocused: Boolean,
-    isFutureFocused: Boolean,
-    focusedBar: HomeWeekBar?,
-    phase: CyclePhase,
-    cta: FocusedDayCta,
-    isSaving: Boolean,
+private fun SkyHeroColumn(
+    model: HomeHeroModel,
     header: @Composable (Modifier) -> Unit,
-    skyHeight: Dp,
+    isSaving: Boolean,
+    onStartCycleClick: () -> Unit,
     onCtaClick: () -> Unit,
     onEndCycleClick: () -> Unit,
     onBackfillClick: () -> Unit,
-    onBackToToday: () -> Unit,
-    selectedDate: LocalDate,
-    initialCenterDate: LocalDate,
-    onCenterDayChange: (LocalDate) -> Unit,
-    onCenterDayClick: (LocalDate) -> Unit,
-    onScrollInProgressChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val empty = model.success == null
     val compactHeight = LocalAppFormFactorMetrics.current.isCompactHeight
-    val chartHeight = when {
-        compactHeight -> 88.dp
-        else -> 128.dp
-    }
-    val showLate = isTodayFocused && (state.overdueDays ?: 0) > 0
-    val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else info.ink
+    val chartHeight = if (compactHeight) 88.dp else 128.dp
+    val showLate = model.isTodayFocused && (model.success?.overdueDays ?: 0) > 0
+    val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else model.info.ink
+    val reducedMotion = rememberReducedMotion()
 
     Column(
         modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
@@ -667,16 +793,18 @@ private fun HeroArea(
         Spacer(Modifier.weight(if (compactHeight) 0.35f else 0.55f))
 
         AnimatedContent(
-            targetState = focusedEyebrow(phase, showLate),
+            targetState = if (empty) null else focusedEyebrow(model.subjectPhase, showLate),
             transitionSpec = {
-                (fadeIn(tween(280)) + slideInVertically { -it / 3 }) togetherWith
-                    (fadeOut(tween(140)) + slideOutVertically { it / 3 })
+                val enter = tween<Float>(if (reducedMotion) 0 else 220)
+                val exit = tween<Float>(if (reducedMotion) 0 else 120)
+                (fadeIn(enter) + slideInVertically { -it / 4 }) togetherWith
+                    (fadeOut(exit) + slideOutVertically { it / 4 })
             },
-            label = "phaseEyebrow",
+            label = "homeEyebrow",
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) { text ->
             Text(
-                text = text,
+                text = text ?: stringResource(R.string.home_empty_eyebrow),
                 style = AppType.eyebrow(),
                 color = eyebrowColor
             )
@@ -684,82 +812,117 @@ private fun HeroArea(
 
         Spacer(Modifier.height(if (compactHeight) 8.dp else 12.dp))
 
-        WeekChartHero(
-            state = state,
-            info = info,
-            today = today,
-            focusedDate = focusedDate,
-            isTodayFocused = isTodayFocused,
-            focusedBar = focusedBar,
+        // 空态主张 ⇄ 倒计时：同一槽位原地交叉过渡，容器高度跟着动画（下方图表随之上移）
+        AnimatedContent(
+            targetState = empty,
+            transitionSpec = {
+                val enter = tween<Float>(
+                    durationMillis = if (reducedMotion) 0 else 240,
+                    delayMillis = if (reducedMotion) 0 else 50
+                )
+                val exit = tween<Float>(if (reducedMotion) 0 else 120)
+                (fadeIn(enter) + scaleIn(enter, initialScale = 0.98f)) togetherWith
+                    fadeOut(exit) using SizeTransform(clip = false)
+            },
+            label = "homeCountdown",
+            modifier = Modifier.fillMaxWidth()
+        ) { isEmpty ->
+            if (isEmpty) {
+                EmptyIntroBlock(ink = model.info.ink, showMessage = true)
+            } else {
+                CountdownBlock(
+                    countdown = model.countdown!!,
+                    info = model.info,
+                    compact = compactHeight
+                )
+            }
+        }
+
+        Spacer(Modifier.height(if (compactHeight) 10.dp else 18.dp))
+
+        HomeWeekChart(
+            bars = model.weekBars,
+            heroContainer = model.info.heroContainer,
+            accent = model.info.accent,
+            onAccent = model.info.onAccent,
+            ink = model.info.ink,
             chartHeight = chartHeight,
-            showLegend = !compactHeight,
-            compact = compactHeight,
-            selectedDate = selectedDate,
-            initialCenterDate = initialCenterDate,
-            onCenterDayChange = onCenterDayChange,
-            onCenterDayClick = onCenterDayClick,
-            onScrollInProgressChange = onScrollInProgressChange
+            showLegend = !compactHeight && !empty,
+            selectedDate = model.subjectDate,
+            initialCenterDate = model.subjectDate,
+            onCenterDayChange = model.onCenterDayChange,
+            onCenterDayClick = model.onCenterDayClick,
+            onScrollInProgressChange = model.onWheelScrollChange,
+            showTodayCaption = !compactHeight
         )
+
+        AnimatedVisibility(
+            visible = empty,
+            enter = fadeIn(tween(if (reducedMotion) 0 else 200)),
+            exit = fadeOut(tween(if (reducedMotion) 0 else 90))
+        ) {
+            Text(
+                text = stringResource(R.string.home_empty_chart_hint),
+                style = AppType.footnote(),
+                color = model.info.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
 
         Spacer(Modifier.height(if (compactHeight) 8.dp else 16.dp))
 
-        HeroPrimaryActions(
-            cta = cta,
-            focusedDate = focusedDate,
-            today = today,
-            isTodayFocused = isTodayFocused,
-            isFutureFocused = isFutureFocused,
-            hasCurrentCycle = state.hasCurrentCycle,
-            isSaving = isSaving,
-            onCtaClick = onCtaClick,
-            onEndCycleClick = onEndCycleClick,
-            onBackfillClick = onBackfillClick,
-            onBackToToday = onBackToToday
-        )
+        AnimatedContent(
+            targetState = empty,
+            transitionSpec = {
+                val enter = tween<Float>(
+                    durationMillis = if (reducedMotion) 0 else 220,
+                    delayMillis = if (reducedMotion) 0 else 40
+                )
+                val exit = tween<Float>(if (reducedMotion) 0 else 120)
+                fadeIn(enter) togetherWith fadeOut(exit) using SizeTransform(clip = false)
+            },
+            label = "homeCta",
+            modifier = Modifier.fillMaxWidth()
+        ) { isEmpty ->
+            if (isEmpty) {
+                EmptyStartButton(onClick = onStartCycleClick)
+            } else {
+                HeroPrimaryActions(
+                    cta = model.cta,
+                    focusedDate = model.subjectDate,
+                    today = model.today,
+                    isTodayFocused = model.isTodayFocused,
+                    isFutureFocused = model.isFutureFocused,
+                    hasCurrentCycle = model.success?.hasCurrentCycle == true,
+                    isSaving = isSaving,
+                    onCtaClick = onCtaClick,
+                    onEndCycleClick = onEndCycleClick,
+                    onBackfillClick = onBackfillClick,
+                    onBackToToday = model.backToToday
+                )
+            }
+        }
         Spacer(Modifier.weight(if (compactHeight) 0.35f else 0.45f))
     }
 }
 
 // ----------------------------------------------------------------------------
-// Hero：一句倒计时 + 滚轮柱状图
+// Hero 文本槽：一句倒计时（有数据时）
 // ----------------------------------------------------------------------------
-private data class CountdownUi(
-    val label: String,
-    val number: String,
-    val suffix: String,
-    val sub: String,
-    val a11y: String
-)
-
 @Composable
-private fun WeekChartHero(
-    state: HomeUiState.Success,
+private fun CountdownBlock(
+    countdown: CountdownUi,
     info: PhaseData,
-    today: LocalDate,
-    focusedDate: LocalDate,
-    isTodayFocused: Boolean,
-    focusedBar: HomeWeekBar?,
-    chartHeight: Dp,
-    showLegend: Boolean,
     compact: Boolean,
-    showCountdownSub: Boolean = true,
-    selectedDate: LocalDate? = null,
-    initialCenterDate: LocalDate? = null,
-    onCenterDayChange: ((LocalDate) -> Unit)? = null,
-    onCenterDayClick: ((LocalDate) -> Unit)? = null,
-    onScrollInProgressChange: ((Boolean) -> Unit)? = null
+    modifier: Modifier = Modifier,
+    showSub: Boolean = true
 ) {
-    val locale = LocalConfiguration.current.locales[0]
-    val dateFormatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
-    // 今天保留原有三种倒计时（推迟 / 距下次 / 本阶段）；浏览其它日则用那一天的相位进度
-    val countdown = if (isTodayFocused) {
-        rememberCountdown(state, today, dateFormatter)
-    } else {
-        rememberFocusedCountdown(focusedBar)
-    }
     val numberSize = if (compact) 28.sp else 40.sp
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Row(
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier.clearAndSetSemantics { contentDescription = countdown.a11y }
@@ -788,31 +951,60 @@ private fun WeekChartHero(
                     .alignByBaseline()
             )
         }
-        if (showCountdownSub) {
+        if (showSub) {
             Text(
                 text = countdown.sub,
                 style = AppType.ringCaption(),
-                color = info.ink
+                color = info.ink,
+                textAlign = TextAlign.Center
             )
         }
-        Spacer(Modifier.height(if (compact) 10.dp else 18.dp))
-        HomeWeekChart(
-            bars = state.weekBars,
-            heroContainer = info.heroContainer,
-            accent = info.accent,
-            onAccent = info.onAccent,
-            ink = info.ink,
-            chartHeight = chartHeight,
-            showLegend = showLegend,
-            selectedDate = selectedDate,
-            initialCenterDate = initialCenterDate,
-            onCenterDayChange = onCenterDayChange,
-            onCenterDayClick = onCenterDayClick,
-            onScrollInProgressChange = onScrollInProgressChange,
-            showTodayCaption = !compact
-        )
     }
 }
+
+// ----------------------------------------------------------------------------
+// Hero 文本槽：空态主张（无数据时）
+// ----------------------------------------------------------------------------
+@Composable
+private fun EmptyIntroBlock(
+    ink: Color,
+    showMessage: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.home_empty_title),
+            style = AppType.emptyTitle(),
+            color = ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 360.dp)
+        )
+        if (showMessage) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.home_empty_message),
+                style = AppType.emptyBody(),
+                color = ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp)
+            )
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Hero 文本槽：一句倒计时（有数据时）
+// ----------------------------------------------------------------------------
+private data class CountdownUi(
+    val label: String,
+    val number: String,
+    val suffix: String,
+    val sub: String,
+    val a11y: String
+)
 
 /** 浏览模式下，倒计时读的是「那一天在它所属相位里的进度」。 */
 @Composable
@@ -934,36 +1126,23 @@ private fun dayUnit(count: Int): String = stringResource(
 )
 
 // ----------------------------------------------------------------------------
-// 平板 / 横屏：左侧"封面"天色竖栏
+// 平板 / 横屏：左侧"封面"天色竖栏（与手机同一套槽位，只是度量按机位压缩）
 // ----------------------------------------------------------------------------
 @Composable
-private fun CoverPane(
-    state: HomeUiState.Success,
-    info: PhaseData,
-    today: LocalDate,
-    focusedDate: LocalDate,
-    isTodayFocused: Boolean,
-    isFutureFocused: Boolean,
-    focusedBar: HomeWeekBar?,
-    phase: CyclePhase,
-    cta: FocusedDayCta,
-    isSaving: Boolean,
+private fun SkyCoverPane(
+    model: HomeHeroModel,
     header: @Composable (Modifier) -> Unit,
+    isSaving: Boolean,
+    onStartCycleClick: () -> Unit,
     onCtaClick: () -> Unit,
     onEndCycleClick: () -> Unit,
     onBackfillClick: () -> Unit,
-    onBackToToday: () -> Unit,
-    selectedDate: LocalDate,
-    initialCenterDate: LocalDate,
-    onCenterDayChange: (LocalDate) -> Unit,
-    onCenterDayClick: (LocalDate) -> Unit,
-    onScrollInProgressChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val form = LocalAppFormFactorMetrics.current
-    // 封面栏是固定高度的装饰性卡片：字号放大到 2× 时，标题 + 倒计时 + 图例 + 主按钮会超出
-    // 卡片高度被圆角裁掉（实测横屏 2× 字号时 CTA 只剩一条边）。大字号下改为可滚动 + 压缩柱区，
-    // 保证所有内容都能通过滚动读到，不钳字号。平板封面高 852dp，2× 仍有富余，阈值取得更高。
+    val empty = model.success == null
+    // 封面栏是固定高度的装饰性卡片：字号放大到 2× 时内容会超出卡面被圆角裁掉，
+    // 大字号下改为可滚动 + 压缩柱区；平板封面高 852dp，2× 仍有富余，阈值取得更高。
     val fontScale = LocalDensity.current.fontScale
     val scrollFallback = if (form.isTabletForm) fontScale > 2.6f else fontScale > 1.3f
     val chartHeight = when {
@@ -971,21 +1150,25 @@ private fun CoverPane(
         scrollFallback -> 56.dp
         else -> 84.dp
     }
-    val showLate = isTodayFocused && (state.overdueDays ?: 0) > 0
-    val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else info.ink
+    val showLate = model.isTodayFocused && (model.success?.overdueDays ?: 0) > 0
+    val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else model.info.ink
+    val reducedMotion = rememberReducedMotion()
 
     Box(
         modifier = modifier
             .padding(12.dp)
             .clip(RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp))
-            .background(info.heroContainer)
+            .background(model.info.heroContainer)
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.08f)
             val glowRadius = size.width * 1.1f
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(info.accent.copy(alpha = 0.16f), info.accent.copy(alpha = 0f)),
+                    colors = listOf(
+                        model.info.accent.copy(alpha = 0.16f),
+                        model.info.accent.copy(alpha = 0f)
+                    ),
                     center = glowCenter,
                     radius = glowRadius
                 ),
@@ -1006,54 +1189,130 @@ private fun CoverPane(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            Text(
-                text = focusedEyebrow(phase, showLate),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 6.sp
-                ),
-                color = eyebrowColor
-            )
+
+            AnimatedContent(
+                targetState = if (empty) null else focusedEyebrow(model.subjectPhase, showLate),
+                transitionSpec = {
+                    val enter = tween<Float>(if (reducedMotion) 0 else 220)
+                    val exit = tween<Float>(if (reducedMotion) 0 else 120)
+                    (fadeIn(enter) + slideInVertically { -it / 4 }) togetherWith
+                        (fadeOut(exit) + slideOutVertically { it / 4 })
+                },
+                label = "coverEyebrow"
+            ) { text ->
+                Text(
+                    text = text ?: stringResource(R.string.home_empty_eyebrow),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 6.sp
+                    ),
+                    color = eyebrowColor
+                )
+            }
             Spacer(Modifier.height(4.dp))
-            WeekChartHero(
-                state = state,
-                info = info,
-                today = today,
-                focusedDate = focusedDate,
-                isTodayFocused = isTodayFocused,
-                focusedBar = focusedBar,
+
+            AnimatedContent(
+                targetState = empty,
+                transitionSpec = {
+                    val enter = tween<Float>(
+                        durationMillis = if (reducedMotion) 0 else 240,
+                        delayMillis = if (reducedMotion) 0 else 50
+                    )
+                    val exit = tween<Float>(if (reducedMotion) 0 else 120)
+                    (fadeIn(enter) + scaleIn(enter, initialScale = 0.98f)) togetherWith
+                        fadeOut(exit) using SizeTransform(clip = false)
+                },
+                label = "coverCountdown",
+                modifier = Modifier.fillMaxWidth()
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyIntroBlock(ink = model.info.ink, showMessage = !form.isCompactHeight)
+                } else {
+                    CountdownBlock(
+                        countdown = model.countdown!!,
+                        info = model.info,
+                        compact = form.isCompactHeight,
+                        // 横屏 + 大字号时封面栏放不下三行说明：省掉与右栏重复的「第 X 天，共 Y 天」
+                        showSub = !(form.isCompactHeight && fontScale > 1.3f)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(if (scrollFallback) 12.dp else 18.dp))
+
+            HomeWeekChart(
+                bars = model.weekBars,
+                heroContainer = model.info.heroContainer,
+                accent = model.info.accent,
+                onAccent = model.info.onAccent,
+                ink = model.info.ink,
                 chartHeight = chartHeight,
-                showLegend = form.isTabletForm,
-                compact = form.isCompactHeight,
-                // 横屏 + 大字号时封面栏放不下三行说明：省掉与右栏重复的「第 X 天，共 Y 天」
-                showCountdownSub = !(form.isCompactHeight && fontScale > 1.3f),
-                selectedDate = selectedDate,
-                initialCenterDate = initialCenterDate,
-                onCenterDayChange = onCenterDayChange,
-                onCenterDayClick = onCenterDayClick,
-                onScrollInProgressChange = onScrollInProgressChange
+                showLegend = !empty && form.isTabletForm,
+                selectedDate = model.subjectDate,
+                initialCenterDate = model.subjectDate,
+                onCenterDayChange = model.onCenterDayChange,
+                onCenterDayClick = model.onCenterDayClick,
+                onScrollInProgressChange = model.onWheelScrollChange,
+                showTodayCaption = !form.isCompactHeight
             )
+
+            AnimatedVisibility(
+                visible = empty && !form.isCompactHeight,
+                enter = fadeIn(tween(if (reducedMotion) 0 else 200)),
+                exit = fadeOut(tween(if (reducedMotion) 0 else 90))
+            ) {
+                Text(
+                    text = stringResource(R.string.home_empty_chart_hint),
+                    style = AppType.footnote(),
+                    color = model.info.ink,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
             if (scrollFallback) {
                 Spacer(Modifier.height(12.dp))
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            HeroPrimaryActions(
-                cta = cta,
-                focusedDate = focusedDate,
-                today = today,
-                isTodayFocused = isTodayFocused,
-                isFutureFocused = isFutureFocused,
-                hasCurrentCycle = state.hasCurrentCycle,
-                isSaving = isSaving,
-                onCtaClick = onCtaClick,
-                onEndCycleClick = onEndCycleClick,
-                onBackfillClick = onBackfillClick,
-                onBackToToday = onBackToToday,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 420.dp)
-            )
+
+            AnimatedContent(
+                targetState = empty,
+                transitionSpec = {
+                    val enter = tween<Float>(
+                        durationMillis = if (reducedMotion) 0 else 220,
+                        delayMillis = if (reducedMotion) 0 else 40
+                    )
+                    val exit = tween<Float>(if (reducedMotion) 0 else 120)
+                    fadeIn(enter) togetherWith fadeOut(exit) using SizeTransform(clip = false)
+                },
+                label = "coverCta",
+                modifier = Modifier.fillMaxWidth()
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyStartButton(
+                        onClick = onStartCycleClick,
+                        modifier = Modifier.widthIn(max = 420.dp)
+                    )
+                } else {
+                    HeroPrimaryActions(
+                        cta = model.cta,
+                        focusedDate = model.subjectDate,
+                        today = model.today,
+                        isTodayFocused = model.isTodayFocused,
+                        isFutureFocused = model.isFutureFocused,
+                        hasCurrentCycle = model.success?.hasCurrentCycle == true,
+                        isSaving = isSaving,
+                        onCtaClick = onCtaClick,
+                        onEndCycleClick = onEndCycleClick,
+                        onBackfillClick = onBackfillClick,
+                        onBackToToday = model.backToToday,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 420.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -1900,246 +2159,6 @@ private fun SkyBackdrop(
     }
 }
 
-// ============================================================================
-// 空态 / 加载 / 错误
-// ============================================================================
-
-@Composable
-private fun HomeEmptyBody(
-    today: LocalDate,
-    bottomInset: Dp,
-    onStartClick: () -> Unit,
-    onSettingsClick: () -> Unit
-) {
-    val form = LocalAppFormFactorMetrics.current
-    val twoPane = form.isTabletForm || form.isCompactHeight
-    var showOverflowMenu by remember { mutableStateOf(false) }
-
-    val header: @Composable (Modifier) -> Unit = { modifier ->
-        HomeHeader(
-            focusedDate = today,
-            isToday = true,
-            showBackToToday = false,
-            onBackToToday = {},
-            showOverflowMenu = showOverflowMenu,
-            onOverflowChange = { showOverflowMenu = it },
-            onSettingsClick = onSettingsClick,
-            modifier = modifier
-        )
-    }
-
-    if (twoPane) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-        ) {
-            EmptyCoverPane(
-                today = today,
-                header = header,
-                onStartClick = onStartClick,
-                modifier = Modifier
-                    .weight(if (form.isTabletForm) 1f else 1.05f)
-                    .fillMaxHeight()
-            )
-            EmptyFactsPane(
-                bottomInset = 0.dp,
-                compact = form.isCompactHeight,
-                modifier = Modifier
-                    .weight(if (form.isTabletForm) 1.05f else 1f)
-                    .fillMaxHeight()
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
-            )
-        }
-    } else {
-        val skyHeight = adaptiveSkyHeight(CompactSkyHeight)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .background(MaterialTheme.colorScheme.surface)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(skyHeight + HorizonDip)
-            ) {
-                SkyBackdrop(
-                    skyHeight = skyHeight,
-                    dip = HorizonDip,
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    glow = MaterialTheme.colorScheme.primary
-                )
-                EmptyHeroArea(
-                    today = today,
-                    header = header,
-                    onStartClick = onStartClick,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(skyHeight)
-                        .padding(horizontal = 20.dp)
-                )
-            }
-            EmptyFactsPane(
-                bottomInset = bottomInset,
-                scrollable = false,
-                topSpacer = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalCutoutInsets()
-            )
-        }
-    }
-}
-
-// 空态天色区：与有数据页同一套 Header / 眉心 / 地平线 / 主按钮节奏，中间由
-// 「7 天滚轮（全空）+ 一句承诺」代替倒计时，让人第一眼看到的是记录后会得到什么。
-@Composable
-private fun EmptyHeroArea(
-    today: LocalDate,
-    header: @Composable (Modifier) -> Unit,
-    onStartClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val chartHeight = if (LocalDensity.current.fontScale > 1.3f) 96.dp else 128.dp
-    Column(
-        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        header(Modifier)
-        Spacer(Modifier.weight(0.5f))
-        EmptyStatement(
-            today = today,
-            chartHeight = chartHeight,
-            showMessage = true,
-            showChartHint = true
-        )
-        Spacer(Modifier.weight(0.35f))
-        EmptyStartButton(onClick = onStartClick)
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-// 平板的「封面」天色栏：与成功态 CoverPane 同族的圆角卡面，内容随高度压缩。
-@Composable
-private fun EmptyCoverPane(
-    today: LocalDate,
-    header: @Composable (Modifier) -> Unit,
-    onStartClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val form = LocalAppFormFactorMetrics.current
-    val accent = MaterialTheme.colorScheme.primary
-    val container = MaterialTheme.colorScheme.secondaryContainer
-    val fontScale = LocalDensity.current.fontScale
-    val scrollFallback = if (form.isTabletForm) fontScale > 2.6f else fontScale > 1.3f
-    val chartHeight = when {
-        form.isTabletForm -> 176.dp
-        form.isCompactHeight -> 72.dp
-        scrollFallback -> 56.dp
-        else -> 84.dp
-    }
-
-    Box(
-        modifier = modifier
-            .padding(12.dp)
-            .clip(RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp))
-            .background(container)
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.08f)
-            val glowRadius = size.width * 1.1f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.10f), accent.copy(alpha = 0f)),
-                    center = glowCenter,
-                    radius = glowRadius
-                ),
-                radius = glowRadius,
-                center = glowCenter
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (scrollFallback) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            header(Modifier.fillMaxWidth())
-            if (scrollFallback) {
-                Spacer(Modifier.height(8.dp))
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            EmptyStatement(
-                today = today,
-                chartHeight = chartHeight,
-                showMessage = !form.isCompactHeight,
-                showChartHint = !form.isCompactHeight
-            )
-            if (scrollFallback) {
-                Spacer(Modifier.height(12.dp))
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            EmptyStartButton(
-                onClick = onStartClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 420.dp)
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-    }
-}
-
-// 空态眉心 + 承诺语 + 空白滚轮：两个机位（竖屏天色区 / 平板封面栏）共用。
-@Composable
-private fun EmptyStatement(
-    today: LocalDate,
-    chartHeight: Dp,
-    showMessage: Boolean,
-    showChartHint: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val ink = MaterialTheme.colorScheme.onSecondaryContainer
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.home_empty_eyebrow),
-            style = AppType.eyebrow(),
-            color = ink
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.home_empty_title),
-            style = AppType.emptyTitle(),
-            color = ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 360.dp)
-        )
-        if (showMessage) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.home_empty_message),
-                style = AppType.emptyBody(),
-                color = ink,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 320.dp)
-            )
-        }
-        Spacer(Modifier.height(if (showMessage) 18.dp else 12.dp))
-        EmptyWeekChart(
-            today = today,
-            chartHeight = chartHeight,
-            showHint = showChartHint
-        )
-    }
-}
-
 // 空态的主按钮：M3 Expressive Filled Button（M 档 56dp，按下时从药丸收窄圆角）。
 @Composable
 private fun EmptyStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -2162,60 +2181,6 @@ private fun EmptyStartButton(onClick: () -> Unit, modifier: Modifier = Modifier)
             text = stringResource(R.string.home_empty_cta),
             style = MaterialTheme.typography.labelLargeEmphasized
         )
-    }
-}
-
-/**
- * 空态的滚轮柱状图：7 根全是「无记录」柱，正中是今天。
- *
- * 柱子只是图形契约（高 0.18、中性色），相位取 LUTEAL 是为了不点亮排卵/经期提示色，
- * 不代表这里真的存在一个周期——没有周期时 domain 的 [buildHomeWeekBars] 直接返回空列表。
- */
-@Composable
-private fun EmptyWeekChart(
-    today: LocalDate,
-    chartHeight: Dp,
-    showHint: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val container = MaterialTheme.colorScheme.secondaryContainer
-    val ink = MaterialTheme.colorScheme.onSecondaryContainer
-    val hintText = stringResource(R.string.home_empty_chart_hint)
-    val bars = remember(today) {
-        (-HOME_WEEK_BAR_PAST_DAYS..HOME_WEEK_BAR_FUTURE_DAYS).map { offset ->
-            HomeWeekBar(
-                date = today.plusDays(offset.toLong()),
-                phase = CyclePhase.LUTEAL,
-                isToday = offset == 0
-            )
-        }
-    }
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        HomeWeekChart(
-            bars = bars,
-            heroContainer = container,
-            accent = MaterialTheme.colorScheme.primary,
-            onAccent = MaterialTheme.colorScheme.onPrimary,
-            ink = ink,
-            chartHeight = chartHeight,
-            showLegend = false,
-            selectedDate = today,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clearAndSetSemantics { contentDescription = hintText }
-        )
-        if (showHint) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = hintText,
-                style = AppType.footnote(),
-                color = ink,
-                textAlign = TextAlign.Center
-            )
-        }
     }
 }
 
@@ -2663,14 +2628,13 @@ private fun previewState(
 @Composable
 private fun HomePhaseSkyPreviewLight() {
     PeriodVibeTheme(darkTheme = false) {
-        PhaseSkySuccessBody(
-            state = previewState(
+        PhaseSkyHomeBody(
+            homeState = previewState(
                 cycleDay = 27,
                 daysUntilPeriod = 1,
                 phase = CyclePhase.LUTEAL,
                 recordedOffsets = setOf(-3)
             ),
-            today = LocalDate.now(),
             bottomInset = 0.dp,
             isSaving = false,
             showOverflowMenu = false,
@@ -2688,15 +2652,14 @@ private fun HomePhaseSkyPreviewLight() {
 @Composable
 private fun HomePhaseSkyPreviewDark() {
     PeriodVibeTheme(darkTheme = true) {
-        PhaseSkySuccessBody(
-            state = previewState(
+        PhaseSkyHomeBody(
+            homeState = previewState(
                 cycleDay = 3,
                 daysUntilPeriod = 26,
                 phase = CyclePhase.MENSTRATION,
                 hasTodayRecord = true,
                 flows = mapOf(-2 to FlowLevel.MEDIUM, -1 to FlowLevel.HEAVY, 0 to FlowLevel.LIGHT)
             ),
-            today = LocalDate.now(),
             bottomInset = 0.dp,
             isSaving = false,
             showOverflowMenu = false,
@@ -2714,24 +2677,27 @@ private fun HomePhaseSkyPreviewDark() {
 @Composable
 private fun HomePhaseSkyPreviewTablet() {
     PeriodVibeTheme(darkTheme = false) {
-        PhaseSkySuccessBody(
-            state = previewState(
-                cycleDay = 27,
-                daysUntilPeriod = 1,
-                phase = CyclePhase.LUTEAL,
-                recordedOffsets = setOf(-3)
-            ),
-            today = LocalDate.now(),
-            bottomInset = 0.dp,
-            isSaving = false,
-            showOverflowMenu = false,
-            onOverflowChange = {},
-            onSettingsClick = {},
-            onStartCycleClick = {},
-            onEndCycleClick = {},
-            onBackfillClick = {},
-            onPhaseClick = {}
-        )
+        CompositionLocalProvider(
+            LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(AppFormFactor.Tablet)
+        ) {
+            PhaseSkyHomeBody(
+                homeState = previewState(
+                    cycleDay = 27,
+                    daysUntilPeriod = 1,
+                    phase = CyclePhase.LUTEAL,
+                    recordedOffsets = setOf(-3)
+                ),
+                bottomInset = 0.dp,
+                isSaving = false,
+                showOverflowMenu = false,
+                onOverflowChange = {},
+                onSettingsClick = {},
+                onStartCycleClick = {},
+                onEndCycleClick = {},
+                onBackfillClick = {},
+                onPhaseClick = {}
+            )
+        }
     }
 }
 
@@ -2739,15 +2705,14 @@ private fun HomePhaseSkyPreviewTablet() {
 @Composable
 private fun HomePhaseSkyPreviewMenstrualLight() {
     PeriodVibeTheme(darkTheme = false) {
-        PhaseSkySuccessBody(
-            state = previewState(
+        PhaseSkyHomeBody(
+            homeState = previewState(
                 cycleDay = 3,
                 daysUntilPeriod = 26,
                 phase = CyclePhase.MENSTRATION,
                 hasTodayRecord = true,
                 flows = mapOf(-2 to FlowLevel.LIGHT, -1 to FlowLevel.MEDIUM, 0 to FlowLevel.HEAVY)
             ),
-            today = LocalDate.now(),
             bottomInset = 0.dp,
             isSaving = false,
             showOverflowMenu = false,
@@ -2765,14 +2730,13 @@ private fun HomePhaseSkyPreviewMenstrualLight() {
 @Composable
 private fun HomePhaseSkyPreviewOvulation() {
     PeriodVibeTheme(darkTheme = false) {
-        PhaseSkySuccessBody(
-            state = previewState(
+        PhaseSkyHomeBody(
+            homeState = previewState(
                 cycleDay = 14,
                 daysUntilPeriod = 14,
                 phase = CyclePhase.OVULATION,
                 recordedOffsets = setOf(-1)
             ),
-            today = LocalDate.now(),
             bottomInset = 0.dp,
             isSaving = false,
             showOverflowMenu = false,
@@ -2790,15 +2754,14 @@ private fun HomePhaseSkyPreviewOvulation() {
 @Composable
 private fun HomePhaseSkyPreviewSelectedRecordedDay() {
     PeriodVibeTheme(darkTheme = false) {
-        PhaseSkySuccessBody(
-            state = previewState(
+        PhaseSkyHomeBody(
+            homeState = previewState(
                 cycleDay = 3,
                 daysUntilPeriod = 26,
                 phase = CyclePhase.MENSTRATION,
                 hasTodayRecord = true,
                 flows = mapOf(-2 to FlowLevel.LIGHT, -1 to FlowLevel.MEDIUM, 0 to FlowLevel.HEAVY)
             ),
-            today = LocalDate.now(),
             bottomInset = 0.dp,
             isSaving = false,
             showOverflowMenu = false,
@@ -2818,14 +2781,13 @@ private fun HomePhaseSkyPreviewSelectedRecordedDay() {
 @Composable
 private fun HomePhaseSkyPreviewSelectedPredictedDay() {
     PeriodVibeTheme(darkTheme = true) {
-        PhaseSkySuccessBody(
-            state = previewState(
+        PhaseSkyHomeBody(
+            homeState = previewState(
                 cycleDay = 27,
                 daysUntilPeriod = 1,
                 phase = CyclePhase.LUTEAL,
                 recordedOffsets = setOf(-3)
             ),
-            today = LocalDate.now(),
             bottomInset = 0.dp,
             isSaving = false,
             showOverflowMenu = false,
@@ -2849,11 +2811,17 @@ private fun HomePhaseSkyPreviewSelectedPredictedDay() {
 @Composable
 private fun HomeEmptyPreviewLight() {
     PeriodVibeTheme(darkTheme = false) {
-        HomeEmptyBody(
-            today = LocalDate.now(),
+        PhaseSkyHomeBody(
+            homeState = HomeUiState.NoData(LocalDate.now()),
             bottomInset = 0.dp,
-            onStartClick = {},
-            onSettingsClick = {}
+            isSaving = false,
+            showOverflowMenu = false,
+            onOverflowChange = {},
+            onSettingsClick = {},
+            onStartCycleClick = {},
+            onEndCycleClick = {},
+            onBackfillClick = {},
+            onPhaseClick = {}
         )
     }
 }
@@ -2862,11 +2830,17 @@ private fun HomeEmptyPreviewLight() {
 @Composable
 private fun HomeEmptyPreviewDark() {
     PeriodVibeTheme(darkTheme = true) {
-        HomeEmptyBody(
-            today = LocalDate.now(),
+        PhaseSkyHomeBody(
+            homeState = HomeUiState.NoData(LocalDate.now()),
             bottomInset = 0.dp,
-            onStartClick = {},
-            onSettingsClick = {}
+            isSaving = false,
+            showOverflowMenu = false,
+            onOverflowChange = {},
+            onSettingsClick = {},
+            onStartCycleClick = {},
+            onEndCycleClick = {},
+            onBackfillClick = {},
+            onPhaseClick = {}
         )
     }
 }
@@ -2878,11 +2852,17 @@ private fun HomeEmptyPreviewTablet() {
         CompositionLocalProvider(
             LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(AppFormFactor.Tablet)
         ) {
-            HomeEmptyBody(
-                today = LocalDate.now(),
+            PhaseSkyHomeBody(
+                homeState = HomeUiState.NoData(LocalDate.now()),
                 bottomInset = 0.dp,
-                onStartClick = {},
-                onSettingsClick = {}
+                isSaving = false,
+                showOverflowMenu = false,
+                onOverflowChange = {},
+                onSettingsClick = {},
+                onStartCycleClick = {},
+                onEndCycleClick = {},
+                onBackfillClick = {},
+                onPhaseClick = {}
             )
         }
     }
@@ -2895,11 +2875,17 @@ private fun HomeEmptyPreviewLandscape() {
         CompositionLocalProvider(
             LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(AppFormFactor.WideCompact)
         ) {
-            HomeEmptyBody(
-                today = LocalDate.now(),
+            PhaseSkyHomeBody(
+                homeState = HomeUiState.NoData(LocalDate.now()),
                 bottomInset = 0.dp,
-                onStartClick = {},
-                onSettingsClick = {}
+                isSaving = false,
+                showOverflowMenu = false,
+                onOverflowChange = {},
+                onSettingsClick = {},
+                onStartCycleClick = {},
+                onEndCycleClick = {},
+                onBackfillClick = {},
+                onPhaseClick = {}
             )
         }
     }
