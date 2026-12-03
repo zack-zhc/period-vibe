@@ -181,6 +181,7 @@
     <string name="home_welcome_subtitle">开始记录你的健康旅程。</string>
     <string name="home_empty_title">一切从今天开始</string>
     <string name="home_empty_message">记录你的身体变化，获取精准的周期预测与个性化建议。</string>
+    <string name="home_empty_chart_hint">记录后，这里会长出你的周期</string>
     <!-- 首页顶栏 / 环心推迟态 / 错误态 / 成功反馈 -->
     <string name="home_page_title">今天</string>
     <string name="home_ring_late_label">经期推迟</string>

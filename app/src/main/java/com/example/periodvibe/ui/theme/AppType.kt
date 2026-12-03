@@ -47,12 +47,6 @@ object AppType {
         letterSpacing = 2.sp
     )
 
-    /** 首页主 CTA 文案（空态按钮与分隔主按钮共用 16sp Medium） */
-    @Composable
-    fun primaryActionLabel(): TextStyle = MaterialTheme.typography.titleMedium.copy(
-        fontWeight = FontWeight.Medium
-    )
-
     /** 首页时间线卡片的次级标签（12sp） */
     @Composable
     fun timelineLabel(): TextStyle = MaterialTheme.typography.labelMedium

@@ -8,7 +8,6 @@ package com.example.periodvibe.ui.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -22,11 +21,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -58,6 +55,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -65,6 +63,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -72,17 +71,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +119,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -125,6 +128,8 @@ import com.example.periodvibe.domain.model.Cycle
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
+import com.example.periodvibe.domain.model.HOME_WEEK_BAR_FUTURE_DAYS
+import com.example.periodvibe.domain.model.HOME_WEEK_BAR_PAST_DAYS
 import com.example.periodvibe.domain.model.HomeWeekBar
 import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.buildHomeWeekBars
@@ -135,6 +140,7 @@ import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.ui.components.EndPeriodDialog
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
+import com.example.periodvibe.ui.components.SimpleAppFormFactorMetrics
 import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.bottomSheetSpecMaxWidth
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -1262,11 +1268,16 @@ private fun HeroPrimaryActions(
     val morphOrigin = TransformOrigin(0.5f, 0.5f)
     val singleEnabled = !isSaving && progress < 0.5f
     val dualEnabled = !isSaving && progress >= 0.5f
+    // 两层在动画期间叠加；非激活层仍带 pointerInput（禁用态 Button 也会参与命中测试），
+    // 会把点击从下面的激活层抢走。用 zIndex 保证"视觉上在上"的那层同时是命中测试的最上层。
+    val singleZ = if (isFutureFocused) 0f else 1f
+    val dualZ = if (isFutureFocused) 1f else 0f
 
     Box(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .zIndex(singleZ)
                 .graphicsLayer {
                     alpha = 1f - singleProgress
                     scaleX = 1f - 0.45f * singleProgress
@@ -1295,6 +1306,7 @@ private fun HeroPrimaryActions(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .zIndex(dualZ)
                 .graphicsLayer {
                     alpha = dualProgress
                     scaleX = 0.55f + 0.45f * dualProgress
@@ -1378,36 +1390,42 @@ private fun HeroDualButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val height = 56.dp
     val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(ButtonDefaults.iconSizeFor(height))
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
         Text(
             text = label,
-            style = AppType.primaryActionLabel(),
+            style = if (filled) {
+                MaterialTheme.typography.labelLargeEmphasized
+            } else {
+                MaterialTheme.typography.labelLarge
+            },
             maxLines = 1
         )
     }
-    val buttonModifier = modifier.heightIn(min = 56.dp)
+    val buttonModifier = modifier.heightIn(min = height)
+    val contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
     if (filled) {
         Button(
             onClick = onClick,
+            shapes = ButtonDefaults.shapesFor(height),
             enabled = enabled,
-            shape = PillShape,
             modifier = buttonModifier,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+            contentPadding = contentPadding,
             content = content
         )
     } else {
         FilledTonalButton(
             onClick = onClick,
+            shapes = ButtonDefaults.shapesFor(height),
             enabled = enabled,
-            shape = PillShape,
             modifier = buttonModifier,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+            contentPadding = contentPadding,
             content = content
         )
     }
@@ -1427,152 +1445,89 @@ private fun SplitPrimaryButton(
     onSecondary: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // spec 尺寸表：XS 32 / S 40 / M 56 / L 96 / XL 136（本按钮 = M）
-    val height = 56.dp
-    // 外角 = 高/2（全圆）；内角 = M 号固定 4dp（spec：XS/S/M 4dp，L 8dp，XL 12dp）
-    val outerCorner = height / 2
-    val innerCorner = 4.dp
+    // M3 Expressive 尺寸档：本按钮 = M（56dp）。圆角与按下形变（药丸 → 收窄圆角）来自
+    // SplitButtonShapes 的 M token，展开菜单时尾段由 checked shape 变成正圆。
+    // 高度随系统字号放大：M 档的纵向内边距 16×2 + 标签行高，固定 56dp 在 2× 字号会把标签裁掉。
+    val minHeight = with(LocalDensity.current) {
+        MaterialTheme.typography.labelLargeEmphasized.lineHeight.toDp() + 32.dp
+    }
+    val height = maxOf(56.dp, minHeight)
     var menuOpen by remember { mutableStateOf(false) }
-
-    val leadingInteraction = remember { MutableInteractionSource() }
     val reducedMotion = rememberReducedMotion()
     val rotationDuration = if (reducedMotion) 0 else 200
-
-    // 展开态 shape morph：内角 4dp → 全圆（前段成完整药丸、尾段成 56×56 正圆）。
-    // 动效走主题 spatial 曲线（expressive 弹簧）；减弱动效时瞬时切换。
-    val morphSpec = if (reducedMotion) {
-        tween<Dp>(durationMillis = 0)
-    } else {
-        MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
-    }
-    val leadingInner by animateDpAsState(
-        targetValue = if (menuOpen) outerCorner else innerCorner,
-        animationSpec = morphSpec,
-        label = "leadingInnerCorner"
-    )
-    val trailingInner by animateDpAsState(
-        targetValue = if (menuOpen) outerCorner else innerCorner,
-        animationSpec = morphSpec,
-        label = "trailingInnerCorner"
-    )
-    // guidelines：菜单按钮 180° 向内旋转用**标准动效**（不是 expressive 弹簧）
     val iconRotation by animateFloatAsState(
         targetValue = if (menuOpen) 180f else 0f,
         animationSpec = tween(durationMillis = rotationDuration),
         label = "menuIconRotation"
     )
-
-    val container = if (enabled) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    }
-    val content = if (enabled) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
-    // M3 SplitButton：尾段菜单展开时容器**不换颜色角色**，只叠一层 onPrimary 12% 状态层
-    // （split-button spec 的 selected 态；参考实现里 primary 叠 12% onPrimary 得到浅一档的同族色）。
-    // 用 compositeOver 而不是 lerp：状态层是"压在容器上"的，不是换成另一个角色色。
-    val trailingContainer by animateColorAsState(
-        targetValue = if (enabled && menuOpen) {
-            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f).compositeOver(container)
-        } else {
-            container
-        },
-        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120),
-        label = "trailingMenuStateLayer"
+    val colors = ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     )
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(SplitButtonDefaults.Spacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 前段：主操作
-        Surface(
+        SplitButtonDefaults.LeadingButton(
             onClick = onMainClick,
-            enabled = enabled,
-            shape = RoundedCornerShape(
-                topStart = outerCorner,
-                bottomStart = outerCorner,
-                topEnd = leadingInner,
-                bottomEnd = leadingInner
-            ),
-            color = container,
-            contentColor = content,
-            interactionSource = leadingInteraction,
             modifier = Modifier
                 .weight(1f)
-                .height(height)
+                .height(height),
+            enabled = enabled,
+            shapes = SplitButtonDefaults.leadingButtonShapesFor(height),
+            colors = colors,
+            contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(height)
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isSaving) {
-                    LoadingIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = content
-                    )
-                } else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                AnimatedContent(
-                    targetState = label,
-                    transitionSpec = {
-                        (fadeIn(tween(200)) + slideInVertically { it / 3 }) togetherWith
-                            (fadeOut(tween(140)) + slideOutVertically { -it / 3 })
-                    },
-                    label = "ctaLabel"
-                ) { text ->
-                    Text(
-                        text = text,
-                        style = AppType.primaryActionLabel(),
-                        maxLines = 1
-                    )
-                }
+            if (isSaving) {
+                LoadingIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = LocalContentColor.current
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(SplitButtonDefaults.leadingButtonIconSizeFor(height))
+                )
+            }
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
+            AnimatedContent(
+                targetState = label,
+                transitionSpec = {
+                    (fadeIn(tween(200)) + slideInVertically { it / 3 }) togetherWith
+                        (fadeOut(tween(140)) + slideOutVertically { -it / 3 })
+                },
+                label = "ctaLabel"
+            ) { text ->
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-
-        // 尾段：展开一组相关动作
         Box {
-            Surface(
-                onClick = { menuOpen = true },
-                enabled = enabled,
-                shape = RoundedCornerShape(
-                    topStart = trailingInner,
-                    bottomStart = trailingInner,
-                    topEnd = outerCorner,
-                    bottomEnd = outerCorner
-                ),
-                color = trailingContainer,
-                contentColor = content,
-                modifier = Modifier.size(width = height, height = height)
+            SplitButtonDefaults.TrailingButton(
+                checked = menuOpen,
+                onCheckedChange = { menuOpen = it },
+                modifier = Modifier.size(height),
+                colors = colors,
+                contentPadding = SplitButtonDefaults.trailingButtonContentPaddingFor(height)
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = stringResource(
-                            if (menuOpen) R.string.home_split_more_expanded else R.string.home_split_more
-                        ),
-                        modifier = Modifier
-                            .size(24.dp)
-                            .graphicsLayer {
-                                rotationZ = iconRotation
-                            }
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = stringResource(
+                        if (menuOpen) R.string.home_split_more_expanded else R.string.home_split_more
+                    ),
+                    modifier = Modifier
+                        .size(SplitButtonDefaults.trailingButtonIconSizeFor(height))
+                        .graphicsLayer { rotationZ = iconRotation }
+                )
             }
             AppMenu(
                 expanded = menuOpen,
@@ -1928,181 +1883,361 @@ private fun HomeEmptyBody(
     onStartClick: () -> Unit,
     onSettingsClick: () -> Unit
 ) {
-    val container = MaterialTheme.colorScheme.secondaryContainer
-    val content = MaterialTheme.colorScheme.onSecondaryContainer
-    val accent = MaterialTheme.colorScheme.primary
+    val form = LocalAppFormFactorMetrics.current
+    val twoPane = form.isTabletForm || form.isCompactHeight
     var showOverflowMenu by remember { mutableStateOf(false) }
 
-    // 插画光晕：装饰性，受系统「减弱动效」控制（减弱时取静态相位）
-    val reducedMotion = rememberReducedMotion()
-    val haloPhase = if (reducedMotion) {
-        0.35f
-    } else {
-        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "emptyHalo")
-        val animated by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                animation = tween(durationMillis = 1800),
-                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-            ),
-            label = "emptyHaloPhase"
+    val header: @Composable (Modifier) -> Unit = { modifier ->
+        HomeHeader(
+            focusedDate = today,
+            isToday = true,
+            showBackToToday = false,
+            onBackToToday = {},
+            showOverflowMenu = showOverflowMenu,
+            onOverflowChange = { showOverflowMenu = it },
+            onSettingsClick = onSettingsClick,
+            modifier = modifier
         )
-        animated
     }
 
-    val skyHeight = adaptiveSkyHeight(CompactSkyHeight)
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-    ) {
-        SkyBackdrop(
-            skyHeight = skyHeight,
-            dip = HorizonDip,
-            container = container,
-            glow = accent
-        )
-        Column(Modifier.fillMaxSize()) {
-            // 天色区：与有数据页同一套 Header / 地平线 / 主按钮节奏
-            Column(
+    if (twoPane) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            EmptyCoverPane(
+                today = today,
+                header = header,
+                onStartClick = onStartClick,
+                modifier = Modifier
+                    .weight(if (form.isTabletForm) 1f else 1.05f)
+                    .fillMaxHeight()
+            )
+            EmptyFactsPane(
+                bottomInset = 0.dp,
+                compact = form.isCompactHeight,
+                modifier = Modifier
+                    .weight(if (form.isTabletForm) 1.05f else 1f)
+                    .fillMaxHeight()
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+            )
+        }
+    } else {
+        val skyHeight = adaptiveSkyHeight(CompactSkyHeight)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .background(MaterialTheme.colorScheme.surface)
+        ) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(skyHeight)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 20.dp)
+                    .height(skyHeight + HorizonDip)
             ) {
-                HomeHeader(
-                    focusedDate = today,
-                    isToday = true,
-                    showBackToToday = false,
-                    onBackToToday = {},
-                    showOverflowMenu = showOverflowMenu,
-                    onOverflowChange = { showOverflowMenu = it },
-                    onSettingsClick = onSettingsClick,
-                    modifier = Modifier
+                SkyBackdrop(
+                    skyHeight = skyHeight,
+                    dip = HorizonDip,
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    glow = MaterialTheme.colorScheme.primary
                 )
-                Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .size(168.dp)
-                        .align(Alignment.CenterHorizontally),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(168.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        content.copy(alpha = 0.12f * (0.8f + 0.2f * haloPhase)),
-                                        content.copy(alpha = 0f)
-                                    )
-                                )
-                            )
-                    )
-                    PhaseBloomFlower(size = 140.dp)
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.home_empty_eyebrow),
-                    style = AppType.eyebrow(),
-                    color = content,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.home_empty_title),
-                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                    color = content,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .widthIn(max = 340.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.home_empty_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = content,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .widthIn(max = 320.dp)
-                )
-                Spacer(Modifier.weight(1f))
-                Button(
-                    onClick = onStartClick,
+                EmptyHeroArea(
+                    today = today,
+                    header = header,
+                    onStartClick = onStartClick,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp),
-                    shape = PillShape
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.home_empty_cta),
-                        style = AppType.primaryActionLabel()
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
+                        .height(skyHeight)
+                        .padding(horizontal = 20.dp)
+                )
             }
-
-            Spacer(Modifier.height(HorizonDip + 8.dp))
-
-            // 纸面：记录后可获得什么（空态不放"接下来"占位，避免让人以为已有预测）
-            Column(
+            EmptyFactsPane(
+                bottomInset = bottomInset,
+                scrollable = false,
+                topSpacer = 0.dp,
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxWidth()
                     .horizontalCutoutInsets()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.home_feature_preview_title),
-                    style = AppType.sectionLabel(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    EmptyFeatureCard(
-                        icon = Icons.Rounded.CalendarMonth,
-                        title = stringResource(R.string.home_feature_prediction),
-                        description = stringResource(R.string.home_feature_prediction_desc),
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                    EmptyFeatureCard(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = stringResource(R.string.home_feature_tips),
-                        description = stringResource(R.string.home_feature_tips_desc),
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                }
-                Spacer(Modifier.height(bottomInset + 24.dp))
-            }
+            )
         }
     }
 }
 
-/** 空态"记录后可获得"卡片：与成功态卡片同族（24dp 超椭圆 + surfaceContainerLow + 图标瓷贴） */
+// 空态天色区：与有数据页同一套 Header / 眉心 / 地平线 / 主按钮节奏，中间由
+// 「7 天滚轮（全空）+ 一句承诺」代替倒计时，让人第一眼看到的是记录后会得到什么。
 @Composable
-private fun EmptyFeatureCard(
+private fun EmptyHeroArea(
+    today: LocalDate,
+    header: @Composable (Modifier) -> Unit,
+    onStartClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val chartHeight = if (LocalDensity.current.fontScale > 1.3f) 96.dp else 128.dp
+    Column(
+        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        header(Modifier)
+        Spacer(Modifier.weight(0.5f))
+        EmptyStatement(
+            today = today,
+            chartHeight = chartHeight,
+            showMessage = true,
+            showChartHint = true
+        )
+        Spacer(Modifier.weight(0.35f))
+        EmptyStartButton(onClick = onStartClick)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+// 平板的「封面」天色栏：与成功态 CoverPane 同族的圆角卡面，内容随高度压缩。
+@Composable
+private fun EmptyCoverPane(
+    today: LocalDate,
+    header: @Composable (Modifier) -> Unit,
+    onStartClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val form = LocalAppFormFactorMetrics.current
+    val accent = MaterialTheme.colorScheme.primary
+    val container = MaterialTheme.colorScheme.secondaryContainer
+    val fontScale = LocalDensity.current.fontScale
+    val scrollFallback = if (form.isTabletForm) fontScale > 2.6f else fontScale > 1.3f
+    val chartHeight = when {
+        form.isTabletForm -> 176.dp
+        form.isCompactHeight -> 72.dp
+        scrollFallback -> 56.dp
+        else -> 84.dp
+    }
+
+    Box(
+        modifier = modifier
+            .padding(12.dp)
+            .clip(RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp))
+            .background(container)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.08f)
+            val glowRadius = size.width * 1.1f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(accent.copy(alpha = 0.10f), accent.copy(alpha = 0f)),
+                    center = glowCenter,
+                    radius = glowRadius
+                ),
+                radius = glowRadius,
+                center = glowCenter
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (scrollFallback) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            header(Modifier.fillMaxWidth())
+            if (scrollFallback) {
+                Spacer(Modifier.height(8.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            EmptyStatement(
+                today = today,
+                chartHeight = chartHeight,
+                showMessage = !form.isCompactHeight,
+                showChartHint = !form.isCompactHeight
+            )
+            if (scrollFallback) {
+                Spacer(Modifier.height(12.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            EmptyStartButton(
+                onClick = onStartClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 420.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+// 空态眉心 + 承诺语 + 空白滚轮：两个机位（竖屏天色区 / 平板封面栏）共用。
+@Composable
+private fun EmptyStatement(
+    today: LocalDate,
+    chartHeight: Dp,
+    showMessage: Boolean,
+    showChartHint: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.home_empty_eyebrow),
+            style = AppType.eyebrow(),
+            color = ink
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = stringResource(R.string.home_empty_title),
+            style = AppType.emptyTitle(),
+            color = ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 360.dp)
+        )
+        if (showMessage) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.home_empty_message),
+                style = AppType.emptyBody(),
+                color = ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp)
+            )
+        }
+        Spacer(Modifier.height(if (showMessage) 18.dp else 12.dp))
+        EmptyWeekChart(
+            today = today,
+            chartHeight = chartHeight,
+            showHint = showChartHint
+        )
+    }
+}
+
+// 空态的主按钮：M3 Expressive Filled Button（M 档 56dp，按下时从药丸收窄圆角）。
+@Composable
+private fun EmptyStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val height = 56.dp
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapesFor(height),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = height),
+        contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            modifier = Modifier.size(ButtonDefaults.iconSizeFor(height))
+        )
+        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
+        Text(
+            text = stringResource(R.string.home_empty_cta),
+            style = MaterialTheme.typography.labelLargeEmphasized
+        )
+    }
+}
+
+/**
+ * 空态的滚轮柱状图：7 根全是「无记录」柱，正中是今天。
+ *
+ * 柱子只是图形契约（高 0.18、中性色），相位取 LUTEAL 是为了不点亮排卵/经期提示色，
+ * 不代表这里真的存在一个周期——没有周期时 domain 的 [buildHomeWeekBars] 直接返回空列表。
+ */
+@Composable
+private fun EmptyWeekChart(
+    today: LocalDate,
+    chartHeight: Dp,
+    showHint: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val container = MaterialTheme.colorScheme.secondaryContainer
+    val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    val hintText = stringResource(R.string.home_empty_chart_hint)
+    val bars = remember(today) {
+        (-HOME_WEEK_BAR_PAST_DAYS..HOME_WEEK_BAR_FUTURE_DAYS).map { offset ->
+            HomeWeekBar(
+                date = today.plusDays(offset.toLong()),
+                phase = CyclePhase.LUTEAL,
+                isToday = offset == 0
+            )
+        }
+    }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        HomeWeekChart(
+            bars = bars,
+            heroContainer = container,
+            accent = MaterialTheme.colorScheme.primary,
+            onAccent = MaterialTheme.colorScheme.onPrimary,
+            ink = ink,
+            chartHeight = chartHeight,
+            showLegend = false,
+            selectedDate = today,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics { contentDescription = hintText }
+        )
+        if (showHint) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = hintText,
+                style = AppType.footnote(),
+                color = ink,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+// 空态纸面：与成功态「当日记录 / 当日贴士」同族的整行卡片，大字号下不再两列挤到截断。
+@Composable
+private fun EmptyFactsPane(
+    bottomInset: Dp,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    scrollable: Boolean = true,
+    topSpacer: Dp = if (compact) 16.dp else 32.dp
+) {
+    val gap = if (compact) 12.dp else 14.dp
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(topSpacer))
+        Text(
+            text = stringResource(R.string.home_feature_preview_title),
+            style = AppType.sectionLabel(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
+        EmptyFeatureRow(
+            icon = Icons.Rounded.CalendarMonth,
+            title = stringResource(R.string.home_feature_prediction),
+            description = stringResource(R.string.home_feature_prediction_desc)
+        )
+        Spacer(Modifier.height(gap))
+        EmptyFeatureRow(
+            icon = Icons.Rounded.AutoAwesome,
+            title = stringResource(R.string.home_feature_tips),
+            description = stringResource(R.string.home_feature_tips_desc)
+        )
+        Spacer(Modifier.height(gap))
+        EmptyFeatureRow(
+            icon = Icons.Rounded.Lock,
+            title = stringResource(R.string.set_feature_privacy),
+            description = stringResource(R.string.set_feature_privacy_sub)
+        )
+        Spacer(Modifier.height(bottomInset + if (compact) 16.dp else 24.dp))
+    }
+}
+
+/** 空态"记录后可获得"整行卡片：与成功态 TipCard 同族（ListCardShape + 图标瓷贴 + 两行文本） */
+@Composable
+private fun EmptyFeatureRow(
     icon: ImageVector,
     title: String,
     description: String,
@@ -2112,12 +2247,14 @@ private fun EmptyFeatureCard(
         shape = ListCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -2133,18 +2270,19 @@ private fun EmptyFeatureCard(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = title,
-                style = AppType.cardTitle(),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = description,
-                style = AppType.supporting(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = AppType.cardTitle(),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = description,
+                    style = AppType.supporting(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -2672,5 +2810,69 @@ private fun HomePhaseSkyPreviewSelectedPredictedDay() {
             onRecordDate = {},
             initialFocusedDate = LocalDate.now().plusDays(2)
         )
+    }
+}
+
+// ============================================================================
+// 预览 · 空态（与成功态同一套「天色 + 纸面」构图）
+// ============================================================================
+
+@Preview(showBackground = true, name = "首页空态 Phase Sky · 浅色", widthDp = 393, heightDp = 852)
+@Composable
+private fun HomeEmptyPreviewLight() {
+    PeriodVibeTheme(darkTheme = false) {
+        HomeEmptyBody(
+            today = LocalDate.now(),
+            bottomInset = 0.dp,
+            onStartClick = {},
+            onSettingsClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "首页空态 Phase Sky · 深色", widthDp = 393, heightDp = 852)
+@Composable
+private fun HomeEmptyPreviewDark() {
+    PeriodVibeTheme(darkTheme = true) {
+        HomeEmptyBody(
+            today = LocalDate.now(),
+            bottomInset = 0.dp,
+            onStartClick = {},
+            onSettingsClick = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "首页空态 Phase Sky · 平板双栏", widthDp = 1180, heightDp = 820)
+@Composable
+private fun HomeEmptyPreviewTablet() {
+    PeriodVibeTheme(darkTheme = false) {
+        CompositionLocalProvider(
+            LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(AppFormFactor.Tablet)
+        ) {
+            HomeEmptyBody(
+                today = LocalDate.now(),
+                bottomInset = 0.dp,
+                onStartClick = {},
+                onSettingsClick = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "首页空态 Phase Sky · 手机横屏", widthDp = 844, heightDp = 390)
+@Composable
+private fun HomeEmptyPreviewLandscape() {
+    PeriodVibeTheme(darkTheme = false) {
+        CompositionLocalProvider(
+            LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(AppFormFactor.WideCompact)
+        ) {
+            HomeEmptyBody(
+                today = LocalDate.now(),
+                bottomInset = 0.dp,
+                onStartClick = {},
+                onSettingsClick = {}
+            )
+        }
     }
 }

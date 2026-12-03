@@ -183,6 +183,7 @@
     <string name="home_welcome_subtitle">Start logging your health journey.</string>
     <string name="home_empty_title">It all starts today</string>
     <string name="home_empty_message">Log your first cycle to unlock personalized insights and predictions.</string>
+    <string name="home_empty_chart_hint">Log a day and your cycle grows here</string>
     <!-- Home · top bar / late ring state / error state / success feedback -->
     <string name="home_page_title">Today</string>
     <string name="home_ring_late_label">Period late</string>
