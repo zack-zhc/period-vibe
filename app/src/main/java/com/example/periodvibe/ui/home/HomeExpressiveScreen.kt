@@ -14,6 +14,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -255,6 +256,7 @@ fun HomeExpressiveScreen(
     val bottomInset = if (bottomBarInset > 0.dp) bottomBarInset else navBarInset
 
     val successState = homeData as? HomeUiState.Success
+    val reducedMotion = rememberReducedMotion()
 
     // 逻辑层的跨零点定时刷新在设备深睡时会被推迟（delay 走 uptime，睡眠期不前进）：
     // 回到前台再补一次取数，保证页头日期 / 贴士 / "补记昨天" / 相位天数不滞留在昨天
@@ -282,37 +284,63 @@ fun HomeExpressiveScreen(
             )
         }
     ) { _ ->
-        when (val state = homeData) {
-            is HomeUiState.Loading -> HomeLoading()
+        AnimatedContent(
+            targetState = homeData,
+            modifier = Modifier.fillMaxSize(),
+            // 以状态类型作内容 key：同类型的数据刷新（保存记录、跨零点重取）只重组、不重放进场，
+            // 否则每次刷新都会把整页天色和纸面再淡入一次。
+            contentKey = { it::class },
+            transitionSpec = {
+                if (reducedMotion) {
+                    fadeIn(tween(durationMillis = 0)) togetherWith fadeOut(tween(durationMillis = 0))
+                } else {
+                    // M3 fade-through：旧页 60ms 淡出，新页延迟 60ms 淡入并轻微放大。
+                    // 空态 ↔ 有数据是整页换骨架（空白滚轮 ⇄ 相位天色），交叉过渡比硬切连贯；
+                    // 两侧骨架一致、文字完全不同，所以用 fade-through 而不是纯 crossfade，
+                    // 避免两层文字叠在一起发虚。淡出/延迟取 60ms（spec 90ms）以缩短空场时间。
+                    (fadeIn(tween(durationMillis = 240, delayMillis = 60)) +
+                        scaleIn(
+                            animationSpec = tween(durationMillis = 240, delayMillis = 60),
+                            initialScale = 0.96f
+                        ))
+                        .togetherWith(fadeOut(tween(durationMillis = 60)))
+                        .using(SizeTransform(clip = false))
+                }
+            },
+            label = "homeState"
+        ) { state ->
+            when (state) {
+                is HomeUiState.Loading -> HomeLoading()
 
-            is HomeUiState.Error -> HomeErrorBody(
-                message = stringResource(state.messageRes),
-                onRetry = { viewModel.refresh() },
-                onOpenCalendar = onOpenCalendar
-            )
+                is HomeUiState.Error -> HomeErrorBody(
+                    message = stringResource(state.messageRes),
+                    onRetry = { viewModel.refresh() },
+                    onOpenCalendar = onOpenCalendar
+                )
 
-            is HomeUiState.NoData -> HomeEmptyBody(
-                today = state.today,
-                bottomInset = bottomInset,
-                onStartClick = { viewModel.showNewCycleSheet() },
-                onSettingsClick = onSettingsClick
-            )
+                is HomeUiState.NoData -> HomeEmptyBody(
+                    today = state.today,
+                    bottomInset = bottomInset,
+                    onStartClick = { viewModel.showNewCycleSheet() },
+                    onSettingsClick = onSettingsClick
+                )
 
-            is HomeUiState.Success -> PhaseSkySuccessBody(
-                state = state,
-                // 全屏共用一个"今天"（来自逻辑层），UI 不再自己读系统时钟
-                today = state.today,
-                bottomInset = bottomInset,
-                isSaving = isSaving,
-                showOverflowMenu = showOverflowMenu,
-                onOverflowChange = { showOverflowMenu = it },
-                onSettingsClick = onSettingsClick,
-                onStartCycleClick = { viewModel.showNewCycleSheet() },
-                onEndCycleClick = { viewModel.showEndCycleDialog() },
-                onBackfillClick = { viewModel.showRecordSheet(state.today.minusDays(1)) },
-                onPhaseClick = { showPhaseDetail = true },
-                onRecordDate = { date -> viewModel.showRecordSheet(date) }
-            )
+                is HomeUiState.Success -> PhaseSkySuccessBody(
+                    state = state,
+                    // 全屏共用一个"今天"（来自逻辑层），UI 不再自己读系统时钟
+                    today = state.today,
+                    bottomInset = bottomInset,
+                    isSaving = isSaving,
+                    showOverflowMenu = showOverflowMenu,
+                    onOverflowChange = { showOverflowMenu = it },
+                    onSettingsClick = onSettingsClick,
+                    onStartCycleClick = { viewModel.showNewCycleSheet() },
+                    onEndCycleClick = { viewModel.showEndCycleDialog() },
+                    onBackfillClick = { viewModel.showRecordSheet(state.today.minusDays(1)) },
+                    onPhaseClick = { showPhaseDetail = true },
+                    onRecordDate = { date -> viewModel.showRecordSheet(date) }
+                )
+            }
         }
     }
 
