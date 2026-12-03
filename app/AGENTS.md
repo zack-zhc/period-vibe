@@ -50,9 +50,31 @@
 
 ### 选择原则
 
-- 仅 UI/文案改动：只跑 `compileDebugKotlin`。
+- 仅 UI/文案改动：只跑 `compileDebugKotlin`；改了交互/布局且手边有测试机时，加跑相关 `connectedDebugAndroidTest`。
 - 导航/状态/数据/仓库逻辑改动：`compileDebugKotlin` + `testDebugUnitTest`。
 - 需要产出 APK（发布/装机测试）：才跑 `assembleDebug`。
+
+## UI 自动化测试
+
+`app/src/androidTest` 下是 Compose Test + Hilt 的 UI 测试（内存 Room、固定 zh-CN、自动预授权通知、关闭系统动效）。**测试会驱动真实 App；`connectedAndroidTest` 跑完会卸载 App 并清空数据，只能指向专用测试机/模拟器。**
+
+```bash
+# 全量 UI 测试（需要已连接的模拟器/真机；增量约 1 分钟）
+./gradlew :app:connectedDebugAndroidTest --console=plain
+
+# 只跑一个测试类（迭代时用，最快）
+./gradlew :app:connectedDebugAndroidTest --console=plain \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.example.periodvibe.ui.HomeCtaTest
+
+# 只跑一个方法
+./gradlew :app:connectedDebugAndroidTest --console=plain \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.example.periodvibe.ui.HomeCtaTest#editTodayCtaOpensRecordSheet
+```
+
+- 基类：`ui/HiltUiTestBase`（规则顺序 Hilt → 测试环境 → 数据种子 → Activity）；种数据用 `seedDefaultSettings` / `seedActiveCycle` / `seedCompletedCycle(s)`。
+- 数据核心用例：`RecordCreateTest`、`RecordEditTest`、`PeriodEndTest`、`PeriodBackfillTest`、`PeriodEditDatesTest`、`PeriodDeleteTest`、`HistorySwipeDeleteTest`、`HistoryMultiDeleteTest`、`StatisticsDataTest`、`StatisticsEmptyTest`；DAO 约束/级联见 `test/RoomDataCrudTest`。
+- 选择器优先用中文文案/`contentDescription`；改 UI 文案时同步改测试。
+- 报告：`app/build/reports/androidTests/connected/debug/index.html`。
 
 ### 看 UI 效果（不要为看效果跑 assembleDebug）
 
