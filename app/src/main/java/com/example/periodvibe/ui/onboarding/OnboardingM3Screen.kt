@@ -33,18 +33,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.components.FlowTopActions
 import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
 import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.theme.AppType
@@ -153,34 +148,14 @@ internal fun OnboardingM3Content(
                     bottom = inner.calculateBottomPadding()
                 )
         ) {
-            // 顶行：返回（非首页）+ 跳过。两者都是"导航"而不是主行动
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (pagerState.currentPage > 0) {
-                    IconButton(onClick = goPrevious) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.onb_previous),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    Spacer(modifier = Modifier.size(48.dp))
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(
-                    onClick = onCompleteClick,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(text = stringResource(R.string.onb_skip))
-                }
-            }
+            // 顶行：返回（非首页）+ 跳过。两者都是"导航"而不是主行动；
+            // 与初始设置页共用同一枚顶部动作行，保证两页"跳过"位置一致。
+            FlowTopActions(
+                skipLabel = stringResource(R.string.onb_skip),
+                onSkip = onCompleteClick,
+                onBack = if (pagerState.currentPage > 0) goPrevious else null,
+                backContentDescription = stringResource(R.string.onb_previous)
+            )
 
             HorizontalPager(
                 state = pagerState,

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.components.FlowTopActions
 import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
 import com.example.periodvibe.ui.settings.components.M3SettingRow
 import com.example.periodvibe.ui.settings.components.M3SettingsSection
@@ -83,7 +84,7 @@ import java.time.temporal.ChronoUnit
 // - 双列只在 Tablet（≥840×≥600）或 WideCompact（矮窗）成立；
 //   Wide（600–839）与竖屏回落单列 + 560dp 限宽居中（不再把 700dp 切成 302dp 窄栏）。
 // - 矮窗双列时主 CTA 固定在底部操作区，保证首帧可见（不再被切在屏外）。
-// - "跳过"放在跨窗口的顶栏行，不再挂在左栏内部（平板不再落在屏幕中间）。
+// - "跳过"放在跨窗口顶栏行，且与引导页共用 FlowTopActions，两页位置完全一致。
 // ============================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,77 +131,88 @@ fun InitialSetupM3Screen(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 32.dp, vertical = 16.dp)
             ) {
-                SetupTopActions(onSkip = viewModel::skip, enabled = !isSaving)
-                Row(
+                // 顶行动作行与引导页共用：两页"跳过"的位置由 FlowTopActions 唯一决定
+                FlowTopActions(
+                    skipLabel = stringResource(R.string.setup_skip),
+                    onSkip = viewModel::skip,
+                    skipEnabled = !isSaving
+                )
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
-                    // 顶部对齐：两列共享同一条内容基线，不再各自垂直居中留大片空白
-                    verticalAlignment = Alignment.Top
+                        .weight(1f)
+                        .padding(horizontal = 32.dp, vertical = 16.dp)
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.TopCenter
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp),
+                        // 顶部对齐：两列共享同一条内容基线，不再各自垂直居中留大片空白
+                        verticalAlignment = Alignment.Top
                     ) {
-                        Column(
+                        Box(
                             modifier = Modifier
-                                .widthIn(max = 560.dp)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.TopCenter
                         ) {
-                            SetupHeader()
-                            Spacer(modifier = Modifier.height(24.dp))
-                            PredictionSummary(
-                                startDate = selectedDate,
-                                cycleLength = cycle,
-                                periodLength = period,
-                                compact = compactHeight
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .widthIn(max = 560.dp)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                        ) {
-                            SetupForm(
-                                dateText = dateText,
-                                hasDate = selectedDate != null,
-                                cycle = cycle,
-                                period = period,
-                                onDateClick = { showDatePicker = true },
-                                onClearDate = { viewModel.clearLastPeriodStartDate() },
-                                onCycleChange = { cycle = it },
-                                onCycleCommit = viewModel::updateCycleLength,
-                                onPeriodChange = { period = it },
-                                onPeriodCommit = viewModel::updatePeriodLength
-                            )
-                            // 矮窗把 CTA 放到下方固定区（见下）；错误提示也只在那里显示一次
-                            if (!compactHeight) {
-                                SetupError(errorRes = saveError)
-                                SetupCta(
-                                    onComplete = viewModel::onComplete,
-                                    isSaving = isSaving
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 560.dp)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                SetupHeader()
+                                Spacer(modifier = Modifier.height(24.dp))
+                                PredictionSummary(
+                                    startDate = selectedDate,
+                                    cycleLength = cycle,
+                                    periodLength = period,
+                                    compact = compactHeight
                                 )
                             }
                         }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 560.dp)
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                SetupForm(
+                                    dateText = dateText,
+                                    hasDate = selectedDate != null,
+                                    cycle = cycle,
+                                    period = period,
+                                    onDateClick = { showDatePicker = true },
+                                    onClearDate = { viewModel.clearLastPeriodStartDate() },
+                                    onCycleChange = { cycle = it },
+                                    onCycleCommit = viewModel::updateCycleLength,
+                                    onPeriodChange = { period = it },
+                                    onPeriodCommit = viewModel::updatePeriodLength
+                                )
+                                // 矮窗把 CTA 放到下方固定区（见下）；错误提示也只在那里显示一次
+                                if (!compactHeight) {
+                                    SetupError(errorRes = saveError)
+                                    SetupCta(
+                                        onComplete = viewModel::onComplete,
+                                        isSaving = isSaving
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
-                if (compactHeight) {
-                    SetupError(errorRes = saveError, modifier = Modifier.fillMaxWidth())
-                    SetupCtaBar(onComplete = viewModel::onComplete, isSaving = isSaving)
+                    if (compactHeight) {
+                        SetupError(errorRes = saveError, modifier = Modifier.fillMaxWidth())
+                        SetupCtaBar(onComplete = viewModel::onComplete, isSaving = isSaving)
+                    }
                 }
             }
         } else {
@@ -208,38 +220,48 @@ fun InitialSetupM3Screen(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                FlowTopActions(
+                    skipLabel = stringResource(R.string.setup_skip),
+                    onSkip = viewModel::skip,
+                    skipEnabled = !isSaving
+                )
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 560.dp)
                         .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    SetupTopActions(onSkip = viewModel::skip, enabled = !isSaving)
-                    SetupHeader()
-                    Spacer(modifier = Modifier.height(20.dp))
-                    PredictionSummary(
-                        startDate = selectedDate,
-                        cycleLength = cycle,
-                        periodLength = period
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    SetupForm(
-                        dateText = dateText,
-                        hasDate = selectedDate != null,
-                        cycle = cycle,
-                        period = period,
-                        onDateClick = { showDatePicker = true },
-                        onClearDate = { viewModel.clearLastPeriodStartDate() },
-                        onCycleChange = { cycle = it },
-                        onCycleCommit = viewModel::updateCycleLength,
-                        onPeriodChange = { period = it },
-                        onPeriodCommit = viewModel::updatePeriodLength
-                    )
-                    SetupError(errorRes = saveError)
-                    SetupCta(onComplete = viewModel::onComplete, isSaving = isSaving)
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 560.dp)
+                            .fillMaxWidth()
+                    ) {
+                        SetupHeader()
+                        Spacer(modifier = Modifier.height(20.dp))
+                        PredictionSummary(
+                            startDate = selectedDate,
+                            cycleLength = cycle,
+                            periodLength = period
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        SetupForm(
+                            dateText = dateText,
+                            hasDate = selectedDate != null,
+                            cycle = cycle,
+                            period = period,
+                            onDateClick = { showDatePicker = true },
+                            onClearDate = { viewModel.clearLastPeriodStartDate() },
+                            onCycleChange = { cycle = it },
+                            onCycleCommit = viewModel::updateCycleLength,
+                            onPeriodChange = { period = it },
+                            onPeriodCommit = viewModel::updatePeriodLength
+                        )
+                        SetupError(errorRes = saveError)
+                        SetupCta(onComplete = viewModel::onComplete, isSaving = isSaving)
+                    }
                 }
             }
         }
@@ -258,33 +280,6 @@ fun InitialSetupM3Screen(
             },
             onDismiss = { showDatePicker = false }
         )
-    }
-}
-
-/**
- * 跨窗口的顶部动作行（当前只有"跳过"）：对齐窗口尾部，
- * 不再挂在左栏内部导致平板上落到屏幕中间。
- */
-@Composable
-private fun SetupTopActions(
-    onSkip: () -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(modifier = Modifier.weight(1f))
-        TextButton(
-            onClick = onSkip,
-            enabled = enabled,
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        ) {
-            Text(text = stringResource(R.string.setup_skip))
-        }
     }
 }
 
