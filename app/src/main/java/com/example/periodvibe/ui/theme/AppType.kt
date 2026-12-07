@@ -203,6 +203,15 @@ object AppType {
         fontWeight = FontWeight.Bold
     )
 
+    /** 分析页空态大标题（与页标题同档；字号随机位分档传入） */
+    @Composable
+    fun statisticsPageTitle(size: TextUnit): TextStyle = MaterialTheme.typography.displaySmall.copy(
+        fontSize = size,
+        lineHeight = size * 1.12f,
+        letterSpacing = (-0.7).sp,
+        fontWeight = FontWeight.Bold
+    )
+
     /** 概览卡的平均周期（整页最大的数字） */
     @Composable
     fun historyAverageValue(size: TextUnit): TextStyle =

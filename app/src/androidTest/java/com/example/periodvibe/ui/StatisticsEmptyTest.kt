@@ -16,8 +16,11 @@ class StatisticsEmptyTest : HiltUiTestBase() {
         composeRule.waitForText("首页")
         composeRule.clickText("分析")
 
-        composeRule.waitForText("暂无统计数据")
-        composeRule.waitForTextContains("记录满两次经期后")
+        composeRule.waitForTextContains("先记一次")
+        composeRule.waitForTextContains("让这条线开始生长")
+        composeRule.waitForText("还没有周期数据")
+        composeRule.waitForText("周期长度趋势")
+        composeRule.waitForTextContains("个完整周期")
         composeRule.waitForText("记录今日状态")
     }
 }

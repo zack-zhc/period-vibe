@@ -1,7 +1,11 @@
 package com.example.periodvibe.ui.statistics
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
@@ -54,25 +57,40 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -87,20 +105,26 @@ import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
+import com.example.periodvibe.ui.components.EmptyStateLabel
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.isCompactHeightWindow
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.home.RecordSheetM3
+import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
+import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -214,8 +238,20 @@ private fun StatisticsExpressiveScaffold(
     val topBarExtraTop = statisticsTopBarExtraTop()
     val title = stringResource(R.string.stat_title)
     var menuExpanded by remember { mutableStateOf(false) }
+    // 空态才铺的品牌色洗光：顶栏容器随之透明，否则洗光会在标题栏下缘切出一条硬边。
+    // 有数据 / 加载 / 错误态 alpha = 0，页面仍是纯 surface（与历史页空态同一套做法）。
+    val emptyState = uiState is StatisticsUiState.Success && !uiState.hasData
+    val emptyWash by animateFloatAsState(
+        targetValue = if (emptyState) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "statisticsEmptyWash"
+    )
+    val darkTheme = isDarkTheme()
+    val pageSurfaceColor = MaterialTheme.colorScheme.surface
+    val washPrimary = MaterialTheme.colorScheme.primary
+    val washTertiary = MaterialTheme.colorScheme.tertiary
     val appBarColors = TopAppBarDefaults.topAppBarColors(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = Color.Transparent,
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
     )
 
@@ -261,8 +297,37 @@ private fun StatisticsExpressiveScaffold(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .drawBehind {
+                drawRect(pageSurfaceColor)
+                if (emptyWash > 0f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                washPrimary.copy(
+                                    alpha = (if (darkTheme) 0.15f else 0.10f) * emptyWash
+                                ),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width / 2f, 0f),
+                            radius = size.width * 1.05f
+                        )
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                washTertiary.copy(
+                                    alpha = (if (darkTheme) 0.09f else 0.05f) * emptyWash
+                                ),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.94f, size.height * 0.66f),
+                            radius = size.width * 0.72f
+                        )
+                    )
+                }
+            },
+        containerColor = Color.Transparent,
         // 底部 inset 并进 Scaffold：滚动体让位、内容可滑到玻璃底栏上沿之下
         contentWindowInsets = bottomBarContentWindowInsets(),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -1453,7 +1518,11 @@ private fun StatsCardEmptyHint(text: String) {
 }
 
 // ============================================================================
-// 空态：图标 + 说明 + 一枚就地记录的主行动
+// 空态：生长线
+//
+// 图形即说明：今天 = 实心锚点，虚线 = 趋势将来长成的样子，两个虚线节点分别标出
+// 「满 1 个周期 / 满 3 个周期」——与趋势卡同一套语言，数据到达后只是把虚线填实。
+// 文案只留两行标题 + 卡片标题/计数 + 节点标签，首屏一眼读得完。
 // ============================================================================
 
 @Composable
@@ -1463,72 +1532,339 @@ private fun StatisticsExpressiveEmptyState(
     onRecordClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val entered = rememberStatisticsEmptyEnter()
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
     ) {
         val viewportHeight = maxHeight
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .heightIn(min = viewportHeight)
-                .padding(
-                    start = 24.dp,
-                    end = 24.dp,
-                    top = topInset + 32.dp,
-                    bottom = bottomInset + 32.dp
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(96.dp)
+        val wide = maxWidth >= ContentWidthPolicy.DashboardWideMinContentWidth
+        val compactHeight = isCompactHeightWindow()
+        if (wide) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = viewportHeight)
+                    .padding(top = topInset + 20.dp, bottom = bottomInset + 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Insights,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(44.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(40.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).widthIn(max = 420.dp)) {
+                        EmptyStateLabel(text = stringResource(R.string.stat_empty_status))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        StatisticsEmptyHeadline(centered = false, titleSize = 34.sp)
+                        Spacer(modifier = Modifier.height(28.dp))
+                        StatisticsEmptyCta(
+                            onRecordClick = onRecordClick,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f).widthIn(max = 560.dp)) {
+                        StatisticsEmptyTrendCard(
+                            progress = entered,
+                            compact = compactHeight,
+                            modifier = Modifier.enterEffect(entered, delay = 0.1f)
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = viewportHeight)
+                    .padding(
+                        start = 24.dp,
+                        end = 24.dp,
+                        top = topInset + if (compactHeight) 12.dp else 20.dp,
+                        bottom = bottomInset + if (compactHeight) 12.dp else 20.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    EmptyStateLabel(text = stringResource(R.string.stat_empty_status))
+                    Spacer(modifier = Modifier.height(10.dp))
+                    StatisticsEmptyHeadline(centered = true, titleSize = 32.sp)
+                    Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 22.dp))
+                    StatisticsEmptyTrendCard(
+                        progress = entered,
+                        compact = compactHeight,
+                        modifier = Modifier.enterEffect(entered, delay = 0.1f)
+                    )
+                    Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 22.dp))
+                    StatisticsEmptyCta(
+                        onRecordClick = onRecordClick,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
-            Text(
-                text = stringResource(R.string.stat_empty_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 24.dp)
-            )
-            Text(
-                text = stringResource(R.string.stat_empty_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+        }
+    }
+}
+
+@Composable
+private fun StatisticsEmptyHeadline(centered: Boolean, titleSize: TextUnit) {
+    Text(
+        text = buildAnnotatedString {
+            append(stringResource(R.string.stat_empty_headline_first))
+            append("\n")
+            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                append(stringResource(R.string.stat_empty_headline_accent))
+            }
+        },
+        style = AppType.statisticsPageTitle(titleSize),
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+        modifier = Modifier.semantics { heading() }
+    )
+}
+
+@Composable
+private fun StatisticsEmptyCta(onRecordClick: () -> Unit, modifier: Modifier = Modifier) {
+    Button(
+        onClick = onRecordClick,
+        shape = CircleShape,
+        modifier = modifier.heightIn(min = 56.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.home_cta_record),
+            style = AppType.flowCta()
+        )
+    }
+}
+
+@Composable
+private fun StatisticsEmptyTrendCard(
+    progress: Float,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = ListCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(vertical = if (compact) 14.dp else 18.dp)) {
+            Row(
                 modifier = Modifier
-                    .widthIn(max = 360.dp)
-                    .padding(top = 8.dp)
-            )
-            Button(
-                onClick = onRecordClick,
-                modifier = Modifier
-                    .padding(top = 28.dp)
-                    .heightIn(min = 48.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                Text(
+                    text = stringResource(R.string.stat_trend_title),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(R.string.home_cta_record))
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.stat_empty_completed_cycles,
+                            0,
+                            0
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(if (compact) 10.dp else 14.dp))
+            StatisticsEmptyTrendChart(
+                progress = progress,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (compact) 108.dp else 150.dp)
+                    .padding(horizontal = 20.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.stat_empty_node_today),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.stat_empty_node_one_cycle),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(R.string.stat_empty_node_three_cycles),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
+}
+
+@Composable
+private fun StatisticsEmptyTrendChart(progress: Float, modifier: Modifier = Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
+    Canvas(modifier = modifier.clearAndSetSemantics {}) {
+        val edge = 12.dp.toPx()
+        val left = edge
+        val right = size.width - edge
+        listOf(0.22f, 0.5f, 0.78f).forEach { fraction ->
+            drawLine(
+                color = gridColor.copy(alpha = 0.55f),
+                start = Offset(left, size.height * fraction),
+                end = Offset(right, size.height * fraction),
+                strokeWidth = 1f
+            )
+        }
+        val nodes = listOf(
+            Offset(left, size.height * 0.68f),
+            Offset((left + right) / 2f, size.height * 0.52f),
+            Offset(right, size.height * 0.36f)
+        )
+        val linePath = emptyTrendPath(nodes)
+        val revealX = left + (right - left) * progress.coerceIn(0f, 1f)
+        clipRect(right = revealX) {
+            val area = Path().apply {
+                addPath(linePath)
+                lineTo(nodes.last().x, size.height)
+                lineTo(nodes.first().x, size.height)
+                close()
+            }
+            drawPath(
+                path = area,
+                brush = Brush.verticalGradient(
+                    colors = listOf(primary.copy(alpha = 0.15f), Color.Transparent),
+                    startY = size.height * 0.3f,
+                    endY = size.height
+                )
+            )
+            drawPath(
+                path = linePath,
+                color = primary.copy(alpha = 0.75f),
+                style = Stroke(
+                    width = 3.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(8.dp.toPx(), 6.dp.toPx())
+                    )
+                )
+            )
+        }
+        nodes.forEachIndexed { index, node ->
+            val appear = ((progress - index * 0.24f) / 0.22f).coerceIn(0f, 1f)
+            if (appear <= 0.01f) return@forEachIndexed
+            if (index == 0) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(primary.copy(alpha = 0.24f), Color.Transparent),
+                        center = node,
+                        radius = 22.dp.toPx()
+                    ),
+                    radius = 22.dp.toPx() * appear,
+                    center = node
+                )
+                drawCircle(
+                    color = cardColor,
+                    radius = 10.dp.toPx() * appear,
+                    center = node
+                )
+                drawCircle(
+                    color = primary,
+                    radius = 7.dp.toPx() * appear,
+                    center = node
+                )
+            } else {
+                drawCircle(
+                    color = primary.copy(alpha = 0.5f),
+                    radius = 7.dp.toPx() * appear,
+                    center = node,
+                    style = Stroke(
+                        width = 2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(
+                            floatArrayOf(4.dp.toPx(), 4.dp.toPx())
+                        )
+                    )
+                )
+            }
+        }
+    }
+}
+
+private fun emptyTrendPath(points: List<Offset>): Path {
+    val path = Path()
+    if (points.isEmpty()) return path
+    path.moveTo(points.first().x, points.first().y)
+    for (index in 0 until points.lastIndex) {
+        val p0 = points[(index - 1).coerceAtLeast(0)]
+        val p1 = points[index]
+        val p2 = points[index + 1]
+        val p3 = points[(index + 2).coerceAtMost(points.lastIndex)]
+        val low = min(p1.y, p2.y)
+        val high = max(p1.y, p2.y)
+        val c1x = p1.x + (p2.x - p0.x) / 6f
+        val c1y = (p1.y + (p2.y - p0.y) / 6f).coerceIn(low, high)
+        val c2x = p2.x - (p3.x - p1.x) / 6f
+        val c2y = (p2.y - (p3.y - p1.y) / 6f).coerceIn(low, high)
+        path.cubicTo(c1x, c1y, c2x, c2y, p2.x, p2.y)
+    }
+    return path
+}
+
+@Composable
+private fun rememberStatisticsEmptyEnter(): Float {
+    val reducedMotion = rememberReducedMotion()
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val progress by animateFloatAsState(
+        targetValue = if (entered || reducedMotion) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            tween(durationMillis = 0)
+        } else {
+            spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "statisticsEmptyEnter"
+    )
+    return progress
+}
+
+private fun Modifier.enterEffect(entered: Float, delay: Float = 0f): Modifier = graphicsLayer {
+    val progress = ((entered - delay) / (1f - delay)).coerceIn(0f, 1f)
+    alpha = progress
+    translationY = (1f - progress) * 18.dp.toPx()
 }
 
 // ============================================================================

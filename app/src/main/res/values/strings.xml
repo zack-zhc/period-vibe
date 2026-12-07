@@ -375,8 +375,16 @@
     </plurals>
     <string name="history_delete_record_title">删除记录</string>
     <string name="history_delete_record_message">确定要删除这条记录吗？此操作无法撤销。</string>
-    <string name="history_empty_title">暂无记录</string>
-    <string name="history_empty_message">记录您的第一次经期，开始了解身体的节奏</string>
+    <string name="history_empty_status">还没有经期记录</string>
+    <string name="history_empty_headline">从今天起，</string>
+    <string name="history_empty_headline_accent">每一次都算数。</string>
+    <string name="history_empty_today">今天 · %1$s</string>
+    <string name="history_empty_today_supporting">第一条记录从现在开始</string>
+    <string name="history_empty_day_one">第 1 天</string>
+    <string name="history_empty_next_period">下一次经期</string>
+    <string name="history_empty_next_period_supporting">记录后自动预测日期</string>
+    <string name="history_empty_cycle_length">周期长度</string>
+    <string name="history_empty_cycle_length_supporting">满两次记录后自动累计</string>
     <string name="history_daily_records">每日记录</string>
     <string name="history_expand">展开</string>
     <string name="history_collapse">收起</string>
@@ -439,7 +447,7 @@
     <string name="stat_back">返回</string>
     <string name="stat_regularity_title">周期规律性</string>
     <string name="stat_regularity_insufficient">数据不足</string>
-    <string name="stat_regularity_insufficient_hint">记录满 3 次经期后展示规律性评估</string>
+    <string name="stat_regularity_insufficient_hint">记录满 3 个完整周期后展示规律性评估</string>
     <string name="stat_regularity_meta">平均 %1$d 天 · 通常在 %2$d–%3$d 天之间</string>
     <string name="stat_regularity_very_regular">非常规律</string>
     <string name="stat_regularity_regular">规律</string>
@@ -461,7 +469,15 @@
     <string name="stat_legend_long">偏长</string>
     <string name="stat_legend_average">平均</string>
     <string name="stat_selected_days">%1$d 天</string>
-    <string name="stat_empty_title">暂无统计数据</string>
+    <string name="stat_empty_status">还没有周期数据</string>
+    <string name="stat_empty_headline_first">先记一次，</string>
+    <string name="stat_empty_headline_accent">让这条线开始生长。</string>
+    <string name="stat_empty_node_today">今天</string>
+    <string name="stat_empty_node_one_cycle">满 1 个周期</string>
+    <string name="stat_empty_node_three_cycles">满 3 个周期</string>
+    <plurals name="stat_empty_completed_cycles">
+        <item quantity="other">%1$d 个完整周期</item>
+    </plurals>
     <string name="stat_empty_message">记录满两次经期后，这里会展示周期长度趋势</string>
     <string name="stat_chart_description">周期长度趋势图，横轴为经期开始日期，纵轴为周期天数</string>
     <string name="stat_chart_band_hint">灰色带为 21–35 天的常见范围</string>

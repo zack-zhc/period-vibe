@@ -378,8 +378,16 @@
     </plurals>
     <string name="history_delete_record_title">Delete record</string>
     <string name="history_delete_record_message">Delete this record? This action cannot be undone.</string>
-    <string name="history_empty_title">No records yet</string>
-    <string name="history_empty_message">Record your first period to start understanding your body\'s rhythm.</string>
+    <string name="history_empty_status">No period records yet</string>
+    <string name="history_empty_headline">Starting today,</string>
+    <string name="history_empty_headline_accent">every cycle counts.</string>
+    <string name="history_empty_today">Today · %1$s</string>
+    <string name="history_empty_today_supporting">Your first record starts now</string>
+    <string name="history_empty_day_one">Day 1</string>
+    <string name="history_empty_next_period">Next period</string>
+    <string name="history_empty_next_period_supporting">Predicted after you log</string>
+    <string name="history_empty_cycle_length">Cycle length</string>
+    <string name="history_empty_cycle_length_supporting">Appears after two cycles</string>
     <string name="history_daily_records">Daily records</string>
     <string name="history_expand">Expand</string>
     <string name="history_collapse">Collapse</string>
@@ -446,7 +454,7 @@
     <string name="stat_back">Back</string>
     <string name="stat_regularity_title">Cycle regularity</string>
     <string name="stat_regularity_insufficient">Not enough data</string>
-    <string name="stat_regularity_insufficient_hint">Regularity appears after 3 recorded periods</string>
+    <string name="stat_regularity_insufficient_hint">Regularity appears after 3 completed cycles</string>
     <string name="stat_regularity_meta">Avg %1$d days · usually %2$d–%3$d</string>
     <string name="stat_regularity_very_regular">Very regular</string>
     <string name="stat_regularity_regular">Regular</string>
@@ -468,7 +476,16 @@
     <string name="stat_legend_long">Long</string>
     <string name="stat_legend_average">Average</string>
     <string name="stat_selected_days">%1$d days</string>
-    <string name="stat_empty_title">No statistics yet</string>
+    <string name="stat_empty_status">No cycle data yet</string>
+    <string name="stat_empty_headline_first">One entry,</string>
+    <string name="stat_empty_headline_accent">and this line starts to grow.</string>
+    <string name="stat_empty_node_today">Today</string>
+    <string name="stat_empty_node_one_cycle">After 1 cycle</string>
+    <string name="stat_empty_node_three_cycles">After 3 cycles</string>
+    <plurals name="stat_empty_completed_cycles">
+        <item quantity="one">%1$d completed cycle</item>
+        <item quantity="other">%1$d completed cycles</item>
+    </plurals>
     <string name="stat_empty_message">The cycle length trend appears here after two recorded periods</string>
     <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows period start dates, vertical axis shows cycle length in days</string>
     <string name="stat_chart_band_hint">Shaded band marks the typical 21–35 day range</string>

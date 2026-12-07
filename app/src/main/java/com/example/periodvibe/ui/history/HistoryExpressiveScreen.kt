@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,11 +35,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -81,11 +87,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -93,8 +107,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -102,22 +120,28 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
+import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.usecase.CycleWithRecords
+import com.example.periodvibe.ui.components.EmptyStateLabel
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.isCompactHeightWindow
-import com.example.periodvibe.ui.home.PhaseBloomFlower
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.home.RecordSheetM3
 import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.extendedColors
+import com.example.periodvibe.ui.theme.phaseData
 import com.example.periodvibe.utils.AppDateFormats
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+
 
 // ============================================================================
 // 历史记录页 · 列表版（M3）
@@ -137,8 +161,8 @@ import java.util.Locale
 // 5. 多选编辑态：行转 M3 选择行（Checkbox + secondaryContainer 选中底），年份分组让位、
 //    概览收成一行摘要；批量删除走 M3 AlertDialog（填充式 error 按钮 + 中性取消）。
 //    宽屏下进入编辑态先退出详情栏，避免"左边在批量选、右边还开着一张详情"。
-// 6. 状态：加载 / 空（相位花 + 主 CTA + 次文字按钮）/ 错误（重试 + 补记出口）/ 有数据 /
-//    数据不足 / 删除中。空态"记录今天"就地弹记录抽屉。
+// 6. 状态：加载 / 空（时间轴 + 叠页：今天锚点、虚线未来、主 CTA + 次文字按钮）/ 错误（重试 + 补记出口）/
+//    有数据 / 数据不足 / 删除中。空态"记录今天"就地弹记录抽屉，页面顶部铺一层品牌色洗光。
 // 7. 无障碍：行是按钮语义并带"查看详情"动作标签；年份是 heading；多选行是 Checkbox 语义；
 //    当前打开详情的行带 selected 状态；点带合并成读屏摘要；字号/动效走主题令牌。
 // 8. 自适应宽度：内容列与详情页共用 ContentWidthPolicy.ReadingMaxWidth（640dp）——竖屏
@@ -206,17 +230,43 @@ fun HistoryExpressiveScreen(
     // 宽屏 list/detail 的列表栏不出返回钮（与设置页一致）；窄窗/单栏保留返回
     val showBackAction = !listDetailPane
 
+    // 空态才铺的暖色洗光：从状态栏一直铺到页面中段。顶栏容器随之透明，
+    // 否则洗光会在标题栏下缘切出一条硬边。非空态时 alpha = 0，页面仍是纯 surface。
+    val emptyWash = animateFloatAsState(
+        targetValue = if (historyState?.hasData == false) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "historyEmptyWash"
+    )
+    val washColor = MaterialTheme.colorScheme.primary
+    val pageSurfaceColor = MaterialTheme.colorScheme.surface
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(activeScrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+            .nestedScroll(activeScrollBehavior.nestedScrollConnection)
+            .drawBehind {
+                drawRect(pageSurfaceColor)
+                if (emptyWash.value > 0f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                washColor.copy(alpha = 0.11f * emptyWash.value),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width / 2f, 0f),
+                            radius = size.width * 1.05f
+                        )
+                    )
+                }
+            },
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = bottomBarContentWindowInsets(),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             val topBarExtraTop = historyTopBarExtraTop()
             val appBarColors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = Color.Transparent,
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
             )
             val topBarFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
@@ -1005,13 +1055,14 @@ private fun YearGroupHeader(
 // ============================================================================
 
 /**
- * 空态。双动作：主「记录今天的经期」，次「补记过去的经期」。
+ * 空态（A+：时间轴 + 叠页）。双动作：主「记录今天」，次「补记过去的经期」。
  *
- * 空态是**唯一**一种"用户有历史可补"信号最强的场景（刚装、迁移、数据丢失）。
- * 只给"从今天开始记"会让迁移型用户以为 App 不支持补记。
+ * 为什么不用插画：空态要回答的是"这里将来会长出什么"，一朵与页面无关的花只能填空。
+ * 时间轴把列表将来的形态先画出来——今天 = 实心锚点（已发生/正在发生），下面两行 =
+ * 虚线节点（记录之后才会出现）；垫在卡片下的两页相位淡色纸页给"记录册"的质感，
+ * 入场时从叠放展开（整页唯一的表达时刻）。
  *
- * 视觉上与首页空态同一朵相位花：这里还没有"过去"，一枚时钟图标不如一朵
- * "即将开始的周期"准确；两个入口一主一次，次入口收成中性文字按钮。
+ * 动作不能只剩"从今天开始记"：空态也是迁移/换机用户唯一能发现"可以补记"的场景。
  */
 @Composable
 private fun HistoryEmptyState(
@@ -1021,6 +1072,14 @@ private fun HistoryEmptyState(
     onBackfillClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val enter = rememberEmptyStateEnter()
+    val sizing = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+    val today = LocalDate.now()
+    val locale = LocalConfiguration.current.locales[0]
+    val monthDayFormatter = AppDateFormats.rememberMonthDayFormatter()
+    val todayLabel = stringResource(R.string.history_empty_today, today.format(monthDayFormatter))
+    val dayNumber = localizedNumber(today.dayOfMonth, locale)
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -1035,85 +1094,396 @@ private fun HistoryEmptyState(
                 .padding(
                     start = 24.dp,
                     end = 24.dp,
-                    top = topInset + 24.dp,
+                    top = topInset + 20.dp,
                     bottom = bottomInset + 24.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier.size(176.dp),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier
+                    .widthIn(max = EmptyStateContentMaxWidth)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
+                EmptyStateLabel(text = stringResource(R.string.history_empty_status))
+                Spacer(modifier = Modifier.height(12.dp))
+                EmptyHeadline()
+                Spacer(modifier = Modifier.height(30.dp))
+                HistoryEmptyLedger(
+                    enter = enter,
+                    sizing = sizing,
+                    todayLabel = todayLabel,
+                    dayNumber = dayNumber
+                )
+                Spacer(modifier = Modifier.height(26.dp))
+                Button(
+                    onClick = onRecordClick,
+                    shape = CircleShape,
                     modifier = Modifier
-                        .size(176.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-                PhaseBloomFlower(size = 148.dp)
-            }
-            Text(
-                text = stringResource(R.string.history_empty_title),
-                style = AppType.emptyTitle(),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 12.dp)
-            )
-            Text(
-                text = stringResource(R.string.history_empty_message),
-                style = AppType.emptyBody(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .widthIn(max = 340.dp)
-                    .padding(top = 8.dp)
-            )
-            Button(
-                onClick = onRecordClick,
-                shape = CircleShape,
-                modifier = Modifier
-                    .padding(top = 24.dp)
-                    .widthIn(min = 200.dp)
-                    .heightIn(min = 52.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(R.string.home_cta_record))
-            }
-            TextButton(
-                onClick = onBackfillClick,
-                colors = ButtonDefaults.textButtonColors(
-                    // 次入口用中性色：品牌 primary 是红色，与上方填充 CTA 同色会读成第二个主操作
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .heightIn(min = 48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.EditCalendar,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(R.string.history_backfill_empty_action))
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.home_cta_record),
+                        style = AppType.flowCta()
+                    )
+                }
+                TextButton(
+                    onClick = onBackfillClick,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EditCalendar,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(text = stringResource(R.string.history_backfill_empty_action))
+                }
             }
         }
     }
 }
 
+private val EmptyStateContentMaxWidth = 480.dp
+private val EmptyNodeColumnWidth = 56.dp
+private val EmptyAnchorNodeSize = 56.dp
+private val EmptyGhostNodeSize = 38.dp
+private val EmptyRailWidth = 3.dp
+private val EmptyLedgerShapeRadius = 32.dp
+
+@Composable
+private fun EmptyHeadline() {
+    val firstLine = stringResource(R.string.history_empty_headline)
+    val accentLine = stringResource(R.string.history_empty_headline_accent)
+    val accentColor = MaterialTheme.colorScheme.primary
+    Text(
+        text = buildAnnotatedString {
+            append(firstLine)
+            append('\n')
+            withStyle(SpanStyle(color = accentColor)) { append(accentLine) }
+        },
+        style = AppType.historyPageTitle(34.sp),
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.semantics { heading() }
+    )
+}
+
+@Composable
+private fun HistoryEmptyLedger(
+    enter: Animatable<Float, *>,
+    sizing: Float,
+    todayLabel: String,
+    dayNumber: String,
+    modifier: Modifier = Modifier
+) {
+    val luteal = phaseData(CyclePhase.LUTEAL)
+    val ovulation = phaseData(CyclePhase.OVULATION)
+    val accent = MaterialTheme.colorScheme.primary
+    val connector = MaterialTheme.colorScheme.outlineVariant
+    val anchorSize = EmptyAnchorNodeSize * sizing
+    val anchorInnerSize = (EmptyAnchorNodeSize - 12.dp) * sizing
+    val ghostSize = EmptyGhostNodeSize * sizing
+    val nodeColumnWidth = EmptyNodeColumnWidth * sizing
+    val ledgerShape = RoundedCornerShape(EmptyLedgerShapeRadius)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    rotationZ = -2.4f * enter.value
+                    translationY = 10.dp.toPx() * enter.value
+                }
+                .clip(ledgerShape)
+                .background(luteal.container)
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    rotationZ = 1.3f * enter.value
+                    translationY = 5.dp.toPx() * enter.value
+                }
+                .clip(ledgerShape)
+                .background(ovulation.container)
+        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = enter.value
+                    translationY = (1f - enter.value) * 24.dp.toPx()
+                },
+            shape = ledgerShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp)
+            ) {
+                EmptyAnchorRow(
+                    todayLabel = todayLabel,
+                    dayNumber = dayNumber,
+                    accent = accent,
+                    connector = connector,
+                    anchorSize = anchorSize,
+                    anchorInnerSize = anchorInnerSize,
+                    nodeColumnWidth = nodeColumnWidth
+                )
+                EmptyGhostRow(
+                    title = stringResource(R.string.history_empty_next_period),
+                    supporting = stringResource(R.string.history_empty_next_period_supporting),
+                    icon = Icons.Rounded.CalendarMonth,
+                    showConnector = true,
+                    ghostSize = ghostSize,
+                    nodeColumnWidth = nodeColumnWidth,
+                    sizing = sizing
+                )
+                EmptyGhostRow(
+                    title = stringResource(R.string.history_empty_cycle_length),
+                    supporting = stringResource(R.string.history_empty_cycle_length_supporting),
+                    icon = Icons.Rounded.Insights,
+                    showConnector = false,
+                    ghostSize = ghostSize,
+                    nodeColumnWidth = nodeColumnWidth,
+                    sizing = sizing
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyAnchorRow(
+    todayLabel: String,
+    dayNumber: String,
+    accent: Color,
+    connector: Color,
+    anchorSize: Dp,
+    anchorInnerSize: Dp,
+    nodeColumnWidth: Dp,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+    ) {
+        Column(
+            modifier = Modifier
+                .width(nodeColumnWidth)
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(anchorSize)
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    accent.copy(alpha = 0.24f),
+                                    accent.copy(alpha = 0f)
+                                ),
+                                center = center,
+                                radius = size.minDimension / 2f
+                            )
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(
+                    modifier = Modifier.size(anchorInnerSize),
+                    shape = CircleShape,
+                    color = accent
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = dayNumber,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(EmptyRailWidth)
+                    .weight(1f)
+                    .padding(top = 4.dp)
+                    .background(
+                        brush = Brush.verticalGradient(
+                            listOf(accent.copy(alpha = 0.55f), connector)
+                        ),
+                        shape = CircleShape
+                    )
+            )
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 10.dp, bottom = 20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = todayLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = stringResource(R.string.history_empty_day_one),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.history_empty_today_supporting),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyGhostRow(
+    title: String,
+    supporting: String,
+    icon: ImageVector,
+    showConnector: Boolean,
+    ghostSize: Dp,
+    nodeColumnWidth: Dp,
+    sizing: Float,
+    modifier: Modifier = Modifier
+) {
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+    ) {
+        Column(
+            modifier = Modifier
+                .width(nodeColumnWidth)
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(ghostSize)
+                    .drawBehind {
+                        drawCircle(
+                            color = outline,
+                            style = Stroke(
+                                width = 1.5.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(
+                                    floatArrayOf(5.dp.toPx(), 4.dp.toPx())
+                                )
+                            )
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp * sizing)
+                )
+            }
+            if (showConnector) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .weight(1f)
+                        .padding(top = 4.dp)
+                        .drawBehind {
+                            drawLine(
+                                color = outline,
+                                start = Offset(size.width / 2f, 0f),
+                                end = Offset(size.width / 2f, size.height),
+                                strokeWidth = 2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                pathEffect = PathEffect.dashPathEffect(
+                                    floatArrayOf(5.dp.toPx(), 6.dp.toPx())
+                                )
+                            )
+                        }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 4.dp, bottom = if (showConnector) 20.dp else 12.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberEmptyStateEnter(): Animatable<Float, *> {
+    val reducedMotion = rememberReducedMotion()
+    val enter = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            enter.snapTo(1f)
+        } else {
+            enter.animateTo(1f, spatialSpec)
+        }
+    }
+    return enter
+}
 @Composable
 private fun HistoryLoading(
     topInset: Dp,
