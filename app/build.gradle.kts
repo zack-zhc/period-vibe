@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.periodvibe"
         minSdk = 31
         targetSdk = 36
-        versionCode = 99
-        versionName = "1.67.0"
+        versionCode = 100
+        versionName = "1.68.0"
 
         testInstrumentationRunner = "com.example.periodvibe.HiltTestRunner"
     }
