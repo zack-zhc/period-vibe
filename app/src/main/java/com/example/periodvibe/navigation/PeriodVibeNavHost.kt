@@ -6,6 +6,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +51,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigationevent.NavigationEvent
+import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.metadata
@@ -71,6 +76,10 @@ import com.example.periodvibe.ui.home.HomeExpressiveScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
 import com.example.periodvibe.ui.home.PeriodNavigationRail
 import com.example.periodvibe.ui.home.RecordSheetHeightFraction
+import com.example.periodvibe.ui.components.LocalCardPopCommitted
+import com.example.periodvibe.ui.components.LocalCardPopInProgress
+import com.example.periodvibe.ui.components.LocalCardSwipeEdge
+import com.example.periodvibe.ui.components.PredictiveBackCard
 import com.example.periodvibe.ui.history.HistoryExpressiveDetailScreen
 import com.example.periodvibe.ui.history.HistoryExpressiveScreen
 import com.example.periodvibe.ui.onboarding.OnboardingM3Screen
@@ -88,6 +97,7 @@ import com.example.periodvibe.ui.setup.InitialSetupM3Screen
 import com.example.periodvibe.ui.statistics.StatisticsExpressiveScreen
 import com.example.periodvibe.ui.viewmodel.MainViewModel
 import com.example.periodvibe.utils.AppLockGuard
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -97,8 +107,59 @@ import androidx.compose.runtime.setValue
  */
 private const val ANIMATION_DURATION = 300
 
+// ----------------------------------------------------------------------------
+// 返回方向的转场
+// ----------------------------------------------------------------------------
+// 普通返回（页面返回按钮 / 系统返回键）走原来的滑动转场：旧页面从右侧滑出、
+// 新页面从左侧滑入，这是本 App 一贯的「页面正常返回」观感。
+//
+// 预测性返回手势则走预测性转场，横向落点随手势起始边缘（左 / 右）不同——与系统
+// 跨 Activity 默认动画一致：左边缘滑动时当前页贴右收拢，右边缘滑动时在屏幕中央缩放：
+// - 详情页（历史详情 / 设置子页 / 开发者选项）由 ui/components/PredictiveBackCard
+//   在页面内容里绘制「卡片收合」（缩放、圆角、投影、背后压暗），转场本身不再叠加
+//   缩放/淡出，动画时长由卡片动画承担；
+// - 其余页面保留官方预测性返回缩放：当前页 100% → 90%、前 35% 进度淡出，
+//   上一页 110% → 100%、后 65% 进度淡入，插值器 (.1, .1, 0, 1)。
+//   理由见 https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back
+private const val PREDICTIVE_POP_DURATION = 350
+private val PREDICTIVE_POP_FADE_OUT_DURATION = (PREDICTIVE_POP_DURATION * 0.35f).toInt()
+private val PredictivePopEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
+
+private fun predictivePopTransform(): ContentTransform {
+    val scaleSpec = tween<Float>(PREDICTIVE_POP_DURATION, easing = PredictivePopEasing)
+    return (
+        scaleIn(initialScale = 1.1f, animationSpec = scaleSpec) +
+            fadeIn(
+                animationSpec = tween(
+                    durationMillis = PREDICTIVE_POP_DURATION - PREDICTIVE_POP_FADE_OUT_DURATION,
+                    delayMillis = PREDICTIVE_POP_FADE_OUT_DURATION,
+                    easing = PredictivePopEasing
+                )
+            )
+        ).togetherWith(
+        scaleOut(targetScale = 0.9f, animationSpec = scaleSpec) +
+            fadeOut(
+                animationSpec = tween(
+                    durationMillis = PREDICTIVE_POP_FADE_OUT_DURATION,
+                    easing = PredictivePopEasing
+                )
+            )
+    )
+}
+
 /**
- * 二级页面的滑动动画 metadata
+ * 详情页预测性返回手势：卡片外观由 PredictiveBackCard 绘制，方向随手势起始边缘镜像
+ * （左边缘滑动靠右收拢、右边缘滑动靠左收拢），预测性转场本身不叠加缩放/淡出。
+ */
+private val CardPopMetadata = metadata {
+    put(NavDisplay.PredictivePopTransitionKey) {
+        ContentTransform(EnterTransition.None, ExitTransition.None)
+    }
+}
+
+/**
+ * 二级页面的转场 metadata：进入为横向滑动；普通返回为反向滑动；预测性返回默认是官方缩放。
+ * 详情页再叠加 [CardPopMetadata] 覆盖预测性返回项，走卡片收合。
  */
 private val SlideInFromRightMetadata = metadata {
     // 进入动画：新页面从右侧滑入，旧页面向左滑出一点
@@ -115,7 +176,7 @@ private val SlideInFromRightMetadata = metadata {
                 )
     }
 
-    // 返回动画：旧页面从右侧滑出，新页面从左侧滑入
+    // 普通返回动画：旧页面从右侧滑出，新页面从左侧滑入
     put(NavDisplay.PopTransitionKey) {
         slideInHorizontally(
             initialOffsetX = { -it / 3 },
@@ -127,17 +188,8 @@ private val SlideInFromRightMetadata = metadata {
                 )
     }
 
-    // 预测性返回动画
-    put(NavDisplay.PredictivePopTransitionKey) {
-        slideInHorizontally(
-            initialOffsetX = { -it / 3 },
-            animationSpec = tween(ANIMATION_DURATION)
-        ) togetherWith
-                slideOutHorizontally(
-                    targetOffsetX = { it },
-                    animationSpec = tween(ANIMATION_DURATION)
-                )
-    }
+    // 预测性返回手势动画：官方预测性返回缩放（手势拖动时由 Nav3 seek）
+    put(NavDisplay.PredictivePopTransitionKey) { predictivePopTransform() }
 }
 
 /**
@@ -204,6 +256,29 @@ fun PeriodVibeNavHost(
     val showOnboardingUpdated by androidx.compose.runtime.rememberUpdatedState(showOnboarding)
     val settingsUpdated by androidx.compose.runtime.rememberUpdatedState(settings)
 
+    // 当前这次页面退出是否由「预测性返回手势」触发，卡片外观只画在手势返回上：
+    // - 预测性返回手势开始（Nav3 同一个 NavigationEventDispatcher 进入 InProgress）置 true，
+    //   并记下起始边缘（左 / 右）供卡片决定收拢落点（左侧贴右、右侧居中）；
+    //   手势提交后 Nav3 还要把卡片收合动画走完，因此 Idle 时不立即清掉，留到下一次导航动作；
+    // - 普通返回（页面返回按钮 / 系统返回键）在 goBack() 里清掉，走 SlideInFromRightMetadata
+    //   的普通滑动转场；
+    // - 前进、切 tab、重置、锁定 / 解锁恢复：置 false。
+    var cardPopInProgress by remember { mutableStateOf(false) }
+    var cardPopSwipeEdge by remember { mutableIntStateOf(NavigationEvent.EDGE_LEFT) }
+    // 手势是否已松手提交：卡片只在提交后淡出，拖动 / 悬停期间保持完全不透明
+    var cardPopCommitted by remember { mutableStateOf(false) }
+    val navigationEventDispatcher =
+        LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+    LaunchedEffect(navigationEventDispatcher) {
+        navigationEventDispatcher?.transitionState?.collect { transitionState ->
+            if (transitionState is NavigationEventTransitionState.InProgress) {
+                cardPopInProgress = true
+                cardPopCommitted = false
+                cardPopSwipeEdge = transitionState.latestEvent.swipeEdge
+            }
+        }
+    }
+
     // ==================== 应用锁状态 ====================
     // 解锁状态的真值放在进程级 AppLockGuard，组合内只是镜像成可观察状态。
     // 横竖屏 / 折叠展开 / 系统深浅色切换都会重建 Activity，`remember` 随之归零，
@@ -229,6 +304,7 @@ fun PeriodVibeNavHost(
     // FLAG_SECURE 由 MainActivity 按应用锁开关常驻管理（不做动态切换，避免 recents 预览失效）
     val unlockAndRestore: () -> Unit = {
         markUnlocked()
+        cardPopInProgress = false
         val restoreStack = preLockBackStack
         preLockBackStack = null
         if (showOnboardingUpdated == true) {
@@ -287,6 +363,8 @@ fun PeriodVibeNavHost(
         val currentSettings = settingsUpdated ?: return@LaunchedEffect
         if (showOnboardingUpdated != null) {
             val currentDest = navStateUpdated.currentDestination
+            // 这些分支都是整体替换 / 恢复返回栈，不是返回动作，不能带卡片
+            cardPopInProgress = false
 
             // 计算是否需要 AppLock。
             // PIN 设置 Sheet 打开期间不抢跑锁定：设置成功落库后 Room settings 流先回传
@@ -324,12 +402,14 @@ fun PeriodVibeNavHost(
 
     // 导航到子页面
     val navigateToDetail: (Screen) -> Unit = { screen ->
+        cardPopInProgress = false
         navState.navigateToDetail(screen)
     }
 
     // 历史列表 → 单次经期详情：宽屏 list/detail 下反复点行时"替换详情"而不是层层压栈，
     // 否则返回会先回到上一个被点开的经期（用户预期是回到列表/占位）。
     val openHistoryDetail: (Long) -> Unit = { cycleId ->
+        cardPopInProgress = false
         if (navState.currentDestination is Screen.HistoryDetail) {
             navState.goBack()
         }
@@ -338,16 +418,30 @@ fun PeriodVibeNavHost(
 
     // 底部导航栏切换
     val navigateToTopLevel: (Screen) -> Unit = { screen ->
+        cardPopInProgress = false
         navState.navigateToTopLevel(screen)
     }
 
     // 返回上一页
     val goBack: () -> Unit = {
+        // 预测性返回手势提交时，NavDisplay 也经由 onBack 调到这里：此刻 navigationevent
+        // 的手势状态仍是 InProgress（它在回调返回后才回到 Idle），标记为已提交，
+        // 卡片从这一刻开始淡出；其余来源（页面返回按钮 / 系统返回键）是普通返回，
+        // 清掉标记走普通滑动转场。
+        if (navigationEventDispatcher?.transitionState?.value
+                !is NavigationEventTransitionState.InProgress
+        ) {
+            cardPopInProgress = false
+            cardPopCommitted = false
+        } else {
+            cardPopCommitted = true
+        }
         navState.goBack()
     }
 
     // 重置到指定页面（用于完成引导等场景）
     val resetTo: (Screen) -> Unit = { screen ->
+        cardPopInProgress = false
         navState.resetTo(screen)
     }
 
@@ -408,7 +502,7 @@ fun PeriodVibeNavHost(
                         settingsViewModel.clearAllData()
                         markUnlocked()
                         preLockBackStack = null
-                        navState.resetTo(Screen.Onboarding)
+                        resetTo(Screen.Onboarding)
                     }
                 }
             )
@@ -470,77 +564,95 @@ fun PeriodVibeNavHost(
         // 设置已从底栏移除：由首页/日历的 3 点菜单压栈进入，窄窗整页滑入（顶栏带返回钮），
         // 返回回来源页；宽屏仍走 list/detail——本页是列表栏，未选中设置项时详情栏显示占位
         entry<Screen.Settings>(
-            metadata = SettingsListDetailMetadata.ListPane + SlideInFromRightMetadata
+            metadata = SettingsListDetailMetadata.ListPane +
+                SlideInFromRightMetadata +
+                CardPopMetadata
         ) {
-            // 底部导航栏由宿主层常驻提供；inset 仍交给页面内滚动体 contentPadding
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentWindowInsets = bottomBarContentWindowInsets()
-            ) { paddingValues ->
-                CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
-                    // 设置主页 = M3 Expressive 版（原 iOS 分组列表版已删除）
-                    SettingsExpressiveScreen(
-                        onNavigateToCycleParameters = { navigateToDetail(Screen.CycleParameters) },
-                        onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
-                        onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
-                        onNavigateToDataManagement = { navigateToDetail(Screen.DataManagement) },
-                        // 关于已并进本页：只剩版本行连点 10 次的隐藏入口去开发者选项
-                        onNavigateToDeveloperOptions = { navigateToDetail(Screen.DeveloperOptions) },
-                        // 双栏列表栏的选中态：栈顶是哪个设置子页，哪一行就是"当前"
-                        // （窄窗单页渲染时页面会忽略它，行保持普通按钮语义）
-                        selectedItem = when (navState.backStack.lastOrNull()) {
-                            Screen.CycleParameters -> SettingsDetailItem.CycleParameters
-                            Screen.Reminders -> SettingsDetailItem.Reminders
-                            Screen.Privacy -> SettingsDetailItem.Privacy
-                            Screen.DataManagement -> SettingsDetailItem.DataManagement
-                            else -> null
-                        },
-                        // 双栏列表栏里不出返回钮（返回语义交给详情栏与系统返回）
-                        onNavigateBack = goBack,
-                        // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = paddingValues
-                    )
+            PredictiveBackCard {
+                // 底部导航栏由宿主层常驻提供；inset 仍交给页面内滚动体 contentPadding
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentWindowInsets = bottomBarContentWindowInsets()
+                ) { paddingValues ->
+                    CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
+                        // 设置主页 = M3 Expressive 版（原 iOS 分组列表版已删除）
+                        SettingsExpressiveScreen(
+                            onNavigateToCycleParameters = {
+                                navigateToDetail(Screen.CycleParameters)
+                            },
+                            onNavigateToReminders = { navigateToDetail(Screen.Reminders) },
+                            onNavigateToPrivacy = { navigateToDetail(Screen.Privacy) },
+                            onNavigateToDataManagement = {
+                                navigateToDetail(Screen.DataManagement)
+                            },
+                            // 关于已并进本页：只剩版本行连点 10 次的隐藏入口去开发者选项
+                            onNavigateToDeveloperOptions = {
+                                navigateToDetail(Screen.DeveloperOptions)
+                            },
+                            // 双栏列表栏的选中态：栈顶是哪个设置子页，哪一行就是"当前"
+                            // （窄窗单页渲染时页面会忽略它，行保持普通按钮语义）
+                            selectedItem = when (navState.backStack.lastOrNull()) {
+                                Screen.CycleParameters -> SettingsDetailItem.CycleParameters
+                                Screen.Reminders -> SettingsDetailItem.Reminders
+                                Screen.Privacy -> SettingsDetailItem.Privacy
+                                Screen.DataManagement -> SettingsDetailItem.DataManagement
+                                else -> null
+                            },
+                            // 双栏列表栏里不出返回钮（返回语义交给详情栏与系统返回）
+                            onNavigateBack = goBack,
+                            // edge-to-edge：insets 交给页面内滚动体做 contentPadding，不在外层裁剪视口
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = paddingValues
+                        )
+                    }
                 }
             }
         }
 
         // 子页面 - 历史记录（列表；宽屏为 list/detail 的列表栏，详情栏为单次经期详情）
         entry<Screen.History>(
-            metadata = HistoryListDetailMetadata.ListPane + SlideInFromRightMetadata
+            metadata = HistoryListDetailMetadata.ListPane +
+                SlideInFromRightMetadata +
+                CardPopMetadata
         ) {
-            // 历史页 = M3 Expressive 列表版：行点进详情，每日记录/编辑/删除在详情页
-            HistoryExpressiveScreen(
-                onNavigateBack = goBack,
-                // 浏览态点一行：压入详情（宽屏 Tablet 档进详情栏）
-                onCycleClick = openHistoryDetail,
-                // 多选编辑态：宿主底栏下滑收起，批量选择时保专注（删除入口在顶栏）
-                onEditModeChange = { bottomBarHidden = it },
-                // 进入多选前先关掉详情栏：批量选择与单条详情不同时出现
-                onRequestExitDetail = {
-                    if (navState.currentDestination is Screen.HistoryDetail) goBack()
-                },
-                // 双栏列表栏：隐藏返回钮（返回语义交给详情栏与系统返回），并高亮当前详情行
-                listDetailPane = listDetailPanes,
-                selectedCycleId = (navState.backStack.lastOrNull() as? Screen.HistoryDetail)?.cycleId
-            )
+            PredictiveBackCard {
+                // 历史页 = M3 Expressive 列表版：行点进详情，每日记录/编辑/删除在详情页
+                HistoryExpressiveScreen(
+                    onNavigateBack = goBack,
+                    // 浏览态点一行：压入详情（宽屏 Tablet 档进详情栏）
+                    onCycleClick = openHistoryDetail,
+                    // 多选编辑态：宿主底栏下滑收起，批量选择时保专注（删除入口在顶栏）
+                    onEditModeChange = { bottomBarHidden = it },
+                    // 进入多选前先关掉详情栏：批量选择与单条详情不同时出现
+                    onRequestExitDetail = {
+                        if (navState.currentDestination is Screen.HistoryDetail) goBack()
+                    },
+                    // 双栏列表栏：隐藏返回钮（返回语义交给详情栏与系统返回），并高亮当前详情行
+                    listDetailPane = listDetailPanes,
+                    selectedCycleId = (navState.backStack.lastOrNull() as? Screen.HistoryDetail)?.cycleId
+                )
+            }
             // 离开本条目时兜底复位，避免带着"已收起"回到其它页
             DisposableEffect(Unit) { onDispose { bottomBarHidden = false } }
         }
 
         // 子页面 - 单次经期详情（宽屏为 list/detail 的详情栏；窄窗整页滑入）
         entry<Screen.HistoryDetail>(
-            metadata = HistoryListDetailMetadata.DetailPane + SlideInFromRightMetadata
+            metadata = HistoryListDetailMetadata.DetailPane +
+                SlideInFromRightMetadata +
+                CardPopMetadata
         ) { key ->
-            HistoryExpressiveDetailScreen(
-                cycleId = key.cycleId,
-                listDetailPane = listDetailPanes,
-                onNavigateBack = goBack,
-                // 删除成功后：双栏下退回占位、单栏下退回列表
-                onDeleted = goBack,
-                modifier = Modifier.fillMaxSize()
-            )
+            PredictiveBackCard {
+                HistoryExpressiveDetailScreen(
+                    cycleId = key.cycleId,
+                    listDetailPane = listDetailPanes,
+                    onNavigateBack = goBack,
+                    // 删除成功后：双栏下退回占位、单栏下退回列表
+                    onDeleted = goBack,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         // 顶部级路由 - 分析（底栏第三个 tab）
@@ -556,67 +668,85 @@ fun PeriodVibeNavHost(
         }
 
         // 子页面 - 开发者选项（带滑动动画；磨砂顶栏在页面内）
-        entry<Screen.DeveloperOptions>(metadata = SlideInFromRightMetadata) {
-            DeveloperOptionsM3Screen(
-                // edge-to-edge：inset 交给页面自身的 Scaffold（M3 顶栏 + 滚动体）
-                modifier = Modifier.fillMaxSize(),
-                onNavigateBack = goBack,
-                onResetOnboarding = {
-                    mainViewModel.resetOnboarding {
-                        resetTo(Screen.Onboarding)
+        entry<Screen.DeveloperOptions>(metadata = SlideInFromRightMetadata + CardPopMetadata) {
+            PredictiveBackCard {
+                DeveloperOptionsM3Screen(
+                    // edge-to-edge：inset 交给页面自身的 Scaffold（M3 顶栏 + 滚动体）
+                    modifier = Modifier.fillMaxSize(),
+                    onNavigateBack = goBack,
+                    onResetOnboarding = {
+                        mainViewModel.resetOnboarding {
+                            resetTo(Screen.Onboarding)
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
         // 子页面 - 周期参数设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.CycleParameters>(
-            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
+            metadata = SettingsListDetailMetadata.DetailPane +
+                SlideInFromRightMetadata +
+                CardPopMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
-                CycleParametersM3Screen(
-                    onNavigateBack = goBack
-                )
+            PredictiveBackCard {
+                CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
+                    CycleParametersM3Screen(
+                        onNavigateBack = goBack
+                    )
+                }
             }
         }
 
         // 子页面 - 提醒设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.Reminders>(
-            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
+            metadata = SettingsListDetailMetadata.DetailPane +
+                SlideInFromRightMetadata +
+                CardPopMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
-                RemindersM3Screen(
-                    onNavigateBack = goBack
-                )
+            PredictiveBackCard {
+                CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
+                    RemindersM3Screen(
+                        onNavigateBack = goBack
+                    )
+                }
             }
         }
 
         // 子页面 - 隐私设置（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.Privacy>(
-            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
+            metadata = SettingsListDetailMetadata.DetailPane +
+                SlideInFromRightMetadata +
+                CardPopMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
-                PrivacyM3Screen(
-                    onNavigateBack = goBack,
-                    onNavigateToPinSetup = { mode ->
-                        // ViewModel 跨 Sheet 存活：清掉上次会话残留的 PinSet 终态与已输 PIN，
-                        // 否则重新开启应用锁时 Sheet 一打开就触发 onPinSet 直接关闭，无法再次开启
-                        pinSetupViewModel.resetPin()
-                        pinSetupMode = mode
-                        showPinSetupSheet = true
-                    }
-                )
+            PredictiveBackCard {
+                CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
+                    PrivacyM3Screen(
+                        onNavigateBack = goBack,
+                        onNavigateToPinSetup = { mode ->
+                            // ViewModel 跨 Sheet 存活：清掉上次会话残留的 PinSet 终态与已输 PIN，
+                            // 否则重新开启应用锁时 Sheet 一打开就触发 onPinSet 直接关闭，无法再次开启
+                            pinSetupViewModel.resetPin()
+                            pinSetupMode = mode
+                            showPinSetupSheet = true
+                        }
+                    )
+                }
             }
         }
 
         // 子页面 - 数据管理（宽屏为 list/detail 详情栏；窄窗仍带滑动动画整页推入）
         entry<Screen.DataManagement>(
-            metadata = SettingsListDetailMetadata.DetailPane + SlideInFromRightMetadata
+            metadata = SettingsListDetailMetadata.DetailPane +
+                SlideInFromRightMetadata +
+                CardPopMetadata
         ) {
-            CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
-                DataManagementM3Screen(
-                    onNavigateBack = goBack
-                )
+            PredictiveBackCard {
+                CompositionLocalProvider(LocalSettingsListDetailPane provides listDetailPanes) {
+                    DataManagementM3Screen(
+                        onNavigateBack = goBack
+                    )
+                }
             }
         }
     }
@@ -683,7 +813,11 @@ fun PeriodVibeNavHost(
             CompositionLocalProvider(
                 LocalBottomBarInset provides bottomBarPadding.calculateBottomPadding(),
                 // 左侧导航轨可见时，页面横向挖孔只让 End 侧（Start 已由轨道让开）
-                LocalNavRailVisible provides showRail
+                LocalNavRailVisible provides showRail,
+                // 卡片外观只在手势返回时出现（并按手势起始边缘决定落点）；push / 切 tab 的退出不画
+                LocalCardPopInProgress provides cardPopInProgress,
+                LocalCardSwipeEdge provides cardPopSwipeEdge,
+                LocalCardPopCommitted provides cardPopCommitted
             ) {
                 NavDisplay(
                     backStack = navState.backStack,
