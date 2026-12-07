@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -20,7 +19,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.navigationevent.NavigationEvent
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 
 // ============================================================================
@@ -51,39 +49,11 @@ private val CardShadowElevation = 20.dp
 private val CardEdgeInset = 8.dp
 
 /**
- * 当前这次页面退出是否是一次「预测性返回手势」。
- *
- * push 与 pop 都会让旧页面进入 [EnterExitState.PostExit]，仅凭该状态无法区分方向，
- * 也无法区分「手势返回」和「返回按钮 / 系统返回键」——因此由导航层在手势开始
- * （NavigationEventDispatcher 进入 InProgress）时置 true，普通返回与前进 / 切 tab /
- * 重置时置 false。非手势返回不绘制卡片外观，走页面原本的返回转场。
- */
-internal val LocalCardPopInProgress = compositionLocalOf { false }
-
-/**
- * 当前这次预测性返回手势的起始边缘（[NavigationEvent.EDGE_LEFT] / [NavigationEvent.EDGE_RIGHT]）。
- *
- * 与系统跨 Activity 默认动画（AOSP DefaultCrossActivityBackAnimation）一致：
- * - 左边缘（以及无边缘信息）：卡片居中缩放后贴向右侧收拢；
- * - 右边缘：卡片在屏幕中央缩放，不做水平贴边。
- * 与 [LocalCardPopInProgress] 同一生命周期：手势开始时记录，提交后保持到收合动画走完。
- */
-internal val LocalCardSwipeEdge = compositionLocalOf { NavigationEvent.EDGE_LEFT }
-
-/**
- * 当前这次预测性返回手势是否已经「提交」（松手并确认返回）。
- *
- * 卡片只在手势提交后淡出：拖动、悬停期间始终完全不透明（系统行为）。
- * 与 [LocalCardPopInProgress] 同一生命周期：手势开始时置 false，提交时置 true。
- */
-internal val LocalCardPopCommitted = compositionLocalOf { false }
-
-/**
  * 把页面内容包成手势返回时的卡片：缩放 + 圆角 + 投影 + 背后压暗，提交时淡出。
  *
  * 只在页面作为「预测性返回手势」的退出方时生效（[EnterExitState.PostExit] 且
- * [LocalCardPopInProgress] 为 true）；普通返回、进入方向、前进 push、切 tab 和
- * 静止状态都不改变外观。
+ * [LocalPredictiveBackCardState] 的 active 为 true）；普通返回、进入方向、前进 push、
+ * 切 tab 和静止状态都不改变外观。
  */
 @Composable
 fun PredictiveBackCard(
@@ -91,21 +61,20 @@ fun PredictiveBackCard(
     content: @Composable () -> Unit
 ) {
     val scope = LocalNavAnimatedContentScope.current
-    val cardPopInProgress = LocalCardPopInProgress.current
-    val cardPopCommitted = LocalCardPopCommitted.current
+    val cardState = LocalPredictiveBackCardState.current
     // 系统跨 Activity 默认动画：左边缘滑动时卡片贴右收拢，右边缘滑动时卡片居中缩放
-    val anchoredToEnd = LocalCardSwipeEdge.current != NavigationEvent.EDGE_RIGHT
+    val anchoredToEnd = cardState.anchor == PredictiveBackCardAnchor.End
     // 只有「正在退出的那一页」才淡出：进入方（上一页）不能跟着变淡
     val isExitingContent = scope.transition.targetState == EnterExitState.PostExit
 
     val cardProgress by scope.transition.animateFloat(
         transitionSpec = { tween(CardDurationMillis, easing = CardEasing) },
         label = "predictiveBackCardProgress"
-    ) { state -> if (cardPopInProgress && state == EnterExitState.PostExit) 1f else 0f }
+    ) { state -> if (cardState.active && state == EnterExitState.PostExit) 1f else 0f }
 
     // 淡出不跟手势进度绑定：拖动/悬停期间保持完全不透明，只有松手提交后才开始淡出
     val cardDismiss = remember { Animatable(0f) }
-    val dismissActive = cardPopInProgress && cardPopCommitted && isExitingContent
+    val dismissActive = cardState.isDismissActive(isExitingContent)
     LaunchedEffect(dismissActive) {
         if (dismissActive) {
             cardDismiss.animateTo(

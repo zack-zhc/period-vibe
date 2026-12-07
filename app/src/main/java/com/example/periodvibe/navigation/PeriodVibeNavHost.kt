@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,7 +50,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigation3.runtime.NavEntry
@@ -76,10 +74,9 @@ import com.example.periodvibe.ui.home.HomeExpressiveScreen
 import com.example.periodvibe.ui.home.PeriodBottomNavigation
 import com.example.periodvibe.ui.home.PeriodNavigationRail
 import com.example.periodvibe.ui.home.RecordSheetHeightFraction
-import com.example.periodvibe.ui.components.LocalCardPopCommitted
-import com.example.periodvibe.ui.components.LocalCardPopInProgress
-import com.example.periodvibe.ui.components.LocalCardSwipeEdge
+import com.example.periodvibe.ui.components.LocalPredictiveBackCardState
 import com.example.periodvibe.ui.components.PredictiveBackCard
+import com.example.periodvibe.ui.components.PredictiveBackCardState
 import com.example.periodvibe.ui.history.HistoryExpressiveDetailScreen
 import com.example.periodvibe.ui.history.HistoryExpressiveScreen
 import com.example.periodvibe.ui.onboarding.OnboardingM3Screen
@@ -256,25 +253,17 @@ fun PeriodVibeNavHost(
     val showOnboardingUpdated by androidx.compose.runtime.rememberUpdatedState(showOnboarding)
     val settingsUpdated by androidx.compose.runtime.rememberUpdatedState(settings)
 
-    // 当前这次页面退出是否由「预测性返回手势」触发，卡片外观只画在手势返回上：
-    // - 预测性返回手势开始（Nav3 同一个 NavigationEventDispatcher 进入 InProgress）置 true，
-    //   并记下起始边缘（左 / 右）供卡片决定收拢落点（左侧贴右、右侧居中）；
-    //   手势提交后 Nav3 还要把卡片收合动画走完，因此 Idle 时不立即清掉，留到下一次导航动作；
-    // - 普通返回（页面返回按钮 / 系统返回键）在 goBack() 里清掉，走 SlideInFromRightMetadata
-    //   的普通滑动转场；
-    // - 前进、切 tab、重置、锁定 / 解锁恢复：置 false。
-    var cardPopInProgress by remember { mutableStateOf(false) }
-    var cardPopSwipeEdge by remember { mutableIntStateOf(NavigationEvent.EDGE_LEFT) }
-    // 手势是否已松手提交：卡片只在提交后淡出，拖动 / 悬停期间保持完全不透明
-    var cardPopCommitted by remember { mutableStateOf(false) }
+    // 预测性返回卡片的手势状态机：手势开始置 active 并记录起始边缘；提交后 committed
+    // 才置 true（卡片从这一刻才开始淡出，拖动 / 悬停期间保持完全不透明）。
+    // 普通返回（返回按钮 / 系统返回键）走 onRegularBack，不画卡片；前进 / 切 tab / 重置
+    // / 锁定恢复走 onReset。
+    var cardState by remember { mutableStateOf(PredictiveBackCardState()) }
     val navigationEventDispatcher =
         LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     LaunchedEffect(navigationEventDispatcher) {
         navigationEventDispatcher?.transitionState?.collect { transitionState ->
             if (transitionState is NavigationEventTransitionState.InProgress) {
-                cardPopInProgress = true
-                cardPopCommitted = false
-                cardPopSwipeEdge = transitionState.latestEvent.swipeEdge
+                cardState = cardState.onGestureStarted(transitionState.latestEvent.swipeEdge)
             }
         }
     }
@@ -304,7 +293,7 @@ fun PeriodVibeNavHost(
     // FLAG_SECURE 由 MainActivity 按应用锁开关常驻管理（不做动态切换，避免 recents 预览失效）
     val unlockAndRestore: () -> Unit = {
         markUnlocked()
-        cardPopInProgress = false
+        cardState = cardState.onReset()
         val restoreStack = preLockBackStack
         preLockBackStack = null
         if (showOnboardingUpdated == true) {
@@ -364,7 +353,7 @@ fun PeriodVibeNavHost(
         if (showOnboardingUpdated != null) {
             val currentDest = navStateUpdated.currentDestination
             // 这些分支都是整体替换 / 恢复返回栈，不是返回动作，不能带卡片
-            cardPopInProgress = false
+            cardState = cardState.onReset()
 
             // 计算是否需要 AppLock。
             // PIN 设置 Sheet 打开期间不抢跑锁定：设置成功落库后 Room settings 流先回传
@@ -402,14 +391,14 @@ fun PeriodVibeNavHost(
 
     // 导航到子页面
     val navigateToDetail: (Screen) -> Unit = { screen ->
-        cardPopInProgress = false
+        cardState = cardState.onReset()
         navState.navigateToDetail(screen)
     }
 
     // 历史列表 → 单次经期详情：宽屏 list/detail 下反复点行时"替换详情"而不是层层压栈，
     // 否则返回会先回到上一个被点开的经期（用户预期是回到列表/占位）。
     val openHistoryDetail: (Long) -> Unit = { cycleId ->
-        cardPopInProgress = false
+        cardState = cardState.onReset()
         if (navState.currentDestination is Screen.HistoryDetail) {
             navState.goBack()
         }
@@ -418,7 +407,7 @@ fun PeriodVibeNavHost(
 
     // 底部导航栏切换
     val navigateToTopLevel: (Screen) -> Unit = { screen ->
-        cardPopInProgress = false
+        cardState = cardState.onReset()
         navState.navigateToTopLevel(screen)
     }
 
@@ -427,21 +416,20 @@ fun PeriodVibeNavHost(
         // 预测性返回手势提交时，NavDisplay 也经由 onBack 调到这里：此刻 navigationevent
         // 的手势状态仍是 InProgress（它在回调返回后才回到 Idle），标记为已提交，
         // 卡片从这一刻开始淡出；其余来源（页面返回按钮 / 系统返回键）是普通返回，
-        // 清掉标记走普通滑动转场。
-        if (navigationEventDispatcher?.transitionState?.value
-                !is NavigationEventTransitionState.InProgress
+        // 复位状态走普通滑动转场。
+        cardState = if (navigationEventDispatcher?.transitionState?.value
+                is NavigationEventTransitionState.InProgress
         ) {
-            cardPopInProgress = false
-            cardPopCommitted = false
+            cardState.onGestureCommitted()
         } else {
-            cardPopCommitted = true
+            cardState.onRegularBack()
         }
         navState.goBack()
     }
 
     // 重置到指定页面（用于完成引导等场景）
     val resetTo: (Screen) -> Unit = { screen ->
-        cardPopInProgress = false
+        cardState = cardState.onReset()
         navState.resetTo(screen)
     }
 
@@ -814,10 +802,8 @@ fun PeriodVibeNavHost(
                 LocalBottomBarInset provides bottomBarPadding.calculateBottomPadding(),
                 // 左侧导航轨可见时，页面横向挖孔只让 End 侧（Start 已由轨道让开）
                 LocalNavRailVisible provides showRail,
-                // 卡片外观只在手势返回时出现（并按手势起始边缘决定落点）；push / 切 tab 的退出不画
-                LocalCardPopInProgress provides cardPopInProgress,
-                LocalCardSwipeEdge provides cardPopSwipeEdge,
-                LocalCardPopCommitted provides cardPopCommitted
+                // 预测性返回卡片状态：只在手势返回时出现（落点按起始边缘决定，提交后才淡出）
+                LocalPredictiveBackCardState provides cardState
             ) {
                 NavDisplay(
                     backStack = navState.backStack,
