@@ -17,6 +17,9 @@ private val HomeMarkers = listOf("首页", "开始记录", "记录今天", "编�
 fun ComposeTestRule.existsText(text: String): Boolean =
     onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
+fun ComposeTestRule.existsTextContains(part: String): Boolean =
+    onAllNodes(hasText(part, substring = true)).fetchSemanticsNodes().isNotEmpty()
+
 fun ComposeTestRule.waitForText(text: String, timeout: Long = UI_TIMEOUT) {
     try {
         waitUntil(timeout) { existsText(text) }

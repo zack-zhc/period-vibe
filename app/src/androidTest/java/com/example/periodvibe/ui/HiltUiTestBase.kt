@@ -119,8 +119,46 @@ abstract class HiltUiTestBase {
         }
     }
 
-    protected fun seedCompletedCycles(entryPoint: TestEntryPoint, starts: List<LocalDate>) {
+    /**
+     * 空态测试用：页面已启动后再插入一条已完成经期，用来验证「空态 → 有数据」的原地切换。
+     * 与启动前 seed 不同，这一步走的是运行期 Room Flow 更新。
+     */
+    protected fun insertCompletedCycleNow() {
         runBlocking {
+            val now = LocalDateTime.now()
+            val start = today.minusDays(30)
+            val end = start.plusDays(4)
+            val cycleId = cycleDao.insertCycle(
+                CycleEntity(
+                    startDate = start,
+                    endDate = end,
+                    cycleLength = 28,
+                    periodLength = 5,
+                    averageFlowLevel = "MEDIUM",
+                    isCompleted = true,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+            (0L..4L).forEach { offset ->
+                recordDao.insertDailyRecord(
+                    DailyRecordEntity(
+                        date = start.plusDays(offset),
+                        cycleId = cycleId,
+                        isPeriod = true,
+                        flowLevel = "MEDIUM",
+                        symptoms = null,
+                        mood = null,
+                        note = null,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+            }
+        }
+    }
+
+    protected fun seedCompletedCycles(entryPoint: TestEntryPoint, starts: List<LocalDate>) {        runBlocking {
             val now = LocalDateTime.now()
             starts.forEach { start ->
                 val end = start.plusDays(4)
