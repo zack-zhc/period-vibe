@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,6 +70,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -295,14 +297,25 @@ fun M3SettingsPage(
 ) {
     val listDetailPane = LocalSettingsListDetailPane.current
     val extraTop = settingsTopBarExtraTop()
+    // 子页顶栏始终固定，滚动只负责切换 scrolledContainer 底色：
+    // 与设置根页（大标题栏收起 / 矮窗单行顶栏）在滚动后的顶栏颜色保持一致
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                // 内容列在宽栏里限宽居中，标题必须跟同一列起点对齐：
-                // 否则列表栏标题在左、详情栏内容在中间（平板实测差 ≈ (栏宽−640)/2）
-                val titleStart = ((maxWidth - SettingsContentMaxWidth) / 2).coerceAtLeast(0.dp)
+                // 分栏详情栏没有返回钮：标题跟限宽居中的内容列起点对齐
+                // （否则列表栏标题在左、详情栏内容在中间，平板实测差 ≈ (栏宽−640)/2）。
+                // 单页形态（手机 / 窄窗）标题紧跟在返回钮后面：顶栏自身还要让开横向挖孔，
+                // 再按整窗限宽居中会把标题推离返回钮一大截，看起来悬在中间。
+                val titleStart = if (listDetailPane) {
+                    ((maxWidth - SettingsContentMaxWidth) / 2).coerceAtLeast(0.dp)
+                } else {
+                    0.dp
+                }
                 TopAppBar(
                     title = {
                         Text(
@@ -328,6 +341,7 @@ fun M3SettingsPage(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
+                    scrollBehavior = scrollBehavior,
                     modifier = Modifier.padding(top = extraTop)
                 )
             }

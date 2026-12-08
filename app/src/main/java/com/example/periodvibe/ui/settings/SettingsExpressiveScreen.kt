@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -179,11 +180,19 @@ private fun SettingsExpressiveScaffold(
     body: @Composable (PaddingValues, Dp, Boolean) -> Unit
 ) {
     val title = stringResource(R.string.set_title)
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     // 双栏的列表栏里不出返回钮（返回语义交给详情栏与系统返回）
     val listDetailPane = LocalSettingsListDetailPane.current
     // 矮窗判定读统一入口（WSC 高度 Compact，<480dp）：与历史/分析同一口径
     val compactHeight = isCompactHeightWindow()
+    // 矮窗的单行顶栏用 pinned：exitUntilCollapsed 在"本身就已是收起态"的小顶栏上
+    // 会整条随滚动移出屏幕，页面失去标题、内容还会钻到状态栏下面
+    // （与历史页 / 分析页同一套处理）
+    val topAppBarState = rememberTopAppBarState()
+    val scrollBehavior: TopAppBarScrollBehavior = if (compactHeight) {
+        TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
+    }
     val topBarExtraTop = settingsTopBarExtraTop()
     val backIcon: @Composable () -> Unit = {
         if (onNavigateBack != null && !listDetailPane) {
