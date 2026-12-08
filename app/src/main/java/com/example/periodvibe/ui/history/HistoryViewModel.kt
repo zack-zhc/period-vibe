@@ -18,17 +18,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 
 /**
- * 历史记录列表页：只负责"列出经期 + 批量清理 + 补记"。
+ * 历史记录列表页：只负责"列出经期 + 单次删除 + 补记"。
  *
- * 单次经期的每日记录、编辑、调整起止日、单条删除都在 [HistoryDetailViewModel]，
- * 通过 [com.example.periodvibe.navigation.Screen.HistoryDetail] 进入。
+ * 列表行左滑删除一次经期（连同它的每日记录）；每日记录、调整起止日等细节在
+ * [HistoryDetailViewModel]，通过 [com.example.periodvibe.navigation.Screen.HistoryDetail] 进入。
  */
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
@@ -41,17 +39,9 @@ class HistoryViewModel @Inject constructor(
     private val _historyData = MutableStateFlow<HistoryUiState>(HistoryUiState.Loading)
     val historyData: StateFlow<HistoryUiState> = _historyData.asStateFlow()
 
-    // 编辑模式状态
-    private val _isEditMode = MutableStateFlow(false)
-    val isEditMode: StateFlow<Boolean> = _isEditMode.asStateFlow()
-
-    // 多选选中的周期
-    private val _selectedCycles = MutableStateFlow<Set<Long>>(emptySet())
-    val selectedCycles: StateFlow<Set<Long>> = _selectedCycles.asStateFlow()
-
-    // 批量删除确认弹窗
-    private val _showDeleteSelectedDialog = MutableStateFlow(false)
-    val showDeleteSelectedDialog: StateFlow<Boolean> = _showDeleteSelectedDialog.asStateFlow()
+    // 待删除的单次经期（左滑删除后的确认框）
+    private val _pendingDeleteCycleId = MutableStateFlow<Long?>(null)
+    val pendingDeleteCycleId: StateFlow<Long?> = _pendingDeleteCycleId.asStateFlow()
 
     // 补记经期对话框（独立入口：开始日 + 结束日）
     private val _showBackfillDialog = MutableStateFlow(false)
@@ -65,7 +55,7 @@ class HistoryViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
-    // 删除中的忙态：确认框按钮据此禁用，避免重复提交同一批删除
+    // 删除中的忙态：确认框按钮据此禁用，避免重复提交删除
     private val _isDeleting = MutableStateFlow(false)
     val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
 
@@ -141,70 +131,34 @@ class HistoryViewModel @Inject constructor(
         }
     }
 
-    fun toggleEditMode() {
-        _isEditMode.value = !_isEditMode.value
-        if (!_isEditMode.value) {
-            _selectedCycles.value = emptySet()
-        }
-    }
+    // ==================== 删除单次经期 ====================
 
-    // 长按周期：进入编辑模式并选中该周期（替代直接弹删除确认，避免误触）
-    fun enterEditModeWithSelection(cycleId: Long) {
-        _isEditMode.value = true
-        _selectedCycles.value = setOf(cycleId)
-    }
-
-    fun toggleCycleSelection(cycleId: Long) {
-        val current = _selectedCycles.value.toMutableSet()
-        if (current.contains(cycleId)) {
-            current.remove(cycleId)
-        } else {
-            current.add(cycleId)
-        }
-        _selectedCycles.value = current
-    }
-
-    fun showDeleteSelectedDialog() {
+    fun requestDeleteCycle(cycleId: Long) {
         _deleteError.value = null
-        _showDeleteSelectedDialog.value = true
+        _pendingDeleteCycleId.value = cycleId
     }
 
-    fun hideDeleteSelectedDialog() {
+    fun hideDeleteCycleDialog() {
         _deleteError.value = null
-        _showDeleteSelectedDialog.value = false
+        _pendingDeleteCycleId.value = null
     }
 
-    fun deleteSelectedCycles() {
+    fun confirmDeleteCycle() {
         if (_isDeleting.value) return
+        val cycleId = _pendingDeleteCycleId.value ?: return
         viewModelScope.launch {
-            val targets = _selectedCycles.value
-            // 这一轮会不会把历史删空：删空时"退出编辑态"要和"数据变空"落在同一帧，
-            // 否则历史页的退场层会先退回浏览态列表，读作"先到有数据再到无数据"
-            val willEmpty = historyData.value
-                .let { it is HistoryUiState.Success && it.cycles.isNotEmpty() && it.cycles.size == targets.size }
             _isDeleting.value = true
             _deleteError.value = null
-            val deleted = try {
-                getHistoryDataUseCase.deleteCycles(targets.toList())
-                true
+            try {
+                getHistoryDataUseCase.deleteCycle(cycleId)
+                _pendingDeleteCycleId.value = null
             } catch (e: Exception) {
                 e.printStackTrace()
-                // 失败时**保留**选择与编辑态：清空会让用户重新勾一遍
+                // 失败时保留确认框与目标：清掉会让用户重新左滑一次
                 _deleteError.value = R.string.error_delete_failed
-                false
             } finally {
                 _isDeleting.value = false
             }
-            if (!deleted) return@launch
-            _selectedCycles.value = emptySet()
-            if (willEmpty) {
-                // 等数据流确认已经变空（正常只差几毫秒，超时也不卡住界面）
-                withTimeoutOrNull(300) {
-                    historyData.first { it is HistoryUiState.Success && !it.hasData }
-                }
-            }
-            _isEditMode.value = false
-            _showDeleteSelectedDialog.value = false
         }
     }
 

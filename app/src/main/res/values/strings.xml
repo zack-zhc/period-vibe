@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">Bloom</string>
 
     <!-- 日历 -->
@@ -369,10 +369,6 @@
     <string name="history_delete">删除</string>
     <string name="history_delete_cycle_title">删除经期记录</string>
     <string name="history_delete_cycle_message">确定要删除这次经期记录吗？此操作无法撤销。</string>
-    <string name="history_delete_selected_message">确定要删除选中的 %1$d 次经期吗？此操作无法撤销。</string>
-    <plurals name="history_delete_selected_title">
-        <item quantity="other">删除 %1$d 次经期记录</item>
-    </plurals>
     <string name="history_delete_record_title">删除记录</string>
     <string name="history_delete_record_message">确定要删除这条记录吗？此操作无法撤销。</string>
     <string name="history_empty_status">还没有经期记录</string>
@@ -403,7 +399,6 @@
     <string name="history_flow_light">量少</string>
     <string name="history_flow_medium">量中等</string>
     <string name="history_flow_heavy">量多</string>
-    <string name="history_selected_count">已选择 %1$d 个</string>
     <string name="history_overview_title">记录概览</string>
     <plurals name="history_cycles_count">
         <item quantity="other">%1$d 次经期</item>
@@ -419,8 +414,6 @@
     <string name="history_expanded_state">已展开</string>
     <string name="history_collapsed_state">已收起</string>
     <string name="history_record_actions">记录操作</string>
-    <string name="history_select">选择</string>
-    <string name="history_enter_multiselect">进入多选</string>
     <string name="history_loading">正在读取记录…</string>
     <string name="history_error_title">读取记录失败</string>
     <string name="history_retry">重试</string>
@@ -428,8 +421,9 @@
 
     <!-- 经期详情 -->
     <string name="history_detail_title">经期详情</string>
+    <string name="history_detail_placeholder_status">尚未选择经期</string>
     <string name="history_detail_placeholder_title">选择一次经期</string>
-    <string name="history_detail_placeholder_desc">在左侧列表中点选一次经期，查看每日记录</string>
+    <string name="history_detail_placeholder_desc">在左侧列表点选一次经期，这里会显示它的概览与每日记录</string>
     <string name="history_detail_not_found">这次经期已被删除</string>
     <string name="history_detail_back_to_list">返回列表</string>
     <string name="history_detail_records_empty">这个周期还没有每日记录</string>
@@ -530,8 +524,9 @@
     <string name="set_backup_section">备份与恢复</string>
     <string name="set_danger_section">危险操作</string>
     <string name="set_clear_data_warning">此操作不可撤销，建议先导出一份备份</string>
+    <string name="set_detail_placeholder_status">尚未选择设置项</string>
     <string name="set_detail_placeholder_title">选择一个设置项</string>
-    <string name="set_detail_placeholder_desc">设置项详情会显示在这里</string>
+    <string name="set_detail_placeholder_desc">在左侧列表点选一项，这里会显示这项设置</string>
     <string name="set_group_lock">锁定</string>
     <string name="set_theme_group_header">外观 · 选择你的偏好</string>
     <string name="set_manual_group_header">手动值 · 使用手动设置的值</string>

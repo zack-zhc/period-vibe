@@ -619,12 +619,12 @@ private fun PhaseSkyHomeBody(
     }
 
     if (twoPane) {
-        // 双栏（平板 / 手机横屏）：左右两栏各自让出整窗安全区——状态栏、导航条以及
+        // 双栏（平板 / 折叠屏 / 手机横屏）：左右两栏各自让出整窗安全区——状态栏、导航条以及
         // **挖孔**（displayCutout）都在其中：横屏朝向转到另一半时，右侧纸面的最后几行
         // 会被挖孔区域盖住或切掉。
-        // 横屏（窗口宽 > 高，含手机横屏与平板横屏）：封面卡面铺到屏幕上下沿、Start 侧贴住
-        // 导航轨，把整条屏幕高度还给封面；竖置的双栏（平板竖屏）仍是四边留 12dp 的浮卡。
-        val bleed = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+        // 封面卡面一律铺到屏幕上下沿、Start 侧贴住导航轨，只保留 End 侧 12dp 间距与圆角：
+        // 折叠屏内屏接近正方形，若按"窗口宽 > 高"切换拓展/浮卡，同一块屏幕旋转一下就会
+        // 变一种形态；这里固定用拓展卡面，两种朝向保持同一张封面。
         Row(modifier = Modifier.fillMaxSize()) {
             SkyCoverPane(
                 model = model,
@@ -634,7 +634,6 @@ private fun PhaseSkyHomeBody(
                 onCtaClick = onCtaClick,
                 onEndCycleClick = onEndCycleClick,
                 onBackfillClick = onBackfillClick,
-                bleed = bleed,
                 modifier = Modifier
                     .weight(if (form.isTabletForm) 1f else 1.05f)
                     .fillMaxHeight()
@@ -1129,8 +1128,15 @@ private fun dayUnit(count: Int): String = stringResource(
 )
 
 // ----------------------------------------------------------------------------
-// 平板 / 横屏：左侧"封面"天色竖栏（与手机同一套槽位，只是度量按机位压缩）
+// 平板 / 折叠屏 / 手机横屏：左侧"封面"天色竖栏（与手机同一套槽位，只是度量按机位压缩）
 // ----------------------------------------------------------------------------
+
+/**
+ * 双栏左侧封面卡：卡面铺到屏幕上下沿、Start 侧与导航轨对齐，只保留 End 侧的 12dp
+ * 间隙与圆角（折叠屏旋转朝向时形态不变）。
+ * 版心（header / 图表 / CTA）跟着贴到卡面上下沿：header 只让系统栏、CTA 只让底栏，
+ * 中间内容在两者之间居中。
+ */
 @Composable
 private fun SkyCoverPane(
     model: HomeHeroModel,
@@ -1140,13 +1146,7 @@ private fun SkyCoverPane(
     onCtaClick: () -> Unit,
     onEndCycleClick: () -> Unit,
     onBackfillClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    /**
-     * 横屏：卡面铺到屏幕上下沿、Start 侧与导航轨对齐，只保留 End 侧的 12dp 间隙与圆角。
-     * 版心（header / 图表 / CTA）跟着贴到卡面上下沿：header 只让系统栏、CTA 只让底栏，
-     * 中间内容在两者之间居中；左右留白沿用有间隙时的 12dp 卡内边距 + 20dp 版心。
-     */
-    bleed: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val form = LocalAppFormFactorMetrics.current
     val empty = model.success == null
@@ -1166,14 +1166,8 @@ private fun SkyCoverPane(
     Box(
         modifier = modifier
             // Start 侧的挖孔/侧边系统栏已由导航轨让开，铺满时只让 End 侧；竖向交给卡内容
-            .windowInsetsPadding(
-                if (bleed) {
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.End)
-                } else {
-                    WindowInsets.safeDrawing
-                }
-            )
-            .then(if (bleed) Modifier.padding(end = 12.dp) else Modifier.padding(12.dp))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+            .padding(end = 12.dp)
             .clip(RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp))
             .background(model.info.heroContainer)
     ) {
@@ -1196,22 +1190,9 @@ private fun SkyCoverPane(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (bleed) {
-                        Modifier.windowInsetsPadding(
-                            WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)
-                        )
-                    } else {
-                        Modifier
-                    }
-                )
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
                 .then(if (scrollFallback) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(
-                    start = if (bleed) 32.dp else 20.dp,
-                    end = 20.dp,
-                    top = if (bleed) 0.dp else 8.dp,
-                    bottom = if (bleed) 0.dp else 8.dp
-                ),
+                .padding(start = 32.dp, end = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             header(Modifier.fillMaxWidth())
@@ -1344,8 +1325,6 @@ private fun SkyCoverPane(
                     )
                 }
             }
-            // 铺满时 CTA 的底边就是底部安全距离本身，不再留 12dp 尾距
-            if (!bleed) Spacer(Modifier.height(12.dp))
         }
     }
 }

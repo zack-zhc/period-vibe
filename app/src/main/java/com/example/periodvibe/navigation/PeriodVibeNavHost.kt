@@ -25,7 +25,6 @@ import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -245,9 +244,6 @@ fun PeriodVibeNavHost(
     val scope = rememberCoroutineScope()
 
     // 使用多返回栈导航状态
-    // 页面请求收起底栏（历史页多选编辑态）：底栏下滑让位，退出编辑后恢复
-    var bottomBarHidden by remember { mutableStateOf(false) }
-
     val navState = rememberPeriodVibeNavState()
     val navStateUpdated by androidx.compose.runtime.rememberUpdatedState(navState)
     val showOnboardingUpdated by androidx.compose.runtime.rememberUpdatedState(showOnboarding)
@@ -605,14 +601,12 @@ fun PeriodVibeNavHost(
                 CardPopMetadata
         ) {
             PredictiveBackCard {
-                // 历史页 = M3 Expressive 列表版：行点进详情，每日记录/编辑/删除在详情页
+                // 历史页 = M3 Expressive 列表版：行点进详情，左滑删除这次经期
                 HistoryExpressiveScreen(
                     onNavigateBack = goBack,
                     // 浏览态点一行：压入详情（宽屏 Tablet 档进详情栏）
                     onCycleClick = openHistoryDetail,
-                    // 多选编辑态：宿主底栏下滑收起，批量选择时保专注（删除入口在顶栏）
-                    onEditModeChange = { bottomBarHidden = it },
-                    // 进入多选前先关掉详情栏：批量选择与单条详情不同时出现
+                    // 删除详情栏正打开的那次经期前先关掉详情栏
                     onRequestExitDetail = {
                         if (navState.currentDestination is Screen.HistoryDetail) goBack()
                     },
@@ -621,8 +615,6 @@ fun PeriodVibeNavHost(
                     selectedCycleId = (navState.backStack.lastOrNull() as? Screen.HistoryDetail)?.cycleId
                 )
             }
-            // 离开本条目时兜底复位，避免带着"已收起"回到其它页
-            DisposableEffect(Unit) { onDispose { bottomBarHidden = false } }
         }
 
         // 子页面 - 单次经期详情（宽屏为 list/detail 的详情栏；窄窗整页滑入）
@@ -782,10 +774,10 @@ fun PeriodVibeNavHost(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             bottomBar = {
-                // 收起的三种来源，统一走淡入淡出（占位随动画归零，页面内容接管这块空间）：
-                // 宽屏导航轨档 / 全屏流程页 / 设置流程 / 历史页多选编辑态
+                // 收起的两种来源，统一走淡入淡出（占位随动画归零，页面内容接管这块空间）：
+                // 宽屏导航轨档 / 全屏流程页
                 AnimatedVisibility(
-                    visible = showBottomBar && !bottomBarHidden,
+                    visible = showBottomBar,
                     enter = fadeIn(animationSpec = tween(200)),
                     exit = fadeOut(animationSpec = tween(200))
                 ) {

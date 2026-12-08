@@ -95,10 +95,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 // ============================================================================
-// 历史页列表与详情页共用的件：经量点带 / 节奏柱状图 / 每日记录行 / 删除弹窗 / 数字格式化。
+// 历史页列表与详情页共用的件：可左滑的行 / 节奏柱状图 / 删除弹窗 / 数字格式化。
 //
-// 列表只负责"扫读"（日期 / 周期长度 / 经期天数与经量），每日记录行与删除确认挪到
-// 详情页；两边用同一套件，避免"列表一套行、详情另一套行"的漂移。
+// 列表只负责"扫读"（日期 / 周期长度 / 经期天数与经量）+ 左滑删除整次经期，
+// 每日记录行与删除确认细节在详情页；两边共用同一套滑动行，避免交互漂移。
 // ============================================================================
 
 
@@ -221,49 +221,60 @@ internal fun historySegmentShape(
 }
 
 // ============================================================================
-// 每日记录行（M3 multi-action list item：整行编辑 + 左滑露出动作 + trailing 溢出菜单）
+// 可左滑的行（M3 Lists – Swipe，按文档里的按钮式 swipe actions）
 //
-// 滑动规范（M3 Lists – Swipe，按文档里的按钮式 swipe actions）：
+// 历史列表（删除一次经期）与详情页（编辑 / 删除每日记录）共用这套滑动行为：
 // - 左滑把行拉开，end 侧露出动作按钮：次要动作用 tonal（编辑），
-//   主操作必须是 end 侧最后一个按钮，用 filled（删除）；
+//   主操作必须是 end 侧最后一个按钮，用 error（删除）；
 // - 整行滑出（拉开后继续滑到底）→ 直接触发主操作；
-// - 可滑动行必须留一条非手势入口：行尾 ⋮ 菜单里的「编辑 / 删除」；
+// - 可滑动行必须留一条非手势入口：详情页行尾 ⋮ 菜单里的「编辑 / 删除」；
 // - 动作按钮滑开后停住、可以点，不是"滑完就弹回"的假按钮。
 // 删除仍走确认框（与菜单同一条路径），取消即回到原位。
 // ============================================================================
 
-/** 滑出的动作按钮：M3 swipe action 的 56dp 动作按钮 */
-private val RecordSwipeActionSize = 56.dp
+/** 一个滑出的动作按钮：icon + 无障碍标签 + M3 按钮配色 */
+internal class HistorySwipeAction(
+    val icon: ImageVector,
+    val label: String,
+    val containerColor: Color,
+    val contentColor: Color,
+    val onClick: () -> Unit
+)
+
+/** 动作按钮的基准尺寸：M3 swipe action 的 56dp */
+private val SwipeActionSize = 56.dp
 
 /** 动作按钮之间的间距（也是行内容与动作区的间距） */
-private val RecordSwipeActionGap = 8.dp
+private val SwipeActionGap = 8.dp
 
-/** 两个动作按钮 + 两处间距 = 行需要让出的基准宽度 */
-private val RecordSwipeRevealWidth = RecordSwipeActionSize * 2 + RecordSwipeActionGap * 2
+/** 每个动作占用的基准宽度（按钮 + 一处间距） */
+private val SwipeActionStride = SwipeActionSize + SwipeActionGap
 
 /** 行被拉到的三个位置：收起 / 露出动作 / 整行滑出（松手即触发主操作） */
-private enum class RecordSwipeState { Settled, Revealed, Dismissed }
+private enum class SwipeState { Settled, Revealed, Dismissed }
 
 /** 松手后的归位 / 露出动画：220ms 标准减速 */
-private val RecordSwipeSnapSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
+private val SwipeSnapSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun HistoryRecordRow(
-    record: DailyRecord,
+internal fun HistorySwipeRow(
     shape: Shape,
     revealed: Boolean,
     onRevealedChange: (Boolean) -> Unit,
-    onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onContentClick: () -> Unit,
+    onDismissed: () -> Unit,
+    actions: List<HistorySwipeAction>,
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier, () -> Unit) -> Unit
 ) {
-    val editLabel = stringResource(R.string.history_edit)
-    val deleteLabel = stringResource(R.string.history_delete)
+    require(actions.isNotEmpty()) { "A swipe row needs at least one action" }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // end 方向：LTR 向左（负偏移），RTL 向右（正偏移）
     val endSign = if (isRtl) 1f else -1f
-    val revealWidthPx = with(LocalDensity.current) { RecordSwipeRevealWidth.toPx() }
+    val revealWidthPx = with(LocalDensity.current) {
+        (SwipeActionStride * actions.size).toPx()
+    }
 
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -272,29 +283,29 @@ internal fun HistoryRecordRow(
     // Compose 里 settle 后会把 isAnimationRunning 卡在 true，下一次点击的 DOWN
     // 会被拖动节点在 Initial 阶段消费，整行的点击（编辑）就再也收不到了。
     var revealedAmount by remember { mutableFloatStateOf(0f) }
-    var settledState by remember { mutableStateOf(RecordSwipeState.Settled) }
+    var settledState by remember { mutableStateOf(SwipeState.Settled) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
 
-    fun settleTo(target: RecordSwipeState) {
+    fun settleTo(target: SwipeState) {
         settleJob?.cancel()
         when (target) {
-            RecordSwipeState.Settled -> {
-                settledState = RecordSwipeState.Settled
+            SwipeState.Settled -> {
+                settledState = SwipeState.Settled
                 settleJob = scope.launch {
-                    animate(revealedAmount, 0f, animationSpec = RecordSwipeSnapSpec) { value, _ ->
+                    animate(revealedAmount, 0f, animationSpec = SwipeSnapSpec) { value, _ ->
                         revealedAmount = value
                     }
                     onRevealedChange(false)
                 }
             }
 
-            RecordSwipeState.Revealed -> {
-                settledState = RecordSwipeState.Revealed
+            SwipeState.Revealed -> {
+                settledState = SwipeState.Revealed
                 settleJob = scope.launch {
                     animate(
                         revealedAmount,
                         revealWidthPx,
-                        animationSpec = RecordSwipeSnapSpec
+                        animationSpec = SwipeSnapSpec
                     ) { value, _ ->
                         revealedAmount = value
                     }
@@ -302,19 +313,19 @@ internal fun HistoryRecordRow(
                 }
             }
 
-            RecordSwipeState.Dismissed -> {
+            SwipeState.Dismissed -> {
                 // 整行滑出：松手即触发主操作（删除确认），然后回到原位
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onDeleteClick()
-                settleTo(RecordSwipeState.Settled)
+                onDismissed()
+                settleTo(SwipeState.Settled)
             }
         }
     }
 
     // 别的行滑开时，这一行自动收起（同一组里只留一行露出动作）
     LaunchedEffect(revealed) {
-        if (!revealed && settledState == RecordSwipeState.Revealed) {
-            settleTo(RecordSwipeState.Settled)
+        if (!revealed && settledState == SwipeState.Revealed) {
+            settleTo(SwipeState.Settled)
         }
     }
 
@@ -323,7 +334,7 @@ internal fun HistoryRecordRow(
 
     fun closeThen(action: () -> Unit) {
         action()
-        settleTo(RecordSwipeState.Settled)
+        settleTo(SwipeState.Settled)
     }
 
     val draggableState = rememberDraggableState { delta ->
@@ -338,46 +349,17 @@ internal fun HistoryRecordRow(
             .onSizeChanged { rowWidthPx = it.width.toFloat() }
     ) {
         if (actionsVisible) {
-            RecordSwipeActions(
+            SwipeActionsLayer(
+                actions = actions,
                 modifier = Modifier.matchParentSize(),
                 // 在测量阶段读偏移：拖动时按钮尺寸逐帧跟随，但只重新布局、不重组
                 gapPx = { revealedAmount },
                 isRtl = isRtl,
-                secondary = {
-                    RecordSwipeActionButton(
-                        icon = Icons.Rounded.Edit,
-                        label = editLabel,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        onClick = { closeThen(onEditClick) }
-                    )
-                },
-                primary = {
-                    RecordSwipeActionButton(
-                        icon = Icons.Rounded.Delete,
-                        label = deleteLabel,
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                        onClick = { closeThen(onDeleteClick) }
-                    )
-                }
+                onActionClick = { action -> closeThen(action.onClick) }
             )
         }
-        RecordRowSurface(
-            record = record,
-            shape = shape,
-            onClick = {
-                // 动作已露出时点行先收起；收起态点行才是编辑
-                if (settledState == RecordSwipeState.Revealed) {
-                    settleTo(RecordSwipeState.Settled)
-                } else {
-                    onEditClick()
-                }
-            },
-            onEditClick = onEditClick,
-            onDeleteClick = onDeleteClick,
-            modifier = Modifier
-                .fillMaxWidth()
+        content(
+            Modifier
                 .offset { IntOffset((endSign * revealedAmount).roundToInt(), 0) }
                 .draggable(
                     state = draggableState,
@@ -390,62 +372,130 @@ internal fun HistoryRecordRow(
                             (revealedAmount + velocity * endSign * 0.1f).coerceAtLeast(0f)
                         when {
                             projected >= width * 0.6f ->
-                                settleTo(RecordSwipeState.Dismissed)
+                                settleTo(SwipeState.Dismissed)
 
                             projected >= revealWidthPx * 0.45f ->
-                                settleTo(RecordSwipeState.Revealed)
+                                settleTo(SwipeState.Revealed)
 
-                            else -> settleTo(RecordSwipeState.Settled)
+                            else -> settleTo(SwipeState.Settled)
                         }
                     }
-                )
+                ),
+            // 动作已露出时点行先收起；收起态点行才触发内容点击
+            {
+                if (settledState == SwipeState.Revealed) {
+                    settleTo(SwipeState.Settled)
+                } else {
+                    onContentClick()
+                }
+            }
+        )
+    }
+}
+
+@Composable
+internal fun HistoryRecordRow(
+    record: DailyRecord,
+    shape: Shape,
+    revealed: Boolean,
+    onRevealedChange: (Boolean) -> Unit,
+    onEditClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val editLabel = stringResource(R.string.history_edit)
+    val deleteLabel = stringResource(R.string.history_delete)
+    HistorySwipeRow(
+        shape = shape,
+        revealed = revealed,
+        onRevealedChange = onRevealedChange,
+        onContentClick = onEditClick,
+        onDismissed = onDeleteClick,
+        actions = listOf(
+            HistorySwipeAction(
+                icon = Icons.Rounded.Edit,
+                label = editLabel,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                onClick = onEditClick
+            ),
+            HistorySwipeAction(
+                icon = Icons.Rounded.Delete,
+                label = deleteLabel,
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+                onClick = onDeleteClick
+            )
+        ),
+        modifier = modifier
+    ) { contentModifier, onClick ->
+        RecordRowSurface(
+            record = record,
+            shape = shape,
+            onClick = onClick,
+            onEditClick = onEditClick,
+            onDeleteClick = onDeleteClick,
+            modifier = contentModifier
         )
     }
 }
 
 /**
- * 动作按钮组：高度始终等于行高，只有宽度跟随行被拉开的距离（= end 侧露出的空隙）增长。
+ * 动作按钮层：高度始终等于行高，只有宽度跟随行被拉开的距离（= end 侧露出的空隙）增长。
  *
- * 张开到「两个按钮 + 间距」的基准宽度之前，两个按钮一起变宽；过了基准之后
- * 次操作封顶（保持基准宽度），只有主操作继续吃掉剩余宽度继续变大。
+ * 张开到「动作数 × 基准宽度」之前，所有按钮一起变宽；过了基准之后
+ * 次要动作封顶（保持基准宽度），只有主操作（end 侧最后一个）继续变大。
  */
 @Composable
-private fun RecordSwipeActions(
+private fun SwipeActionsLayer(
+    actions: List<HistorySwipeAction>,
     gapPx: () -> Float,
     isRtl: Boolean,
-    secondary: @Composable () -> Unit,
-    primary: @Composable () -> Unit,
+    onActionClick: (HistorySwipeAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Layout(
         modifier = modifier,
         content = {
-            secondary()
-            primary()
+            actions.forEach { action ->
+                SwipeActionButton(action = action, onClick = { onActionClick(action) })
+            }
         }
     ) { measurables, constraints ->
         val gap = gapPx().coerceIn(0f, constraints.maxWidth.toFloat())
-        val revealPx = RecordSwipeRevealWidth.toPx()
+        val revealPx = SwipeActionStride.toPx() * actions.size
         val progress = (gap / revealPx).coerceIn(0f, 1f)
-        // 间隔随拖动一起长出来：行内容与次操作之间、两个操作之间各留一处
-        val spacing = RecordSwipeActionGap.toPx() * progress
-        val available = (gap - spacing * 2f).coerceAtLeast(0f)
-        // 次操作宽到基准尺寸就不再长；主操作拿剩下的宽度
-        val secondaryWidth = minOf(available * 0.5f, RecordSwipeActionSize.toPx()).roundToInt()
-        val primaryWidth = (available - secondaryWidth).roundToInt().coerceAtLeast(0)
+        // 间隔随拖动一起长出来：行内容与首个动作之间、每两个动作之间各留一处
+        val spacing = SwipeActionGap.toPx() * progress
+        val available = (gap - spacing * actions.size).coerceAtLeast(0f)
+        // 次要动作宽到基准尺寸就不再长；主操作拿剩下的宽度
+        val secondaryWidth = minOf(available / actions.size, SwipeActionSize.toPx()).roundToInt()
+        val primaryWidth = (available - secondaryWidth.toFloat() * (actions.size - 1))
+            .roundToInt()
+            .coerceAtLeast(0)
         // 高度不参与动画：按钮从出现起就是行高
         val height = constraints.maxHeight
-        val secondaryPlaceable = measurables[0].measure(Constraints.fixed(secondaryWidth, height))
-        val primaryPlaceable = measurables[1].measure(Constraints.fixed(primaryWidth, height))
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val width = if (index == actions.lastIndex) primaryWidth else secondaryWidth
+            measurable.measure(Constraints.fixed(width, height))
+        }
         layout(constraints.maxWidth, constraints.maxHeight) {
             val spacingPx = spacing.roundToInt()
             if (isRtl) {
-                primaryPlaceable.place(0, 0)
-                secondaryPlaceable.place(primaryPlaceable.width + spacingPx, 0)
+                // RTL：主操作贴在 end（左）侧，其余动作向右排，末尾留出与内容的间距
+                var cursor = 0
+                for (index in actions.lastIndex downTo 0) {
+                    placeables[index].place(cursor, 0)
+                    cursor += placeables[index].width
+                    if (index > 0) cursor += spacingPx
+                }
             } else {
-                val primaryLeft = constraints.maxWidth - primaryPlaceable.width
-                primaryPlaceable.place(primaryLeft, 0)
-                secondaryPlaceable.place(primaryLeft - spacingPx - secondaryPlaceable.width, 0)
+                var cursor = constraints.maxWidth
+                for (index in actions.lastIndex downTo 0) {
+                    cursor -= placeables[index].width
+                    placeables[index].place(cursor, 0)
+                    if (index > 0) cursor -= spacingPx
+                }
             }
         }
     }
@@ -453,27 +503,24 @@ private fun RecordSwipeActions(
 
 /** 滑出的动作按钮：tonal / filled 两种 M3 按钮形态，主操作是 end 端最后一个 */
 @Composable
-private fun RecordSwipeActionButton(
-    icon: ImageVector,
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
+private fun SwipeActionButton(
+    action: HistorySwipeAction,
     onClick: () -> Unit
 ) {
     // 用 clickable 而不是 Surface(onClick)：clickable 会把图标语义并进同一个节点，
     // 读屏读到的就是"编辑 / 删除"按钮，而不是一个没名字的按钮 + 一个图标
-    CompositionLocalProvider(LocalContentColor provides contentColor) {
+    CompositionLocalProvider(LocalContentColor provides action.contentColor) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(16.dp))
-                .background(containerColor)
+                .background(action.containerColor)
                 .clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon,
-                contentDescription = label,
+                imageVector = action.icon,
+                contentDescription = action.label,
                 // 图标跟着按钮一起缩放，小按钮里不会被裁掉
                 modifier = Modifier.fillMaxSize(0.45f)
             )
@@ -631,7 +678,7 @@ private fun RecordRowSurface(
 }
 
 // ============================================================================
-// 删除确认弹窗（列表批量删除 / 详情单次删除 / 记录删除共用）
+// 删除确认弹窗（列表删除单次经期 / 详情删除经期 / 记录删除共用）
 // ============================================================================
 
 @Composable

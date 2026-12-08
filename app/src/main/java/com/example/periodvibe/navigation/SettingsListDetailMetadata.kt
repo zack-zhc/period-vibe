@@ -32,7 +32,8 @@ internal object SettingsListDetailMetadata {
 
     /**
      * 列表栏（设置根页）metadata：
-     * - detailPlaceholder：宽屏未选中任何设置项时，详情栏显示的空态；
+     * - detailPlaceholder：宽屏未选中任何设置项时，详情栏显示的空态（一句引导 + 设置详情
+     *   内容骨架，见 SettingsDetailPlaceholder）；
      * - 宽度不设 preferredPaneSize，走 directive 的官方首选宽度（Expanded 档 360dp、
      *   Large/XLarge 档 412dp），栏间留白同样用官方的 24dp 分区留白。
      */

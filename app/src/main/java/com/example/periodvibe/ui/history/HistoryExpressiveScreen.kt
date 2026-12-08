@@ -1,18 +1,15 @@
 package com.example.periodvibe.ui.history
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,7 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,8 +38,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -51,8 +45,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -80,6 +72,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,7 +96,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -139,7 +131,6 @@ import com.example.periodvibe.ui.theme.phaseData
 import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 
 
@@ -150,22 +141,24 @@ import java.util.Locale
 // （Screen.HistoryDetail，宽屏 Tablet 档为 list/detail 双栏，见 HistoryListDetailMetadata）。
 //
 // 1. 顶栏：浏览态 = LargeFlexibleTopAppBar（大标题 + 记录跨度副标题，随滚动收起）；
-//    矮窗降级为单行 TopAppBar；多选编辑态换成 M3 上下文顶栏（关闭 + "已选择 N 个" + 删除）。
-//    宽屏 list/detail 的列表栏里不出返回钮——返回语义交给详情栏与系统返回（与设置页一致）。
+//    矮窗降级为单行 TopAppBar。宽屏 list/detail 的列表栏里不出返回钮——返回语义交给详情栏与系统返回（与设置页一致）。
 // 2. 列表行：日期区间（主）/ 经量点带 + "经期 N 天 · 量中等"（次）/ 周期长度或"进行中"（右）
 //    + 进入详情箭头。行不再单独包卡片：同构、按年重复的记录用列表（M3 list）比 29 张
 //    同构卡片更轻，也把"日期 / 读数 / 次操作"三层关系压到一行内。
 // 3. 概览卡（primaryContainer）仍是列表头与全页唯一的高饱和容器：大号平均周期 +
 //    一行摘要 + 迷你节奏柱状图；不足两个完整周期时换成"还差一次记录"说明卡。
 // 4. 年份分组头：年份 + 次数两行成组（M3 list section header 的层级），不用贯穿分隔线。
-// 5. 多选编辑态：行转 M3 选择行（Checkbox + secondaryContainer 选中底），年份分组让位、
-//    概览收成一行摘要；批量删除走 M3 AlertDialog（填充式 error 按钮 + 中性取消）。
-//    宽屏下进入编辑态先退出详情栏，避免"左边在批量选、右边还开着一张详情"。
-// 6. 状态：加载 / 空（时间轴 + 叠页：今天锚点、虚线未来、主 CTA + 次文字按钮）/ 错误（重试 + 补记出口）/
+// 5. 删除：行左滑露出「删除」动作（继续滑到底直接触发），确认后连同每日记录删除这次经期；
+//    同一分组里只留一行滑开。宽屏下删的若是详情栏正打开的那次经期，先关掉详情栏，
+//    删除落库后详情栏自动切到最近一次剩余经期（没有剩余则回到占位）。
+// 6. 宽屏 list/detail：进入页面默认选中最近一次经期，详情栏不停在占位；
+//    用户从详情栏返回列表后不再自动弹出，右侧显示占位（见 HistoryDetailPlaceholder）。
+//    rememberSaveable 按历史页条目记忆"已自动选过"，配置变更不会重复选中。
+// 7. 状态：加载 / 空（时间轴 + 叠页：今天锚点、虚线未来、主 CTA + 次文字按钮）/ 错误（重试 + 补记出口）/
 //    有数据 / 数据不足 / 删除中。空态"记录今天"就地弹记录抽屉，页面顶部铺一层品牌色洗光。
-// 7. 无障碍：行是按钮语义并带"查看详情"动作标签；年份是 heading；多选行是 Checkbox 语义；
+// 8. 无障碍：行是按钮语义并带"查看详情"动作标签；年份是 heading；删除确认有明确标题；
 //    当前打开详情的行带 selected 状态；点带合并成读屏摘要；字号/动效走主题令牌。
-// 8. 自适应宽度：内容列与详情页共用 ContentWidthPolicy.ReadingMaxWidth（640dp）——竖屏
+// 9. 自适应宽度：内容列与详情页共用 ContentWidthPolicy.ReadingMaxWidth（640dp）——竖屏
 //    （<640dp）两页都自然全宽，横屏单栏两页都限宽居中，宽度再够（Tablet 档）交给
 //    list/detail 双栏。
 // ============================================================================
@@ -181,9 +174,7 @@ fun HistoryExpressiveScreen(
     onNavigateBack: () -> Unit,
     /** 浏览态点一行：宿主负责压入详情页（宽屏 list/detail 为详情栏） */
     onCycleClick: (Long) -> Unit,
-    /** 多选编辑态变化上报：宿主据此把底栏下滑收起，批量选择时保专注 */
-    onEditModeChange: (Boolean) -> Unit = {},
-    /** 进入多选前先关掉宽屏详情栏：批量选择与单条详情不同时出现 */
+    /** 删除详情栏正打开的那次经期前先关掉详情栏：单条详情与删除确认不同时出现 */
     onRequestExitDetail: () -> Unit = {},
     /** 宽屏 list/detail 的列表栏（隐藏返回钮） */
     listDetailPane: Boolean = false,
@@ -193,19 +184,12 @@ fun HistoryExpressiveScreen(
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val historyData by viewModel.historyData.collectAsStateWithLifecycle()
-    val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
-    val selectedCycles by viewModel.selectedCycles.collectAsStateWithLifecycle()
-    val showDeleteSelectedDialog by viewModel.showDeleteSelectedDialog.collectAsStateWithLifecycle()
+    val pendingDeleteCycleId by viewModel.pendingDeleteCycleId.collectAsStateWithLifecycle()
     val showBackfillDialog by viewModel.showBackfillDialog.collectAsStateWithLifecycle()
     val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val deleteErrorRes by viewModel.deleteError.collectAsStateWithLifecycle()
     val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
-
-    // 多选编辑态：宿主底栏下滑让位，退出编辑后恢复
-    LaunchedEffect(isEditMode) { onEditModeChange(isEditMode) }
-    // 编辑态系统返回 = 退出编辑，而不是离开历史页
-    BackHandler(enabled = isEditMode) { viewModel.toggleEditMode() }
 
     val snackbarHostState = remember { SnackbarHostState() }
     ErrorSnackbarEffect(
@@ -215,11 +199,10 @@ fun HistoryExpressiveScreen(
     )
 
     val historyState = historyData as? HistoryUiState.Success
-    val hasData = historyState?.hasData == true
     val compactHeight = isCompactHeightWindow()
-    // 大标题栏只在"浏览态 + 非矮窗 + 单栏"使用；形态不依赖 hasData，避免数据到达时闪一下。
+    // 大标题栏只在"非矮窗 + 单栏"使用；形态不依赖 hasData，避免数据到达时闪一下。
     // 双栏列表栏用单行顶栏：与详情栏的 TopAppBar 同高，两栏页头对齐（大标题只留给整页形态）。
-    val useLargeTopBar = !isEditMode && !compactHeight && !listDetailPane
+    val useLargeTopBar = !compactHeight && !listDetailPane
     val largeScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         rememberTopAppBarState()
     )
@@ -229,6 +212,38 @@ fun HistoryExpressiveScreen(
 
     // 宽屏 list/detail 的列表栏不出返回钮（与设置页一致）；窄窗/单栏保留返回
     val showBackAction = !listDetailPane
+
+    // 宽屏 list/detail：进入页面默认选中最近一次经期，详情栏不停在占位。
+    // 只自动选一次（rememberSaveable 按历史页条目记忆）：用户从详情栏返回列表后不再自动弹出。
+    var autoSelectionRequested by rememberSaveable { mutableStateOf(false) }
+    // 从列表左滑删除详情栏正打开的那次经期：先关详情栏，等删除落库后把详情栏切到最近一次剩余经期
+    var deletingSelectedCycleId by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(listDetailPane, historyState?.cycles, selectedCycleId) {
+        if (!listDetailPane) return@LaunchedEffect
+        val cycles = historyState?.cycles ?: return@LaunchedEffect
+        if (cycles.isEmpty()) {
+            // 历史为空：先不记"已自动选过"，等空态就地记录后、数据一出现仍默认选中最近一次
+            autoSelectionRequested = false
+            deletingSelectedCycleId = null
+            return@LaunchedEffect
+        }
+        val deletingId = deletingSelectedCycleId
+        if (deletingId != null) {
+            // 删除还没落库：等数据流确认后再选，避免把详情栏又指回这条即将被删掉的经期
+            if (cycles.any { it.cycle.id == deletingId }) return@LaunchedEffect
+            deletingSelectedCycleId = null
+            if (selectedCycleId == null) {
+                onCycleClick(cycles.first().cycle.id)
+            }
+            return@LaunchedEffect
+        }
+        if (autoSelectionRequested) return@LaunchedEffect
+        autoSelectionRequested = true
+        if (selectedCycleId == null) {
+            onCycleClick(cycles.first().cycle.id)
+        }
+    }
 
     // 空态才铺的暖色洗光：从状态栏一直铺到页面中段。顶栏容器随之透明，
     // 否则洗光会在标题栏下缘切出一条硬边。非空态时 alpha = 0，页面仍是纯 surface。
@@ -303,14 +318,6 @@ fun HistoryExpressiveScreen(
                         },
                         actions = {
                             BackfillAction(onClick = { viewModel.showBackfillDialog() })
-                            if (hasData) {
-                                SelectionAction(
-                                    onClick = {
-                                        onRequestExitDetail()
-                                        viewModel.toggleEditMode()
-                                    }
-                                )
-                            }
                         },
                         colors = appBarColors,
                         scrollBehavior = largeScrollBehavior,
@@ -319,53 +326,20 @@ fun HistoryExpressiveScreen(
                 } else {
                     TopAppBar(
                         title = {
-                            when {
-                                isEditMode -> Text(
-                                    text = stringResource(
-                                        R.string.history_selected_count,
-                                        selectedCycles.size
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                else -> Text(
-                                    text = stringResource(R.string.history_title),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.semantics { heading() }
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.history_title),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() }
+                            )
                         },
                         navigationIcon = {
-                            if (isEditMode) {
-                                IconButton(onClick = { viewModel.toggleEditMode() }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.history_cancel),
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            } else if (showBackAction) {
+                            if (showBackAction) {
                                 BackIconButton(onClick = onNavigateBack)
                             }
                         },
                         actions = {
-                            if (isEditMode) {
-                                DeleteSelectionAction(
-                                    enabled = selectedCycles.isNotEmpty(),
-                                    onClick = { viewModel.showDeleteSelectedDialog() }
-                                )
-                            } else {
-                                BackfillAction(onClick = { viewModel.showBackfillDialog() })
-                                if (hasData) {
-                                    SelectionAction(
-                                        onClick = {
-                                            onRequestExitDetail()
-                                            viewModel.toggleEditMode()
-                                        }
-                                    )
-                                }
-                            }
+                            BackfillAction(onClick = { viewModel.showBackfillDialog() })
                         },
                         colors = appBarColors,
                         scrollBehavior = pinnedScrollBehavior,
@@ -402,25 +376,17 @@ fun HistoryExpressiveScreen(
                         if (hasDataNow) {
                             HistoryListBody(
                                 state = state,
-                                isEditMode = isEditMode,
                                 selectedPaneCycleId = selectedCycleId,
-                                selectedCycles = selectedCycles,
                                 compactHeight = compactHeight,
                                 topInset = topInset,
                                 bottomInset = bottomInset,
-                                onRowClick = { cycleId ->
-                                    if (isEditMode) {
-                                        viewModel.toggleCycleSelection(cycleId)
-                                    } else {
-                                        onCycleClick(cycleId)
-                                    }
-                                },
-                                onRowLongClick = { cycleId ->
-                                    if (!isEditMode) {
-                                        // 宽屏下先关掉详情栏：批量选择与单条详情不同时出现
+                                onRowClick = onCycleClick,
+                                onRowDelete = { cycleId ->
+                                    if (cycleId == selectedCycleId) {
                                         onRequestExitDetail()
-                                        viewModel.enterEditModeWithSelection(cycleId)
+                                        deletingSelectedCycleId = cycleId
                                     }
+                                    viewModel.requestDeleteCycle(cycleId)
                                 }
                             )
                         } else {
@@ -439,22 +405,21 @@ fun HistoryExpressiveScreen(
 
     // ---------------- M3 确认弹窗 ----------------
     val deleteErrorText = deleteErrorRes?.let { stringResource(it) }
-    if (showDeleteSelectedDialog) {
+    pendingDeleteCycleId?.let { pendingId ->
         HistoryDeleteDialog(
-            // 标题带数量：只写"删除经期记录"时，选 2 条和 1 条读起来没区别
-            title = pluralStringResource(
-                R.plurals.history_delete_selected_title,
-                selectedCycles.size,
-                selectedCycles.size
-            ),
-            message = stringResource(
-                R.string.history_delete_selected_message,
-                selectedCycles.size
-            ),
+            title = stringResource(R.string.history_delete_cycle_title),
+            message = stringResource(R.string.history_delete_cycle_message),
             errorMessage = deleteErrorText,
             confirming = isDeleting,
-            onConfirm = { viewModel.deleteSelectedCycles() },
-            onDismiss = { viewModel.hideDeleteSelectedDialog() }
+            onConfirm = { viewModel.confirmDeleteCycle() },
+            onDismiss = {
+                viewModel.hideDeleteCycleDialog()
+                // 取消删除：把为了弹确认框而先关掉的详情栏恢复回去
+                if (deletingSelectedCycleId == pendingId) {
+                    deletingSelectedCycleId = null
+                    onCycleClick(pendingId)
+                }
+            }
         )
     }
 
@@ -522,17 +487,6 @@ private fun historySubtitle(state: HistoryUiState.Success?): String {
     return stringResource(R.string.history_span_format, firstText, lastText)
 }
 
-@Composable
-private fun SelectionAction(onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(
-            imageVector = Icons.Rounded.Checklist,
-            contentDescription = stringResource(R.string.history_select),
-            tint = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
 /**
  * 补记一次已经结束的历史经期（开始日 + 结束日），独立于"开始新经期"。
  * 图标不用 `History`（在一个叫"历史记录"的页面上，History 图标读作"历史分组"），
@@ -559,21 +513,6 @@ private fun BackfillAction(onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun DeleteSelectionAction(enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled) {
-        Icon(
-            imageVector = Icons.Rounded.Delete,
-            contentDescription = stringResource(R.string.history_delete),
-            tint = if (enabled) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            }
-        )
-    }
-}
-
 /** 顶部 chrome 占位：宽屏为左侧导航轨，顶部不再有悬浮胶囊（恒为 0）。 */
 @Composable
 private fun historyTopBarExtraTop(): Dp = LocalTopBarInset.current
@@ -588,20 +527,20 @@ private val ListHorizontalPadding = 16.dp
 @Composable
 internal fun HistoryListBody(
     state: HistoryUiState.Success,
-    isEditMode: Boolean,
     selectedPaneCycleId: Long?,
-    selectedCycles: Set<Long>,
     compactHeight: Boolean,
     topInset: Dp,
     bottomInset: Dp,
     onRowClick: (Long) -> Unit,
-    onRowLongClick: (Long) -> Unit,
+    onRowDelete: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val cyclesByYear = remember(state.cycles) {
         state.cycles.groupBy { it.year }.toSortedMap(reverseOrder())
     }
+    // 同一分组里只留一行滑开：动作按钮是原地露出的，多行同时开着会互相打架
+    var revealedCycleId by remember { mutableStateOf<Long?>(null) }
 
     Box(
         modifier = modifier
@@ -624,21 +563,12 @@ internal fun HistoryListBody(
             )
         ) {
             item(key = "overview") {
-                Box(modifier = Modifier.animateContentSize()) {
-                    if (isEditMode) {
-                        OverviewSummaryRow(
-                            state = state,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
-                    } else {
-                        HistoryOverviewCard(
-                            state = state,
-                            compactHeight = compactHeight,
-                            showRhythm = !compactHeight,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+                HistoryOverviewCard(
+                    state = state,
+                    compactHeight = compactHeight,
+                    showRhythm = !compactHeight,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
             cyclesByYear.forEach { (year, yearCycles) ->
                 item(key = "year-$year") {
@@ -654,20 +584,36 @@ internal fun HistoryListBody(
                     Column(verticalArrangement = Arrangement.spacedBy(HistorySegmentGap)) {
                         yearCycles.forEachIndexed { index, item ->
                             val cycleId = item.cycle.id
-                            val isSelected = if (isEditMode) {
-                                selectedCycles.contains(cycleId)
-                            } else {
-                                selectedPaneCycleId == cycleId
+                            val isSelected = selectedPaneCycleId == cycleId
+                            // 按 cycleId 固定每行身份：删除一行后，滑动手势 / 分片形状不会串到下一行
+                            key(cycleId) {
+                                HistoryCycleRow(
+                                    cycleWithRecords = item,
+                                    isSelected = isSelected,
+                                    shape = historySegmentShape(
+                                        index = index,
+                                        lastIndex = yearCycles.lastIndex,
+                                        selected = isSelected
+                                    ),
+                                    compactHeight = compactHeight,
+                                    revealed = revealedCycleId == cycleId,
+                                    onRevealedChange = { isRevealed ->
+                                        revealedCycleId = when {
+                                            isRevealed -> cycleId
+                                            revealedCycleId == cycleId -> null
+                                            else -> revealedCycleId
+                                        }
+                                    },
+                                    onClick = {
+                                        revealedCycleId = null
+                                        onRowClick(cycleId)
+                                    },
+                                    onDeleteClick = {
+                                        revealedCycleId = null
+                                        onRowDelete(cycleId)
+                                    }
+                                )
                             }
-                            HistoryRow(
-                                cycleWithRecords = item,
-                                isEditMode = isEditMode,
-                                isSelected = isSelected,
-                                shape = historySegmentShape(index, yearCycles.lastIndex, isSelected),
-                                compactHeight = compactHeight,
-                                onClick = { onRowClick(cycleId) },
-                                onLongClick = { onRowLongClick(cycleId) }
-                            )
                         }
                     }
                 }
@@ -678,25 +624,60 @@ internal fun HistoryListBody(
 
 // ============================================================================
 // 列表行（M3 list item：label + supporting + trailing text + trailing icon）
+// 左滑露出「删除」动作；继续滑到底直接触发删除确认
 // ============================================================================
 
 @Composable
-private fun HistoryRow(
+private fun HistoryCycleRow(
     cycleWithRecords: CycleWithRecords,
-    isEditMode: Boolean,
+    isSelected: Boolean,
+    shape: Shape,
+    compactHeight: Boolean,
+    revealed: Boolean,
+    onRevealedChange: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val deleteLabel = stringResource(R.string.history_delete)
+    HistorySwipeRow(
+        shape = shape,
+        revealed = revealed,
+        onRevealedChange = onRevealedChange,
+        onContentClick = onClick,
+        onDismissed = onDeleteClick,
+        actions = listOf(
+            HistorySwipeAction(
+                icon = Icons.Rounded.Delete,
+                label = deleteLabel,
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+                onClick = onDeleteClick
+            )
+        ),
+        modifier = modifier
+    ) { contentModifier, rowClick ->
+        CycleRowSurface(
+            cycleWithRecords = cycleWithRecords,
+            isSelected = isSelected,
+            shape = shape,
+            compactHeight = compactHeight,
+            onClick = rowClick,
+            modifier = contentModifier
+        )
+    }
+}
+
+@Composable
+private fun CycleRowSurface(
+    cycleWithRecords: CycleWithRecords,
     isSelected: Boolean,
     shape: Shape,
     compactHeight: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    val monthYearFormatter: DateTimeFormatter =
-        remember(locale) { AppDateFormats.yearMonthFormatter(locale) }
-    val monthYear = remember(locale, cycleWithRecords.cycle.startDate) {
-        cycleWithRecords.cycle.startDate.format(monthYearFormatter)
-    }
     val dateRange = cycleWithRecords.dateRangeWithoutYear(locale)
     val cycleLength = cycleWithRecords.cycleLengthDays
     val periodDays = cycleWithRecords.periodDaysCount
@@ -708,29 +689,14 @@ private fun HistoryRow(
         FlowLevel.HEAVY -> stringResource(R.string.history_flow_heavy)
         null -> ""
     }
-    // 浏览态：supporting = 经期天数 · 经量；多选态（年份分组让位）把年月与状态并进 supporting，
-    // 仍保持 M3 的双行结构，不额外加第三行
-    val supporting = if (isEditMode) {
-        listOfNotNull(
-            monthYear,
-            if (periodDays > 0) {
-                pluralStringResource(R.plurals.history_period_days_chip, periodDays, periodDays)
-            } else {
-                null
-            },
-            flowText.takeIf { it.isNotEmpty() },
-            stringResource(R.string.history_cycle_in_progress).takeIf { isInProgress }
-        ).joinToString(" · ")
-    } else {
-        listOfNotNull(
-            if (periodDays > 0) {
-                pluralStringResource(R.plurals.history_period_days_chip, periodDays, periodDays)
-            } else {
-                null
-            },
-            flowText.takeIf { it.isNotEmpty() }
-        ).joinToString(" · ")
-    }
+    val supporting = listOfNotNull(
+        if (periodDays > 0) {
+            pluralStringResource(R.plurals.history_period_days_chip, periodDays, periodDays)
+        } else {
+            null
+        },
+        flowText.takeIf { it.isNotEmpty() }
+    ).joinToString(" · ")
 
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) {
@@ -742,22 +708,6 @@ private fun HistoryRow(
         label = "historyRowColor"
     )
 
-    val rowModifier = if (isEditMode) {
-        Modifier.toggleable(
-            value = isSelected,
-            role = Role.Checkbox,
-            onValueChange = { onClick() }
-        )
-    } else {
-        Modifier.combinedClickable(
-            role = Role.Button,
-            onClickLabel = stringResource(R.string.history_view_detail),
-            onLongClickLabel = stringResource(R.string.history_enter_multiselect),
-            onClick = onClick,
-            onLongClick = onLongClick
-        )
-    }
-
     Surface(
         shape = shape,
         color = containerColor,
@@ -768,10 +718,14 @@ private fun HistoryRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 72.dp)
-                .then(rowModifier)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.history_view_detail),
+                    onClick = onClick
+                )
                 .semantics(mergeDescendants = true) {
                     // 宽屏 list/detail：当前打开详情的行要有"已选中"状态（不只是颜色）
-                    if (!isEditMode && isSelected) selected = true
+                    if (isSelected) selected = true
                 }
                 .padding(
                     start = 16.dp,
@@ -781,19 +735,6 @@ private fun HistoryRow(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isEditMode) {
-                // M3 选择列表：选择控件在 leading，且一项只有一种选择交互（checkbox + 整行 toggle）
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = null,
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = MaterialTheme.colorScheme.secondary,
-                        checkmarkColor = MaterialTheme.colorScheme.onSecondary
-                    ),
-                    modifier = Modifier.clearAndSetSemantics {}
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = dateRange,
@@ -814,7 +755,7 @@ private fun HistoryRow(
                 }
             }
             Spacer(modifier = Modifier.width(16.dp))
-            // trailing text：周期长度（多选态保留，作为"leading checkbox + trailing text"配置）
+            // trailing text：周期长度；进行中则换成状态胶囊
             if (cycleLength != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -836,7 +777,7 @@ private fun HistoryRow(
                         color = supportingColor
                     )
                 }
-            } else if (!isEditMode && isInProgress) {
+            } else if (isInProgress) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -849,16 +790,14 @@ private fun HistoryRow(
                     )
                 }
             }
-            if (!isEditMode) {
-                // trailing icon：M3 的 24dp 图标，视觉右缘落在 24dp 内边距上
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = supportingColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
+            // trailing icon：M3 的 24dp 图标，视觉右缘落在 24dp 内边距上
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = supportingColor,
+                modifier = Modifier.size(24.dp)
+            )
         }
     }
 }
@@ -997,22 +936,6 @@ private fun HistoryOverviewCard(
             }
         }
     }
-}
-
-/** 多选编辑态下替代概览卡的一行摘要：保留"我在哪一批记录里"的上下文，又不占一屏 */
-@Composable
-private fun OverviewSummaryRow(
-    state: HistoryUiState.Success,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        text = overviewDigest(state),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 36.dp)
-    )
 }
 
 // ============================================================================
@@ -1598,8 +1521,6 @@ private fun HistoryErrorState(
 @Composable
 private fun HistoryListPreviewContent(
     state: HistoryUiState.Success,
-    isEditMode: Boolean = false,
-    selectedCycles: Set<Long> = emptySet(),
     compactHeight: Boolean = false
 ) {
     Scaffold(
@@ -1620,14 +1541,12 @@ private fun HistoryListPreviewContent(
     ) { inner ->
         HistoryListBody(
             state = state,
-            isEditMode = isEditMode,
             selectedPaneCycleId = null,
-            selectedCycles = selectedCycles,
             compactHeight = compactHeight,
             topInset = inner.calculateTopPadding(),
             bottomInset = inner.calculateBottomPadding(),
             onRowClick = {},
-            onRowLongClick = {}
+            onRowDelete = {}
         )
     }
 }
@@ -1649,18 +1568,6 @@ private fun HistoryListPreview() {
 private fun HistoryListDarkPreview() {
     PeriodVibeTheme(darkTheme = true) {
         HistoryListPreviewContent(previewHistoryState())
-    }
-}
-
-@Preview(showBackground = true, name = "历史列表 · 多选")
-@Composable
-private fun HistoryListEditPreview() {
-    PeriodVibeTheme {
-        HistoryListPreviewContent(
-            state = previewHistoryState(),
-            isEditMode = true,
-            selectedCycles = setOf(1L, 3L)
-        )
     }
 }
 

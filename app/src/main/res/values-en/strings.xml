@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <string name="app_name">Bloom</string>
 
     <!-- Calendar -->
@@ -371,11 +371,6 @@
     <string name="history_delete">Delete</string>
     <string name="history_delete_cycle_title">Delete period record</string>
     <string name="history_delete_cycle_message">Delete this period record? This action cannot be undone.</string>
-    <string name="history_delete_selected_message">Delete the %1$d selected period records? This action cannot be undone.</string>
-    <plurals name="history_delete_selected_title">
-        <item quantity="one">Delete %1$d period record</item>
-        <item quantity="other">Delete %1$d period records</item>
-    </plurals>
     <string name="history_delete_record_title">Delete record</string>
     <string name="history_delete_record_message">Delete this record? This action cannot be undone.</string>
     <string name="history_empty_status">No period records yet</string>
@@ -407,7 +402,6 @@
     <string name="history_flow_light">Light</string>
     <string name="history_flow_medium">Medium</string>
     <string name="history_flow_heavy">Heavy</string>
-    <string name="history_selected_count">%1$d selected</string>
     <string name="history_overview_title">Overview</string>
     <plurals name="history_cycles_count">
         <item quantity="one">%1$d period</item>
@@ -426,8 +420,6 @@
     <string name="history_expanded_state">Expanded</string>
     <string name="history_collapsed_state">Collapsed</string>
     <string name="history_record_actions">Record actions</string>
-    <string name="history_select">Select</string>
-    <string name="history_enter_multiselect">Enter multi-select</string>
     <string name="history_loading">Loading records…</string>
     <string name="history_error_title">Couldn\'t load records</string>
     <string name="history_retry">Retry</string>
@@ -435,8 +427,9 @@
 
     <!-- Period detail -->
     <string name="history_detail_title">Period details</string>
+    <string name="history_detail_placeholder_status">Nothing selected</string>
     <string name="history_detail_placeholder_title">Select a period</string>
-    <string name="history_detail_placeholder_desc">Choose a period on the left to see its daily records</string>
+    <string name="history_detail_placeholder_desc">Choose a period on the left to preview its summary and daily records</string>
     <string name="history_detail_not_found">This period has been deleted</string>
     <string name="history_detail_back_to_list">Back to list</string>
     <string name="history_detail_records_empty">No daily records for this period</string>
@@ -543,8 +536,9 @@
     <string name="set_backup_section">Backup &amp; restore</string>
     <string name="set_danger_section">Danger zone</string>
     <string name="set_clear_data_warning">This cannot be undone — export a backup first</string>
+    <string name="set_detail_placeholder_status">Nothing selected</string>
     <string name="set_detail_placeholder_title">Select a setting</string>
-    <string name="set_detail_placeholder_desc">Settings details will appear here</string>
+    <string name="set_detail_placeholder_desc">Choose a setting on the left to preview its options</string>
     <string name="set_group_lock">Lock</string>
     <string name="set_theme_group_header">Appearance · Choose your preference</string>
     <string name="set_manual_group_header">Manual values · Use values you set</string>
