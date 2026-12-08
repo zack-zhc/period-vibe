@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -617,14 +619,13 @@ private fun PhaseSkyHomeBody(
     }
 
     if (twoPane) {
-        // 双栏（平板 / 手机横屏）：左右两栏都让出整窗安全区——状态栏、导航条以及
+        // 双栏（平板 / 手机横屏）：左右两栏各自让出整窗安全区——状态栏、导航条以及
         // **挖孔**（displayCutout）都在其中：横屏朝向转到另一半时，右侧纸面的最后几行
         // 会被挖孔区域盖住或切掉。
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-        ) {
+        // 横屏（窗口宽 > 高，含手机横屏与平板横屏）：封面卡面铺到屏幕上下沿、Start 侧贴住
+        // 导航轨，把整条屏幕高度还给封面；竖置的双栏（平板竖屏）仍是四边留 12dp 的浮卡。
+        val bleed = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+        Row(modifier = Modifier.fillMaxSize()) {
             SkyCoverPane(
                 model = model,
                 header = header,
@@ -633,6 +634,7 @@ private fun PhaseSkyHomeBody(
                 onCtaClick = onCtaClick,
                 onEndCycleClick = onEndCycleClick,
                 onBackfillClick = onBackfillClick,
+                bleed = bleed,
                 modifier = Modifier
                     .weight(if (form.isTabletForm) 1f else 1.05f)
                     .fillMaxHeight()
@@ -644,6 +646,7 @@ private fun PhaseSkyHomeBody(
                 modifier = Modifier
                     .weight(if (form.isTabletForm) 1.05f else 1f)
                     .fillMaxHeight()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(horizontal = 24.dp, vertical = 20.dp)
             ) { isEmpty ->
                 if (isEmpty) {
@@ -1137,7 +1140,13 @@ private fun SkyCoverPane(
     onCtaClick: () -> Unit,
     onEndCycleClick: () -> Unit,
     onBackfillClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * 横屏：卡面铺到屏幕上下沿、Start 侧与导航轨对齐，只保留 End 侧的 12dp 间隙与圆角。
+     * 版心（header / 图表 / CTA）跟着贴到卡面上下沿：header 只让系统栏、CTA 只让底栏，
+     * 中间内容在两者之间居中；左右留白沿用有间隙时的 12dp 卡内边距 + 20dp 版心。
+     */
+    bleed: Boolean = false
 ) {
     val form = LocalAppFormFactorMetrics.current
     val empty = model.success == null
@@ -1156,7 +1165,15 @@ private fun SkyCoverPane(
 
     Box(
         modifier = modifier
-            .padding(12.dp)
+            // Start 侧的挖孔/侧边系统栏已由导航轨让开，铺满时只让 End 侧；竖向交给卡内容
+            .windowInsetsPadding(
+                if (bleed) {
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.End)
+                } else {
+                    WindowInsets.safeDrawing
+                }
+            )
+            .then(if (bleed) Modifier.padding(end = 12.dp) else Modifier.padding(12.dp))
             .clip(RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp))
             .background(model.info.heroContainer)
     ) {
@@ -1179,8 +1196,22 @@ private fun SkyCoverPane(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (bleed) {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
                 .then(if (scrollFallback) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(
+                    start = if (bleed) 32.dp else 20.dp,
+                    end = 20.dp,
+                    top = if (bleed) 0.dp else 8.dp,
+                    bottom = if (bleed) 0.dp else 8.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             header(Modifier.fillMaxWidth())
@@ -1313,7 +1344,8 @@ private fun SkyCoverPane(
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            // 铺满时 CTA 的底边就是底部安全距离本身，不再留 12dp 尾距
+            if (!bleed) Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -2673,7 +2705,7 @@ private fun HomePhaseSkyPreviewDark() {
     }
 }
 
-@Preview(showBackground = true, name = "首页 Phase Sky · 平板双栏", widthDp = 1180, heightDp = 820)
+@Preview(showBackground = true, name = "首页 Phase Sky · 平板横屏（铺满）", widthDp = 1180, heightDp = 820)
 @Composable
 private fun HomePhaseSkyPreviewTablet() {
     PeriodVibeTheme(darkTheme = false) {
@@ -2845,9 +2877,32 @@ private fun HomeEmptyPreviewDark() {
     }
 }
 
-@Preview(showBackground = true, name = "首页空态 Phase Sky · 平板双栏", widthDp = 1180, heightDp = 820)
+@Preview(showBackground = true, name = "首页空态 Phase Sky · 平板横屏（铺满）", widthDp = 1180, heightDp = 820)
 @Composable
 private fun HomeEmptyPreviewTablet() {
+    PeriodVibeTheme(darkTheme = false) {
+        CompositionLocalProvider(
+            LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(AppFormFactor.Tablet)
+        ) {
+            PhaseSkyHomeBody(
+                homeState = HomeUiState.NoData(LocalDate.now()),
+                bottomInset = 0.dp,
+                isSaving = false,
+                showOverflowMenu = false,
+                onOverflowChange = {},
+                onSettingsClick = {},
+                onStartCycleClick = {},
+                onEndCycleClick = {},
+                onBackfillClick = {},
+                onPhaseClick = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "首页空态 Phase Sky · 平板竖屏（浮卡）", widthDp = 820, heightDp = 1180)
+@Composable
+private fun HomeEmptyPreviewTabletPortrait() {
     PeriodVibeTheme(darkTheme = false) {
         CompositionLocalProvider(
             LocalAppFormFactorMetrics provides SimpleAppFormFactorMetrics(AppFormFactor.Tablet)
