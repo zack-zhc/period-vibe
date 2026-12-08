@@ -102,7 +102,7 @@
 |---|---|---|
 | 经期记录（JVM） | `CycleRepositoryCrudTest` | 删除单条/批量删除（条数透传）、删除每日记录、调整起止日（区间外记录删除 + 缺失日补齐 + 周期回写 + periodLength 重算）、未来日期/起止倒置/与其它经期重叠/未结束周期留在后续周期之前/周期不存在、补记成功（5 天全补齐）与重叠/倒置/未来校验 |
 | 历史数据（JVM） | `GetHistoryDataUseCaseTest` | 空态、周期倒序、相邻开始日差推算长度、最新周期回退存量长度、平均/最长/最短周期、平均经期天数、周期内记录升序、扁平记录（含无周期记录）、均量众数、中英文日期格式/跨年/单日/进行中展示、删除与编辑包装调用 |
-| 历史数据（JVM） | `HistoryViewModelTest` | 列表映射、数据流异常落 Error、编辑模式清空选择、多选勾选/取消、批量删除成功（清空选择/退出编辑）、失败（保留选择 + 错误落框）、补记成功/失败、补记默认开始日 |
+| 历史数据（JVM） | `HistoryViewModelTest` | 列表映射、数据流异常落 Error、单次删除成功（关闭确认框）/失败（保留确认框 + 错误落框）/取消删除、补记成功/失败、补记默认开始日 |
 | 统计与规律性（JVM） | `CycleStatisticsTest` | 空序列、均值/方差/标准差、最短最长、规律性五档与边界、单周期变异系数按 0 |
 | 统计状态（JVM） | `StatisticsViewModelAggregationTest` | 趋势点/validCycleCount/均值最值/症状记录透传、规律性由趋势点变异系数决定、单周期 |
 | 趋势（JVM） | `TrendDataAdditionalTest` | 推算长度优先于存量、按开始日升序、只有进行中周期时无趋势点、21–35 天分类边界 |
@@ -111,7 +111,7 @@
 | UI（instrumented） | `PeriodBackfillTest` | 历史页补记：默认区间 5 天全落库、周期完成、periodLength=5 |
 | UI（instrumented） | `PeriodEditDatesTest` | 历史详情→经期操作→调整起止日→保存：起止日/periodLength/记录数一致 |
 | UI（instrumented） | `PeriodDeleteTest` | 历史详情删除经期：周期与每日记录级联清空 |
-| UI（instrumented） | `HistoryMultiDeleteTest` | 多选 2 个周期批量删除：只剩 1 个周期、记录级联只剩 5 条 |
+| UI（instrumented） | `HistoryCycleSwipeDeleteTest` | 历史列表行左滑删除单次经期：只剩 2 个周期、记录级联只剩 10 条 |
 | UI（instrumented） | `StatisticsDataTest` | 5 个周期 → 趋势标题/关键指标/平均 28 天/周期规律性/规律分档，下滑后症状"痉挛"与情绪"开心"出现 |
 | UI（instrumented） | `StatisticsEmptyTest` | 空态文案"暂无统计数据"+"记录满两次经期后…"+"记录今日状态"入口 |
 

@@ -1,6 +1,8 @@
 package com.example.periodvibe.ui
 
+import android.app.Activity
 import android.util.Log
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -9,10 +11,28 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import com.example.periodvibe.ui.components.supportsListDetailPanes
+import com.example.periodvibe.ui.components.windowSizeClassFor
 
 const val UI_TIMEOUT = 20_000L
 
 private val HomeMarkers = listOf("首页", "开始记录", "记录今天", "编辑今日记录", "记录经期开始")
+
+/**
+ * 当前机位是否走 list/detail 分栏（与产品同一门限：[supportsListDetailPanes]）。
+ *
+ * 只适用于单栏的用例（例如"点顶栏返回钮"）在分栏机位会失败：列表栏/详情栏本来就不出
+ * 返回钮。这类用例用 `assumeTrue(..., !isListDetailWindow(activity))` 跳过，而不是改断言。
+ */
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+fun isListDetailWindow(activity: Activity): Boolean {
+    val config = activity.resources.configuration
+    return supportsListDetailPanes(
+        windowSizeClassFor(DpSize(config.screenWidthDp.dp, config.screenHeightDp.dp))
+    )
+}
 
 fun ComposeTestRule.existsText(text: String): Boolean =
     onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()

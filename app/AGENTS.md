@@ -72,7 +72,7 @@
 ```
 
 - 基类：`ui/HiltUiTestBase`（规则顺序 Hilt → 测试环境 → 数据种子 → Activity）；种数据用 `seedDefaultSettings` / `seedActiveCycle` / `seedCompletedCycle(s)`。
-- 数据核心用例：`RecordCreateTest`、`RecordEditTest`、`PeriodEndTest`、`PeriodBackfillTest`、`PeriodEditDatesTest`、`PeriodDeleteTest`、`HistorySwipeDeleteTest`、`HistoryMultiDeleteTest`、`StatisticsDataTest`、`StatisticsEmptyTest`；DAO 约束/级联见 `test/RoomDataCrudTest`。
+- 数据核心用例：`RecordCreateTest`、`RecordEditTest`、`PeriodEndTest`、`PeriodBackfillTest`、`PeriodEditDatesTest`、`PeriodDeleteTest`、`HistorySwipeDeleteTest`、`HistoryCycleSwipeDeleteTest`、`HistoryAutoSelectTest`、`StatisticsDataTest`、`StatisticsEmptyTest`；DAO 约束/级联见 `test/RoomDataCrudTest`。
 - 选择器优先用中文文案/`contentDescription`；改 UI 文案时同步改测试。
 - 报告：`app/build/reports/androidTests/connected/debug/index.html`。
 

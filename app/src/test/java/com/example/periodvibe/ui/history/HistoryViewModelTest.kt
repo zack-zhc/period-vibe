@@ -116,74 +116,66 @@ class HistoryViewModelTest {
     }
 
     @Test
-    fun `退出编辑模式会清空选择`() {
+    fun `请求删除经期会带上待删除目标`() {
         every { getHistoryDataUseCase() } returns flowOf(historyData(LocalDate.of(2024, 1, 1)))
         val viewModel = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.enterEditModeWithSelection(1)
-        assertEquals(setOf(1L), viewModel.selectedCycles.value)
-        assertTrue(viewModel.isEditMode.value)
+        viewModel.requestDeleteCycle(2)
 
-        viewModel.toggleEditMode()
-        assertFalse(viewModel.isEditMode.value)
-        assertTrue(viewModel.selectedCycles.value.isEmpty())
-    }
-
-    @Test
-    fun `多选可以反复勾选与取消`() {
-        every { getHistoryDataUseCase() } returns flowOf(historyData(LocalDate.of(2024, 1, 1)))
-        val viewModel = viewModel()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.toggleCycleSelection(1)
-        viewModel.toggleCycleSelection(2)
-        assertEquals(setOf(1L, 2L), viewModel.selectedCycles.value)
-
-        viewModel.toggleCycleSelection(1)
-        assertEquals(setOf(2L), viewModel.selectedCycles.value)
-    }
-
-    @Test
-    fun `批量删除成功后清空选择并退出编辑态`() = runTest {
-        every { getHistoryDataUseCase() } returns flowOf(
-            historyData(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 29), LocalDate.of(2024, 2, 26))
-        )
-        coEvery { getHistoryDataUseCase.deleteCycles(any()) } returns Unit
-        val viewModel = viewModel()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.enterEditModeWithSelection(1)
-        viewModel.toggleCycleSelection(2)
-        viewModel.showDeleteSelectedDialog()
-        viewModel.deleteSelectedCycles()
-        dispatcher.scheduler.advanceUntilIdle()
-
-        coVerify(exactly = 1) { getHistoryDataUseCase.deleteCycles(match { it.toSet() == setOf(1L, 2L) }) }
-        assertTrue(viewModel.selectedCycles.value.isEmpty())
-        assertFalse(viewModel.isEditMode.value)
-        assertFalse(viewModel.showDeleteSelectedDialog.value)
+        assertEquals(2L, viewModel.pendingDeleteCycleId.value)
         assertNull(viewModel.deleteError.value)
     }
 
     @Test
-    fun `批量删除失败时保留选择与编辑态 并在确认框内给出原因`() = runTest {
+    fun `确认删除单次经期成功后关闭确认框`() = runTest {
         every { getHistoryDataUseCase() } returns flowOf(
             historyData(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 29))
         )
-        coEvery { getHistoryDataUseCase.deleteCycles(any()) } throws IllegalStateException("delete failed")
+        coEvery { getHistoryDataUseCase.deleteCycle(any()) } returns Unit
         val viewModel = viewModel()
         dispatcher.scheduler.advanceUntilIdle()
 
-        viewModel.enterEditModeWithSelection(1)
-        viewModel.showDeleteSelectedDialog()
-        viewModel.deleteSelectedCycles()
+        viewModel.requestDeleteCycle(2)
+        viewModel.confirmDeleteCycle()
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(setOf(1L), viewModel.selectedCycles.value)
-        assertTrue(viewModel.isEditMode.value)
-        assertTrue(viewModel.showDeleteSelectedDialog.value)
+        coVerify(exactly = 1) { getHistoryDataUseCase.deleteCycle(2L) }
+        assertNull(viewModel.pendingDeleteCycleId.value)
+        assertNull(viewModel.deleteError.value)
+        assertFalse(viewModel.isDeleting.value)
+    }
+
+    @Test
+    fun `删除单次经期失败时保留确认框 并在框内给出原因`() = runTest {
+        every { getHistoryDataUseCase() } returns flowOf(
+            historyData(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 29))
+        )
+        coEvery { getHistoryDataUseCase.deleteCycle(any()) } throws
+            IllegalStateException("delete failed")
+        val viewModel = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.requestDeleteCycle(1)
+        viewModel.confirmDeleteCycle()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(1L, viewModel.pendingDeleteCycleId.value)
         assertEquals(R.string.error_delete_failed, viewModel.deleteError.value)
+        assertFalse(viewModel.isDeleting.value)
+    }
+
+    @Test
+    fun `取消删除确认会清空待删除目标与错误`() {
+        every { getHistoryDataUseCase() } returns flowOf(historyData(LocalDate.of(2024, 1, 1)))
+        val viewModel = viewModel()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.requestDeleteCycle(1)
+        viewModel.hideDeleteCycleDialog()
+
+        assertNull(viewModel.pendingDeleteCycleId.value)
+        assertNull(viewModel.deleteError.value)
     }
 
     @Test

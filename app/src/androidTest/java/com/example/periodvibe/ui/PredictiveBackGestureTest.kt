@@ -30,6 +30,9 @@ class PredictiveBackGestureTest : HiltUiTestBase() {
 
     @Test
     fun settingsBackButtonReturnsHome() {
+        // 分栏机位：设置根页是列表栏、不出顶栏返回钮（返回语义交给详情栏与系统返回），
+        // 这条单栏用例直接跳过；返回键路径由 systemBackReturnsHome 覆盖。
+        assumeTrue("分栏机位不显示设置根页的顶栏返回钮", !isListDetailWindow(composeRule.activity))
         openSettings()
 
         composeRule.clickContentDescription("返回")
