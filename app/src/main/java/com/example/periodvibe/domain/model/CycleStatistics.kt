@@ -54,12 +54,6 @@ data class CycleStatistics(
     }
 
     companion object {
-        /**
-         * 从周期长度 / 经期长度序列构造统计。
-         *
-         * 供预测引擎（confidence 计算）与历史页统计复用；
-         * 空序列的均值/最值回退为 0，regularity 依据周期长度变异系数。
-         */
         fun fromCycleLengths(
             cycleLengths: List<Int>,
             periodLengths: List<Int>

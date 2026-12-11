@@ -30,7 +30,6 @@ data class Cycle(
     fun complete(endDate: LocalDate): Cycle {
         return copy(
             endDate = endDate,
-            // cycleLength 是从上一个周期开始到本周期开始的天数，在创建下一个周期时计算
             cycleLength = null,
             isCompleted = true,
             updatedAt = LocalDateTime.now()

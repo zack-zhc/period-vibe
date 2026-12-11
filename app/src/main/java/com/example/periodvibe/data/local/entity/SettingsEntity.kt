@@ -45,7 +45,6 @@ data class SettingsEntity(
     @ColumnInfo(name = "theme_mode")
     val themeMode: String,
 
-    // Android 系统动态取色（Material You）开关，默认 0 = 关闭（保持品牌配色）
     @ColumnInfo(name = "dynamic_color_enabled", defaultValue = "0")
     val dynamicColorEnabled: Boolean = false,
 
@@ -91,13 +90,9 @@ data class SettingsEntity(
     @ColumnInfo(name = "fertile_start_notification_enabled")
     val fertileStartNotificationEnabled: Boolean,
 
-    // 玻璃基材档位：'REGULAR'（普通）/ 'CLEAR'（通透），玻璃 UI 已删除，历史列仅为免一次 Room 迁移。
-    // 列原本就存在（设置项一度撤掉、列留着不动 Room 迁移），现在重新启用。
     @ColumnInfo(name = "glass_appearance")
     val glassAppearance: String,
 
-    // 历史列：曾是开发者选项里"液态透镜 shader"的 A/B 开关（见 Settings.liquidLensEnabled）。
-    // UI 已撤，也没有读取方；列留着不动只为免去一次 Room 迁移。
     @ColumnInfo(name = "liquid_lens", defaultValue = "1")
     val liquidLens: Boolean = true,
 

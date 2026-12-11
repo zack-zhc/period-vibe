@@ -29,7 +29,6 @@ class CycleRepository @Inject constructor(
     private val widgetUpdater: WidgetUpdater
 ) {
 
-    /** 数据变更后刷新桌面小组件（内部已容错，不影响主流程） */
     private suspend fun notifyWidgetChanged(op: String) {
         Log.d(TAG, "notifyWidgetChanged: op=$op")
         widgetUpdater.refresh()
@@ -112,13 +111,6 @@ class CycleRepository @Inject constructor(
         return cycle.copy(id = cycleId)
     }
 
-    /**
-     * 开始一次新的经期。
-     *
-     * 校验（越界时抛 [PeriodEditException]，由 UI 引导到"编辑经期 / 补记经期"）：
-     * - 开始日不能在未来；
-     * - 开始日必须晚于最近一次经期的开始日（同一天重复开始没有意义，更早则会写坏已有区间）。
-     */
     suspend fun startNewCycle(startDate: LocalDate): Cycle {
         val today = LocalDate.now()
         if (startDate.isAfter(today)) {
@@ -140,7 +132,6 @@ class CycleRepository @Inject constructor(
                 null
             }
 
-            // 如果当前活跃周期还没有结束日期，则以新周期开始日期的前一天作为结束日期
             val cycleToComplete = if (activeCycle.endDate == null) {
                 activeCycle.complete(startDate.minusDays(1))
             } else {
@@ -162,7 +153,6 @@ class CycleRepository @Inject constructor(
         )
         val cycleId = insertCycle(newCycle)
 
-        // 在新周期创建后，更新上一个周期的 cycleLength 为：新周期开始日 - 上一个周期开始日
         if (activeCycle != null) {
             val allCyclesAfterNew = getAllCyclesOnce()
             val updatedPreviousCycle = allCyclesAfterNew.find { it.id == activeCycle.id }
@@ -176,13 +166,6 @@ class CycleRepository @Inject constructor(
         return newCycle.copy(id = cycleId)
     }
 
-    /**
-     * 结束当前进行中的经期。
-     *
-     * 结束日会被夹在 **[开始日, 今天]** 之间，且不会早于已记录的最后一天经期日——
-     * 否则已记录的经期日会落在区间之外。区间内缺失的日期会被补写为经期日
-     * （UI 在确认前会把补写范围与天数写出来）。
-     */
     suspend fun endCurrentCycle(endDate: LocalDate) {
         val today = LocalDate.now()
         val activeCycle = getActiveCycleBeforeDate(endDate) ?: getActiveCycle() ?: return
@@ -196,18 +179,15 @@ class CycleRepository @Inject constructor(
         val records = getDailyRecordsByCycleId(activeCycle.id).first()
         val periodRecords = records.filter { it.isPeriod }
 
-        // 找到最早的经期日期（如果没有则使用经期开始日期）
         val firstPeriodDate = periodRecords.minByOrNull { it.date }?.date ?: activeCycle.startDate
         val lastPeriodDate = periodRecords.maxByOrNull { it.date }?.date
 
-        // 结束后区间必须仍然覆盖已记录的经期日
         val actualEndDate = if (lastPeriodDate != null && safeEnd.isBefore(lastPeriodDate)) {
             lastPeriodDate
         } else {
             safeEnd
         }
 
-        // 生成从 firstPeriodDate 到 actualEndDate 的所有日期
         val datesToFill = mutableListOf<LocalDate>()
         var currentDate = firstPeriodDate
         while (!currentDate.isAfter(actualEndDate)) {
@@ -215,7 +195,6 @@ class CycleRepository @Inject constructor(
             currentDate = currentDate.plusDays(1)
         }
 
-        // 为缺失的日期创建经期记录
         val existingDates = periodRecords.map { it.date }.toSet()
         datesToFill.forEach { date ->
             if (!existingDates.contains(date)) {
@@ -229,7 +208,6 @@ class CycleRepository @Inject constructor(
             }
         }
 
-        // 重新获取更新后的记录并计算 periodLength
         val updatedRecords = getDailyRecordsByCycleId(activeCycle.id).first()
         val updatedPeriodRecords = updatedRecords.filter { it.isPeriod }
         val periodLength = updatedPeriodRecords.size.takeIf { it > 0 }
@@ -240,11 +218,6 @@ class CycleRepository @Inject constructor(
         updateCycle(completedCycle)
     }
 
-    /**
-     * 补记一次已经结束的历史经期（开始日 + 结束日），并按日期重排所有记录归属。
-     *
-     * @throws PeriodEditException 未来日期 / 起止倒置 / 与已有经期区间重叠
-     */
     suspend fun backfillPeriod(startDate: LocalDate, endDate: LocalDate): Cycle {
         val today = LocalDate.now()
         if (startDate.isAfter(today) || endDate.isAfter(today)) {
@@ -288,16 +261,6 @@ class CycleRepository @Inject constructor(
         return updated
     }
 
-    /**
-     * 调整一次经期的开始日 / 结束日。
-     *
-     * - `endDate == null`：这次经期仍在进行中（只允许历史里的最后一条）；
-     * - 区间外、属于这次经期的经期日会被删除（UI 在确认前给出提示）；
-     * - 区间内缺失的日期会补写为经期日；
-     * - 保存后按日期重排所有记录的周期归属。
-     *
-     * @throws PeriodEditException 未来日期 / 起止倒置 / 与其它经期重叠
-     */
     suspend fun updatePeriodDates(cycleId: Long, startDate: LocalDate, endDate: LocalDate?): Cycle {
         val today = LocalDate.now()
         val cycle = getCycleById(cycleId)
@@ -315,13 +278,11 @@ class CycleRepository @Inject constructor(
         val overlaps = others.any { other ->
             rangesOverlap(startDate, effectiveEnd, other.startDate, other.endDate ?: today)
         }
-        // 进行中的经期必须是最后一条：后面还有别的经期时不能保持"未结束"
         val hasLaterCycle = endDate == null && others.any { it.startDate.isAfter(startDate) }
         if (overlaps || hasLaterCycle) {
             throw PeriodEditException(PeriodEditError.OVERLAP)
         }
 
-        // 1) 区间外的经期记录删除：它们与新边界自相矛盾
         getDailyRecordsByCycleId(cycleId).first()
             .filter { record ->
                 record.isPeriod && (
@@ -331,7 +292,6 @@ class CycleRepository @Inject constructor(
             }
             .forEach { deleteDailyRecord(it) }
 
-        // 2) 写回新边界
         val updated = cycle.copy(
             startDate = startDate,
             endDate = endDate,
@@ -340,7 +300,6 @@ class CycleRepository @Inject constructor(
         )
         updateCycle(updated)
 
-        // 3) 补齐区间内的经期日，并重排记录归属
         if (endDate != null) {
             fillPeriodDays(cycleId, startDate, endDate)
         }
@@ -352,10 +311,6 @@ class CycleRepository @Inject constructor(
         return finalCycle
     }
 
-    /**
-     * 按日期把所有每日记录的归属重算一遍（用于补记 / 调整边界后的"重排"）。
-     * 找不到归属的记录保留原 cycleId。
-     */
     suspend fun reassignAllRecordsToCycles() {
         val cycles = getAllCyclesOnce().sortedByDescending { it.startDate }
         if (cycles.isEmpty()) return
@@ -370,7 +325,6 @@ class CycleRepository @Inject constructor(
         }
     }
 
-    /** 把 [startDate, endDate] 内缺失的日期补成经期日（已存在的日期（含其它记录）不覆盖） */
     private suspend fun fillPeriodDays(cycleId: Long, startDate: LocalDate, endDate: LocalDate) {
         val existingDates = getAllDailyRecordsOnce().map { it.date }.toSet()
         val missing = buildList {
@@ -400,17 +354,11 @@ class CycleRepository @Inject constructor(
         return entity?.let { cycleMapper.toDomain(it) }
     }
 
-    /**
-     * 获取覆盖指定日期（start_date <= date <= end_date，未完成周期视为无限延伸）的最新周期
-     */
     suspend fun getCycleForDate(date: LocalDate): Cycle? {
         val entity = cycleDao.getCycleForDate(date)
         return entity?.let { cycleMapper.toDomain(it) }
     }
 
-    /**
-     * 按日期重新归属记录到对应周期；找不到时保留原 cycleId
-     */
     suspend fun reassignCycleForDate(record: com.example.periodvibe.domain.model.DailyRecord): com.example.periodvibe.domain.model.DailyRecord {
         val newCycleId = getAllCyclesOnce()
             .firstOrNull { cycle ->

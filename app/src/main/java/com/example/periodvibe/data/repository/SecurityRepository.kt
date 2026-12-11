@@ -1,4 +1,3 @@
-// 仅 migrateLegacyPin() 使用已弃用的 EncryptedSharedPreferences 读取旧数据
 @file:Suppress("DEPRECATION")
 
 package com.example.periodvibe.data.repository
@@ -18,11 +17,6 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * PIN 码的安全存储。
- * 使用 Android Keystore 中的 AES/GCM 密钥加密后存入普通 SharedPreferences，
- * 替代已弃用的 EncryptedSharedPreferences。
- */
 @Singleton
 class SecurityRepository @Inject constructor(
     @ApplicationContext private val context: Context
@@ -46,7 +40,6 @@ class SecurityRepository @Inject constructor(
         return try {
             decrypt(encrypted)
         } catch (e: Exception) {
-            // 密钥不可用（Keystore 异常/备份恢复等），按无 PIN 处理，避免锁死用户
             e.printStackTrace()
             null
         }
@@ -58,13 +51,6 @@ class SecurityRepository @Inject constructor(
         prefs.edit().remove(KEY_PIN).apply()
     }
 
-    // ==================== PIN 失败计数与递增锁定 ====================
-
-    /**
-     * 记录一次 PIN 验证失败。
-     * 连续失败达到阈值后进入锁定，锁定时间随失败次数递增（60s → 120s → 240s…，封顶 30 分钟）。
-     * @return 当前剩余锁定毫秒数（0 表示未在锁定中）
-     */
     fun recordFailedAttempt(): Long {
         val attempts = lockPrefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
         lockPrefs.edit().putInt(KEY_FAILED_ATTEMPTS, attempts).apply()
@@ -80,9 +66,6 @@ class SecurityRepository @Inject constructor(
         return getLockoutRemainingMillis()
     }
 
-    /**
-     * @return 当前剩余锁定毫秒数；锁定已过期时自动清理并返回 0
-     */
     fun getLockoutRemainingMillis(): Long {
         val until = lockPrefs.getLong(KEY_LOCKOUT_UNTIL, 0L)
         if (until <= 0L) return 0L
@@ -100,8 +83,6 @@ class SecurityRepository @Inject constructor(
             .remove(KEY_LOCKOUT_UNTIL)
             .apply()
     }
-
-    // ==================== Keystore AES/GCM 加解密 ====================
 
     private fun getOrCreateKey(): SecretKey {
         (keyStore.getEntry(keyAlias, null) as? KeyStore.SecretKeyEntry)?.let {
@@ -136,11 +117,8 @@ class SecurityRepository @Inject constructor(
         return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
     }
 
-    // ==================== 旧 EncryptedSharedPreferences 数据迁移 ====================
-
     private fun migrateLegacyPin() {
         if (prefs.contains(KEY_PIN)) return
-        // 旧文件不存在或为空则跳过（避免每次启动都创建旧存储）
         if (context.getSharedPreferences(LEGACY_PREFS_NAME, Context.MODE_PRIVATE).all.isEmpty()) return
 
         val legacy = EncryptedSharedPreferences.create(

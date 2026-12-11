@@ -1,4 +1,3 @@
-
 package com.example.periodvibe.utils
 
 import android.app.NotificationChannel
@@ -35,7 +34,6 @@ class NotificationManager(private val context: Context) {
         isPrivacyMode: Boolean = false,
         id: Int = NOTIFICATION_ID
     ) {
-        // 点通知回到应用（提醒类通知点了没反应会被当成"没生效"）
         val contentIntent = PendingIntent.getActivity(
             context,
             id,

@@ -28,7 +28,6 @@ class PeriodVibeApplication : Application() {
         val notificationManager = NotificationManager(this)
         notificationManager.createNotificationChannel()
 
-        // 应用启动时重新安排通知，并刷新桌面小组件（同步日期变化）
         applicationScope.launch {
             notificationScheduler.rescheduleAllNotifications()
             widgetUpdater.refresh()

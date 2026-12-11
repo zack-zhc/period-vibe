@@ -15,24 +15,15 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * 从 Uri 获取文件扩展名
- */
 fun Uri.getFileExtension(context: Context): String? {
     return lastPathSegment?.substringAfterLast('.', "")?.lowercase()
 }
 
-/**
- * CSV 导出/导入格式枚举
- */
 enum class ExportFormat(val displayName: String, val mimeType: String, val extension: String) {
     JSON("JSON", "application/json", "json"),
     CSV("CSV", "text/csv", "csv")
 }
 
-/**
- * CSV 导出/导入服务
- */
 @Singleton
 class CsvExportImportService @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
@@ -42,14 +33,10 @@ class CsvExportImportService @Inject constructor(
     private val dateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
     companion object {
-        // CSV 表头
         private const val CYCLE_CSV_HEADER = "id,start_date,end_date,cycle_length,period_length,average_flow_level,is_completed,created_at,updated_at"
         private const val DAILY_RECORD_CSV_HEADER = "id,date,cycle_start_date,is_period,flow_level,created_at,updated_at"
     }
 
-    /**
-     * 导出周期数据为 CSV 字符串
-     */
     suspend fun exportCyclesToCsv(cycles: List<Cycle>): String {
         return withContext(Dispatchers.IO) {
             val sb = StringBuilder()
@@ -63,15 +50,11 @@ class CsvExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 导出日常记录数据为 CSV 字符串
-     */
     suspend fun exportDailyRecordsToCsv(records: List<DailyRecord>, cycles: List<Cycle>): String {
         return withContext(Dispatchers.IO) {
             val sb = StringBuilder()
             sb.appendLine(DAILY_RECORD_CSV_HEADER)
 
-            // 创建 cycleId 到 startDate 的映射
             val cycleIdToStartDate = cycles.associate { it.id to it.startDate }
 
             records.forEach { record ->
@@ -82,20 +65,14 @@ class CsvExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 检测文件内容类型
-     */
     enum class FileType {
         JSON,
-        COMBINED_CSV,      // 带有 === CYCLES === 标记的合并 CSV
-        CYCLES_CSV,        // 只有周期数据的 CSV
-        DAILY_RECORDS_CSV, // 只有日常记录数据的 CSV
+        COMBINED_CSV,
+        CYCLES_CSV,
+        DAILY_RECORDS_CSV,
         UNKNOWN
     }
 
-    /**
-     * 检测文件类型
-     */
     suspend fun detectFileType(content: String): FileType {
         return withContext(Dispatchers.IO) {
             val trimmed = content.removePrefix("\uFEFF").trim()
@@ -111,9 +88,6 @@ class CsvExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 从 CSV 字符串导入周期数据（更宽松的检测）
-     */
     suspend fun importCyclesFromCsv(csvContent: String): CsvImportResult<List<Cycle>> {
         return withContext(Dispatchers.IO) {
             val lines = csvContent.lines()
@@ -124,17 +98,14 @@ class CsvExportImportService @Inject constructor(
                 return@withContext CsvImportResult.Failure(context.getString(com.example.periodvibe.R.string.csv_error_empty))
             }
 
-            // 找到表头行
             val headerIndex = lines.indexOfFirst { it.contains("start_date") && it.contains("end_date") }
             val dataLines = if (headerIndex >= 0) {
                 lines.drop(headerIndex + 1)
             } else {
-                // 如果没有明确的表头，尝试直接解析
                 lines
             }
 
             if (dataLines.isEmpty()) {
-                // 只有表头没有数据（例如导出了空数据），视为成功但无数据
                 return@withContext CsvImportResult.Success(emptyList())
             }
 
@@ -158,9 +129,6 @@ class CsvExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 从 CSV 字符串导入日常记录数据
-     */
     suspend fun importDailyRecordsFromCsv(
         csvContent: String,
         cycles: List<Cycle>
@@ -174,7 +142,6 @@ class CsvExportImportService @Inject constructor(
                 return@withContext CsvImportResult.Success(emptyList())
             }
 
-            // 找到表头行
             val headerIndex = lines.indexOfFirst { it.contains("date") && it.contains("is_period") }
             val dataLines = if (headerIndex >= 0) {
                 lines.drop(headerIndex + 1)
@@ -186,7 +153,6 @@ class CsvExportImportService @Inject constructor(
                 return@withContext CsvImportResult.Success(emptyList())
             }
 
-            // 创建 startDate 到 cycle 的映射
             val startDateToCycle = cycles.associateBy { it.startDate }
 
             val records = mutableListOf<DailyRecord>()
@@ -205,9 +171,6 @@ class CsvExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 写入 CSV 到文件
-     */
     suspend fun writeCsvToFile(
         context: Context,
         uri: Uri,
@@ -237,15 +200,9 @@ class CsvExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 从文件读取 CSV - 简化版本，直接返回全部内容
-     */
     suspend fun readFileContent(context: Context, uri: Uri): String? =
         SafFileIo.readLines(context, uri)
 
-    /**
-     * 从文件读取 CSV - 解析为周期和记录两部分
-     */
     suspend fun readCsvFromFile(context: Context, uri: Uri): Pair<String?, String?> {
         return withContext(Dispatchers.IO) {
             try {
@@ -270,7 +227,6 @@ class CsvExportImportService @Inject constructor(
                                         "CYCLES" -> cyclesLines.add(line)
                                         "DAILY_RECORDS" -> recordsLines.add(line)
                                         null -> {
-                                            // 没有标记时，根据表头判断所属数据段
                                             when {
                                                 line.contains("start_date") && line.contains("end_date") -> {
                                                     currentSection = "CYCLES"
@@ -310,7 +266,7 @@ class CsvExportImportService @Inject constructor(
 
     private fun cycleToCsvLine(cycle: Cycle): String {
         return listOf(
-            "", // ID 留空，导入时重新生成
+            "",
             cycle.startDate.format(dateFormatter),
             cycle.endDate?.format(dateFormatter) ?: "",
             cycle.cycleLength?.toString() ?: "",
@@ -328,7 +284,7 @@ class CsvExportImportService @Inject constructor(
     ): String {
         val cycleStartDate = record.cycleId?.let { cycleIdToStartDate[it] }
         return listOf(
-            "", // ID 留空
+            "",
             record.date.format(dateFormatter),
             cycleStartDate?.format(dateFormatter) ?: "",
             record.isPeriod.toString(),
@@ -342,7 +298,6 @@ class CsvExportImportService @Inject constructor(
         val fields = parseCsvLine(line)
         require(fields.size >= 2) { "CSV must contain start_date field" }
 
-        // 尝试找到 start_date 字段
         var startDateStr = ""
         var endDateStr: String? = null
         var cycleLengthStr: String? = null
@@ -352,7 +307,6 @@ class CsvExportImportService @Inject constructor(
         var createdAtStr: String? = null
         var updatedAtStr: String? = null
 
-        // 如果是标准格式（9个字段）
         if (fields.size >= 9) {
             startDateStr = fields[1]
             endDateStr = fields[2].ifBlank { null }
@@ -363,7 +317,6 @@ class CsvExportImportService @Inject constructor(
             createdAtStr = fields[7].ifBlank { null }
             updatedAtStr = fields[8].ifBlank { null }
         } else {
-            // 尝试简化格式 - 第一个非空字段是 start_date
             startDateStr = fields.firstOrNull { it.isNotBlank() } ?: ""
         }
 
@@ -462,9 +415,6 @@ class CsvExportImportService @Inject constructor(
     }
 }
 
-/**
- * CSV 导入结果
- */
 sealed class CsvImportResult<out T> {
     data class Success<out T>(
         val data: T,

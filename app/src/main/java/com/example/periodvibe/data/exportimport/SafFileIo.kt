@@ -7,14 +7,8 @@ import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
-/**
- * SAF 文件读写（JSON/CSV 两条导出导入通道共用）。
- * 此前 DataExportImportService 与 CsvExportImportService 各持一份
- * openOutputStream/openInputStream 样板，收敛至此。
- */
 object SafFileIo {
 
-    /** 将字符串内容写入 SAF uri；失败返回 false */
     suspend fun writeText(context: Context, uri: Uri, content: String): Boolean =
         withContext(Dispatchers.IO) {
             try {
@@ -30,7 +24,6 @@ object SafFileIo {
             }
         }
 
-    /** 读取 uri 全文（UTF-8）；失败返回 null */
     suspend fun readText(context: Context, uri: Uri): String? =
         withContext(Dispatchers.IO) {
             try {
@@ -43,7 +36,6 @@ object SafFileIo {
             }
         }
 
-    /** 逐行读取（保留 CSV 复合文件按行分段解析的行为）；失败返回 null */
     suspend fun readLines(context: Context, uri: Uri): String? =
         withContext(Dispatchers.IO) {
             try {

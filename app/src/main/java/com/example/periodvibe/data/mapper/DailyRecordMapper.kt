@@ -43,7 +43,6 @@ class DailyRecordMapper @Inject constructor() {
     }
 
     private companion object {
-        // 逗号分隔的枚举名 → Set<Symptom>；未知名称逐项跳过（兼容旧备份/枚举变动）
         fun String?.toSymptomSet(): Set<Symptom> {
             if (isNullOrBlank()) return emptySet()
             return split(',')

@@ -14,9 +14,6 @@ import javax.inject.Inject
 class SaveRecordUseCase @Inject constructor(
     private val cycleRepository: CycleRepository
 ) {
-    /**
-     * @param existingRecord 编辑模式下的原记录（按 id 更新，日期变更时重新归属周期）
-     */
     suspend operator fun invoke(
         date: LocalDate,
         mode: RecordMode,
@@ -26,7 +23,6 @@ class SaveRecordUseCase @Inject constructor(
         note: String? = null,
         existingRecord: DailyRecord? = null
     ): Result<Unit> {
-        // 日记录只能记今天或过去（时间机器可以滚到未来，但未来只读）
         if (date.isAfter(LocalDate.now())) {
             return Result.failure(PeriodEditException(PeriodEditError.FUTURE_DATE))
         }
@@ -35,7 +31,6 @@ class SaveRecordUseCase @Inject constructor(
                 RecordMode.EDIT -> {
                     val record = existingRecord ?: cycleRepository.getDailyRecordByDate(date)
                         ?: throw IllegalArgumentException("EDIT mode requires existing record for date $date")
-                    // 日期可能被修改：按原记录 id 更新，并按新日期重新归属周期
                     val updated = cycleRepository.reassignCycleForDate(
                         record.copy(date = date, flowLevel = flowLevel, symptoms = symptoms, mood = mood, note = note)
                     )
@@ -46,7 +41,6 @@ class SaveRecordUseCase @Inject constructor(
                     val newCycle = cycleRepository.startNewCycle(date)
                     val existing = cycleRepository.getDailyRecordByDate(date)
                     if (existing != null) {
-                        // 该日期已有记录：保留 id 更新并归属到新周期，避免 REPLACE 换 id
                         val updated = cycleRepository.reassignCycleForDate(
                             existing.copy(flowLevel = flowLevel, symptoms = symptoms, mood = mood, note = note)
                         )
@@ -69,13 +63,11 @@ class SaveRecordUseCase @Inject constructor(
                 RecordMode.AUTO -> {
                     val existing = cycleRepository.getDailyRecordByDate(date)
                     if (existing != null) {
-                        // 该日期已有记录：按 id 更新，避免 REPLACE 换 id / 周期漂移
                         val updated = cycleRepository.reassignCycleForDate(
                             existing.copy(flowLevel = flowLevel, symptoms = symptoms, mood = mood, note = note)
                         )
                         cycleRepository.updateDailyRecord(updated)
                     } else {
-                        // 按日期归属周期：补记到所在的历史/活动周期，都没有才新建
                         val targetCycle = cycleRepository.getCycleForDate(date)
                             ?: cycleRepository.getActiveCycle()
                             ?: cycleRepository.startNewCycle(date)

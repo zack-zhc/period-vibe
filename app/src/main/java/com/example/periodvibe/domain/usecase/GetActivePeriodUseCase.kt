@@ -5,10 +5,6 @@ import com.example.periodvibe.domain.model.ActivePeriod
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
-/**
- * 读取"进行中的经期"及其已记录的经期日，供结束经期对话框使用。
- * 没有进行中的经期时返回 null。
- */
 class GetActivePeriodUseCase @Inject constructor(
     private val cycleRepository: CycleRepository
 ) {

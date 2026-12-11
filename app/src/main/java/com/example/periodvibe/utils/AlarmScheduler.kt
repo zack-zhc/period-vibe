@@ -12,15 +12,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-/**
- * 闹钟调度（AlarmManager 封装）。
- *
- * 除真实闹钟外，本类把"最后一次为此类型设置的触发时间"记进 SharedPreferences
- * （[scheduledAll]）：AlarmManager 没有公开 API 反查自己设过的闹钟，而
- * "提醒到底安排上没有、下次什么时候响"是提醒设置页（下次提醒）与自检必须能回答的问题。
- * 注意这是**我们安排过的意图**，不是系统现状：用户强行停止应用会清掉全部闹钟，
- * 此时记录仍在（展示时按是否已过期区分）。
- */
 class AlarmScheduler(private val context: Context) {
 
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -29,7 +20,6 @@ class AlarmScheduler(private val context: Context) {
     @SuppressLint("ScheduleExactAlarm")
     fun schedule(type: NotificationType, dateTime: LocalDateTime, title: String, message: String) {
         try {
-            // 先取消同类型的闹钟
             cancel(type)
 
             val intent = Intent(context, NotificationReceiver::class.java).apply {
@@ -48,7 +38,6 @@ class AlarmScheduler(private val context: Context) {
             val triggerAtMillis = dateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
             if (triggerAtMillis > System.currentTimeMillis()) {
-                // 检查是否有精确闹钟权限
                 if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
                     alarmManager.canScheduleExactAlarms()
                 ) {
@@ -58,7 +47,6 @@ class AlarmScheduler(private val context: Context) {
                         pendingIntent
                     )
                 } else {
-                    // 没有权限时使用不精确的闹钟
                     alarmManager.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
                         triggerAtMillis,
@@ -68,7 +56,6 @@ class AlarmScheduler(private val context: Context) {
                 record(type, triggerAtMillis, repeating = false)
             }
         } catch (e: Exception) {
-            // 忽略闹钟设置错误，不影响主要功能
             e.printStackTrace()
         }
     }
@@ -94,20 +81,10 @@ class AlarmScheduler(private val context: Context) {
         NotificationType.entries.forEach { cancel(it) }
     }
 
-    /**
-     * 取消所有**依赖周期预测**的提醒，保留与周期无关的类型（每日记录提醒）。
-     * 周期数据为空 / 预测不可用时用这个，而不是 [cancelAll]——否则会把刚刚安排好、
-     * 且完全不依赖周期数据的每日记录提醒一起取消掉（提醒整体"没生效"的成因之一）。
-     */
     fun cancelPredictionReminders() {
         PREDICTION_TYPES.forEach { cancel(it) }
     }
 
-    /**
-     * 每日重复提醒（每天同一时间触发，如经期内的卫生用品更换提醒 / 每日记录提醒）。
-     * 重复闹钟为不精确触发（间隔一天），体验上对"每天提醒"足够。
-     * 仍需处理：经期结束或关闭开关时由调用方 [cancel] 停止。
-     */
     @SuppressLint("ScheduleExactAlarm")
     fun scheduleDaily(
         type: NotificationType,
@@ -151,17 +128,6 @@ class AlarmScheduler(private val context: Context) {
         schedule(type, dateTime, title, message)
     }
 
-    // ==================== 每日维护闹钟（跨周期自动续排） ====================
-
-    /**
-     * 每日维护闹钟：每天唤醒一次重排全部提醒（见 RescheduleReceiver）。
-     *
-     * 为什么必须有它：一次性提醒（经期/排卵/经期结束/易孕开始）触发后就从系统中消失了，
-     * 而"下个周期的提醒"要靠重新预测才能排出来——只依赖"用户主动打开应用"的话，
-     * 用户几周不开应用就再也收不到提醒。这里用系统闹钟自己把自己唤醒，不依赖应用被打开。
-     *
-     * 不精确触发（系统批量调度，凌晨低负载时段）；设备重启后由 BootReceiver 重新安排。
-     */
     fun scheduleDailyReschedule() {
         try {
             val now = LocalDateTime.now()
@@ -191,7 +157,6 @@ class AlarmScheduler(private val context: Context) {
         }
     }
 
-    /** 每日维护闹钟是否已安排（自检用：查不到即为未安排） */
     fun isDailyRescheduleScheduled(): Boolean =
         try {
             reschedulePendingIntent(PendingIntent.FLAG_NO_CREATE) != null
@@ -207,9 +172,6 @@ class AlarmScheduler(private val context: Context) {
             flag or PendingIntent.FLAG_IMMUTABLE
         )
 
-    // ==================== 调度记录（提醒设置页"下次提醒" / 自检） ====================
-
-    /** 已安排提醒的快照（按触发时间升序） */
     fun scheduledAll(): List<ScheduledAlarm> =
         NotificationType.entries
             .mapNotNull { type ->
@@ -217,7 +179,6 @@ class AlarmScheduler(private val context: Context) {
             }
             .sortedBy { it.at }
 
-    /** 最后一次为此类型安排的触发时间；从未安排（或已取消）返回 null */
     fun scheduledAt(type: NotificationType): LocalDateTime? {
         val millis = prefs.getLong(keyAt(type), 0L)
         return if (millis > 0L) {
@@ -227,7 +188,6 @@ class AlarmScheduler(private val context: Context) {
         }
     }
 
-    /** 该类型是否为每日重复提醒（展示时已过首次触发时间也不算失效） */
     fun isRepeating(type: NotificationType): Boolean =
         prefs.getBoolean(keyRepeating(type), false)
 
@@ -245,7 +205,6 @@ class AlarmScheduler(private val context: Context) {
             .apply()
     }
 
-    /** 一条已安排的提醒 */
     data class ScheduledAlarm(
         val type: NotificationType,
         val at: LocalDateTime,
@@ -255,7 +214,6 @@ class AlarmScheduler(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "period_vibe_alarms"
 
-        /** 每日维护闹钟的触发时刻（凌晨低负载时段；只做重排，不发通知） */
         private val MAINTENANCE_TIME: LocalTime = LocalTime.of(3, 0)
 
         private const val REQUEST_CODE_RESCHEDULE = 2001
@@ -264,7 +222,6 @@ class AlarmScheduler(private val context: Context) {
 
         private fun keyRepeating(type: NotificationType): String = "repeating_${type.name}"
 
-        /** 依赖周期数据的提醒类型（[cancelPredictionReminders] 的作用范围） */
         private val PREDICTION_TYPES = listOf(
             NotificationType.PERIOD_START,
             NotificationType.OVULATION,

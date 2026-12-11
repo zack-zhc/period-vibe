@@ -4,9 +4,6 @@ import com.google.gson.annotations.SerializedName
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/**
- * 导出/导入数据的根容器
- */
 data class ExportImportData(
     @SerializedName("version")
     val version: Int = 1,
@@ -21,9 +18,6 @@ data class ExportImportData(
     val dailyRecords: List<DailyRecordDto> = emptyList()
 )
 
-/**
- * 周期数据 DTO（用于导出/导入）
- */
 data class CycleDto(
     @SerializedName("id")
     val id: Long? = null,
@@ -53,9 +47,6 @@ data class CycleDto(
     val updatedAt: LocalDateTime? = null
 )
 
-/**
- * 日常记录 DTO（用于导出/导入）
- */
 data class DailyRecordDto(
     @SerializedName("id")
     val id: Long? = null,
@@ -72,7 +63,6 @@ data class DailyRecordDto(
     @SerializedName("flow_level")
     val flowLevel: String? = null,
 
-    // 症状枚举名列表（可空：旧版本备份无此字段）
     @SerializedName("symptoms")
     val symptoms: List<String>? = null,
 

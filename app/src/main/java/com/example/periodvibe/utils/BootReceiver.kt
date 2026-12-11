@@ -26,7 +26,6 @@ class BootReceiver : BroadcastReceiver() {
             intent?.action == "android.intent.action.QUICKBOOT_POWERON" ||
             intent?.action == "com.htc.intent.action.QUICKBOOT_POWERON"
         ) {
-            // 设备重启 / 应用更新会清除所有闹钟（含每日维护闹钟），这里重新安排并刷新小组件
             val pendingResult = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {

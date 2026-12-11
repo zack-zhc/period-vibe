@@ -127,7 +127,6 @@ object DatabaseModule {
 
     private val MIGRATION_7_8 = object : Migration(7, 8) {
         override fun migrate(database: SupportSQLiteDatabase) {
-            // 通知类型精简后移除废弃的 notifications 表（原表及其 DAO/Mapper 均为死代码）
             database.execSQL("DROP TABLE IF EXISTS notifications")
         }
     }
@@ -170,7 +169,6 @@ object DatabaseModule {
 
     private val MIGRATION_11_12 = object : Migration(11, 12) {
         override fun migrate(database: SupportSQLiteDatabase) {
-            // 每日记录新增症状/情绪/备注，全部可空，旧行默认 NULL（无数据）
             database.execSQL(
                 "ALTER TABLE daily_records ADD COLUMN symptoms TEXT"
             )
@@ -185,7 +183,6 @@ object DatabaseModule {
 
     private val MIGRATION_12_13 = object : Migration(12, 13) {
         override fun migrate(database: SupportSQLiteDatabase) {
-            // 玻璃效果档位：普通（REGULAR，默认）/ 通透（CLEAR）
             database.execSQL(
                 "ALTER TABLE settings ADD COLUMN glass_appearance TEXT NOT NULL DEFAULT 'REGULAR'"
             )
@@ -194,7 +191,6 @@ object DatabaseModule {
 
     private val MIGRATION_13_14 = object : Migration(13, 14) {
         override fun migrate(database: SupportSQLiteDatabase) {
-            // 底栏液态透镜的 AGSL 开关（默认 1 = 开，沿用既有观感）
             database.execSQL(
                 "ALTER TABLE settings ADD COLUMN liquid_lens INTEGER NOT NULL DEFAULT 1"
             )
@@ -203,7 +199,6 @@ object DatabaseModule {
 
     private val MIGRATION_14_15 = object : Migration(14, 15) {
         override fun migrate(database: SupportSQLiteDatabase) {
-            // Android 系统动态取色（Material You）开关，默认 0 = 关闭（保持品牌配色）
             database.execSQL(
                 "ALTER TABLE settings ADD COLUMN dynamic_color_enabled INTEGER NOT NULL DEFAULT 0"
             )

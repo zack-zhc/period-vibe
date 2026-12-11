@@ -56,11 +56,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // edge-to-edge：应用有自绘导航栏，关闭系统导航栏半透明遮罩，
-        // 让底栏/顶栏的颜色真正延伸到屏幕底边（minSdk 31，属性 API 29+ 无需版本判断）
         window.isNavigationBarContrastEnforced = false
 
-        // 请求通知权限 (Android 13+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -72,11 +69,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             val mainViewModel: MainViewModel = hiltViewModel()
 
-            // 根组合只需要设置里的两件事：隐私门（FLAG_SECURE）与动态取色开关。
-            // 读同一份 Room 流：设置页改动后这里自动重组，主题立即切换，无需重启 Activity。
             val settings by mainViewModel.settings.collectAsStateWithLifecycle()
 
-            // 隐私门双触发：应用锁或隐私模式任一开启即禁截屏/recents 缩略图
             LaunchedEffect(settings?.appLockEnabled, settings?.privacyModeEnabled) {
                 val secure = settings?.let { it.appLockEnabled || it.privacyModeEnabled } == true
                 if (secure) {
@@ -86,19 +80,13 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            // 语言/主题全部跟随系统：manifest 不声明 configChanges，任何配置变化
-            // （折叠/旋转/系统语言/系统深浅色）都走默认 Activity 重建，根组合每次
-            // 读到的 LocalConfiguration 都是新鲜值，无需自管快照与重启键
             val darkTheme = (LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
 
-            // 动态取色（Material You）由用户在「设置 → 外观」显式开关，默认关闭保持品牌配色
             PeriodVibeTheme(
                 darkTheme = darkTheme,
                 dynamicColorEnabled = settings?.dynamicColorEnabled == true
             ) {
-                // 整窗 WSC 是全 App 唯一的窗口断点来源：这里取一次档，页面形态
-                // （LocalAppFormFactorMetrics）与需要 WSC 的组件（LocalWindowSizeClass）同源
                 val windowSizeClass = calculateWindowSizeClass(this@MainActivity)
                 CompositionLocalProvider(
                     LocalWindowSizeClass provides windowSizeClass,
@@ -108,7 +96,6 @@ class MainActivity : FragmentActivity() {
                 ) {
                     PeriodVibeNavHost(
                         mainViewModel = mainViewModel,
-                        // 宽 ≥600dp（WSC 宽非 Compact）用左侧导航轨；手机档用底部导航栏
                         navigationRail =
                             windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact,
                         modifier = Modifier.fillMaxSize()

@@ -29,9 +29,6 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * LocalDate 序列化器
- */
 private class LocalDateSerializer : JsonSerializer<LocalDate>, JsonDeserializer<LocalDate> {
     override fun serialize(
         src: LocalDate?,
@@ -50,9 +47,6 @@ private class LocalDateSerializer : JsonSerializer<LocalDate>, JsonDeserializer<
     }
 }
 
-/**
- * LocalDateTime 序列化器
- */
 private class LocalDateTimeSerializer : JsonSerializer<LocalDateTime>, JsonDeserializer<LocalDateTime> {
     override fun serialize(
         src: LocalDateTime?,
@@ -71,9 +65,6 @@ private class LocalDateTimeSerializer : JsonSerializer<LocalDateTime>, JsonDeser
     }
 }
 
-/**
- * 数据导出导入服务
- */
 @Singleton
 class DataExportImportService @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -88,9 +79,6 @@ class DataExportImportService @Inject constructor(
             .create()
     }
 
-    /**
-     * 将周期和日常记录数据导出为 JSON 字符串
-     */
     suspend fun exportToJson(cycles: List<Cycle>, dailyRecords: List<DailyRecord>): String {
         return withContext(Dispatchers.IO) {
             val cycleDtos = cycles.map { cycleToDto(it) }
@@ -105,26 +93,20 @@ class DataExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 从 JSON 字符串导入数据
-     */
     suspend fun importFromJson(jsonString: String): ImportResult {
         return withContext(Dispatchers.IO) {
             try {
                 val data = gson.fromJson(jsonString, ExportImportData::class.java)
 
-                // 验证数据
                 val validationErrors = validateData(data)
                 if (validationErrors.isNotEmpty()) {
                     return@withContext ImportResult.Failure(validationErrors.joinToString("\n"))
                 }
 
-                // 转换为实体 - 先赋临时唯一 ID，确保日常记录能关联到正确的周期
                 val cycles = data.cycles.map { dtoToCycle(it) }
                     .mapIndexed { index, cycle -> cycle.copy(id = index + 1L) }
                 val dailyRecords = data.dailyRecords.map { dtoToDailyRecord(it, cycles) }
 
-                // 补录/迁移的历史周期可能只有周期实体没有逐日记录，导入时自动补齐
                 val (filledRecords, filledRecordCount) =
                     synthesizeMissingPeriodRecords(cycles, dailyRecords)
 
@@ -135,21 +117,15 @@ class DataExportImportService @Inject constructor(
         }
     }
 
-    /**
-     * 将数据写入文件（SAF IO 走 SafFileIo 共享通道）
-     */
     suspend fun writeToFile(context: Context, uri: Uri, content: String): Boolean =
         SafFileIo.writeText(context, uri, content)
 
-    /**
-     * 从文件读取数据（SAF IO 走 SafFileIo 共享通道）
-     */
     suspend fun readFromFile(context: Context, uri: Uri): String? =
         SafFileIo.readText(context, uri)
 
     private fun cycleToDto(cycle: Cycle): CycleDto {
         return CycleDto(
-            id = null, // 导出时不包含 ID，导入时重新生成
+            id = null,
             startDate = cycle.startDate,
             endDate = cycle.endDate,
             cycleLength = cycle.cycleLength,
@@ -162,7 +138,6 @@ class DataExportImportService @Inject constructor(
     }
 
     private fun dailyRecordToDto(record: DailyRecord, cycles: List<Cycle>): DailyRecordDto {
-        // 找到对应的周期，记录周期的开始日期而不是 ID
         val cycleDate = record.cycleId?.let { cycleId ->
             cycles.find { it.id == cycleId }?.startDate
         }
@@ -184,7 +159,7 @@ class DataExportImportService @Inject constructor(
     private fun dtoToCycle(dto: CycleDto): Cycle {
         val startDate = requireNotNull(dto.startDate) { "cycle missing start_date field" }
         return Cycle(
-            id = 0, // 导入时使用 0，让数据库自动生成 ID
+            id = 0,
             startDate = startDate,
             endDate = dto.endDate,
             cycleLength = dto.cycleLength,
@@ -199,7 +174,6 @@ class DataExportImportService @Inject constructor(
     private fun dtoToDailyRecord(dto: DailyRecordDto, cycles: List<Cycle>): DailyRecord {
         val date = requireNotNull(dto.date) { "daily record missing date field" }
 
-        // 根据周期开始日期找到对应的周期 ID（导入后生成的新 ID）
         val cycleId = dto.cycleDate?.let { cycleDate ->
             cycles.find { it.startDate == cycleDate }?.id
         }
@@ -210,7 +184,6 @@ class DataExportImportService @Inject constructor(
             cycleId = cycleId,
             isPeriod = dto.isPeriod,
             flowLevel = dto.flowLevel?.let { FlowLevel.valueOf(it) },
-            // 未知症状名逐项跳过（前向兼容旧备份/枚举变动）
             symptoms = dto.symptoms
                 ?.mapNotNull { runCatching { Symptom.valueOf(it.trim()) }.getOrNull() }
                 ?.toSet()
@@ -222,17 +195,6 @@ class DataExportImportService @Inject constructor(
         )
     }
 
-    /**
-     * 为已完成周期补齐缺失的经期每日记录，返回（补齐后的记录列表, 新增记录数）。
-     *
-     * 补录/迁移来的历史周期往往只有周期实体（起止日期）而没有逐日记录，
-     * 而历史页的天数与展开列表完全依赖每日记录。
-     *
-     * 仅当 [startDate, endDate] 区间天数等于 periodLength 时才补齐——区间不符说明
-     * 结束日期是"以新周期开始前一天收尾"之类的异常区间，整段补齐会误标大量非经期日。
-     * 该前提同时意味着整个区间就是经期（startDate 即经期第一天），因此从 startDate 补齐到 endDate，
-     * 已存在的日期（无论属于哪个周期）保持原样、不再生成重复记录。
-     */
     private fun synthesizeMissingPeriodRecords(
         cycles: List<Cycle>,
         records: List<DailyRecord>
@@ -248,7 +210,6 @@ class DataExportImportService @Inject constructor(
 
             var date = cycle.startDate
             while (!date.isAfter(endDate)) {
-                // 全局按日期去重：该日期已有记录（无论属于哪个周期）就不重复生成
                 if (existingDates.add(date)) {
                     synthesized += DailyRecord(
                         date = date,
@@ -267,12 +228,10 @@ class DataExportImportService @Inject constructor(
     private fun validateData(data: ExportImportData): List<String> {
         val errors = mutableListOf<String>()
 
-        // 验证版本
         if (data.version != 1) {
             errors.add(context.getString(com.example.periodvibe.R.string.import_error_version, data.version))
         }
 
-        // 验证周期数据
         val cycleDates = mutableSetOf<LocalDate>()
         data.cycles.forEach { cycle ->
             if (cycleDates.contains(cycle.startDate)) {
@@ -280,7 +239,6 @@ class DataExportImportService @Inject constructor(
             }
             cycleDates.add(cycle.startDate)
 
-            // 验证 FlowLevel
             cycle.averageFlowLevel?.let { flowLevelName ->
                 if (!isValidFlowLevel(flowLevelName)) {
                     errors.add(context.getString(com.example.periodvibe.R.string.import_error_invalid_flow_cycle, flowLevelName, cycle.startDate.toString()))
@@ -288,7 +246,6 @@ class DataExportImportService @Inject constructor(
             }
         }
 
-        // 验证日常记录数据
         val recordDates = mutableSetOf<LocalDate>()
         data.dailyRecords.forEach { record ->
             if (recordDates.contains(record.date)) {
@@ -296,7 +253,6 @@ class DataExportImportService @Inject constructor(
             }
             recordDates.add(record.date)
 
-            // 验证 FlowLevel
             record.flowLevel?.let { flowLevelName ->
                 if (!isValidFlowLevel(flowLevelName)) {
                     errors.add(context.getString(com.example.periodvibe.R.string.import_error_invalid_flow_record, flowLevelName, record.date.toString()))
@@ -312,15 +268,11 @@ class DataExportImportService @Inject constructor(
     }
 }
 
-/**
- * 导入结果
- */
 sealed class ImportResult {
     data class Success(
         val cycles: List<Cycle>,
         val dailyRecords: List<DailyRecord>,
         val warnings: List<String> = emptyList(),
-        // 导入时为缺少逐日记录的历史周期自动补齐的记录数（0 表示无需补齐）
         val filledRecordCount: Int = 0
     ) : ImportResult()
 
