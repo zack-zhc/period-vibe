@@ -12,10 +12,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * 日历页顶栏记录动作的判定（撤掉底部操作卡后，创建/修改/结束的唯一入口）。
- * 断言与撤卡前那张卡的分支逐条对齐——入口换了，行为不许变。
- */
 class CalendarTopActionsTest {
 
     private val today = LocalDate.of(2026, 11, 12)
@@ -66,7 +62,6 @@ class CalendarTopActionsTest {
 
     @Test
     fun `已有记录时只出编辑（不看经量是否为空）`() {
-        // 任何经期日记录（含"无经量"）都应能编辑：isPeriod 恒为 true，不再按 flowLevel 猜
         val actions = calendarTopActions(
             day = day(today, record = record(today, isPeriod = true, flowLevel = null)),
             activeCycle = null
@@ -125,7 +120,6 @@ class CalendarTopActionsTest {
 
     @Test
     fun `周期外已有流量记录时出编辑而不是记录`() {
-        // 已有记录：唯一合理动作是编辑（不论 isPeriod 真假，旧数据也可能落在外面）
         val completed = cycle(today.minusDays(40), isCompleted = true)
         val oldDate = completed.startDate.plusDays(10)
 

@@ -7,13 +7,6 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 预测性返回卡片状态机单测。
- *
- * 重点锁两条回归：
- * 1. 拖动 / 悬停期间（未提交）卡片绝不淡出——曾经把淡出绑在手势进度上，拖深了就自己淡掉；
- * 2. 卡片落点按手势起始边缘决定：左边缘贴右收拢、右边缘屏幕居中。
- */
 class PredictiveBackCardStateTest {
 
     @Test
@@ -45,7 +38,6 @@ class PredictiveBackCardStateTest {
 
     @Test
     fun `拖动期间即使内容正在退出也不淡出`() {
-        // 拖动阶段没有“进度”输入：只要还没松手提交，退出方就必须保持完全不透明。
         val dragging = PredictiveBackCardState()
             .onGestureStarted(NavigationEvent.EDGE_LEFT)
 

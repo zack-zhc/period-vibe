@@ -100,25 +100,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-// ============================================================================
-// 历史页 · 空态改版设计稿（三案，都在完整页面上下文里预览）
-//
-// 现状问题：空态主体是一朵「相位绽放花」+ 居中三行字。花与「历史记录」这个页面语义
-// 没有关系，纯装饰；在 700dp 的空白里一个大头像 + 居中排版也显得空。
-//
-// 改版方向（M3 Expressive）：大字号排版 + 有功能含义的图形 + 有层级的容器 + 弹簧动效。
-// 图形全部用「历史 / 周期」自己的语汇，不用装饰性插画：
-//   A. 时间轴：把列表将来长成的样子先画出来（今天 = 实心锚点，未来 = 虚线），图形即说明。
-//   B. 记录册：三张叠放卡片弹簧扇形展开，第一张是虚线「第 01 次」空卡，读作"越记越厚"。
-//   C. 周期环：四相位色环，第一次记录后从这里开始轮转，颜色是内容（相位）不是装饰。
-//
-// 本文件只在 debug 源集，正式页一行未改。色值/字体/形状全部走现有令牌；
-// 草案文案集中放在 EmptyCopy，确认方案后随实现一起抽进 strings.xml。
-// ============================================================================
-
-// ---------------------------------------------------------------------------
-// 草案文案（确认方案后抽到 res/values/strings.xml）
-// ---------------------------------------------------------------------------
 private object EmptyCopy {
     const val EYEBROW = "还没有记录"
 
@@ -157,10 +138,6 @@ private object EmptyCopy {
     )
 }
 
-// ---------------------------------------------------------------------------
-// 入口
-// ---------------------------------------------------------------------------
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryEmptyDesignPreview(
@@ -169,7 +146,6 @@ fun HistoryEmptyDesignPreview(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val wash = MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
-    // 整页底的暖色洗光（与正式页同一套）：顶栏用 M3 自带的不透明容器色，洗光到标题栏下缘为止
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -189,7 +165,6 @@ fun HistoryEmptyDesignPreview(
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = Color.Transparent,
-            // 顶栏/底栏各自消费系统栏 inset（与正式页 + 宿主的布局关系一致）
             contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
             topBar = { HistoryPreviewTopBar(scrollBehavior) },
             bottomBar = {
@@ -257,28 +232,21 @@ private fun HistoryPreviewTopBar(scrollBehavior: TopAppBarScrollBehavior) {
     )
 }
 
-// ---------------------------------------------------------------------------
-// A. 时间轴：把"将来会出现的列表"先画出来
-// ---------------------------------------------------------------------------
-
 @Composable
 private fun TimelineEmptyState(modifier: Modifier = Modifier) {
     TimelineEmptyBody(modifier = modifier, withPages = false)
 }
 
-/** A+：A 的信息结构 + B 的叠页质感（「一本记录册的第一页」） */
 @Composable
 private fun TimelineStackedEmptyState(modifier: Modifier = Modifier) {
     TimelineEmptyBody(modifier = modifier, withPages = true, showEyebrow = true, showBody = true)
 }
 
-/** e：A+ 去掉正文，只留 eyebrow + 两行标题（叠页卡片不动） */
 @Composable
 private fun TimelineStackedLeanEmptyState(modifier: Modifier = Modifier) {
     TimelineEmptyBody(modifier = modifier, withPages = true, showEyebrow = true, showBody = false)
 }
 
-/** f：A+ 只留标题（eyebrow 与正文都收掉） */
 @Composable
 private fun TimelineStackedHeadlineOnlyEmptyState(modifier: Modifier = Modifier) {
     TimelineEmptyBody(modifier = modifier, withPages = true, showEyebrow = false, showBody = false)
@@ -609,10 +577,6 @@ private val TimelineAnchorSize: Dp = 56.dp
 private val TimelineGhostSize: Dp = 38.dp
 private val TimelineRailWidth: Dp = 3.dp
 
-// ---------------------------------------------------------------------------
-// B. 记录册：卡片叠 + 弹簧扇形展开
-// ---------------------------------------------------------------------------
-
 @Composable
 private fun DeckEmptyState(modifier: Modifier = Modifier) {
     val entered = rememberEnterProgress()
@@ -844,10 +808,6 @@ private val DeckCardHeight: Dp = 216.dp
 private val DeckCardRadius: Dp = 32.dp
 private val DeckCardShape = RoundedCornerShape(DeckCardRadius)
 
-// ---------------------------------------------------------------------------
-// C. 周期环：四相位色环
-// ---------------------------------------------------------------------------
-
 @Composable
 private fun RingEmptyState(modifier: Modifier = Modifier) {
     val entered = rememberEnterProgress()
@@ -965,10 +925,6 @@ private fun PhaseLegend(modifier: Modifier = Modifier) {
 
 private val PhaseRingSize: Dp = 248.dp
 private val PhaseRingStroke: Dp = 22.dp
-
-// ---------------------------------------------------------------------------
-// 共用件
-// ---------------------------------------------------------------------------
 
 @Composable
 private fun EmptyStateLayout(
@@ -1138,10 +1094,6 @@ private fun Modifier.dashedRoundedBorder(
         )
     )
 }
-
-// ---------------------------------------------------------------------------
-// Android Studio @Preview（浅 / 深各一张）
-// ---------------------------------------------------------------------------
 
 @Preview(
     name = "A · 时间轴 · 浅色",

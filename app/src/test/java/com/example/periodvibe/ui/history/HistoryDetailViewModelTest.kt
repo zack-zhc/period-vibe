@@ -31,12 +31,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * 详情页状态映射的回归测试：
- * - 按 id 从历史数据流取对应经期（不信任传入的整对象）；找不到时落 NotFound；
- * - 调整起止日的占用区间排除自己；
- * - 删除成功置 deleted、失败把原因留在框内。
- */
 class HistoryDetailViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()

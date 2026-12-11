@@ -15,11 +15,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/**
- * AlarmScheduler 调度记录测试：
- * AlarmManager 没有公开 API 反查自己设过的闹钟，"下次提醒"与自检都依赖这份记录，
- * 必须保证 安排=写入、取消=清除、读取=还原 三步一致。
- */
 class AlarmSchedulerTest {
 
     private val context = mockk<Context>(relaxed = true)

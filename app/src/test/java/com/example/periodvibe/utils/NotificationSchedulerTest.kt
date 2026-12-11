@@ -33,7 +33,6 @@ class NotificationSchedulerTest {
     @Before
     fun setup() {
         context = mockk(relaxed = true)
-        // 让 AlarmScheduler 构造时的 getSystemService 返回一个 mock AlarmManager，避免空强转崩溃
         val alarmManager = mockk<android.app.AlarmManager>(relaxed = true)
         io.mockk.every { context.getSystemService(any()) } returns alarmManager
         settingsRepository = mockk(relaxed = true)
@@ -109,8 +108,6 @@ class NotificationSchedulerTest {
 
     @Test
     fun `no cycle data does not cancel the daily reminder it just scheduled`() = runTest {
-        // 回归：无周期数据时曾走 cancelAll()，把上一行刚安排好的每日记录提醒一起撤掉，
-        // 表现为"提醒开关全开但从来不响"
         coEvery { settingsRepository.getSettingsSync() } returns settings(missedLog = true)
         coEvery { cycleRepository.getAllCyclesOnce() } returns emptyList()
 
@@ -131,7 +128,6 @@ class NotificationSchedulerTest {
 
         scheduler.rescheduleAllNotifications()
 
-        // 默认提前 3 天：预测经期日 09:00 之前的提醒必须排上
         coVerify { alarmScheduler.schedule(NotificationType.PERIOD_START, any(), any(), any()) }
         coVerify(exactly = 0) { alarmScheduler.cancel(NotificationType.PERIOD_START) }
     }
@@ -161,7 +157,6 @@ class NotificationSchedulerTest {
 
     @Test
     fun `pad change cancelled when period window already passed`() = runTest {
-        // active cycle 起点远早于今天 → 经期窗口已结束 → 不应重复提醒
         val oldCycle = activeCycle(today.minusDays(60))
         coEvery { settingsRepository.getSettingsSync() } returns settings(padChange = true)
         coEvery { cycleRepository.getAllCyclesOnce() } returns listOf(oldCycle)
@@ -219,7 +214,6 @@ class NotificationSchedulerTest {
 
         scheduler.rescheduleAllNotifications()
 
-        // 所有默认关闭的新类型都应被 cancel
         coVerify { alarmScheduler.cancel(NotificationType.PAD_CHANGE) }
         coVerify { alarmScheduler.cancel(NotificationType.PERIOD_END) }
         coVerify { alarmScheduler.cancel(NotificationType.PERIOD_DUE) }
@@ -237,8 +231,6 @@ class NotificationSchedulerTest {
         coVerify(exactly = 0) { alarmScheduler.scheduleDaily(any(), any(), any(), any()) }
     }
 
-    // ==================== 跨周期自动续排 ====================
-
     @Test
     fun `daily maintenance alarm is armed whenever reminders are on`() = runTest {
         coEvery { settingsRepository.getSettingsSync() } returns settings(missedLog = true)
@@ -246,7 +238,6 @@ class NotificationSchedulerTest {
 
         scheduler.rescheduleAllNotifications()
 
-        // 没有周期数据也要排：数据补齐后仍需每天重排
         coVerify { alarmScheduler.scheduleDailyReschedule() }
         coVerify(exactly = 0) { alarmScheduler.cancelDailyReschedule() }
     }
@@ -263,8 +254,6 @@ class NotificationSchedulerTest {
 
     @Test
     fun `stale prediction rolls the reminder forward to a future cycle`() = runTest {
-        // 用户三个月没开应用：预测经期日停在 90 天前，只顺延一个周期仍然过期——
-        // 提醒必须一路滚到未来，否则"下个周期自动提醒"断掉
         coEvery { settingsRepository.getSettingsSync() } returns settings()
         coEvery { cycleRepository.getAllCyclesOnce() } returns listOf(activeCycle(today.minusDays(120)))
         coEvery { cycleRepository.getAllDailyRecordsOnce() } returns emptyList()

@@ -20,12 +20,6 @@ const val UI_TIMEOUT = 20_000L
 
 private val HomeMarkers = listOf("首页", "开始记录", "记录今天", "编辑今日记录", "记录经期开始")
 
-/**
- * 当前机位是否走 list/detail 分栏（与产品同一门限：[supportsListDetailPanes]）。
- *
- * 只适用于单栏的用例（例如"点顶栏返回钮"）在分栏机位会失败：列表栏/详情栏本来就不出
- * 返回钮。这类用例用 `assumeTrue(..., !isListDetailWindow(activity))` 跳过，而不是改断言。
- */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 fun isListDetailWindow(activity: Activity): Boolean {
     val config = activity.resources.configuration

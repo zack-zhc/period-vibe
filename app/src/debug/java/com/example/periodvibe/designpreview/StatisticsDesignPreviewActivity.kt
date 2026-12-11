@@ -13,21 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 
-// ============================================================================
-// 分析页空态设计预览宿主（仅 debug 源集，不进正式包）
-//
-// 打开方式：
-//   adb shell am start -n com.example.periodvibe/.designpreview.StatisticsDesignPreviewActivity \
-//     --es variant a --es copy full --ez dark false
-//
-// 运行中免重启切换（截图脚本用）：
-//   adb shell am broadcast -a com.example.periodvibe.statisticspreview.SET \
-//     --es variant b --es copy lean --ez dark true
-//
-// variant = before（现状对照）/ a（生长线）/ b（解锁阶梯）/ c（数据瓦片）
-// copy    = full / lean / headline
-// ============================================================================
-
 class StatisticsDesignPreviewActivity : ComponentActivity() {
 
     private val variantState = mutableStateOf("a")

@@ -30,8 +30,6 @@ class PeriodBackfillTest : HiltUiTestBase() {
         composeRule.waitForText("补记经期")
         composeRule.clickText("补记")
 
-        // 补记分多次写库（先插周期、再补每日记录）：只等周期数会撞上中间态，
-        // 必须等新周期的 5 条经期日记录一起落库再断言
         composeRule.waitUntil(UI_TIMEOUT) {
             runBlocking {
                 val created = cycleDao.getAllCycles().first()

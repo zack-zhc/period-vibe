@@ -48,7 +48,6 @@ class TrendDataTest {
 
     @Test
     fun `toTrendPoints 回退到存量字段并按日期升序`() {
-        // 传入故意乱序（历史页实际是降序），验证输出按日期升序
         val points = listOf(
             cycle(id = 3, startDate = LocalDate.of(2026, 6, 1), calculatedCycleLength = 30),
             cycle(id = 1, startDate = LocalDate.of(2026, 4, 1), calculatedCycleLength = 20),

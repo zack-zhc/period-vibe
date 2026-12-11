@@ -21,10 +21,6 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * 首页取数用例的接线测试：相位天数、时钟、可信度阈值都必须在逻辑层算好，
- * 且"环 / 时间线"共用同一份经期与黄体期口径。
- */
 class GetHomeDataUseCaseTest {
 
     private lateinit var cycleRepository: CycleRepository
@@ -67,7 +63,6 @@ class GetHomeDataUseCaseTest {
     @Test
     fun `进行中经期按预测经期长度切相位，环与时间线同源`() = runTest {
         val today = LocalDate.now()
-        // 周期第 6 天；predicted periodLength = 7（旧实现按"存储值 ?: 5"会错标成卵泡期）
         stub(listOf(activeCycle(today.minusDays(5))), fixedSettings(periodLength = 7))
 
         val data = useCase().first()
@@ -82,7 +77,7 @@ class GetHomeDataUseCaseTest {
     @Test
     fun `相位窗口随设置里的黄体期移动`() = runTest {
         val today = LocalDate.now()
-        val start = today.minusDays(17) // 周期第 18 天
+        val start = today.minusDays(17)
 
         stub(listOf(activeCycle(start)), fixedSettings(lutealPhase = 12))
         val luteal12 = useCase().first()
@@ -186,8 +181,6 @@ class GetHomeDataUseCaseTest {
         assertEquals(today, data.today)
     }
 
-    // ---------------- 预测模式（无进行中周期）----------------
-
     private fun completedCycle(startDate: LocalDate) = Cycle(
         id = 1,
         startDate = startDate,
@@ -200,7 +193,6 @@ class GetHomeDataUseCaseTest {
     @Test
     fun `预测模式排卵窗口内给出排卵期与排卵窗口天数`() = runTest {
         val today = LocalDate.now()
-        // 上一周期 13 天前开始 → 下次经期预计 15 天后：今天落在排卵窗口（周期第 12~18 天）
         stub(listOf(completedCycle(today.minusDays(13))), fixedSettings())
 
         val data = useCase().first()
@@ -215,7 +207,6 @@ class GetHomeDataUseCaseTest {
     @Test
     fun `预测模式易孕窗口非排卵日给出易孕期与易孕窗口天数`() = runTest {
         val today = LocalDate.now()
-        // 今天 = 周期第 10 天：易孕窗口 10..20、排卵窗口 12..18
         stub(listOf(completedCycle(today.minusDays(9))), fixedSettings())
 
         val data = useCase().first()
@@ -228,7 +219,6 @@ class GetHomeDataUseCaseTest {
     @Test
     fun `预测模式预计经期当天按下一周期坐标给出第1天`() = runTest {
         val today = LocalDate.now()
-        // 上一周期恰好 28 天前开始 → 今天就是预计经期第 1 天
         stub(listOf(completedCycle(today.minusDays(28))), fixedSettings())
 
         val data = useCase().first()
@@ -236,7 +226,6 @@ class GetHomeDataUseCaseTest {
         assertEquals(CyclePhase.MENSTRATION, data.cycleInfo?.phase)
         assertEquals(29, data.phaseStartDay)
         assertEquals(33, data.phaseEndDay)
-        // UI 公式：phaseDayIndex = cycleDay(29) - phaseStartDay(29) + 1 = 1
         assertEquals(29, data.cycleInfo?.dayInCycle)
     }
 }

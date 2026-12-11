@@ -4,10 +4,6 @@ import com.example.periodvibe.domain.model.CyclePhase
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * 首页 28 天时间线的相位投影：必须与 domain 的相位窗口同源，
- * 且黄体期取设置值（不能像旧实现那样硬编码 14 天）。
- */
 class ForecastTimelineTest {
 
     @Test
@@ -40,6 +36,6 @@ class ForecastTimelineTest {
         assertEquals(7, phases.size)
         assertEquals(CyclePhase.LUTEAL, phases[0])
         assertEquals(CyclePhase.LUTEAL, phases[2])
-        assertEquals(CyclePhase.MENSTRATION, phases[3]) // 第 29 天 = 下一周期第 1 天
+        assertEquals(CyclePhase.MENSTRATION, phases[3])
     }
 }

@@ -11,14 +11,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.FileInputStream
 
-/**
- * 返回行为回归（行为层，不断言像素）：
- * - 页面返回按钮 / 系统返回键：走普通返回，能正确回到首页；
- * - 预测性返回手势：右边缘 / 左边缘滑动提交后回到首页，手势取消则留在原页。
- *
- * 手势用 `input motionevent` 注入（与手工验证相同的路径，系统手势导航会先接管指针），
- * 因此需要 API 34+ 且开启手势导航的专用模拟器；不满足时整类跳过。
- */
 @HiltAndroidTest
 class PredictiveBackGestureTest : HiltUiTestBase() {
 
@@ -26,12 +18,8 @@ class PredictiveBackGestureTest : HiltUiTestBase() {
         seedDefaultSettings(entryPoint)
     }
 
-    // ---------------- 普通返回（任何设备可跑） ----------------
-
     @Test
     fun settingsBackButtonReturnsHome() {
-        // 分栏机位：设置根页是列表栏、不出顶栏返回钮（返回语义交给详情栏与系统返回），
-        // 这条单栏用例直接跳过；返回键路径由 systemBackReturnsHome 覆盖。
         assumeTrue("分栏机位不显示设置根页的顶栏返回钮", !isListDetailWindow(composeRule.activity))
         openSettings()
 
@@ -50,8 +38,6 @@ class PredictiveBackGestureTest : HiltUiTestBase() {
 
         composeRule.waitForText(HOME_EMPTY_CTA)
     }
-
-    // ---------------- 预测性返回手势（API 34+ 手势导航） ----------------
 
     @Test
     fun leftEdgePredictiveSwipeBackReturnsHome() {
@@ -84,8 +70,6 @@ class PredictiveBackGestureTest : HiltUiTestBase() {
         assertFalse("取消手势后不应离开设置页", composeRule.existsText(HOME_EMPTY_CTA))
     }
 
-    // ---------------- helpers ----------------
-
     private fun openSettings() {
         composeRule.waitForText("首页")
         composeRule.clickContentDescription("更多")
@@ -104,9 +88,6 @@ class PredictiveBackGestureTest : HiltUiTestBase() {
         assumeTrue("需要手势导航（当前 navigation_mode=$navigationMode）", navigationMode == 2)
     }
 
-    /**
-     * 从屏幕边缘向内拖动；[commit] 为 true 时拖过阈值后松手提交，否则拖回边缘再松手取消。
-     */
     private fun dragBackFrom(edge: Int, commit: Boolean) {
         val bounds = composeRule.activity.windowManager.currentWindowMetrics.bounds
         val width = bounds.width()
@@ -127,7 +108,6 @@ class PredictiveBackGestureTest : HiltUiTestBase() {
             }
             Thread.sleep(160)
             if (!commit) {
-                // 慢慢拖回起始边缘，系统会把这次手势判为取消
                 for (step in 1..CANCEL_STEPS) {
                     touch("MOVE", endX + (startX - endX) * step / CANCEL_STEPS, y)
                     Thread.sleep(60)
@@ -136,7 +116,6 @@ class PredictiveBackGestureTest : HiltUiTestBase() {
             touch("UP", if (commit) endX else startX, y)
             Thread.sleep(250)
         } finally {
-            // 兜底：断言失败也不要让模拟器残留一个按下的手指
             runCatching { touch("CANCEL", startX, y) }
         }
     }

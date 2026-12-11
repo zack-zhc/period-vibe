@@ -9,12 +9,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * `dateRangeWithoutYear` 的区间文案：单日不能写成「11月23日 - 11月23日」。
- *
- * 日历页的「本月记录」与历史页共用这段文案；只记了一天的经期（或在经期第一天看）
- * 时，重复起止日会白占一行、也读不出重点。
- */
 class DateRangeWithoutYearTest {
 
     private fun cycleWith(

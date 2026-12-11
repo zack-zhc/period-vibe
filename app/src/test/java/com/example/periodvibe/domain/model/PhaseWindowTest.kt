@@ -5,10 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 相位窗口是全 App 唯一的相位切分口径：
- * 首页环/阶段详情/时间线、GetHomeDataUseCase、日历都消费它。
- */
 class PhaseWindowTest {
 
     @Test
@@ -34,8 +30,6 @@ class PhaseWindowTest {
 
     @Test
     fun `黄体期设置变化会移动排卵与黄体边界`() {
-        // 旧实现把黄体期硬编码 14 天，设置改成 12 后首页仍按 14 算，
-        // 会出现"阶段名是排卵期、环心却按黄体期算天数"
         val luteal14 = buildPhaseWindows(cycleLength = 28, periodLength = 5, lutealPhase = 14)
         val luteal12 = buildPhaseWindows(cycleLength = 28, periodLength = 5, lutealPhase = 12)
 
@@ -67,7 +61,6 @@ class PhaseWindowTest {
 
     @Test
     fun `极端周期设置下四段仍各至少一天`() {
-        // 长周期 + 1 天经期、短周期 + 长经期（周期仅比经期多一天）、最短可切分周期
         val cases = listOf(45 to 1, 60 to 1, 21 to 10, 15 to 14, 4 to 1, 4 to 3)
         for ((cycleLength, periodLength) in cases) {
             val windows = buildPhaseWindows(cycleLength, periodLength, lutealPhase = 14)

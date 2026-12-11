@@ -109,7 +109,6 @@ class CsvExportImportServiceTest {
 
         val csv = service.exportDailyRecordsToCsv(records, cycles)
 
-        // 模拟导入流程：周期来自 importCyclesFromCsv（id 全为 0），先赋临时唯一 ID 再解析记录
         val tempCycles = listOf(
             Cycle(id = 1, startDate = LocalDate.of(2024, 1, 1), endDate = null, cycleLength = null, periodLength = null),
             Cycle(id = 2, startDate = LocalDate.of(2024, 2, 1), endDate = null, cycleLength = null, periodLength = null)
@@ -125,7 +124,6 @@ class CsvExportImportServiceTest {
         val recordForCycle2 = success.data.first { it.date == LocalDate.of(2024, 2, 5) }
         val recordNoCycle = success.data.first { it.date == LocalDate.of(2024, 3, 1) }
 
-        // 关键回归测试：记录必须关联到正确的周期
         assertEquals(1L, recordForCycle1.cycleId)
         assertEquals(2L, recordForCycle2.cycleId)
         assertEquals(null, recordNoCycle.cycleId)
@@ -186,7 +184,6 @@ class CsvExportImportServiceTest {
 
     @Test
     fun `detectFileType does not misclassify json as csv`() = runTest {
-        // 此前 JSON 内容（即使解析失败）会因包含 start_date 字段被误判为 CYCLES_CSV
         val json = """{"version":1,"cycles":[{"start_date":"2024-01-01"}]}"""
 
         assertEquals(

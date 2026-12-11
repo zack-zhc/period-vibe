@@ -168,7 +168,6 @@ class CycleRepositoryTest {
 
         repository.startNewCycle(newCycleStart)
 
-        // Just verify update was called - periodLength calculation is tested in separate test
         coVerify { cycleDao.updateCycle(any()) }
     }
 
@@ -207,7 +206,6 @@ class CycleRepositoryTest {
 
         repository.startNewCycle(newCycleStart)
 
-        // Just verify the interactions happen - exact cycleLength calculation can be tested separately
         coVerify { cycleDao.updateCycle(any()) }
         coVerify { cycleDao.insertCycle(any()) }
     }
@@ -227,7 +225,6 @@ class CycleRepositoryTest {
             isCompleted = false
         )
 
-        // Only has record on day 1 and day 3, missing days 2, 4, 5
         val existingRecords = listOf(
             DailyRecord(id = 1, date = LocalDate.of(2024, 1, 1), cycleId = cycleId, isPeriod = true),
             DailyRecord(id = 2, date = LocalDate.of(2024, 1, 3), cycleId = cycleId, isPeriod = true)
@@ -243,7 +240,6 @@ class CycleRepositoryTest {
 
         repository.endCurrentCycle(endDate)
 
-        // Should insert 3 missing records: Jan 2, 4, 5
         coVerify(exactly = 3) { dailyRecordDao.insertDailyRecord(any()) }
     }
 
@@ -271,7 +267,6 @@ class CycleRepositoryTest {
 
         repository.endCurrentCycle(endDate)
 
-        // Should insert 5 records: Jan 1 through 5
         coVerify(exactly = 5) { dailyRecordDao.insertDailyRecord(any()) }
     }
 
@@ -317,7 +312,6 @@ class CycleRepositoryTest {
 
         repository.endCurrentCycle(endDate)
 
-        // Verify update was called
         coVerify { cycleDao.updateCycle(any()) }
     }
 
@@ -421,7 +415,6 @@ class CycleRepositoryTest {
             createdAt = LocalDateTime.now(),
             updatedAt = LocalDateTime.now()
         )
-        // 与 DAO 的 ORDER BY start_date DESC 一致
         coEvery { cycleDao.getAllCycles() } returns flowOf(listOf(cycle2, cycle1))
 
         val record = DailyRecord(
@@ -463,8 +456,6 @@ class CycleRepositoryTest {
 
         assertEquals(99L, result.cycleId)
     }
-
-    // ==================== 经期边界校验 / 补记 / 重排 ====================
 
     @Test
     fun `startNewCycle rejects a start date not after the latest period`() = runTest {

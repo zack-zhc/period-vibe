@@ -6,10 +6,6 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * WSC → [AppFormFactor] 的边界映射测试（全 App 唯一取档口径）：
- * 宽度断点 600 / 840，高度断点 480（WSC 高度 Compact）；900dp 高度档不改变档位。
- */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 class AppFormFactorTest {
 

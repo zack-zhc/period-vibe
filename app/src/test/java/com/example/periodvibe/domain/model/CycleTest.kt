@@ -46,7 +46,6 @@ class CycleTest {
             isCompleted = true
         )
 
-        // Jan 1 to Jan 5 is 5 days inclusive (1,2,3,4,5)
         assertEquals(5, cycle.duration)
     }
 
@@ -78,7 +77,6 @@ class CycleTest {
             isCompleted = false
         )
 
-        // Should be 6 days (today inclusive)
         assertEquals(6, cycle.duration)
     }
 
@@ -98,7 +96,7 @@ class CycleTest {
 
         assertEquals(endDate, completedCycle.endDate)
         assertTrue(completedCycle.isCompleted)
-        assertNull(completedCycle.cycleLength) // cycleLength should be nulled
+        assertNull(completedCycle.cycleLength)
     }
 
     @Test

@@ -8,16 +8,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/**
- * 宽屏 list/detail：进入历史页默认选中最近一次经期（右侧不停在占位）；
- * 从详情栏返回列表后回到占位，且不会被自动选中重新弹开。
- */
 @HiltAndroidTest
 class HistoryAutoSelectTest : HiltUiTestBase() {
 
     override fun seed(entryPoint: TestEntryPoint) {
         seedDefaultSettings(entryPoint)
-        // 三次经期用不同经量区分：最近一次（today-60）是"量多"，被自动选中的行应带"量多"
         seedCompletedCycle(
             entryPoint,
             start = today.minusDays(120),
@@ -46,16 +41,13 @@ class HistoryAutoSelectTest : HiltUiTestBase() {
         )
         openHistory()
 
-        // 右侧详情栏直接显示详情，而不是"尚未选择经期"占位
         composeRule.waitForText("每日记录")
-        // 被自动选中的是最近一次（量多）那一行；导航栏的选中 tab 也会带 selected，故用行文案过滤
         composeRule.waitUntil(UI_TIMEOUT) {
             composeRule.onAllNodes(hasText("量多", substring = true) and isSelected())
                 .fetchSemanticsNodes().size == 1
         }
         assertFalse(composeRule.existsText("尚未选择经期"))
 
-        // 从详情栏返回列表：回到占位，且不会被自动选中重新弹开
         composeRule.activityRule.scenario.onActivity { activity ->
             activity.onBackPressedDispatcher.onBackPressed()
         }

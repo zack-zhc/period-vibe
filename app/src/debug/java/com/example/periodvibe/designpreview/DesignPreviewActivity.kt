@@ -13,23 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 
-// ============================================================================
-// 设计预览宿主（仅 debug 源集，不进正式包）
-//
-// 用途：不修改任何产品代码的前提下，把「历史页空态」候选方案直接跑在模拟器/真机上，
-// 全屏、带真实顶栏与底栏、可截屏。正式方案确认后再回填到 HistoryExpressiveScreen。
-//
-// 打开方式（debug 包）：
-//   adb shell am start -n com.example.periodvibe/.designpreview.DesignPreviewActivity \
-//     --es variant a --ez dark false
-//   variant = a（时间轴）/ b（记录册卡叠）/ c（周期环）
-//   dark    = 深色主题
-//
-// 运行中免重启切换（截图脚本用，也方便真机上对比）：
-//   adb shell am broadcast -a com.example.periodvibe.designpreview.SET \
-//     --es variant b --ez dark false
-// ============================================================================
-
 class DesignPreviewActivity : ComponentActivity() {
 
     private val variantState = mutableStateOf("a")

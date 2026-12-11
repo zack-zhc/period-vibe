@@ -119,10 +119,6 @@ abstract class HiltUiTestBase {
         }
     }
 
-    /**
-     * 空态测试用：页面已启动后再插入一条已完成经期，用来验证「空态 → 有数据」的原地切换。
-     * 与启动前 seed 不同，这一步走的是运行期 Room Flow 更新。
-     */
     protected fun insertCompletedCycleNow() {
         runBlocking {
             val now = LocalDateTime.now()

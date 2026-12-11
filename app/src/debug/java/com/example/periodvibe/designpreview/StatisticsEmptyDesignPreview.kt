@@ -101,26 +101,6 @@ import com.example.periodvibe.ui.theme.isDarkTheme
 import kotlin.math.max
 import kotlin.math.min
 
-// ============================================================================
-// 分析页 · 空状态改版设计稿（三案 + 现状对照）
-//
-// 只存在于 debug 源集：正式页 StatisticsExpressiveScreen 一行未改。
-// 三个候选都在完整页面上下文里渲染（真顶栏 + 真底栏 + 真主题令牌），
-// 可直接在 Android Studio @Preview 看，也可用宿主 Activity 跑在机器上截屏。
-//
-// 现状问题：空态 = 一个 96dp 圆底图标 + 居中三行字 + 按钮。它没有回答分析页
-// 真正的问题——"这里以后会长出什么、我还差多少数据"；图形也不承担任何说明。
-//
-// 三个候选共用同一套改版语法（与历史页空态同一家族）：
-//   大字号排版（两行标题，第二行品牌色）+ 有含义的图形 + 层级化容器 + 弹簧入场。
-//   A · 生长线：把趋势图画成"将来会长成的样子"，虚线 = 还没发生的点；图形即说明。
-//   B · 解锁阶梯：分析有硬门槛（1 个周期出长度、3 个周期出规律性），把门槛画成路径。
-//   C · 数据瓦片：三块"待点亮"的指标瓦片，分别预告规律性 / 平均周期 / 症状情绪。
-//
-// 文案里的周期口径按真实数据模型写：趋势点 = 已完结周期（cycleLengthDays != null），
-// 规律性门槛 = 3 个已完结周期，因此不写"记录 3 次经期"（那只有 2 个已完结周期）。
-// ============================================================================
-
 private object StatisticsEmptyCopy {
     const val BEFORE_TITLE = "暂无统计数据"
     const val BEFORE_MESSAGE = "记录满两次经期后，这里会展示周期长度趋势"
@@ -171,10 +151,6 @@ private val ScreenPadding: Dp = 24.dp
 private val PhoneContentMaxWidth: Dp = 480.dp
 private val WideVisualMaxWidth: Dp = 560.dp
 
-// ---------------------------------------------------------------------------
-// 入口：variant = before / a / b / c，copy = full / lean / headline
-// ---------------------------------------------------------------------------
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StatisticsEmptyDesignPreview(
@@ -213,7 +189,6 @@ fun StatisticsEmptyDesignPreview(
 
     Box(modifier = modifier.fillMaxSize().then(pageColors)) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            // 与正式 App 的导航 chrome 同一档：宽 ≥600dp 换左侧导航轨
             val showRail = maxWidth >= 600.dp
             Row(modifier = Modifier.fillMaxSize()) {
                 if (showRail) {
@@ -307,10 +282,6 @@ private fun StatisticsPreviewTopBar(scrollBehavior: TopAppBarScrollBehavior) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 现状对照：与 StatisticsExpressiveEmptyState 同一份结构（只用于 before 截图）
-// ---------------------------------------------------------------------------
-
 @Composable
 private fun CurrentStatisticsEmptyState(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier.fillMaxSize().horizontalCutoutInsets()) {
@@ -371,10 +342,6 @@ private fun CurrentStatisticsEmptyState(modifier: Modifier = Modifier) {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// A · 生长线
-// ---------------------------------------------------------------------------
 
 @Composable
 private fun GrowthLineEmptyState(copyDensity: String, modifier: Modifier = Modifier) {
@@ -508,7 +475,6 @@ private fun GrowthChart(progress: Float, modifier: Modifier = Modifier) {
         val edge = 12.dp.toPx()
         val left = edge
         val right = size.width - edge
-        // 与正式图表同一种网格语言：水平参考线只负责给折线一个尺度感
         listOf(0.22f, 0.5f, 0.78f).forEach { fraction ->
             drawLine(
                 color = gridColor.copy(alpha = 0.55f),
@@ -594,10 +560,6 @@ private fun GrowthChart(progress: Float, modifier: Modifier = Modifier) {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// B · 解锁阶梯
-// ---------------------------------------------------------------------------
 
 @Composable
 private fun UnlockLadderEmptyState(copyDensity: String, modifier: Modifier = Modifier) {
@@ -812,10 +774,6 @@ private fun LadderStep(
     }
 }
 
-// ---------------------------------------------------------------------------
-// C · 数据瓦片
-// ---------------------------------------------------------------------------
-
 @Composable
 private fun DataTilesEmptyState(copyDensity: String, modifier: Modifier = Modifier) {
     val entered = rememberEnterProgress()
@@ -834,7 +792,6 @@ private fun DataTilesEmptyState(copyDensity: String, modifier: Modifier = Modifi
 @Composable
 private fun DataTiles(progress: Float, compact: Boolean) {
     if (compact) {
-        // 矮窗（手机横屏）：瓦片不排成 3 窄列，改为"1 宽 + 2 半"的压缩版，避免标题逐字折行
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1149,10 +1106,6 @@ private fun GhostTrack(color: Color, track: Color) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 共用：自适应空态骨架 + 文案块 + 主 CTA + 入场
-// ---------------------------------------------------------------------------
-
 @Composable
 private fun EmptyStateLayout(
     copyDensity: String,
@@ -1285,7 +1238,6 @@ private fun EmptyTextBlock(
     }
 }
 
-
 @Composable
 private fun PrimaryCta(modifier: Modifier = Modifier) {
     Button(
@@ -1348,10 +1300,6 @@ private fun smoothPath(points: List<Offset>): Path {
     }
     return path
 }
-
-// ---------------------------------------------------------------------------
-// Android Studio @Preview
-// ---------------------------------------------------------------------------
 
 @Preview(name = "现状 · 浅色", widthDp = 393, heightDp = 970, showBackground = true)
 @Composable

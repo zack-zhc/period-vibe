@@ -10,10 +10,6 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
 
-/**
- * 日历页底部"本月记录"卡的取数口径：这个月**记过东西**的周期才会出卡。
- * 一条周期一张卡，跨月周期两个月都能看到（卡片展示的是整个周期，与历史页一致）。
- */
 class CalendarMonthRecordsTest {
 
     private val november = YearMonth.of(2026, 11)

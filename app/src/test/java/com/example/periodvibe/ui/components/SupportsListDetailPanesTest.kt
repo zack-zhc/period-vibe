@@ -7,11 +7,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * list/detail 分栏门限测试（整窗 WSC → 机位档 → 是否分栏）：
- * 只有 Tablet 档分栏 = 宽 Expanded（≥840dp）且高度非 Compact（≥480dp）；
- * 高度 Compact（<480dp）的宽窗落 WideCompact（手机横屏 / 桌面矮窗），不分栏。
- */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 class SupportsListDetailPanesTest {
 

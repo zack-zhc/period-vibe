@@ -95,16 +95,13 @@ class DataExportImportServiceTest {
         assertTrue(result is ImportResult.Success)
         val success = result as ImportResult.Success
         assertEquals(2, success.cycles.size)
-        // 补录逻辑生效：两个周期各缺 4 天 / 3 天经期记录，导入时自动补齐
         assertEquals(10, success.dailyRecords.size)
         assertEquals(7, success.filledRecordCount)
         assertEquals(0, success.warnings.size)
 
-        // 导入后周期应获得不同的临时 ID（1、2）
         val cycleIds = success.cycles.map { it.id }.toSet()
         assertEquals(setOf(1L, 2L), cycleIds)
 
-        // 关键回归测试：日常记录必须关联到其对应的周期，而不是第一个周期
         val cycleByStartDate = success.cycles.associateBy { it.startDate }
         val recordForC1 = success.dailyRecords.first { it.date == LocalDate.of(2024, 1, 3) }
         val recordForC2 = success.dailyRecords.first { it.date == LocalDate.of(2024, 2, 3) }
@@ -115,7 +112,6 @@ class DataExportImportServiceTest {
         assertTrue(recordForC2.cycleId != recordForC1.cycleId)
         assertEquals(null, recordNoCycle.cycleId)
 
-        // 字段完整性检查
         val importedCycle1 = cycleByStartDate.getValue(LocalDate.of(2024, 1, 1))
         assertEquals(LocalDate.of(2024, 1, 5), importedCycle1.endDate)
         assertEquals(28, importedCycle1.cycleLength)
@@ -164,7 +160,6 @@ class DataExportImportServiceTest {
 
     @Test
     fun `import accepts legacy json without symptom fields`() = runTest {
-        // 旧版本导出的 JSON 没有 symptoms/mood/note 字段，导入应按默认值处理
         val legacyJson = """
             {
               "version": 1,
@@ -200,7 +195,6 @@ class DataExportImportServiceTest {
 
     @Test
     fun `import fills missing period records for completed cycles without daily records`() = runTest {
-        // 模拟补录/迁移数据：周期实体完整（区间天数 = periodLength）但没有逐日记录
         val json = """
             {"version":1,"cycles":[
                 {"start_date":"2026-02-04","end_date":"2026-02-09","period_length":6,"is_completed":true}
@@ -224,7 +218,6 @@ class DataExportImportServiceTest {
 
     @Test
     fun `import does not fill when span does not match period length`() = runTest {
-        // 区间 10 天但 periodLength=5：结束日期可能是"以下个周期前一天收尾"，整段补齐会误标非经期日
         val json = """
             {"version":1,"cycles":[
                 {"start_date":"2024-01-01","end_date":"2024-01-10","period_length":5,"is_completed":true}
@@ -257,7 +250,6 @@ class DataExportImportServiceTest {
 
     @Test
     fun `import skips dates that already have records outside the cycle`() = runTest {
-        // 2024-01-02 已有无周期归属的记录，补齐时应跳过而不是生成重复日期
         val json = """
             {"version":1,"cycles":[
                 {"start_date":"2024-01-01","end_date":"2024-01-05","period_length":5,"is_completed":true}

@@ -29,7 +29,6 @@ import org.junit.Test
 class StatisticsViewModelTest {
 
     private lateinit var getHistoryDataUseCase: GetHistoryDataUseCase
-    // 空态"去记录"抽屉新增的两条依赖：本测试只验统计状态机，保存路径不打桩
     private lateinit var saveRecordUseCase: SaveRecordUseCase
     private lateinit var notificationScheduler: NotificationScheduler
     private val dispatcher = StandardTestDispatcher()
@@ -79,7 +78,7 @@ class StatisticsViewModelTest {
         every { getHistoryDataUseCase() } returns flowOf(
             HistoryData(
                 cycles = listOf(
-                    cycleWithLength(3, base.plusDays(58), null),   // 进行中，无长度
+                    cycleWithLength(3, base.plusDays(58), null),
                     cycleWithLength(2, base.plusDays(30), 28),
                     cycleWithLength(1, base, 30)
                 ),
@@ -94,7 +93,6 @@ class StatisticsViewModelTest {
         )
 
         StatisticsViewModel(getHistoryDataUseCase, saveRecordUseCase, notificationScheduler).statisticsData.test {
-            // StateFlow 首个发射是初始 Loading 态，先消费再推进协程
             assertEquals(StatisticsUiState.Loading, awaitItem())
             dispatcher.scheduler.advanceUntilIdle()
             val state = awaitItem()
@@ -106,9 +104,7 @@ class StatisticsViewModelTest {
             assertEquals(2, state.validCycleCount)
             assertEquals(3, state.totalCycles)
             assertTrue(state.hasData)
-            // 均值按趋势点口径计算：(30 + 28) / 2 = 29.0
             assertEquals(29.0, state.statistics.averageCycleLength, 0.001)
-            // 症状/情绪统计所需的扁平记录列表原样透传
             assertEquals(dailyRecords, state.dailyRecords)
         }
     }

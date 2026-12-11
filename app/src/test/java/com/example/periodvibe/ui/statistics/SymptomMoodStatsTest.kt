@@ -25,14 +25,12 @@ class SymptomMoodStatsTest {
         mood = mood
     )
 
-    // ---------- toSymptomStats ----------
-
     @Test
     fun `toSymptomStats 多选展开计数、降序排列、ratio 分母为记录天数`() {
         val records = listOf(
             record(day = 0, symptoms = setOf(Symptom.CRAMPS, Symptom.HEADACHE)),
             record(day = 1, symptoms = setOf(Symptom.CRAMPS)),
-            record(day = 2, mood = Mood.HAPPY)   // 无症状但有记录，计入分母
+            record(day = 2, mood = Mood.HAPPY)
         )
 
         val stats = records.toSymptomStats()
@@ -64,12 +62,9 @@ class SymptomMoodStatsTest {
         val stats = records.toSymptomStats()
 
         assertEquals(2, stats.size)
-        // FATIGUE 在枚举中的序号小于 NAUSEA，同频时排前
         assertEquals(Symptom.FATIGUE, stats[0].symptom)
         assertEquals(Symptom.NAUSEA, stats[1].symptom)
     }
-
-    // ---------- toMoodStats ----------
 
     @Test
     fun `toMoodStats 剔除未记录情绪的天数、占比合计为百分之百`() {
@@ -77,7 +72,7 @@ class SymptomMoodStatsTest {
             record(day = 0, mood = Mood.HAPPY),
             record(day = 1, mood = Mood.HAPPY),
             record(day = 2, mood = Mood.CALM),
-            record(day = 3),                    // 未记录情绪，不计入分母
+            record(day = 3),
             record(day = 4, symptoms = setOf(Symptom.CRAMPS))
         )
 
@@ -101,8 +96,6 @@ class SymptomMoodStatsTest {
         )
     }
 
-    // ---------- symptomRangeStartDate ----------
-
     private fun points(count: Int): List<CycleTrendPoint> =
         (0 until count).map { i ->
             CycleTrendPoint(
@@ -121,12 +114,10 @@ class SymptomMoodStatsTest {
 
     @Test
     fun `symptomRangeStartDate 点数达 N 时取第 N 新周期的起始日`() {
-        // 8 个升序点，LAST_6 取第 6 新 = 索引 2（第 3 老的周期）
         assertEquals(
             base.plusDays(2 * 28L),
             points(8).symptomRangeStartDate(TrendRange.LAST_6)
         )
-        // 恰好 6 个点时下限即最早点
         assertEquals(
             base,
             points(6).symptomRangeStartDate(TrendRange.LAST_6)
@@ -136,12 +127,11 @@ class SymptomMoodStatsTest {
     @Test
     fun `symptomRangeStartDate 配合日期过滤包含进行中周期的近期记录`() {
         val cutoff = points(8).symptomRangeStartDate(TrendRange.LAST_6)
-        // 8 个点取 LAST_6 的下限为第 3 老周期起始日：base + 56
         assertEquals(base.plusDays(56), cutoff)
         val records = listOf(
-            record(day = -100),   // 早于下限，排除
-            record(day = 56),     // 下限当天，含
-            record(day = 61)      // 近期，含
+            record(day = -100),
+            record(day = 56),
+            record(day = 61)
         )
         val visible = records.filter { !it.date.isBefore(cutoff!!) }
         assertEquals(

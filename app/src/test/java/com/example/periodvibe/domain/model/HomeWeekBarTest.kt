@@ -96,7 +96,6 @@ class HomeWeekBarTest {
         assertEquals(FlowLevel.HEAVY, byDate.getValue(LocalDate.parse("2026-11-30")).flowLevel)
         assertEquals(CyclePhase.MENSTRATION, byDate.getValue(LocalDate.parse("2026-11-30")).phase)
         assertTrue(byDate.getValue(LocalDate.parse("2026-11-30")).isRecorded)
-        // 相位进度：周期第 3 天 = 经期第 3 天（periodLength = 4）
         val third = byDate.getValue(LocalDate.parse("2026-11-30"))
         assertEquals(3, third.cycleDay)
         assertEquals(3, third.phaseDayIndex)
@@ -131,7 +130,6 @@ class HomeWeekBarTest {
 
     @Test
     fun `history before current cycle uses the previous cycle's day count`() {
-        // 今天 11-29 在周期第 2 天，往前 3 天里 11-26 / 11-27 属于上一个周期
         val result = bars(
             today = "2026-11-29",
             cycles = listOf(
@@ -141,36 +139,30 @@ class HomeWeekBarTest {
         )
 
         val bar = result.associateBy { it.date }.getValue(LocalDate.parse("2026-11-26"))
-        // 10-31 起的第 27 天，落在黄体期
         assertEquals(CyclePhase.LUTEAL, bar.phase)
     }
 
     @Test
     fun `future days beyond predicted cycle wrap into next predicted period`() {
-        // 周期第 26 天：再 3 天就跨到下一周期的预测经期
         val result = bars("2026-12-23", listOf(cycle("2026-11-28", completed = false)))
 
         val firstPredicted = result.firstOrNull { it.isPredictedPeriod }
         assertEquals(LocalDate.parse("2026-12-26"), firstPredicted?.date)
         assertEquals(CyclePhase.MENSTRATION, firstPredicted?.phase)
         assertFalse(firstPredicted!!.hasFlow)
-        // 未来日不可补记
         assertFalse(firstPredicted.canRecord)
     }
 
     @Test
     fun `past days before the first recorded cycle are projected backwards`() {
-        // 今天 11-30，往前 3 天里 11-27 早于第一次经期记录
         val result = bars("2026-11-30", listOf(cycle("2026-11-28", completed = false)))
 
         val bar = result.associateBy { it.date }.getValue(LocalDate.parse("2026-11-27"))
-        // 从 11-28 往前 1 天 = 上一周期的第 28 天
         assertEquals(CyclePhase.LUTEAL, bar.phase)
     }
 
     @Test
     fun `future period day that already has a record is not predicted`() {
-        // 记录日期在未来不合常理，但数据可能来自导入：有记录就不该标成"预测"
         val result = bars(
             today = "2026-12-23",
             cycles = listOf(cycle("2026-11-28", completed = false)),
