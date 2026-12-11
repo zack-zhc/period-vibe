@@ -129,36 +129,10 @@ import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-// ============================================================================
-// 分析页 · Material 3 Expressive 版（旧 iOS 版及其图表/卡片已删除）。
-//
-// 这不是"给旧页换圆角"，而是把信息结构、组件语义与自适应一起换成 M3：
-// 1. 顶栏用 M3 的 LargeFlexibleTopAppBar（大标题 + 副标题随滚动收起），
-//    页面动作收进 M3 DropdownMenu；矮窗（横屏手机等）降级为单行 TopAppBar。
-// 2. 规律性 hero 是全页唯一的高饱和容器（primaryContainer）：大字号评分、
-//    5 段刻度、样本量徽标——颜色 + 字号 + 容器三种杠杆共同建立首屏优先级。
-// 3. 指标从 4 张卡收成一张"数据卡"（竖屏 2×2 / 宽屏 1×4），用分隔线分组，
-//    避免"每一块都包一张卡"的模板感。
-// 4. 范围切换用 connected button group（单选语义、选中项形变为全圆胶囊，不影响相邻按钮）。
-// 5. 趋势图重画为 M3 折线：圆滑曲线 + 主色渐变面积 + 正常范围带 + 平均虚线；
-//    分类同时由图例文字与纵轴刻度表达，不只靠颜色。
-// 6. 症状频率用 M3 的 LinearProgressIndicator（圆头比例条，密集数据里长度可比较）；
-//    情绪分布 = 堆叠比例条 + 图例行；两卡共用同一时间区间。
-// 7. 自适应：宽度断点与上限统一读 ContentWidthPolicy（内容宽口径，与历史/设置同一张表）：
-//    宽窗重排（指标 1×4、症状/情绪并排、图表加高）不设页宽上限，双栏合计超过可读上限
-//    才限宽居中，窄窗单列按阅读列宽 640dp；矮窗判定读 isCompactHeightWindow()
-//    （WSC 高度 Compact，<480dp），纵向度量压缩，优先保证一屏能读到结论。
-// 8. 无障碍：可点区 ≥48dp；装饰图形不进读屏（clearAndSetSemantics）；
-//    图表有整体描述、读数与图例都是真实文字；不写死文本高度（支持字体放大）；
-//    深浅色两套主题全部走语义角色。
-// ============================================================================
-
-// 数据点范围：默认"最近12个"，点数不足时回落到"全部"
 private const val DEFAULT_RANGE_COUNT = 12
 private const val MIN_POINTS_FOR_RANGE_SWITCH = 6
 private const val MIN_POINTS_FOR_REGULARITY = 3
 
-// 规律性五级 → 5 段刻度的实心段数
 private val RegularitySegments = mapOf(
     CycleStatistics.RegularityScore.VERY_REGULAR to 5,
     CycleStatistics.RegularityScore.REGULAR to 4,
@@ -173,10 +147,7 @@ private val RegularitySegments = mapOf(
 )
 @Composable
 fun StatisticsExpressiveScreen(
-    // 本页是底栏的顶部级 tab（无可返回的上级页）：默认不出返回钮；
-    // 传非空回调时按"压栈子页面"渲染，供需要时复用
     onNavigateBack: (() -> Unit)? = null,
-    // 顶栏 3 点菜单里的"设置"：与首页/日历同一路径（设置作为子页面压栈）
     onNavigateToSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: StatisticsViewModel = hiltViewModel()
@@ -201,9 +172,6 @@ fun StatisticsExpressiveScreen(
         )
 
     if (screenState.showRecordSheet) {
-        // 空态"去记录"：就地弹记录弹窗（与首页/历史/日历同一张 M3 RecordSheetM3）。
-        // 空态必然还没有任何周期 → hasCurrentCycle = false，保存走 AUTO 模式；
-        // 统计是 Flow 订阅，落库后本页自动从空态切到有数据，不需要跳回首页
         RecordSheetM3(
             hasCurrentCycle = false,
             onDismiss = { viewModel.hideRecordSheet() },
@@ -225,8 +193,6 @@ private fun StatisticsExpressiveScaffold(
     modifier: Modifier = Modifier
 ) {
     val compactHeight = isCompactHeightWindow()
-    // 矮窗的单行顶栏用 pinned：exitUntilCollapsed 在"本身就已是收起态"的小顶栏上
-    // 会整条随滚动移出屏幕，页面失去标题、内容还会钻到状态栏下面
     val topAppBarState = rememberTopAppBarState()
     val scrollBehavior: TopAppBarScrollBehavior = if (compactHeight) {
         TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
@@ -235,10 +201,6 @@ private fun StatisticsExpressiveScaffold(
     }
     val title = stringResource(R.string.stat_title)
     var menuExpanded by remember { mutableStateOf(false) }
-    // 空态才铺的品牌色洗光：页面背景从状态栏铺到页面中段，页面仍是纯 surface。
-    // 顶栏用 M3 自带的容器色 surface → surfaceContainer：颜色插值由组件负责，
-    // 滚动收起后与设置页完全一致。容器色必须不透明——透明（= 黑，alpha 0）
-    // 会让插值中途经过半透明深灰，滚动时顶栏发暗。
     val emptyState = uiState is StatisticsUiState.Success && !uiState.hasData
     val emptyWash by animateFloatAsState(
         targetValue = if (emptyState) 1f else 0f,
@@ -254,8 +216,6 @@ private fun StatisticsExpressiveScaffold(
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
     )
 
-    // 顶栏动作：只有"设置"。它是导航 / 次级动作，不应该做成页内 CTA。
-    // 用 M3 的 DropdownMenu 而不是自绘悬浮菜单——锚点、焦点、返回键关闭都由组件承担
     val appBarActions: @Composable RowScope.() -> Unit = {
         Box {
             IconButton(onClick = { menuExpanded = true }) {
@@ -327,12 +287,10 @@ private fun StatisticsExpressiveScaffold(
                 }
             },
         containerColor = Color.Transparent,
-        // 底部 inset 并进 Scaffold：滚动体让位、内容可滑到玻璃底栏上沿之下
         contentWindowInsets = bottomBarContentWindowInsets(),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             if (compactHeight) {
-                // 矮窗：单行顶栏。M3 的大标题栏在紧凑高度下会把正文挤到导航条下面
                 TopAppBar(
                     title = {
                         Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -344,15 +302,12 @@ private fun StatisticsExpressiveScaffold(
                 )
             } else {
                 LargeFlexibleTopAppBar(
-                    // 标题/副标题不覆盖 style：组件自己按展开/收起插值文本样式
                     title = {
                         Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                     subtitle = {
                         Text(
                             text = stringResource(R.string.stat_large_sub),
-                            // 显式给色：默认副标题走 onSurfaceVariant，本主题该角色
-                            // 是 60% 标签色，压在 surface 上不足 4.5:1
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -377,7 +332,6 @@ private fun StatisticsExpressiveScaffold(
                             .horizontalCutoutInsets(),
                         contentAlignment = Alignment.Center
                     ) {
-                        // M3 Expressive 的形变加载指示器（与设置根页同款）
                         LoadingIndicator(
                             modifier = Modifier.size(48.dp),
                             color = MaterialTheme.colorScheme.primary
@@ -405,10 +359,6 @@ private fun StatisticsExpressiveScaffold(
     }
 }
 
-// ============================================================================
-// 有数据的内容：单列瀑布流（≤719dp）/ 宽窗重排（≥720dp）
-// ============================================================================
-
 @Composable
 private fun StatisticsExpressiveContent(
     state: StatisticsUiState.Success,
@@ -416,7 +366,6 @@ private fun StatisticsExpressiveContent(
     bottomInset: Dp,
     modifier: Modifier = Modifier
 ) {
-    // 范围切换为纯 UI 状态：默认"最近12个"，点数不足时回落到"全部"
     var range by rememberSaveable {
         mutableStateOf(
             if (state.trendPoints.size > DEFAULT_RANGE_COUNT) TrendRange.LAST_12 else TrendRange.ALL
@@ -425,7 +374,6 @@ private fun StatisticsExpressiveContent(
     val visiblePoints = remember(state.trendPoints, range) {
         range.count?.let { state.trendPoints.takeLast(it) } ?: state.trendPoints
     }
-    // 症状/情绪统计与趋势图共用区间：以第 N 新周期的起始日为日期下限
     val visibleRecords = remember(state.dailyRecords, state.trendPoints, range) {
         val cutoff = state.trendPoints.symptomRangeStartDate(range)
         if (cutoff == null) {
@@ -437,16 +385,10 @@ private fun StatisticsExpressiveContent(
     val showRange = state.trendPoints.size > MIN_POINTS_FOR_RANGE_SWITCH
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // 内容宽断点（= 已扣左侧导航轨的可用宽）决定"换布局还是换列"，阈值统一在
-        // ContentWidthPolicy；窗口形态归 AppFormFactor，这里不再另写窗口断点。
         val wide = maxWidth >= ContentWidthPolicy.DashboardWideMinContentWidth
-        // 展开档：双栏（左摘要 / 右明细），宽窗承担"对照"而不只是"拉宽"
         val twoPane = maxWidth >= ContentWidthPolicy.DashboardTwoPaneMinContentWidth
-        // 矮窗（手机横屏 / 分屏）纵向压缩：横屏不是"把竖屏拉宽"，一屏读得到结论更重要
         val compactHeight = isCompactHeightWindow()
         val horizontalPadding = if (maxWidth >= 600.dp) 24.dp else 16.dp
-        // 宽窗单列不设页宽上限：多出来的宽度用于重排（指标 1×4 / 两卡并排 / 图表加高），
-        // 不做"把手机版拉宽"；只有双栏合计超过可读上限时才限宽居中。
         val contentWidthModifier = when {
             twoPane -> Modifier.widthIn(max = ContentWidthPolicy.DashboardTwoPaneMaxWidth)
             wide -> Modifier
@@ -462,7 +404,6 @@ private fun StatisticsExpressiveContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                // 横向挖孔在内容列消费，顶栏材质通栏贴齐屏边
                 .horizontalCutoutInsets(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -474,9 +415,6 @@ private fun StatisticsExpressiveContent(
                 verticalArrangement = Arrangement.spacedBy(itemSpacing)
             ) {
                 if (twoPane) {
-                    // 展开档（≥1000dp）：双栏分工——左 = 全量摘要（规律性 + 指标），
-                    // 右 = 与"时间范围"联动的明细（趋势 + 症状 + 情绪）。
-                    // 宽窗因此不是把手机版拉宽，而是让摘要与明细同时可对照
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -527,21 +465,18 @@ private fun StatisticsExpressiveContent(
                         }
                     }
                 } else {
-                    // 1. 规律性 hero：全页唯一的强表达
                     RegularityHeroCard(
                         state = state,
                         wide = wide,
                         compactHeight = compactHeight
                     )
 
-                    // 2. 关键指标：竖屏 2×2 / 中宽屏 1×4 的一整张数据卡
                     MetricSummaryCard(
                         state = state,
                         columns = if (wide) 4 else 2,
                         compactHeight = compactHeight
                     )
 
-                    // 3. 范围 + 趋势（M3 折线，点按/横向拖动选中）
                     TrendSection(
                         points = visiblePoints,
                         averageCycleLength = state.statistics.averageCycleLength,
@@ -552,7 +487,6 @@ private fun StatisticsExpressiveContent(
                         compactHeight = compactHeight
                     )
 
-                    // 4. 症状 / 情绪：宽屏并排（同一区间，方便对照）
                     if (wide) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -578,10 +512,6 @@ private fun StatisticsExpressiveContent(
     }
 }
 
-// ============================================================================
-// 规律性 hero（primaryContainer）
-// ============================================================================
-
 @Composable
 private fun RegularityHeroCard(
     state: StatisticsUiState.Success,
@@ -590,7 +520,6 @@ private fun RegularityHeroCard(
     modifier: Modifier = Modifier
 ) {
     val sufficient = state.validCycleCount >= MIN_POINTS_FOR_REGULARITY
-    // 数据不足时不用高饱和容器：没有结论就不该占据"最重要"的位置
     val containerColor = if (sufficient) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -630,7 +559,6 @@ private fun RegularityHeroCard(
                     color = supportingColor
                 )
                 if (sufficient) {
-                    // 样本量徽标：告诉用户这个结论建立在多少周期上（非交互，不是 chip）
                     Surface(
                         shape = CircleShape,
                         color = contentColor.copy(alpha = 0.12f)
@@ -680,7 +608,6 @@ private fun RegularityHeroCard(
                         color = contentColor
                     )
                     Spacer(modifier = Modifier.weight(1f))
-                    // 数值化同一结论（非颜色表达）：读屏与色觉差异用户都能拿到"4 / 5"
                     Text(
                         text = stringResource(
                             R.string.stat_regularity_score_format,
@@ -740,10 +667,6 @@ private fun RegularityHeroCard(
     }
 }
 
-/**
- * 5 段规律性刻度：每段是一枚胶囊。颜色随数据变化做一次短过渡（不是持续动画），
- * 状态同时由 hero 的文字（"规律"、"4 / 5"）表达，因此刻度本身对读屏是装饰。
- */
 @Composable
 private fun RegularityMeter(
     filledSegments: Int,
@@ -753,7 +676,6 @@ private fun RegularityMeter(
 ) {
     Row(
         modifier = modifier
-            // 刻度不必跟着宽窗拉成"进度条"：限制在一档舒适的宽度内
             .widthIn(max = 320.dp)
             .fillMaxWidth()
             .clearAndSetSemantics {},
@@ -776,10 +698,6 @@ private fun RegularityMeter(
         }
     }
 }
-
-// ============================================================================
-// 关键指标：一张卡 + 分隔线（竖屏 2×2 / 宽屏 1×4）
-// ============================================================================
 
 private data class MetricItem(
     val label: String,
@@ -901,8 +819,6 @@ private fun MetricCell(
     compactHeight: Boolean,
     modifier: Modifier = Modifier
 ) {
-    // 说明文字用 onSurface 的透明度档：本主题的 onSurfaceVariant 是 60% 标签色，
-    // 12sp 小字压在卡面上不到 4.5:1，这里按无障碍要求收紧
     val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier = modifier
@@ -917,7 +833,6 @@ private fun MetricCell(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // 色点是分类提示（装饰），标签文字本身已经说明是哪一项
             Box(
                 modifier = Modifier
                     .size(8.dp)
@@ -955,10 +870,6 @@ private fun MetricCell(
         }
     }
 }
-
-// ============================================================================
-// 范围 + 趋势
-// ============================================================================
 
 @Composable
 private fun TrendSection(
@@ -1033,7 +944,6 @@ private fun RangeSelector(
         TrendRange.ALL to R.string.stat_range_all
     )
     val selectedIndex = options.indexOfFirst { it.first == range }.coerceAtLeast(0)
-    // 限宽：双栏明细栏很宽时，分段控件不该被拉成三段巨型按钮
     Column(modifier = modifier.widthIn(max = 480.dp).fillMaxWidth()) {
         Text(
             text = stringResource(R.string.stat_range_title),
@@ -1074,7 +984,6 @@ private fun TrendCard(
             )
         ) {
             if (points.isEmpty()) {
-                // 只有 1 个周期：没有趋势可画，解释"为什么还没有"而不是画一张空图
                 Text(
                     text = stringResource(R.string.stat_empty_message),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1129,7 +1038,6 @@ private fun TrendCard(
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
-                // 平均值参照：中性容器，不抢 hero 的颜色，也不冒充"目标值"
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -1160,7 +1068,6 @@ private fun TrendCard(
                 modifier = Modifier.padding(top = if (compactHeight) 8.dp else 12.dp)
             )
 
-            // 灰色带不是装饰：它标出 21–35 天的常见区间（与分类图例互相解释）
             Text(
                 text = stringResource(R.string.stat_chart_band_hint),
                 style = MaterialTheme.typography.labelSmall,
@@ -1179,7 +1086,6 @@ private fun TrendCard(
 @Composable
 private fun TrendLegend(modifier: Modifier = Modifier) {
     val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
-    // FlowRow：窄屏/大字号下图例换行，而不是被裁掉
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1258,10 +1164,6 @@ private fun LegendDash(
     }
 }
 
-// ============================================================================
-// 症状统计卡（M3 比例条）
-// ============================================================================
-
 @Composable
 private fun SymptomStatsCard(
     records: List<DailyRecord>,
@@ -1301,7 +1203,6 @@ private fun SymptomStatsCard(
                     } else {
                         0f
                     }
-                    // 范围切换时从当前长度平滑过渡（可中断），不是重新"长出来"
                     val fraction by animateFloatAsState(
                         targetValue = target,
                         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
@@ -1334,8 +1235,6 @@ private fun SymptomStatsCard(
                                 color = supportingColor
                             )
                         }
-                        // 比例条承载"相对频率"的视觉比例，数字由上面的文本给出：
-                        // 对读屏清空语义，避免把归一化比例误读成百分比
                         LinearProgressIndicator(
                             progress = { fraction },
                             modifier = Modifier
@@ -1345,8 +1244,6 @@ private fun SymptomStatsCard(
                             color = MaterialTheme.colorScheme.primary,
                             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             strokeCap = StrokeCap.Round,
-                            // 这是"比例条"不是"进度目标"：不画轨道末端那枚 stop 指示点，
-                            // 否则会被读成"目标值"
                             gapSize = 0.dp,
                             drawStopIndicator = {}
                         )
@@ -1356,10 +1253,6 @@ private fun SymptomStatsCard(
         }
     }
 }
-
-// ============================================================================
-// 情绪分布卡（堆叠比例条 + 图例）
-// ============================================================================
 
 @Composable
 private fun MoodStatsCard(
@@ -1429,10 +1322,6 @@ private fun MoodStatsCard(
     }
 }
 
-/**
- * 情绪堆叠比例条：每段是该情绪的占比，段与段之间留 2dp 呼吸。
- * 纯视觉元素，各段占比由图例文字承载（读屏读图例行即可）。
- */
 @Composable
 private fun MoodDistributionBar(stats: List<MoodStat>) {
     Row(
@@ -1453,10 +1342,6 @@ private fun MoodDistributionBar(stats: List<MoodStat>) {
         }
     }
 }
-
-// ============================================================================
-// 卡片壳与空提示（分析页内共用）
-// ============================================================================
 
 @Composable
 private fun StatsCard(
@@ -1506,14 +1391,6 @@ private fun StatsCardEmptyHint(text: String) {
             .padding(horizontal = 8.dp, vertical = 20.dp)
     )
 }
-
-// ============================================================================
-// 空态：生长线
-//
-// 图形即说明：今天 = 实心锚点，虚线 = 趋势将来长成的样子，两个虚线节点分别标出
-// 「满 1 个周期 / 满 3 个周期」——与趋势卡同一套语言，数据到达后只是把虚线填实。
-// 文案只留两行标题 + 卡片标题/计数 + 节点标签，首屏一眼读得完。
-// ============================================================================
 
 @Composable
 private fun StatisticsExpressiveEmptyState(
@@ -1857,10 +1734,6 @@ private fun Modifier.enterEffect(entered: State<Float>, delay: Float = 0f): Modi
     translationY = (1f - progress) * 18.dp.toPx()
 }
 
-// ============================================================================
-// 预览（手机 / 深色 / 宽窗 / 空态）
-// ============================================================================
-
 private fun expressivePreviewPoints(
     lengths: List<Int>,
     base: LocalDate
@@ -2008,10 +1881,8 @@ private fun StatisticsExpressiveEmptyPreview() {
     }
 }
 
-/** 趋势图显示范围 */
 enum class TrendRange(val count: Int?) {
     LAST_6(6),
     LAST_12(12),
     ALL(null)
 }
-

@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">Bloom</string>
 
-    <!-- 日历 -->
     <string name="cal_no_data">还没有记录</string>
     <string name="cal_loading">正在读取…</string>
     <string name="cal_expected_period">预计 %1$s 来经期</string>
@@ -11,7 +10,7 @@
     <string name="cal_title">日历</string>
     <string name="cal_month_title">%1$d年%2$s</string>
     <string name="cal_today">今天</string>
-    <!-- 日历区尺寸把手：下滑铺满整屏、上滑收成一周 -->
+
     <string name="cal_size_handle">调整日历大小</string>
     <string name="cal_size_handle_state_week">当前为一周视图，可下滑展开</string>
     <string name="cal_size_handle_state_month">当前为整月视图，上滑收成一周、下滑铺满屏幕</string>
@@ -73,14 +72,12 @@
         <item>S</item>
     </string-array>
 
-    <!-- 错误提示 -->
     <string name="error_save_failed">保存失败，请重试</string>
     <string name="error_end_cycle_failed">结束经期失败，请重试</string>
     <string name="error_delete_failed">删除失败，请重试</string>
     <string name="error_clear_data_failed">清除数据失败，请重试</string>
     <string name="set_processing">正在处理数据…</string>
 
-    <!-- 应用锁 -->
     <string name="set_app_lock_delay">自动锁定时机</string>
     <string name="set_app_lock_delay_immediate">立即</string>
     <string name="set_app_lock_delay_1min">1 分钟</string>
@@ -109,7 +106,6 @@
     <string name="pin_change_done">PIN 码已修改</string>
     <string name="pin_backspace">退格</string>
 
-    <!-- 首页信息卡 -->
     <string name="home_next_phase">下一阶段</string>
     <string name="home_pregnancy_status">受孕状态</string>
     <string name="home_today_tip">今日贴士</string>
@@ -164,7 +160,7 @@
     <string name="home_ovulation_day">预计排卵日</string>
     <string name="home_current_phase">当前阶段</string>
     <string name="home_current_phase_value">%1$s · 第 %2$d 天</string>
-    <!-- 首页 M3 Expressive 版 -->
+
     <string name="home_expressive_glance">今日概览</string>
     <string name="home_expressive_late">已推迟</string>
     <string name="home_expressive_ovulation">预计排卵</string>
@@ -182,7 +178,7 @@
     <string name="home_empty_title">一切从今天开始</string>
     <string name="home_empty_message">记录你的身体变化，获取精准的周期预测与个性化建议。</string>
     <string name="home_empty_chart_hint">记录后，这里会长出你的周期</string>
-    <!-- 首页顶栏 / 环心推迟态 / 错误态 / 成功反馈 -->
+
     <string name="home_page_title">今天</string>
     <string name="home_ring_late_label">经期推迟</string>
     <string name="home_ring_late_sub">比预测晚了</string>
@@ -191,14 +187,14 @@
     <string name="home_error_message">数据都存在本机，重试通常就能恢复。</string>
     <string name="home_error_retry">重试</string>
     <string name="home_error_open_calendar">打开日历</string>
-    <!-- 设置页错误态（读设置失败） -->
+
     <string name="settings_error_title">暂时读不到设置</string>
     <string name="settings_error_message">设置都存在本机，重试通常就能恢复。</string>
     <string name="home_record_saved">记录已保存</string>
     <string name="home_cycle_started">已开始新的经期</string>
     <string name="home_cycle_ended">经期已结束</string>
     <string name="home_end_cycle_cta">结束本次经期</string>
-    <!-- 无障碍：环（读屏文案 + 步进动作）、统计瓦片 -->
+
     <string name="home_a11y_ring_day">经期第 %1$d 天，%2$s，周期共 %3$d 天</string>
     <string name="home_a11y_ring_preview">预览第 %1$d 天，%2$s</string>
     <string name="home_a11y_ring_countdown">距下次经期还有 %1$d 天，%2$s</string>
@@ -263,7 +259,6 @@
         <item>好好休息，为下次经期做准备</item>
     </string-array>
 
-    <!-- 记录弹窗 -->
     <string name="record_edit_title">编辑记录</string>
     <string name="record_new_cycle_title">开始经期</string>
     <string name="record_today_title">记录状态与感受</string>
@@ -287,7 +282,6 @@
     <string name="record_flow_medium">中等</string>
     <string name="record_flow_heavy">较多</string>
 
-    <!-- 症状（多选） -->
     <string name="symptom_cramps">痉挛</string>
     <string name="symptom_headache">头痛</string>
     <string name="symptom_bloating">腹胀</string>
@@ -301,14 +295,12 @@
     <string name="symptom_diarrhea">腹泻</string>
     <string name="symptom_constipation">便秘</string>
 
-    <!-- 情绪（单选） -->
     <string name="mood_happy">开心</string>
     <string name="mood_calm">平静</string>
     <string name="mood_irritable">烦躁</string>
     <string name="mood_anxious">焦虑</string>
     <string name="mood_sad">低落</string>
 
-    <!-- 周期阶段/经量通用名 -->
     <string name="phase_menstruation">经期</string>
     <string name="phase_follicular">卵泡期</string>
     <string name="phase_ovulation">排卵期</string>
@@ -329,7 +321,6 @@
     <string name="flow_label_medium">经量中</string>
     <string name="flow_label_heavy">经量大</string>
 
-    <!-- 首页 · 今天前后一周柱状图 -->
     <string name="home_week_chart_day_flow">%1$s · %2$s</string>
     <string name="home_week_chart_day_predicted">%1$s · 预测经期</string>
     <string name="home_week_chart_day_recorded">%1$s · 已记录</string>
@@ -340,7 +331,6 @@
     <string name="home_week_chart_guide_medium">量中</string>
     <string name="home_week_chart_open_day">查看这一天的记录</string>
 
-    <!-- 首页 · 点选某一天后的当日记录 -->
     <string name="home_selected_day_section">当日记录</string>
     <string name="home_selected_day_empty">这一天还没有记录</string>
     <string name="home_selected_day_add">补记这一天</string>
@@ -356,7 +346,6 @@
     <string name="home_record_day_cta">补记 %1$s</string>
     <string name="home_edit_day_cta">编辑 %1$s 的记录</string>
 
-    <!-- 历史记录 -->
     <string name="history_title">历史记录</string>
     <string name="history_large_sub">每一次经期，都在这里</string>
     <string name="history_large_sub_data">共 %1$d 次经期 · 平均 %2$d 天</string>
@@ -419,7 +408,6 @@
     <string name="history_retry">重试</string>
     <string name="history_flow_heavy_summary">量多 %1$d 天</string>
 
-    <!-- 经期详情 -->
     <string name="history_detail_title">经期详情</string>
     <string name="history_detail_placeholder_status">尚未选择经期</string>
     <string name="history_detail_placeholder_title">选择一次经期</string>
@@ -435,7 +423,6 @@
     <string name="history_detail_delete_cycle">删除这次经期</string>
     <string name="history_view_detail">查看详情</string>
 
-    <!-- 统计 -->
     <string name="stat_title">分析</string>
     <string name="stat_large_sub">你的身体节奏，一目了然</string>
     <string name="stat_back">返回</string>
@@ -497,7 +484,6 @@
         <item quantity="other">%1$d 次 · %2$d%%</item>
     </plurals>
 
-    <!-- 设置页通用 -->
     <string name="set_group_cycle">周期</string>
     <string name="set_group_personalize">个性化</string>
     <string name="set_group_data">数据与隐私</string>
@@ -506,10 +492,10 @@
     <string name="set_group_fertility">排卵与易孕</string>
     <string name="set_title">设置</string>
     <string name="set_large_sub">你的节奏，你来定义</string>
-    <!-- M3 Expressive 设置页（SettingsExpressiveScreen） -->
+
     <string name="set_cycle_overview">当前参数</string>
     <string name="set_cycle_overview_desc">预测与提醒都按这组参数推算</string>
-    <!-- 概览卡三个数字的读屏整句（label + value） -->
+
     <string name="set_metric_description">%1$s %2$d 天</string>
     <string name="set_days_unit_short">天</string>
     <string name="set_state_on">已开启</string>
@@ -538,7 +524,6 @@
     <string name="set_save">保存</string>
     <string name="set_close">关闭</string>
 
-    <!-- 周期参数设置 -->
     <string name="set_cycle_parameters">周期参数</string>
     <string name="set_auto_calculate_cycle">自动计算周期</string>
     <string name="set_auto_calculate_description">根据历史数据自动计算</string>
@@ -549,7 +534,6 @@
     <string name="set_days">%1$d天</string>
     <string name="set_days_with_space">%1$d 天</string>
 
-    <!-- 提醒设置 -->
     <string name="set_reminders">提醒设置</string>
     <string name="set_next_reminder">下次提醒</string>
     <string name="set_next_reminder_none">未安排</string>
@@ -586,29 +570,24 @@
     <string name="set_fertile_start_reminder_description">在预计易孕窗口开始日提醒</string>
     <string name="set_reminder_time">提醒时间</string>
 
-    <!-- 主题设置 -->
     <string name="set_theme">主题设置</string>
     <string name="set_theme_preference_hint">选择你的偏好</string>
     <string name="set_theme_light">浅色</string>
     <string name="set_theme_dark">深色</string>
     <string name="set_theme_system">系统</string>
 
-    <!-- 外观：系统动态取色（Material You） -->
     <string name="set_group_appearance">外观</string>
     <string name="set_dynamic_color">系统动态取色</string>
     <string name="set_dynamic_color_description">从系统壁纸提取配色，替换本应用的品牌配色</string>
 
-    <!-- 语言设置 -->
     <string name="set_language">语言</string>
     <string name="set_language_hint">选择应用显示语言</string>
     <string name="set_language_system">跟随系统</string>
     <string name="set_language_zh">简体中文</string>
     <string name="set_language_en">English</string>
 
-    <!-- 设置页本地数据隐私说明 -->
     <string name="set_local_data_privacy">所有数据都存储在您的设备本地，最大限度保护您的隐私。</string>
 
-    <!-- 通知 -->
     <string name="notif_channel_name">经期提醒</string>
     <string name="notif_channel_description">经期与排卵提醒通知渠道</string>
     <string name="notif_period_title">经期提醒</string>
@@ -629,7 +608,6 @@
     <string name="notif_privacy_title">提醒</string>
     <string name="notif_privacy_message">您有一条新通知。</string>
 
-    <!-- 初始设置 -->
     <string name="setup_title">初始设置</string>
     <string name="setup_subtitle">告诉我们你的节奏，预测立刻开始工作。所有信息都可以稍后修改。</string>
     <string name="setup_last_period_label">上次经期开始（可选）</string>
@@ -651,7 +629,6 @@
     <string name="setup_month_prev">上个月</string>
     <string name="setup_month_next">下个月</string>
 
-    <!-- 引导页 -->
     <string name="onb_welcome_title">欢迎使用 Bloom</string>
     <string name="onb_welcome_desc">开启您的身体节奏之旅，让每一天都充满温润与关怀。</string>
     <string name="onb_prediction_title">智能预测</string>
@@ -666,7 +643,6 @@
     <string name="onb_skip">跳过</string>
     <string name="onb_page_indicator">第 %1$d 页，共 %2$d 页</string>
 
-    <!-- 应用锁 -->
     <string name="applock_biometric_title">Bloom 生物识别登录</string>
     <string name="applock_biometric_subtitle">使用您的生物识别凭证登录</string>
     <string name="applock_biometric_negative">使用 PIN 码</string>
@@ -675,7 +651,6 @@
     <string name="pin_error_mismatch">两次输入的 PIN 码不一致，请重新设置</string>
     <string name="pin_error_verify">PIN 码错误，请重试</string>
 
-    <!-- 导入导出错误 -->
     <string name="import_error_parse">数据解析失败: %1$s</string>
     <string name="import_error_version">不支持的数据格式版本: %1$d</string>
     <string name="import_error_cycle_duplicate">经期记录重复: %1$s</string>
@@ -685,14 +660,12 @@
     <string name="csv_error_empty">CSV 文件为空</string>
     <string name="csv_error_row_parse">第 %1$d 行解析失败: %2$s</string>
 
-    <!-- 导航 -->
     <string name="nav_home">首页</string>
     <string name="nav_calendar">日历</string>
     <string name="nav_analysis">分析</string>
     <string name="nav_settings">设置</string>
     <string name="set_dev_options">开发者选项</string>
 
-    <!-- 开发者选项 UI -->
     <string name="dev_intro">测试和调试应用功能。</string>
     <string name="dev_section_notifications">通知测试</string>
     <string name="dev_section_quick_switch">设置快速切换</string>
@@ -712,13 +685,11 @@
     <string name="dev_disable_privacy">关闭隐私模式</string>
     <string name="dev_privacy_mode_desc">快速切换隐私模式开关</string>
 
-    <!-- 开发者选项 -->
     <string name="dev_test_notification_title">测试通知</string>
     <string name="dev_test_notification_message">来自 Bloom 的测试通知。</string>
     <string name="dev_test_delayed_title">测试延迟通知</string>
     <string name="dev_test_delayed_message">来自 Bloom 的延迟测试通知，将在 %1$d 秒后发出。</string>
 
-    <!-- 桌面小组件 -->
     <string name="widget_description">经期进度小组件：显示当前阶段与下次经期倒计时</string>
     <string name="widget_empty_title">还没有经期记录</string>
     <string name="widget_empty_hint">点击开始记录</string>
@@ -729,7 +700,6 @@
     <string name="widget_cycle_day">经期第 %1$d 天</string>
     <string name="widget_next_period_date">预计下次经期 %1$s</string>
 
-    <!-- 隐私设置 -->
     <string name="set_privacy">隐私设置</string>
     <string name="set_app_lock">应用锁</string>
     <string name="set_app_lock_description">使用指纹或密码保护应用</string>
@@ -738,7 +708,6 @@
     <string name="set_privacy_mode">隐私模式</string>
     <string name="set_privacy_mode_description">隐藏通知内容，不在锁屏显示经期详情</string>
 
-    <!-- 数据管理 -->
     <string name="set_data_management">数据管理</string>
     <string name="set_export_data">导出数据</string>
     <string name="set_export_format_hint">选择格式</string>
@@ -747,7 +716,6 @@
     <string name="set_clear_data">清除数据</string>
     <string name="set_clear_data_description">删除所有记录</string>
 
-    <!-- 关于 -->
     <string name="set_about">关于</string>
     <string name="set_app_intro">应用介绍</string>
     <string name="set_about_row_summary">版本、能力与本地存储说明</string>
@@ -766,7 +734,6 @@
     <string name="set_feature_data_export">数据导出</string>
     <string name="set_feature_data_export_sub">随时导出或导入 CSV / JSON</string>
 
-    <!-- 导入导出消息 -->
     <string name="set_export_success">成功导出 %1$d 次经期记录和 %2$d 条每日记录 (%3$s 格式)</string>
     <string name="set_write_file_failed">写入文件失败</string>
     <string name="set_export_failed_with_reason">导出失败: %1$s</string>
@@ -781,7 +748,6 @@
     <string name="set_no_data_to_import">文件中没有可导入的数据</string>
     <string name="set_import_warnings">部分数据解析失败已被跳过：\n%1$s</string>
 
-    <!-- 设置对话框 -->
     <string name="dlg_confirm_action">确认操作</string>
     <string name="dlg_cycle_parameters_title">周期参数设置</string>
     <string name="dlg_cycle_length_label">平均周期长度 (%1$s)</string>
@@ -818,7 +784,6 @@
     <string name="set_processing_clear">正在清除数据…</string>
     <string name="dlg_unknown_error">未知错误</string>
 
-    <!-- 经期边界：结束 / 补记 / 调整起止日（术语：一条记录 = 一次经期；"周期"只用于间隔统计） -->
     <string name="period_date_ok">确定</string>
     <string name="period_end_title">经期结束</string>
     <string name="period_end_desc">选择这次经期的结束日。</string>
@@ -860,7 +825,7 @@
     <string name="history_edit_period_action">调整起止日</string>
     <string name="set_group_reminders">提醒</string>
     <string name="home_period_started">经期来了</string>
-    <!-- 首页 v2 · 相位天色 -->
+
     <string name="home_remaining_label">本阶段还剩</string>
     <string name="home_section_next">接下来</string>
     <string name="home_timeline_this_period">本次经期</string>

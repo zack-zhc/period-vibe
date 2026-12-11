@@ -133,37 +133,6 @@ import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-
-
-// ============================================================================
-// 历史记录页 · 列表版（M3）
-//
-// 信息架构：列表负责"扫描与定位"，单次经期的每日记录 / 编辑 / 删除交给详情页
-// （Screen.HistoryDetail，宽屏 Tablet 档为 list/detail 双栏，见 HistoryListDetailMetadata）。
-//
-// 1. 顶栏：浏览态 = LargeFlexibleTopAppBar（大标题 + 记录跨度副标题，随滚动收起）；
-//    矮窗降级为单行 TopAppBar。宽屏 list/detail 的列表栏里不出返回钮——返回语义交给详情栏与系统返回（与设置页一致）。
-// 2. 列表行：日期区间（主）/ 经量点带 + "经期 N 天 · 量中等"（次）/ 周期长度或"进行中"（右）
-//    + 进入详情箭头。行不再单独包卡片：同构、按年重复的记录用列表（M3 list）比 29 张
-//    同构卡片更轻，也把"日期 / 读数 / 次操作"三层关系压到一行内。
-// 3. 概览卡（primaryContainer）仍是列表头与全页唯一的高饱和容器：大号平均周期 +
-//    一行摘要 + 迷你节奏柱状图；不足两个完整周期时换成"还差一次记录"说明卡。
-// 4. 年份分组头：年份 + 次数两行成组（M3 list section header 的层级），不用贯穿分隔线。
-// 5. 删除：行左滑露出「删除」动作（继续滑到底直接触发），确认后连同每日记录删除这次经期；
-//    同一分组里只留一行滑开。宽屏下删的若是详情栏正打开的那次经期，先关掉详情栏，
-//    删除落库后详情栏自动切到最近一次剩余经期（没有剩余则回到占位）。
-// 6. 宽屏 list/detail：进入页面默认选中最近一次经期，详情栏不停在占位；
-//    用户从详情栏返回列表后不再自动弹出，右侧显示占位（见 HistoryDetailPlaceholder）。
-//    rememberSaveable 按历史页条目记忆"已自动选过"，配置变更不会重复选中。
-// 7. 状态：加载 / 空（时间轴 + 叠页：今天锚点、虚线未来、主 CTA + 次文字按钮）/ 错误（重试 + 补记出口）/
-//    有数据 / 数据不足 / 删除中。空态"记录今天"就地弹记录抽屉，页面顶部铺一层品牌色洗光。
-// 8. 无障碍：行是按钮语义并带"查看详情"动作标签；年份是 heading；删除确认有明确标题；
-//    当前打开详情的行带 selected 状态；点带合并成读屏摘要；字号/动效走主题令牌。
-// 9. 自适应宽度：内容列与详情页共用 ContentWidthPolicy.ReadingMaxWidth（640dp）——竖屏
-//    （<640dp）两页都自然全宽，横屏单栏两页都限宽居中，宽度再够（Tablet 档）交给
-//    list/detail 双栏。
-// ============================================================================
-
 private const val LoadingIndicatorDelayMillis = 200L
 
 @OptIn(
@@ -173,13 +142,9 @@ private const val LoadingIndicatorDelayMillis = 200L
 @Composable
 fun HistoryExpressiveScreen(
     onNavigateBack: () -> Unit,
-    /** 浏览态点一行：宿主负责压入详情页（宽屏 list/detail 为详情栏） */
     onCycleClick: (Long) -> Unit,
-    /** 删除详情栏正打开的那次经期前先关掉详情栏：单条详情与删除确认不同时出现 */
     onRequestExitDetail: () -> Unit = {},
-    /** 宽屏 list/detail 的列表栏（隐藏返回钮） */
     listDetailPane: Boolean = false,
-    /** 宽屏详情栏当前打开的经期：列表行据此画选中底 */
     selectedCycleId: Long? = null,
     modifier: Modifier = Modifier,
     viewModel: HistoryViewModel = hiltViewModel()
@@ -198,8 +163,6 @@ fun HistoryExpressiveScreen(
 
     val historyState = historyData as? HistoryUiState.Success
     val compactHeight = isCompactHeightWindow()
-    // 大标题栏只在"非矮窗 + 单栏"使用；形态不依赖 hasData，避免数据到达时闪一下。
-    // 双栏列表栏用单行顶栏：与详情栏的 TopAppBar 同高，两栏页头对齐（大标题只留给整页形态）。
     val useLargeTopBar = !compactHeight && !listDetailPane
     val largeScrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
         rememberTopAppBarState()
@@ -208,27 +171,21 @@ fun HistoryExpressiveScreen(
     val activeScrollBehavior: TopAppBarScrollBehavior =
         if (useLargeTopBar) largeScrollBehavior else pinnedScrollBehavior
 
-    // 宽屏 list/detail 的列表栏不出返回钮（与设置页一致）；窄窗/单栏保留返回
     val showBackAction = !listDetailPane
 
-    // 宽屏 list/detail：进入页面默认选中最近一次经期，详情栏不停在占位。
-    // 只自动选一次（rememberSaveable 按历史页条目记忆）：用户从详情栏返回列表后不再自动弹出。
     var autoSelectionRequested by rememberSaveable { mutableStateOf(false) }
-    // 从列表左滑删除详情栏正打开的那次经期：先关详情栏，等删除落库后把详情栏切到最近一次剩余经期
     var deletingSelectedCycleId by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(listDetailPane, historyState?.cycles, selectedCycleId) {
         if (!listDetailPane) return@LaunchedEffect
         val cycles = historyState?.cycles ?: return@LaunchedEffect
         if (cycles.isEmpty()) {
-            // 历史为空：先不记"已自动选过"，等空态就地记录后、数据一出现仍默认选中最近一次
             autoSelectionRequested = false
             deletingSelectedCycleId = null
             return@LaunchedEffect
         }
         val deletingId = deletingSelectedCycleId
         if (deletingId != null) {
-            // 删除还没落库：等数据流确认后再选，避免把详情栏又指回这条即将被删掉的经期
             if (cycles.any { it.cycle.id == deletingId }) return@LaunchedEffect
             deletingSelectedCycleId = null
             if (selectedCycleId == null) {
@@ -243,9 +200,6 @@ fun HistoryExpressiveScreen(
         }
     }
 
-    // 空态才铺的暖色洗光：从状态栏铺到页面中段。非空态时 alpha = 0，页面仍是纯 surface。
-    // 顶栏用 M3 自带的容器色 surface → surfaceContainer（与设置页同一套）：容器色必须
-    // 不透明——透明（= 黑，alpha 0）会让 M3 的颜色插值经过半透明深灰，滚动时顶栏发暗。
     val emptyWash = animateFloatAsState(
         targetValue = if (historyState?.hasData == false) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -286,7 +240,6 @@ fun HistoryExpressiveScreen(
             AnimatedContent(
                 targetState = useLargeTopBar,
                 transitionSpec = {
-                    // transitionSpec 不是 @Composable 上下文，spec 必须在组合期取好再捕获
                     fadeIn(topBarFadeSpec) togetherWith fadeOut(topBarFadeSpec)
                 },
                 label = "historyTopBar"
@@ -363,7 +316,6 @@ fun HistoryExpressiveScreen(
                 )
 
                 is HistoryUiState.Success -> {
-                    // 空 ⇄ 有数据：同一处 Crossfade
                     Crossfade(
                         targetState = state.hasData,
                         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
@@ -399,7 +351,6 @@ fun HistoryExpressiveScreen(
         }
     }
 
-    // ---------------- M3 确认弹窗 ----------------
     val deleteErrorText = deleteErrorRes?.let { stringResource(it) }
     val deleteErrorContent: (@Composable ColumnScope.() -> Unit)? = if (deleteErrorText != null) {
         {
@@ -424,7 +375,6 @@ fun HistoryExpressiveScreen(
             onDismiss = {
                 if (isDeleting) return@ConfirmDialog
                 viewModel.hideDeleteCycleDialog()
-                // 取消删除：把为了弹确认框而先关掉的详情栏恢复回去
                 if (deletingSelectedCycleId == pendingId) {
                     deletingSelectedCycleId = null
                     onCycleClick(pendingId)
@@ -435,7 +385,6 @@ fun HistoryExpressiveScreen(
         )
     }
 
-    // ---------------- 空态"记录今天" ----------------
     if (screenState.showRecordSheet) {
         RecordSheetM3(
             hasCurrentCycle = false,
@@ -446,7 +395,6 @@ fun HistoryExpressiveScreen(
         )
     }
 
-    // ---------------- 补记经期（独立入口） ----------------
     if (screenState.showBackfillDialog) {
         val occupiedRanges = remember(historyState) {
             historyState?.cycles.orEmpty().map {
@@ -465,10 +413,6 @@ fun HistoryExpressiveScreen(
     }
 }
 
-// ============================================================================
-// 顶栏动作
-// ============================================================================
-
 @Composable
 private fun BackIconButton(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
@@ -480,10 +424,6 @@ private fun BackIconButton(onClick: () -> Unit) {
     }
 }
 
-/**
- * 大标题栏的副标题：记录跨度（"2024年9月–2026年11月"）。
- * 次数与平均值留给列表头概览卡，副标题不复述读数；没有数据时退回一句中性说明。
- */
 @Composable
 private fun historySubtitle(state: HistoryUiState.Success?): String {
     val cycles = state?.cycles.orEmpty()
@@ -499,11 +439,6 @@ private fun historySubtitle(state: HistoryUiState.Success?): String {
     return stringResource(R.string.history_span_format, firstText, lastText)
 }
 
-/**
- * 补记一次已经结束的历史经期（开始日 + 结束日），独立于"开始新经期"。
- * 图标不用 `History`（在一个叫"历史记录"的页面上，History 图标读作"历史分组"），
- * 包一层 M3 plain tooltip：`IconButton` 默认不显示名称。
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BackfillAction(onClick: () -> Unit) {
@@ -525,11 +460,6 @@ private fun BackfillAction(onClick: () -> Unit) {
     }
 }
 
-// ============================================================================
-// 列表主体：概览头 + 年份分组（M3 Expressive segmented list）
-// ============================================================================
-
-/** 列表页左右留白：分段列表的容器边距（16dp），行内 label / trailing 再按规格取值 */
 private val ListHorizontalPadding = 16.dp
 
 @Composable
@@ -545,23 +475,19 @@ internal fun HistoryListBody(
 ) {
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val locale = LocalConfiguration.current.locales[0]
-    // 行展示模型按数据发射预计算一次：年份分组 / 经期天数 / 平均经量 / 日期格式化都不进 composition
     val entries = remember(state.cycles, locale) {
         buildHistoryListEntries(state.cycles, locale)
     }
-    // 同一分组里只留一行滑开：动作按钮是原地露出的，多行同时开着会互相打架
     var revealedCycleId by remember { mutableStateOf<Long?>(null) }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            // 横向挖孔在滚动体消费：顶栏材质通栏贴齐屏边
             .horizontalCutoutInsets(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
             state = listState,
-            // 内容列与详情页共用同一列宽：竖屏自然全宽，横屏单栏两页同为限宽居中
             modifier = Modifier
                 .widthIn(max = HistoryContentMaxWidth)
                 .fillMaxSize(),
@@ -621,7 +547,6 @@ internal fun HistoryListBody(
                                 revealedCycleId = null
                                 onRowDelete(cycleId)
                             },
-                            // 同一年的行仍是一个分段组：行间留 2dp gap（不用 divider）
                             modifier = Modifier.padding(
                                 bottom = if (row.positionInGroup == row.lastPositionInGroup) {
                                     0.dp
@@ -636,11 +561,6 @@ internal fun HistoryListBody(
         }
     }
 }
-
-// ============================================================================
-// 列表行（M3 list item：label + supporting + trailing text + trailing icon）
-// 左滑露出「删除」动作；继续滑到底直接触发删除确认
-// ============================================================================
 
 @Composable
 private fun HistoryCycleRow(
@@ -731,7 +651,6 @@ private fun CycleRowSurface(
         color = containerColor,
         modifier = modifier.fillMaxWidth()
     ) {
-        // M3 双行度量：高 72dp；label 左 16dp；trailing 右 24dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -742,7 +661,6 @@ private fun CycleRowSurface(
                     onClick = onClick
                 )
                 .semantics(mergeDescendants = true) {
-                    // 宽屏 list/detail：当前打开详情的行要有"已选中"状态（不只是颜色）
                     if (isSelected) selected = true
                 }
                 .padding(
@@ -773,7 +691,6 @@ private fun CycleRowSurface(
                 }
             }
             Spacer(modifier = Modifier.width(16.dp))
-            // trailing text：周期长度；进行中则换成状态胶囊
             if (cycleLength != null) {
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -808,7 +725,6 @@ private fun CycleRowSurface(
                     )
                 }
             }
-            // trailing icon：M3 的 24dp 图标，视觉右缘落在 24dp 内边距上
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -820,15 +736,6 @@ private fun CycleRowSurface(
     }
 }
 
-// ============================================================================
-// 概览卡：列表头，全页唯一的高饱和容器
-// ============================================================================
-
-/**
- * 概览摘要（次数 / 平均经期 / 区间）。
- * 单行文本而不是三栏数字块：三栏在 200% 字号下必然截断，而且四宫格数字块与
- * 分析 tab 的指标卡撞型——历史页的职责是"看明细"，趋势归分析 tab。
- */
 @Composable
 private fun overviewDigest(state: HistoryUiState.Success): String {
     val locale = LocalConfiguration.current.locales[0]
@@ -882,8 +789,6 @@ private fun HistoryOverviewCard(
             )
         ) {
             if (avgText == null) {
-                // 不足两个完整周期：不把破折号放在页首最大字号上（读作"读取失败"），
-                // 改成说明"还差什么"
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Insights,
@@ -956,14 +861,6 @@ private fun HistoryOverviewCard(
     }
 }
 
-// ============================================================================
-// 年份分组头
-// ============================================================================
-
-/**
- * 年份分组头：年份 + 次数两行成组（M3 list section header 的层级），
- * 与分段组之间留 8dp，与上一组之间留 24dp（compact 矮窗收紧）。
- */
 @Composable
 private fun YearGroupHeader(
     year: Int,
@@ -991,20 +888,6 @@ private fun YearGroupHeader(
     }
 }
 
-// ============================================================================
-// 空态 / 加载 / 错误
-// ============================================================================
-
-/**
- * 空态（A+：时间轴 + 叠页）。双动作：主「记录今天」，次「补记过去的经期」。
- *
- * 为什么不用插画：空态要回答的是"这里将来会长出什么"，一朵与页面无关的花只能填空。
- * 时间轴把列表将来的形态先画出来——今天 = 实心锚点（已发生/正在发生），下面两行 =
- * 虚线节点（记录之后才会出现）；垫在卡片下的两页相位淡色纸页给"记录册"的质感，
- * 入场时从叠放展开（整页唯一的表达时刻）。
- *
- * 动作不能只剩"从今天开始记"：空态也是迁移/换机用户唯一能发现"可以补记"的场景。
- */
 @Composable
 private fun HistoryEmptyState(
     topInset: Dp,
@@ -1430,7 +1313,6 @@ private fun HistoryLoading(
     topInset: Dp,
     modifier: Modifier = Modifier
 ) {
-    // 首帧快照通常几十毫秒就到：先铺底色，真的慢才出 M3 形变加载指示器
     var showIndicator by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(LoadingIndicatorDelayMillis)
@@ -1461,11 +1343,6 @@ private fun HistoryLoading(
     }
 }
 
-/**
- * 错误态：一句原因 + 「重试」+ 备用出口。
- * 备用出口是「补记过去的经期」而不是跳分析页/日历页：补记才是这条页面上
- * "就算读不到数据也能推进"的动作。
- */
 @Composable
 private fun HistoryErrorState(
     message: String,
@@ -1530,10 +1407,6 @@ private fun HistoryErrorState(
         }
     }
 }
-
-// ============================================================================
-// 预览
-// ============================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

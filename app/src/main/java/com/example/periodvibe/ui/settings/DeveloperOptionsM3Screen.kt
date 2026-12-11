@@ -13,14 +13,6 @@ import com.example.periodvibe.ui.settings.components.M3SettingRow
 import com.example.periodvibe.ui.settings.components.M3SettingsPage
 import com.example.periodvibe.ui.settings.components.M3SettingsSection
 
-// ============================================================================
-// 开发者选项 · Material 3 版（顶栏与内容列由 M3SettingsPage 统一提供）。
-//
-// 这一页全是"执行一次"的命令行，不是开关也不是导航：
-// 用无 chevron 的标准行承载，点击即执行；分组只按语义切三块，
-// 顶部一句话说明这是调试入口（dev_intro），避免误触后被当成正式功能。
-// ============================================================================
-
 @Composable
 fun DeveloperOptionsM3Screen(
     onNavigateBack: () -> Unit,

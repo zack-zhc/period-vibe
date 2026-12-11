@@ -87,70 +87,28 @@ import com.example.periodvibe.ui.theme.SettingsItemInnerCorner
 import com.example.periodvibe.ui.theme.SettingsItemOuterCorner
 import kotlin.math.roundToInt
 
-// ============================================================================
-// 设置流程的 M3 组件库（根页 SettingsExpressiveScreen 与各子页共用）。
-//
-// 与 iOS 版（AppleSettingsComponents）的分工：这一支只做 Material 3 的形状/状态/
-// 语义——section header + 单卡分组、标准列表行、Switch、连接式按钮组、M3 对话框；
-// 不提供 iOS 的瓷贴实底/自绘分段/玻璃弹窗。
-//
-// 组件自带状态：pressed（ripple）、disabled（内容 0.38α + 不响应）、selected
-// （连接式按钮组的形状形变）都由 Material 本身承担，页面只负责语义与文案。
-// ============================================================================
-
-// ----------------------------------------------------------------------------
-// 设置页布局常量（单一来源）
-//
-// 根页与子页共用同一套限宽/边距/行高；屏幕层不再出现 640/1080/24/16/72 这类字面量。
-// 宽度值来自 ContentWidthPolicy（全 App 内容宽度口径），断点不在这里：
-// 形态一律读 LocalAppFormFactorMetrics（AppFormFactor 的窗口分档）。
-// ----------------------------------------------------------------------------
 val SettingsContentMaxWidth = ContentWidthPolicy.ReadingMaxWidth
 
-/** 子页/窄窗内容区左右边距 */
 val SettingsContentHPadding = 16.dp
 
-/** 双列（矮窗）内容总限宽 */
 val SettingsWideContentMaxWidth = ContentWidthPolicy.SettingsTwoColumnMaxWidth
 
-/** 双列（矮窗）左右边距 */
 val SettingsWideContentHPadding = 24.dp
 
-/** 列表行：左右内边距 */
 val SettingsRowHPadding = 16.dp
 
-/** 列表行：最小行高（M3 两行列表项 72dp 档的紧凑下限） */
 val SettingsRowMinHeight = 64.dp
 
-/** 列表行：前导图标容器尺寸 */
 val SettingsRowIconSize = 40.dp
 
-/** 列表行：图标容器与文字列的间距 */
 val SettingsRowIconGap = 16.dp
 
-/**
- * 分段式设置项的卡片间距：2dp。
- *
- * 设置页采用 Android 16 Settings / M3 segmented list 的形态——一组设置由多张相邻小卡组成，
- * 卡间留一条 2dp 窄缝（不是发丝线，也不再是一张分组大卡 + 分隔线）。
- */
 val SettingsRowGap = 2.dp
 
-/**
- * 一行设置在一组里的位置：决定四个角的半径。
- *
- * 视觉规则（与 Android 16 Settings / M3 segmented list 一致）：
- * - [Only]   单行成组：四角都是外层大圆角
- * - [First]  组内首行：上两角大、下两角小
- * - [Middle] 组内中间行：四角都小
- * - [Last]   组内末行：上两角小、下两角大
- */
 enum class SettingsRowPosition { Only, First, Middle, Last }
 
-/** 当前行在组内的位置：由 [M3SettingsSection] 按组内顺序下发；组外单独使用时默认 [SettingsRowPosition.Only] */
 internal val LocalSettingsRowPosition = compositionLocalOf { SettingsRowPosition.Only }
 
-/** 按位置取四个角的形状：外层 16dp / 内层 4dp（token 见 `ui/theme/CardStyles.kt`） */
 fun SettingsRowPosition.shape(): Shape = when (this) {
     SettingsRowPosition.Only -> RoundedCornerShape(SettingsItemOuterCorner)
     SettingsRowPosition.First -> RoundedCornerShape(
@@ -168,34 +126,14 @@ fun SettingsRowPosition.shape(): Shape = when (this) {
     )
 }
 
-/**
- * 分段设置的"行登记表"：调用方用 `item { ... }` 登记每一行，
- * [M3SettingsSection] 按登记顺序算出行数与首/中/末位置，并通过
- * [LocalSettingsRowPosition] 下发给行卡。
- */
 class SettingsRowsScope internal constructor(
     private val sink: MutableList<@Composable () -> Unit>
 ) {
-    /** 登记一行设置（本身不组合，由分组容器按顺序组合） */
     fun item(content: @Composable () -> Unit) {
         sink.add(content)
     }
 }
 
-/**
- * 设置项图标瓷贴的色相档：**颜色 = 分区语义**，不是逐行随手挑色。
- *
- * 映射（根页 / 子页 / 关于弹窗全站一致）：
- * - [Reminders] 提醒与通知（铃铛 / 时间）
- * - [Privacy]   隐私与安全（应用锁 / PIN）
- * - [Data]      数据与备份（导出 / 导入）
- * - [Info]      关于与说明
- * - [Cycle]     周期数据本身（上次经期日期等）
- * - [Error]     当前状态异常（如电池优化未授权）
- *
- * 说明：本主题的 primary / secondary 容器在浅色下色相接近（同为品牌粉），
- * 所以"提醒"与"隐私"看起来会近色；这是品牌色相族的限制，不是随手配色。
- */
 enum class SettingsIconTone { Reminders, Privacy, Data, Info, Cycle, Error }
 
 @Composable
@@ -218,13 +156,6 @@ internal fun SettingsIconTone.contentColor(): Color = when (this) {
     SettingsIconTone.Error -> MaterialTheme.colorScheme.onErrorContainer
 }
 
-/**
- * 分段式设置项卡片：一行一张小卡，四个角按 [SettingsRowPosition] 取半径
- * （首行上大下小、末行上小下大、中间行四角都小——拼起来就是一条被切开的整组）。
- *
- * [highlighted] = 分栏列表的当前选中项（底色换 `secondaryContainer`），
- * 仍由行内 `selectable` 提供 selected 语义。
- */
 @Composable
 private fun SettingsItemCard(
     modifier: Modifier = Modifier,
@@ -243,7 +174,6 @@ private fun SettingsItemCard(
     )
 }
 
-/** 列表行左侧色调图标：40dp 圆形容器，图标 20dp */
 @Composable
 fun M3SettingIcon(
     icon: ImageVector,
@@ -263,12 +193,6 @@ fun M3SettingIcon(
     }
 }
 
-/**
- * 设置子页脚手架：M3 小顶栏（返回 + 页题）+ 单列内容（限宽 640dp）。
- *
- * 子页用**小顶栏**而不是根页的大标题栏：M3 的大标题栏属于顶层目的地，
- * 二级页用 TopAppBar 才能让"返回 + 页题"稳定停在同一行（滚动时不跳动）。
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun M3SettingsPage(
@@ -279,8 +203,6 @@ fun M3SettingsPage(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val listDetailPane = LocalSettingsListDetailPane.current
-    // 子页顶栏始终固定，滚动只负责切换 scrolledContainer 底色：
-    // 与设置根页（大标题栏收起 / 矮窗单行顶栏）在滚动后的顶栏颜色保持一致
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     Scaffold(
         modifier = modifier
@@ -289,10 +211,6 @@ fun M3SettingsPage(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                // 分栏详情栏没有返回钮：标题跟限宽居中的内容列起点对齐
-                // （否则列表栏标题在左、详情栏内容在中间，平板实测差 ≈ (栏宽−640)/2）。
-                // 单页形态（手机 / 窄窗）标题紧跟在返回钮后面：顶栏自身还要让开横向挖孔，
-                // 再按整窗限宽居中会把标题推离返回钮一大截，看起来悬在中间。
                 val titleStart = if (listDetailPane) {
                     ((maxWidth - SettingsContentMaxWidth) / 2).coerceAtLeast(0.dp)
                 } else {
@@ -308,7 +226,6 @@ fun M3SettingsPage(
                         )
                     },
                     navigationIcon = {
-                        // 双栏详情栏不出返回箭头：返回语义交给列表栏与系统返回
                         if (!listDetailPane) {
                             IconButton(onClick = onBack) {
                                 Icon(
@@ -352,13 +269,6 @@ fun M3SettingsPage(
     }
 }
 
-/**
- * 分组：section header（可空）+ **分段式行卡组**。
- *
- * 组内每行通过 `item { }` 登记；组件按顺序给每行下发 [SettingsRowPosition]：
- * 首行只有上沿 16dp 大圆角、末行只有下沿 16dp，中间行四角 4dp，行距 2dp——
- * 整组读起来是一块被细缝切开的卡，而不是一堆各自独立的圆角胶囊。
- */
 @Composable
 fun M3SettingsSection(
     modifier: Modifier = Modifier,
@@ -366,8 +276,6 @@ fun M3SettingsSection(
     content: SettingsRowsScope.() -> Unit
 ) {
     val rows = remember { mutableListOf<@Composable () -> Unit>() }
-    // 登记本轮的行：content 只允许调用 item { }（不能直接组合控件），
-    // 每行的 remember 放在 item 的 composable lambda 里，按组内位置稳定。
     rows.clear()
     SettingsRowsScope(rows).content()
     Column(modifier = modifier.fillMaxWidth()) {
@@ -376,7 +284,6 @@ fun M3SettingsSection(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                // 分组头是页面结构的一部分：读屏可按标题跳转（M3 settings 的常规做法）
                 modifier = Modifier
                     .padding(bottom = 8.dp)
                     .semantics { heading() }
@@ -401,17 +308,6 @@ fun M3SettingsSection(
     }
 }
 
-/**
- * 标准设置行（导航 / 静态 / 危险操作 / 分栏选中项）——本身是一张分段式小卡。
- *
- * @param tone 图标瓷贴色相档（颜色 = 分区语义，见 [SettingsIconTone]）
- * @param selected null = 普通可点行（单栏）；true/false = list-detail 列表项，
- *   会带 `selected` 语义并画 `secondaryContainer` 选中底——分栏时"当前详情属于哪一项"
- *   必须能看见、也必须能被读屏念出来
- * @param destructive 文字与图标走 error 角色（"清除数据"这类不可逆动作）
- * @param enabled false = 内容 0.38α；**仍保留行语义与 disabled 语义**，读屏会播报"已禁用"
- *   （此前把 clickable 整个摘掉，禁用行对辅助技术等于不存在）
- */
 @Composable
 fun M3SettingRow(
     title: String,
@@ -444,9 +340,7 @@ fun M3SettingRow(
                 .heightIn(min = SettingsRowMinHeight)
                 .then(
                     when {
-                        // 静态行（无点击）：不加任何交互修饰符
                         onClick == null -> Modifier
-                        // 分栏列表项：selected 语义 + 选中动作（禁用时也保留，读屏据此播报 disabled）
                         selected != null -> Modifier.selectable(
                             selected = isSelected,
                             interactionSource = interaction,
@@ -454,7 +348,6 @@ fun M3SettingRow(
                             enabled = enabled,
                             onClick = onClick
                         )
-                        // 单栏行：普通按钮动作
                         else -> Modifier.clickable(
                             interactionSource = interaction,
                             indication = ripple(),
@@ -470,7 +363,6 @@ fun M3SettingRow(
         ) {
         if (icon != null) {
             if (enabled) {
-                // 危险动作的瓷贴强制 error（语义优先），其余按 tone 的分区映射取色
                 val iconTone = if (destructive) SettingsIconTone.Error else tone
                 M3SettingIcon(
                     icon = icon,
@@ -478,8 +370,6 @@ fun M3SettingRow(
                     content = iconTone.contentColor()
                 )
             } else {
-                // 禁用行不画色调底：M3 的 disabled list item 只把前导图标调淡，
-                // 留一枚灰底圆会读成"一个空按钮"
                 Box(
                     modifier = Modifier.size(SettingsRowIconSize),
                     contentAlignment = Alignment.Center
@@ -527,18 +417,10 @@ fun M3SettingRow(
                 modifier = Modifier.size(20.dp)
             )
         }
-        }   // Row
-    }       // SettingsItemCard
+        }
+    }
 }
 
-/**
- * 开关行：整行可点（Role.Switch），Switch 自身不重复接收点击。
- * 这是 M3 列表 + 开关的标准做法：可点区 64dp，读屏只念一次"…，开关，已开启"。
- *
- * @param icon 可选前导图标瓷贴。设置根页的其它行都带图标，单独一枚"裸"开关行会显得脱节；
- *   子页里连续的开关组可以不给图标（组内一致即可）。
- * @param tone 图标瓷贴色相档（颜色 = 分区语义，见 [SettingsIconTone]）
- */
 @Composable
 fun M3SwitchRow(
     label: String,
@@ -577,7 +459,6 @@ fun M3SwitchRow(
                         content = tone.contentColor()
                     )
                 } else {
-                    // 与 M3SettingRow 一致：禁用行不画色调底，只把图标调淡
                     Box(
                         modifier = Modifier.size(SettingsRowIconSize),
                         contentAlignment = Alignment.Center
@@ -616,17 +497,6 @@ fun M3SwitchRow(
     }
 }
 
-/**
- * 数值滑杆行：标签 + 当前值在上一行，整宽离散 Slider 在下一行。
- *
- * 为什么是 Slider 而不是 ± 步进器：Material 3 没有 stepper 组件，一个"在小区间里取值"的
- * 数字属于 range 语义——离散 Slider（steps）就是 M3 的对应控件。它同时只占一个焦点
- * （读屏可用"调整"手势按步进走），比两枚 40dp 图标钮更容易点中；精确值由右侧常显的
- * [valueText] 兜住，拖动时 1:1 跟手、松手才落库（[onValueChangeFinished]）。
- *
- * @param onValueChange 拖动过程中的实时值（只改本地显示）
- * @param onValueChangeFinished 松手/键盘调整结束：调用方在这里持久化，避免每滑一格写一次库
- */
 @Composable
 fun M3SliderRow(
     label: String,
@@ -680,23 +550,17 @@ fun M3SliderRow(
                 onValueChange = { onValueChange(it.roundToInt()) },
                 onValueChangeFinished = onValueChangeFinished,
                 valueRange = range.first.toFloat()..range.last.toFloat(),
-                // 两端之外每格一个停靠点：拖动按"天"吸附，读屏也按步进朗读
                 steps = (range.last - range.first - 1).coerceAtLeast(0),
                 enabled = enabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp)
-                    // 标签与滑杆关联：读屏聚焦滑杆时会播报"平均周期长度"，
-                    // 而不是只有一句无名的"可调整"
                     .semantics { contentDescription = label }
             )
         }
     }
 }
 
-/**
- * 连接式按钮组（connected button group）设置行：标签 + 副标题在上，整宽单选按钮组在下。
- */
 @Composable
 fun M3ConnectedButtonGroupSetting(
     label: String,
@@ -740,10 +604,6 @@ fun M3ConnectedButtonGroupSetting(
     }
 }
 
-/**
- * 行内警示条（系统通知被关 / 缺精确闹钟权限 / 电池限制）：
- * errorContainer 承载"这件事现在不工作"，恢复动作以 TextButton 给出。
- */
 @Composable
 fun M3WarningBanner(
     title: String,
@@ -799,17 +659,10 @@ fun M3WarningBanner(
     }
 }
 
-/**
- * 处理中遮罩（导入 / 导出 / 清除数据）：M3 加载指示器 + 操作名。
- *
- * 这是**模态**过程：期间不允许返回离开（离开后界面没了、操作还在继续，用户会以为失败），
- * 也必须让读屏知道"正在做什么"——所以补 BackHandler 拦截与 liveRegion+paneTitle 语义，
- * 而不只是画一层能挡住触摸的 scrim。
- */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun M3ProcessingOverlay(label: String, modifier: Modifier = Modifier) {
-    BackHandler(enabled = true) { /* 处理中吞掉返回：操作未完成前不允许离开本页 */ }
+    BackHandler(enabled = true) { }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -848,11 +701,6 @@ fun M3ProcessingOverlay(label: String, modifier: Modifier = Modifier) {
     }
 }
 
-// ----------------------------------------------------------------------------
-// M3 对话框（替代 iOS 玻璃警示框）
-// ----------------------------------------------------------------------------
-
-/** 结果框：成功/失败图标 + 标题 + 说明（+ 可选额外动作，如"分享"） */
 @Composable
 fun M3ResultDialog(
     success: Boolean,
@@ -897,7 +745,6 @@ fun M3ResultDialog(
     )
 }
 
-/** 导出格式：两枚即点即走的选项卡（JSON 推荐 / CSV），不需要额外选中态 */
 @Composable
 fun M3ExportFormatDialog(
     onDismiss: () -> Unit,
@@ -927,8 +774,6 @@ fun M3ExportFormatDialog(
                 )
             }
         },
-        // 本对话框唯一的按钮就是"取消"：放进 dismissButton 槽（语义上它不是确认动作）；
-        // confirmButton 是 AlertDialog 的必填槽，留空即可
         confirmButton = {},
         dismissButton = {
             TextButton(
@@ -954,7 +799,6 @@ private fun M3FormatOption(
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        // 对话框底是 surfaceContainerHigh，选项卡再用低一档（近白/近黑）才浮得出来
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -965,8 +809,6 @@ private fun M3FormatOption(
             ) {
                 Surface(
                     shape = CircleShape,
-                    // 推荐项用 primaryContainer 承载"推荐"这一语义（徽标同时明示）；
-                    // 另一项回落中性容器，不再引入第三种装饰性色相
                     color = if (recommended) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
@@ -1001,8 +843,6 @@ private fun M3FormatOption(
                     )
                 }
             }
-            // 徽标独立成行（与标题文字同轴）：挤在标题行里时，英文
-            // "JSON format + Recommended" 会把标题截成 "JSON for…"
             if (recommended) {
                 Surface(
                     shape = CircleShape,

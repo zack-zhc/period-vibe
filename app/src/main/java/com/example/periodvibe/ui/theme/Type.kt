@@ -8,14 +8,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
 
-// ============================================================================
-// Aura Flow 设计标准字体
-// 字体族：Quicksand — 圆润、亲和。静态字重资源放入 res/font/。
-//   400 -> Regular，500 -> Medium，600 -> SemiBold，700 -> Bold。
-// 行高刻意放宽，营造"呼吸感"，避免拥挤。
-// 注意：Quicksand 仅含拉丁字形，中文/日韩等字符会自动回退到系统字体。
-// ============================================================================
-
 val Quicksand = FontFamily(
     Font(R.font.quicksand_regular, FontWeight.Normal),
     Font(R.font.quicksand_medium, FontWeight.Medium),
@@ -24,7 +16,6 @@ val Quicksand = FontFamily(
 )
 
 val Typography = Typography(
-    // Display - 大标题 / 首页"Day Count"焦点数字
     displayLarge = TextStyle(
         fontFamily = Quicksand,
         fontWeight = FontWeight.Bold,
@@ -47,7 +38,6 @@ val Typography = Typography(
         letterSpacing = (-0.01).sp
     ),
 
-    // Headline - 大标题
     headlineLarge = TextStyle(
         fontFamily = Quicksand,
         fontWeight = FontWeight.Bold,
@@ -70,7 +60,6 @@ val Typography = Typography(
         letterSpacing = 0.sp
     ),
 
-    // Title - 中号标题
     titleLarge = TextStyle(
         fontFamily = Quicksand,
         fontWeight = FontWeight.Bold,
@@ -93,7 +82,6 @@ val Typography = Typography(
         letterSpacing = 0.1.sp
     ),
 
-    // Body - 正文（Inter，高可读性）
     bodyLarge = TextStyle(
         fontFamily = Quicksand,
         fontWeight = FontWeight.Normal,
@@ -116,7 +104,6 @@ val Typography = Typography(
         letterSpacing = 0.4.sp
     ),
 
-    // Label - 标签与按钮文字
     labelLarge = TextStyle(
         fontFamily = Quicksand,
         fontWeight = FontWeight.SemiBold,
@@ -139,7 +126,6 @@ val Typography = Typography(
         letterSpacing = 0.5.sp
     ),
 
-    // Emphasized 变体：更重字重，用于强调/焦点
     displayLargeEmphasized = TextStyle(
         fontFamily = Quicksand,
         fontWeight = FontWeight.Bold,

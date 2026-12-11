@@ -25,17 +25,13 @@ class InitialSetupViewModel @Inject constructor(
     private val _onComplete = MutableStateFlow(false)
     val onComplete: StateFlow<Boolean> = _onComplete.asStateFlow()
 
-    /** 提交中：CTA 禁用 + 显示进度，防重复提交（审查报告必改 4）。 */
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
-    /** 一次性错误（写库失败），由页面展示并提供"再试一次"路径。 */
     private val _error = MutableStateFlow<Int?>(null)
     val error: StateFlow<Int?> = _error.asStateFlow()
 
     fun updateLastPeriodStartDate(date: LocalDate) {
-        // 防御性校验：上次经期开始不可能在未来。
-        // UI 的 selectableDates 已限制可选日期，这里兜住其它入口/进程恢复的脏数据。
         if (date <= LocalDate.now()) {
             _setupData.value = _setupData.value.copy(lastPeriodStartDate = date)
         }
@@ -64,7 +60,6 @@ class InitialSetupViewModel @Inject constructor(
             _error.value = null
             val data = _setupData.value
             if (!data.isValid()) {
-                // 滑杆已经限定区间，正常不可达；保持与写库失败同一条恢复路径
                 _error.value = R.string.setup_save_failed
                 _isSaving.value = false
                 return@launch

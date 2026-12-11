@@ -55,28 +55,8 @@ import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 
-// ============================================================================
-// 记录 / 编辑 / 开始新周期 · Material 3 Expressive 底部弹窗
-//（旧的玻璃版 RecordBottomSheetContent 已删除）
-//
-// 结构（按 M3 底部弹窗的阅读顺序）：
-//   1. 拖动条 → 标题（headlineSmall）+ 只读日期副标题 + 右上 ✕；
-//   2. 经量：单选 FilterChip（无 / 轻微 / 中等 / 较多）；
-//   3. 身体症状：多选 FilterChip（选中带勾）；
-//   4. 今日情绪：emoji + 文案的 FilterChip（选中带勾、再点取消）；
-//   5. 底部主操作：全宽 Filled Button「保存记录」。
-//
-// 与旧版的差异：玻璃外壳 / 居中 ✕✓ 顶部动作行 / track 底自绘芯片 → M3 AdaptiveSheet
-// （手机 / 宽屏底部抽屉，平板居中大对话框）+ M3 FilterChip + 底部主操作；
-// 日期仍是只读（记录=今天、编辑=原记录日期），备注原样透传。
-// 颜色：选中 = primaryContainer 药丸 + onPrimaryContainer 图文；未选中 = surfaceContainerHigh
-// 实底（本主题 outline 过淡，实底比描边更清楚），选中态同时用勾选图标表达，不只靠颜色。
-// ============================================================================
-
-/** 经量选项：无（null）+ 全部档位 */
 private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entries
 
-/** 记录表单草稿：顺序即保存顺序，全按枚举 ordinal / 位掩码存成 Int，Bundle 可直接携带 */
 private val RecordDraftSaver: Saver<RecordDraft, Any> = listSaver(
     save = { draft ->
         listOf(
@@ -96,16 +76,6 @@ private val RecordDraftSaver: Saver<RecordDraft, Any> = listSaver(
     }
 )
 
-/**
- * 记录/编辑底部弹窗（M3）。
- *
- * @param initialDate 新建记录时的日期（今天 / 历史页选中的日期）
- * @param initialFlowLevel 新建时的默认经量
- * @param hasCurrentCycle 是否存在进行中的周期（决定标题与保存模式）
- * @param existingRecord 非空 = 编辑已有记录（日期锁定原记录日期，备注原样透传）
- * @param onDismiss 关闭（取消 / 下滑 / 点遮罩）
- * @param onSave 保存：收起动画播完后回调，避免面板瞬间消失
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordSheetM3(
@@ -119,15 +89,11 @@ fun RecordSheetM3(
     ) -> Unit,
     modifier: Modifier = Modifier,
     initialDate: LocalDate = LocalDate.now(),
-    /** 逻辑层的"今天"：日期标签用它判断是否补记历史日期，UI 不再自己读系统时钟 */
     today: LocalDate = LocalDate.now(),
     initialFlowLevel: FlowLevel? = FlowLevel.LIGHT,
     hasCurrentCycle: Boolean = false,
     existingRecord: DailyRecord? = null
 ) {
-    // 表单类抽屉：满高起始，不先停在半高——本表单的主操作「保存记录」在底部，
-    // 半屏起始会把它推到屏幕外（原因见 ui/components/AdaptiveSheet.kt 文件头）。
-    // 形状 / 限宽 / 顶边让位 / 系统栏 inset / 平板居中态统一由 AdaptiveSheet 决定。
     AdaptiveSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
@@ -140,7 +106,6 @@ fun RecordSheetM3(
             hasCurrentCycle = hasCurrentCycle,
             existingRecord = existingRecord,
             onSave = { date, flowLevel, symptoms, mood, note ->
-                // 先收起再落库：列表/首页在保存后立刻刷新，面板已滑出不会闪
                 sheetScope.dismissAfterAnimation {
                     onSave(date, flowLevel, symptoms, mood, note)
                 }
@@ -160,9 +125,6 @@ private fun RecordSheetM3Content(
     onSave: (LocalDate, FlowLevel?, Set<Symptom>, Mood?, String?) -> Unit
 ) {
     val selectedDate = existingRecord?.date ?: initialDate
-    // 草稿存 rememberSaveable：旋转 / 折叠时面板还开着（可见性在 ViewModel），输入不能丢。
-    // 首页的 existingRecord 是异步取回来的：只有用户还没动过表单时才按它初始化，
-    // 否则记录到达会把用户刚选的经量/症状/情绪盖掉。
     var draft by rememberSaveable(stateSaver = RecordDraftSaver) {
         mutableStateOf(draftFromRecord(existingRecord, initialFlowLevel))
     }
@@ -180,14 +142,11 @@ private fun RecordSheetM3Content(
         !hasCurrentCycle -> R.string.record_new_cycle_title
         else -> R.string.record_today_title
     }
-    // 日期只读：记录/编辑显示「9月22日 · 星期二」；开始新周期显示「日期 · 一句说明」，
-    // 从日历回填到过去日期时必须能确认是哪一天。
     val subtitle = if (existingRecord == null && !hasCurrentCycle) {
         stringResource(R.string.record_new_cycle_sub_dated, selectedDate.format(dateFormatter))
     } else {
         selectedDate.format(dateFormatter)
     }
-    // 补记历史日期时不能再用「今日情绪」
     val moodLabelRes = if (selectedDate == today) {
         R.string.record_mood_label
     } else {
@@ -201,7 +160,6 @@ private fun RecordSheetM3Content(
             .padding(horizontal = 24.dp)
             .padding(top = 4.dp, bottom = 28.dp)
     ) {
-        // 标题 + 日期；关闭靠点遮罩 / 下滑 / 返回键（M3：关闭按钮只在全屏抽屉里需要）
         Text(
             text = stringResource(titleRes),
             style = MaterialTheme.typography.headlineSmall.copy(
@@ -218,7 +176,6 @@ private fun RecordSheetM3Content(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 经量：单选
         RecordSectionHeader(text = stringResource(R.string.record_flow_label))
         Spacer(modifier = Modifier.height(10.dp))
         FlowRow(
@@ -241,7 +198,6 @@ private fun RecordSheetM3Content(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 身体症状：多选
         RecordSectionHeader(
             text = stringResource(R.string.record_symptoms_label),
             hint = stringResource(R.string.record_symptoms_multi_hint)
@@ -273,7 +229,6 @@ private fun RecordSheetM3Content(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // 情绪：emoji + 文案；再点一次取消
         RecordSectionHeader(text = stringResource(moodLabelRes))
         Spacer(modifier = Modifier.height(10.dp))
         FlowRow(
@@ -321,7 +276,6 @@ private fun RecordSheetM3Content(
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        // 底部主操作：全宽保存（拇指区、唯一实心 CTA）
         Button(
             onClick = {
                 onSave(
@@ -366,7 +320,6 @@ private fun draftFromRecord(existingRecord: DailyRecord?, initialFlowLevel: Flow
         mood = existingRecord?.mood
     )
 
-/** 小节标题 + 可选提示（多选），与页面的 section header 同一档 */
 @Composable
 private fun RecordSectionHeader(text: String, hint: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -386,7 +339,6 @@ private fun RecordSectionHeader(text: String, hint: String? = null) {
     }
 }
 
-/** 单选/多选共用芯片：选中 = 主色药丸 + 勾选图标（不只靠颜色） */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecordFilterChip(
@@ -422,7 +374,6 @@ private fun RecordFilterChip(
 
 @Composable
 private fun recordChipColors() = FilterChipDefaults.filterChipColors(
-    // 未选中用实底容器而不是描边：芯片在密集表单里需要一块稳定的可点面
     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     labelColor = MaterialTheme.colorScheme.onSurface,
     iconColor = MaterialTheme.colorScheme.onSurface,
@@ -431,10 +382,6 @@ private fun recordChipColors() = FilterChipDefaults.filterChipColors(
     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
 )
-
-// ============================================================================
-// 预览
-// ============================================================================
 
 @Preview(showBackground = true, name = "记录弹窗 M3E · 新建")
 @Composable
@@ -453,10 +400,4 @@ private fun RecordSheetM3Preview_New() {
     }
 }
 
-/**
- * 表单类抽屉在手机竖屏下的高度档（占整窗比例，iOS detent 口径）。
- *
- * **满高（1f）**：记录 / 新建周期 / 编辑 / PIN 键盘共用这张表单，
- * 面板顶端停在顶部安全区（状态栏）下沿，玻璃不画进状态栏区域。
- */
 val RecordSheetHeightFraction = 1f

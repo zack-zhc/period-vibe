@@ -15,12 +15,6 @@ import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.phaseData
 import java.time.LocalDate
 
-// ============================================================================
-// 首页 Hero 柱状图的独立预览页：把五种柱态（无记录 / 有记录无经量 / 量少中多 /
-// 预测经期 / 排卵提示）铺在同一条 7 天轴上，方便在 Compose Preview 里逐个核对
-// 高度映射、颜色与今天焦点，不需要跑整页。
-// ============================================================================
-
 private fun galleryBars(today: LocalDate): List<HomeWeekBar> {
     val flows = mapOf(
         -1 to FlowLevel.LIGHT,

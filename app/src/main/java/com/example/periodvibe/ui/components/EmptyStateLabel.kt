@@ -16,12 +16,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.example.periodvibe.ui.theme.AppType
 
-/**
- * 空态状态标签：一句「现在为什么是空的」，放在空态大标题上方，历史页与分析页共用。
- *
- * 空态标题与图形都是邀请 / 预告语法（"从今天起…" / "先记一次…"），
- * 只有这一行直接说明状态；读屏进入空态时它也是最先读到的文字。
- */
 @Composable
 fun EmptyStateLabel(
     text: String,

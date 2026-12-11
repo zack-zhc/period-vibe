@@ -40,17 +40,6 @@ import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-// ============================================================================
-// 首页「接下来」的 28 天时间线
-// ----------------------------------------------------------------------------
-// 它承担两件事：
-//   1. 取代原来两枚统计瓦片：把"下次经期 / 预计排卵"放进一条从今天出发的时间轴；
-//   2. 充当相位色的图例：四个阶段怎么分布，一眼看到，不再需要环上画四段弧。
-//
-// 口径与首页环、日历一致：相位来源是 domain 的 phaseWindowForDay（黄体期来自设置）。
-// ============================================================================
-
-/** 从今天起 [days] 天，逐日所属阶段（与环/日历同一套分段函数） */
 fun forecastPhases(
     cycleDay: Int,
     cycleLength: Int,
@@ -118,7 +107,6 @@ fun ForecastTimelineCard(
             false
         )
 
-        // 今天正好落在预测经期窗口内：环上已经给出「预计今天」，这里不能再退回「暂未估算」
         nextPeriodIndex == 0 -> Triple(
             stringResource(R.string.home_next_period),
             stringResource(R.string.home_next_period_today),
@@ -196,7 +184,6 @@ private fun ForecastStrip(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        // 标记行：今天（实心点）/ 预计排卵（空心圈）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -229,7 +216,6 @@ private fun ForecastStrip(
             }
         }
         Spacer(Modifier.height(4.dp))
-        // 相位色带：经期段略高，读起来像"一条带上的隆起"
         Row(
             modifier = Modifier
                 .fillMaxWidth()

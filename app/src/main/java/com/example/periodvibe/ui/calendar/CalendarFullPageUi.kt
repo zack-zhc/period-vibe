@@ -1447,7 +1447,6 @@ internal fun DayDetailsSheetContent(
             }
 
             if (loading) {
-                // 顶部状态行已经提示“正在读取”，这里保持安静
             } else if (actions.isEmpty()) {
                 Text(
                     text = stringResource(R.string.cal_future_date),

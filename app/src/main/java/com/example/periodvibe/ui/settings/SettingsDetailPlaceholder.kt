@@ -42,18 +42,6 @@ import com.example.periodvibe.ui.settings.components.shape
 import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 
-// ============================================================================
-// 设置页 list/detail 双栏的详情栏空态（由 SettingsListDetailMetadata.ListPane 经
-// ListDetailSceneStrategy.listPane(detailPlaceholder = ...) 提供）：
-// 宽屏分栏时列表栏未选中任何设置项，详情栏显示本占位；窄窗落回单栏，本页不出现。
-//
-// 形态与历史页详情栏空态同一套：一句引导 + 详情页同构的轻量内容预览
-// （开关行 + 带组头的数值 / 滑杆行，行形状直接复用设置分段的 16/4dp）。
-// 预览只回答"点选后右侧会长出什么"，用中性容器色、不写数据，并整体从语义树隐藏；
-// 它不是加载态（加载有独立的加载指示器/重试）。
-// ============================================================================
-
-/** 预览列宽：比设置详情内容列（640dp）窄一档，读作"点选后的缩略预览"而不是真页面 */
 private val PlaceholderContentMaxWidth = 420.dp
 
 private val SwitchRowHeight = 64.dp
@@ -65,8 +53,6 @@ private val SwitchTrackHeight = 22.dp
 @Composable
 fun SettingsDetailPlaceholder(modifier: Modifier = Modifier) {
     Box(
-        // 双栏空态必须自己铺主题底：场景层虽已铺 surface，这里再显式画一层，
-        // 保证单独预览/单独复用时也不会露出 windowBackground
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
@@ -74,7 +60,6 @@ fun SettingsDetailPlaceholder(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Column(
-            // 最小双栏窗口（480dp 高）放不下时允许滚动而不是裁掉引导文字
             modifier = Modifier
                 .widthIn(max = PlaceholderContentMaxWidth)
                 .verticalScroll(rememberScrollState())
@@ -104,7 +89,6 @@ fun SettingsDetailPlaceholder(modifier: Modifier = Modifier) {
     }
 }
 
-/** 设置详情页内容骨架：开关行 / 组头 / 值行 + 滑杆行，行卡形状与真页面同源 */
 @Composable
 private fun SettingsPlaceholderSkeleton() {
     Column(
@@ -112,7 +96,6 @@ private fun SettingsPlaceholderSkeleton() {
             .fillMaxWidth()
             .clearAndSetSemantics {}
     ) {
-        // 单行成组：开关行（设置详情页最常见的首组形态）
         SettingsSkeletonCard(position = SettingsRowPosition.Only) {
             Row(
                 modifier = Modifier
@@ -132,7 +115,6 @@ private fun SettingsPlaceholderSkeleton() {
             }
         }
         Spacer(modifier = Modifier.height(20.dp))
-        // 带组头的数值组：普通值行 + 滑杆行（与周期参数页同构）
         SkeletonBar(
             modifier = Modifier
                 .padding(start = 4.dp)
@@ -195,7 +177,6 @@ private fun SettingsSkeletonCard(
     }
 }
 
-/** 离散滑杆的占位：4dp 轨道 + 14dp 滑块（滑块停在约 38% 处，读作"可调的数值"） */
 @Composable
 private fun SkeletonSliderTrack() {
     BoxWithConstraints(

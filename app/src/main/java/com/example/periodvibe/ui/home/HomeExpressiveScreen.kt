@@ -159,50 +159,11 @@ import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-// ============================================================================
-// 首页 · Phase Sky（「一片天色 + 一张纸」）
-// ----------------------------------------------------------------------------
-// 用户在首页只问两件事——「我现在处在周期哪儿」「今天该做什么」。
-// 这一版把"我现在在哪"做成一片铺满上半屏的相位天色 + 一个只回答
-// 「本阶段还剩几天」的一句话 + 今天前后各三天的柱状图；四个阶段怎么分布交给下方的 28 天时间线。
-//
-// 信息结构：
-//   1. 天色：从状态栏铺到「地平线」（下凸浅弧），相位换色时整片过渡；
-//   2. Header：页名「今天 · 日期」+ 溢出菜单（设置），标题带 heading 语义；
-//   3. Hero：相位 eyebrow + 一句话倒计时 + M3E「滚轮」柱状图（视口 7 根、正中 = 聚焦日、柱高 = 经量）
-//      + 墨色 SplitButton（记录/编辑今日 + 相关动作）；
-//   4. 纸面：永远展示「当日记录 + 当日贴士」——时间机器下今天也只是普通一天；
-//      原先的「接下来」时间线不再出现在首页（预测可在日历/分析查看）。
-//   5. 时间机器：左右拨动滚轮（或点侧边柱）把某天转到正中，header/eyebrow/倒计时/天色/CTA 全部跟着换主语；
-//      点正中柱、header 的「今天」按钮或尾部菜单「回到今天」回今天；CTA 永远对当前查看日生效（未来日期降级为回到今天）。
-//
-// 自适应：
-//   · 手机竖屏（Portrait）：单列，天色在上、纸面在下，**整页一起滚动**
-//     （天色、图表、主操作与纸面同属一个滚动容器，不再出现"上半屏钉死、
-//     只有下半屏能滚"的双层滚动）；
-//   · 宽窗 / 平板（Wide 以上）：左侧"封面"天色竖栏 + 右侧事实栏；
-//   · 手机横屏（WideCompact）：同样双栏（高度只有 400dp 上下，纵向放不下单列），
-//     两栏都消费整窗安全区（含挖孔），右栏纵向节奏压缩并收起"当前阶段"长文，
-//     保证一屏读完、不被屏幕下沿或挖孔切掉；
-//   · 字号放大：图表高度固定、文字可放大，整页可滚动，不钳字号。
-//
-// 无障碍：
-//   · 倒计时合并为单个语义节点，一句话播报「本阶段还剩 N 天，共 M 天」；
-//   · 柱状图每根柱是独立可点选节点（日期 + 星期 + 经量/预测/无记录，选中态走 selected 语义）；
-//   · 纯装饰（天色/地平线）contentDescription = null；
-//   · 更换阶段/进度的动画受系统「减弱动效」控制（减弱时过渡时长为 0）。
-// ============================================================================
-
 private val CompactSkyHeight = 536.dp
 private val CompactHeightSkyHeight = 360.dp
 private val HorizonDip = 36.dp
 private val CompactHeightHorizonDip = 24.dp
 
-/**
- * 天色区高度随系统字号放大：这一块是固定高度的封面（背景要画地平线圆弧），
- * 2× 字号下标题/倒计时/图例会长高 100dp 以上，1× 的高度会把 CTA 顶出地平线被纸面截断。
- * 每多 1× 字号补 120dp（最多补到 2.4×，避免极端档位无限拉长）。
- */
 @Composable
 private fun adaptiveSkyHeight(base: Dp): Dp {
     val fontScale = LocalDensity.current.fontScale
@@ -265,8 +226,6 @@ fun HomeExpressiveScreen(
         onPauseOrDispose { }
     }
 
-    // 面板/对话框共用的"今天"：优先取逻辑层随状态下发的日期（空态也带），
-    // 只有状态尚未就绪时才退回当前选中日期，避免 UI 自己再读系统时钟
     val screenToday = when (val state = homeData) {
         is HomeUiState.Success -> state.today
         is HomeUiState.NoData -> state.today
@@ -287,9 +246,6 @@ fun HomeExpressiveScreen(
         AnimatedContent(
             targetState = homeData,
             modifier = Modifier.fillMaxSize(),
-            // 空态与有数据是同一棵树（同一个 contentKey）：切换时只换槽位内容，
-            // 天色 / 柱状图 / CTA 由 PhaseSkyHomeBody 内部原地过渡，不能在这里重建。
-            // Loading / Error ↔ 首页才是整页换骨架，走 fade-through。
             contentKey = { state ->
                 if (state is HomeUiState.NoData || state is HomeUiState.Success) {
                     "homeScene"
@@ -301,7 +257,6 @@ fun HomeExpressiveScreen(
                 if (reducedMotion) {
                     fadeIn(tween(durationMillis = 0)) togetherWith fadeOut(tween(durationMillis = 0))
                 } else {
-                    // M3 fade-through：旧页 60ms 淡出，新页延迟 60ms 淡入并轻微放大。
                     (fadeIn(tween(durationMillis = 240, delayMillis = 60)) +
                         scaleIn(
                             animationSpec = tween(durationMillis = 240, delayMillis = 60),
@@ -349,7 +304,6 @@ fun HomeExpressiveScreen(
     if (showRecordSheet || showNewCycleSheet) {
         RecordSheetM3(
             initialDate = selectedDate,
-            // 日期标签以逻辑层的 "today" 为基准，避免 UI 自己再读一次系统时间
             today = screenToday,
             hasCurrentCycle = successState?.hasCurrentCycle == true,
             existingRecord = existingRecord,
@@ -389,8 +343,6 @@ fun HomeExpressiveScreen(
     if (showPhaseDetail && successState != null) {
         PhaseDetailSheet(
             phase = successState.phase,
-            // 阶段第几天 / 总天数由 domain 算好（phaseStartDay / phaseLength），
-            // UI 不再按自己的一套四段算法重算，避免和阶段名口径不一致
             phaseDayIndex = (successState.cycleDay - successState.phaseStartDay + 1)
                 .coerceIn(1, successState.phaseLength),
             phaseLength = successState.phaseLength,
@@ -398,15 +350,6 @@ fun HomeExpressiveScreen(
         )
     }
 }
-
-// ============================================================================
-// 首页主体：空态与有数据共用同一棵「天色 + 纸面」骨架
-//
-// 两种状态不是两棵树互相淡入淡出，而是同一棵树换内容：天色颜色、眉心、倒计时/主张、
-// 柱状图数据、主按钮、纸面各在自己槽位里原地过渡。柱高由 HomeWeekChart 内部
-// animateFloatAsState 插值，所以第一根经期柱是"从空柱长出来"的，而不是换了一张图。
-// Loading / Error ↔ 首页仍是整页 fade-through（那才是整页换骨架）。
-// ============================================================================
 
 @Immutable
 private data class HomeHeroModel(
@@ -428,12 +371,6 @@ private data class HomeHeroModel(
     val onCenterDayClick: ((LocalDate) -> Unit)?
 )
 
-/**
- * 空态的滚轮：与有数据共用同一段 90/45 天窗口，只是每天都是「无记录」。
- *
- * 窗口必须和有数据一致（而不是只取 7 根）：这样数据到达时柱状图条目按日期对齐，
- * 柱高能原地插值长出来，滚动列表也不会因为条目数变化而丢掉"今天居中"。
- */
 private fun emptyWeekBars(today: LocalDate): List<HomeWeekBar> =
     (-HOME_CHART_SCROLL_PAST_DAYS..HOME_CHART_SCROLL_FUTURE_DAYS).map { offset ->
         HomeWeekBar(
@@ -467,11 +404,7 @@ private fun rememberHomeHeroModel(
     today: LocalDate,
     initialFocusedDate: LocalDate?
 ): HomeHeroModel {
-    // 滚轮被拨动时查看日实时跟随，但下方当日卡片的进退场动画要先关掉：
-    // 否则一次快速滚动会连续叠出十几份卡片内容
     var isWheelScrolling by remember { mutableStateOf(false) }
-    // 模型要能通过 Strong Skipping 的 == 闸门：回调必须跨重组保持同一实例，
-    // 否则 data class 的 equals 永远不等，子组合每帧都要重建
     val onWheelScrollChange: (Boolean) -> Unit = remember {
         { scrolling -> isWheelScrolling = scrolling }
     }
@@ -479,8 +412,6 @@ private fun rememberHomeHeroModel(
         success?.weekBars ?: emptyWeekBars(today)
     }
 
-    // 时间机器：整页只有一个日期主语 focusedDate（默认今天）。
-    // 空态只有今天可选，滚轮回调为 null（列表不可拨动）。
     var focusedEpochDay by rememberSaveable {
         mutableStateOf((initialFocusedDate ?: today).toEpochDay())
     }
@@ -498,7 +429,6 @@ private fun rememberHomeHeroModel(
     val isTodayFocused = subjectDate == today
     val isFutureFocused = subjectDate.isAfter(today)
 
-    // 空态用无相位的中性天色；数据到达后同一组 animateColorAsState 原地过渡到相位色
     val targetInfo = if (success == null) emptySkyInfo() else phaseData(subjectPhase)
     val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val heroColor by animateColorAsState(targetInfo.heroContainer, effectsSpec, label = "skyHero")
@@ -573,11 +503,6 @@ private fun rememberHomeHeroModel(
     )
 }
 
-/**
- * 首页主体（空态 / 有数据共用）：`homeState` 只会是 [HomeUiState.NoData] 或
- * [HomeUiState.Success]，由 HomeExpressiveScreen 以同一个 contentKey 挂载，
- * 状态切换时这棵树不重建，槽位内的动画才有连续的主语。
- */
 @Composable
 private fun PhaseSkyHomeBody(
     homeState: HomeUiState,
@@ -591,7 +516,6 @@ private fun PhaseSkyHomeBody(
     onBackfillClick: () -> Unit,
     onPhaseClick: () -> Unit,
     onRecordDate: (LocalDate) -> Unit = {},
-    /** 仅供 @Preview 指定初始查看日；运行时默认今天 */
     initialFocusedDate: LocalDate? = null
 ) {
     val form = LocalAppFormFactorMetrics.current
@@ -628,12 +552,6 @@ private fun PhaseSkyHomeBody(
     }
 
     if (twoPane) {
-        // 双栏（平板 / 折叠屏 / 手机横屏）：左右两栏各自让出整窗安全区——状态栏、导航条以及
-        // **挖孔**（displayCutout）都在其中：横屏朝向转到另一半时，右侧纸面的最后几行
-        // 会被挖孔区域盖住或切掉。
-        // 封面卡面一律铺到屏幕上下沿、Start 侧贴住导航轨，只保留 End 侧 12dp 间距与圆角：
-        // 折叠屏内屏接近正方形，若按"窗口宽 > 高"切换拓展/浮卡，同一块屏幕旋转一下就会
-        // 变一种形态；这里固定用拓展卡面，两种朝向保持同一张封面。
         Row(modifier = Modifier.fillMaxSize()) {
             SkyCoverPane(
                 model = model,
@@ -670,8 +588,6 @@ private fun PhaseSkyHomeBody(
                         focusedBar = model.focusedBar,
                         today = today,
                         bottomInset = 0.dp,
-                        // 矮窗（手机横屏 ≈443dp 高）一屏放不下"当前阶段"长文：与竖屏口径一致，
-                        // 长文留在阶段详情抽屉里，一屏只保留能完整读完的"当日记录 + 当日贴士"。
                         showPhaseDetails = !form.isCompactHeight,
                         compact = form.isCompactHeight,
                         animateDayChange = !model.isWheelScrolling,
@@ -684,8 +600,6 @@ private fun PhaseSkyHomeBody(
             }
         }
     } else {
-        // 单列（手机竖屏）：整页是一条连续长页——天色、图表、主操作与下方纸面同属
-        // 一个滚动容器，滚动时一起上移。
         val compactHeight = form.isCompactHeight
         val skyHeight = adaptiveSkyHeight(if (compactHeight) CompactHeightSkyHeight else CompactSkyHeight)
         val dip = if (compactHeight) CompactHeightHorizonDip else HorizonDip
@@ -699,7 +613,6 @@ private fun PhaseSkyHomeBody(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 天色底色 + 地平线下凸的圆弧一起成为滚动内容的第一屏。
                     .height(skyHeight + dip)
             ) {
                 SkyBackdrop(
@@ -743,7 +656,6 @@ private fun PhaseSkyHomeBody(
                         focusedDate = model.subjectDate,
                         focusedBar = model.focusedBar,
                         today = today,
-                        // 宿主 Scaffold 的页面内容铺满整窗：页面必须自己把底栏高度让出来
                         bottomInset = bottomInset,
                         showPhaseDetails = false,
                         scrollable = false,
@@ -763,7 +675,6 @@ private fun PhaseSkyHomeBody(
     }
 }
 
-/** 纸面槽位（当日记录 ⇄ 记录后可获得）的原地过渡：淡入 + 轻微上移，高度平滑。 */
 private fun homePaperTransition(reducedMotion: Boolean): ContentTransform {
     val enterMs = if (reducedMotion) 0 else 240
     val enterDelay = if (reducedMotion) 0 else 60
@@ -774,9 +685,6 @@ private fun homePaperTransition(reducedMotion: Boolean): ContentTransform {
             slideOutVertically(tween(durationMillis = exitMs)) { -it / 16 })
 }
 
-// ----------------------------------------------------------------------------
-// 手机：天色区（Header + 眉心 + 倒计时/主张 + 柱状图 + 主操作）
-// ----------------------------------------------------------------------------
 @Composable
 private fun SkyHeroColumn(
     model: HomeHeroModel,
@@ -800,7 +708,6 @@ private fun SkyHeroColumn(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         header(Modifier)
-        // 天色区里垂直分配留白：Header 贴顶，图表组略偏上居中（不是全堆在顶部）
         Spacer(Modifier.weight(if (compactHeight) 0.35f else 0.55f))
 
         AnimatedContent(
@@ -823,7 +730,6 @@ private fun SkyHeroColumn(
 
         Spacer(Modifier.height(if (compactHeight) 8.dp else 12.dp))
 
-        // 空态主张 ⇄ 倒计时：同一槽位原地交叉过渡，容器高度跟着动画（下方图表随之上移）
         AnimatedContent(
             targetState = empty,
             transitionSpec = {
@@ -918,9 +824,6 @@ private fun SkyHeroColumn(
     }
 }
 
-// ----------------------------------------------------------------------------
-// Hero 文本槽：一句倒计时（有数据时）
-// ----------------------------------------------------------------------------
 @Composable
 private fun CountdownBlock(
     countdown: CountdownUi,
@@ -973,9 +876,6 @@ private fun CountdownBlock(
     }
 }
 
-// ----------------------------------------------------------------------------
-// Hero 文本槽：空态主张（无数据时）
-// ----------------------------------------------------------------------------
 @Composable
 private fun EmptyIntroBlock(
     ink: Color,
@@ -1006,9 +906,6 @@ private fun EmptyIntroBlock(
     }
 }
 
-// ----------------------------------------------------------------------------
-// Hero 文本槽：一句倒计时（有数据时）
-// ----------------------------------------------------------------------------
 private data class CountdownUi(
     val label: String,
     val number: String,
@@ -1017,7 +914,6 @@ private data class CountdownUi(
     val a11y: String
 )
 
-/** 浏览模式下，倒计时读的是「那一天在它所属相位里的进度」。 */
 @Composable
 private fun rememberFocusedCountdown(bar: HomeWeekBar?): CountdownUi {
     val phase = bar?.phase ?: CyclePhase.LUTEAL
@@ -1047,7 +943,6 @@ private fun focusedEyebrow(phase: CyclePhase, showLate: Boolean): String =
         stringResource(phase.displayNameRes())
     }
 
-/** 时间机器 CTA 文案：永远说清楚要动哪一天，“今天”只在真的今天出现。 */
 @Composable
 private fun focusedCtaLabel(
     cta: FocusedDayCta,
@@ -1110,9 +1005,6 @@ private fun rememberCountdown(
             a11y = pluralStringResource(R.plurals.home_ring_a11y_countdown, state.daysUntilPeriod, state.daysUntilPeriod)
         )
     }
-    // 阶段第几天 / 总天数：直接消费 domain 算好的 phaseStartDay / phaseLength。
-    // 旧实现在这里用 UI 层的四段算法重算一遍（且硬编码黄体期 14 天），
-    // 用户改设置里的黄体期后会出现"阶段名与天数各按一套口径"。
     val phaseDay = (state.cycleDay - state.phaseStartDay + 1).coerceIn(1, state.phaseLength)
     val remaining = (state.phaseLength - phaseDay).coerceAtLeast(0)
     return CountdownUi(
@@ -1130,22 +1022,11 @@ private fun rememberCountdown(
     )
 }
 
-/** 倒计时数字后的单位：1 天用单数，避免出现 "1 days"。 */
 @Composable
 private fun dayUnit(count: Int): String = stringResource(
     if (count == 1) R.string.home_expressive_day_unit else R.string.home_expressive_days_unit
 )
 
-// ----------------------------------------------------------------------------
-// 平板 / 折叠屏 / 手机横屏：左侧"封面"天色竖栏（与手机同一套槽位，只是度量按机位压缩）
-// ----------------------------------------------------------------------------
-
-/**
- * 双栏左侧封面卡：卡面铺到屏幕上下沿、Start 侧与导航轨对齐，只保留 End 侧的 12dp
- * 间隙与圆角（折叠屏旋转朝向时形态不变）。
- * 版心（header / 图表 / CTA）跟着贴到卡面上下沿：header 只让系统栏、CTA 只让底栏，
- * 中间内容在两者之间居中。
- */
 @Composable
 private fun SkyCoverPane(
     model: HomeHeroModel,
@@ -1159,8 +1040,6 @@ private fun SkyCoverPane(
 ) {
     val form = LocalAppFormFactorMetrics.current
     val empty = model.success == null
-    // 封面栏是固定高度的装饰性卡片：字号放大到 2× 时内容会超出卡面被圆角裁掉，
-    // 大字号下改为可滚动 + 压缩柱区；平板封面高 852dp，2× 仍有富余，阈值取得更高。
     val fontScale = LocalDensity.current.fontScale
     val scrollFallback = if (form.isTabletForm) fontScale > 2.6f else fontScale > 1.3f
     val chartHeight = when {
@@ -1174,7 +1053,6 @@ private fun SkyCoverPane(
 
     Box(
         modifier = modifier
-            // Start 侧的挖孔/侧边系统栏已由导航轨让开，铺满时只让 End 侧；竖向交给卡内容
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
             .padding(end = 12.dp)
             .clip(RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp))
@@ -1253,7 +1131,6 @@ private fun SkyCoverPane(
                         countdown = model.countdown!!,
                         info = model.info,
                         compact = form.isCompactHeight,
-                        // 横屏 + 大字号时封面栏放不下三行说明：省掉与右栏重复的「第 X 天，共 Y 天」
                         showSub = !(form.isCompactHeight && fontScale > 1.3f)
                     )
                 }
@@ -1349,11 +1226,8 @@ private fun FactsPane(
     onEndCycleClick: () -> Unit,
     onPhaseClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** 矮窗（手机横屏）：纵向节奏整体压缩，保证一屏内能完整读完 */
     compact: Boolean = false,
-    /** false 时由外层页面统一滚动（竖屏整页滚动），本组件不再自带竖向滚动 */
     scrollable: Boolean = true,
-    /** 滚轮正在实时切换查看日：当日卡片直接换，不叠 200ms 的进退场（否则一次滚动会叠出十几份内容） */
     animateDayChange: Boolean = true,
     topSpacer: Dp = if (compact) 16.dp else 32.dp
 ) {
@@ -1368,9 +1242,7 @@ private fun FactsPane(
             .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = 20.dp)
     ) {
-        // 与天色下沿的圆弧留出呼吸；竖屏整页滚动时调用方传 0。
         Spacer(Modifier.height(topSpacer))
-        // 时间机器：纸面永远展示「当前查看日」的当日记录，滚到哪就是哪一天
         AnimatedContent(
             targetState = focusedDate,
             transitionSpec = {
@@ -1415,7 +1287,6 @@ private fun FactsPane(
                     )
                 }
 
-                // 经期过长提示只在看今天时出现（它是"现在该不该结束"的今日动作）
                 if (date == today && state.suggestEndPeriod) {
                     Spacer(Modifier.height(promptGap))
                     EndPeriodPromptCard(dayCount = state.cycleDay, onClick = onEndCycleClick)
@@ -1470,7 +1341,6 @@ private fun FactsPane(
         Spacer(Modifier.height(bottomInset + if (compact) 16.dp else 24.dp))
     }
 }
-/** 页名/查看日期 + 回到今天 + 溢出菜单（设置）。标题带 heading 语义：读屏可按标题跳转。 */
 @Composable
 private fun HomeHeader(
     focusedDate: LocalDate,
@@ -1486,7 +1356,6 @@ private fun HomeHeader(
     val dateText = remember(focusedDate, locale) {
         focusedDate.format(AppDateFormats.monthDayWeekdayFormatter(locale))
     }
-    // 时间机器：不是今天就不出现"今天"二字，日期本身就是标题
     val title = if (isToday) {
         stringResource(R.string.home_page_title) + " · " + dateText
     } else {
@@ -1538,10 +1407,6 @@ private fun HomeHeader(
         }
     }
 }
-/**
- * Hero 主操作区：未来日期是只读态，只有「回到今天 / 结束周期」两件事——
- * 并排两个按钮，不再塞下拉菜单；其余查看日仍是「主操作 + 更多」的 SplitButton。
- */
 @Composable
 private fun HeroPrimaryActions(
     cta: FocusedDayCta,
@@ -1559,8 +1424,6 @@ private fun HeroPrimaryActions(
 ) {
     val reducedMotion = rememberReducedMotion()
     val target = if (isFutureFocused) 1f else 0f
-    // 单 CTA ↔ 双按钮的分裂/融合：0→0.5 单 CTA 横向压扁淡出，0.5→1 双按钮从中心展开；
-    // 反向播放就是两枚按钮向中间收拢、融合成一根 CTA。
     val progress by animateFloatAsState(
         targetValue = target,
         animationSpec = if (reducedMotion) {
@@ -1571,7 +1434,6 @@ private fun HeroPrimaryActions(
         label = "heroActionsMorph"
     )
     val morphOrigin = TransformOrigin(0.5f, 0.5f)
-    // 形变进度只在图层 lambda / 派生布尔里读：原先在 composition 里每帧读，会让整组按钮 60fps 重组
     val singleEnabled by remember(isSaving) { derivedStateOf { !isSaving && progress < 0.5f } }
     val dualEnabled by remember(isSaving) { derivedStateOf { !isSaving && progress >= 0.5f } }
     val singleSemanticsCleared by remember { derivedStateOf { progress > 0.3f } }
@@ -1634,7 +1496,6 @@ private fun HeroPrimaryActions(
     }
 }
 
-/** 未来日期只读态的两枚按钮组；大字号下自动改上下排列。 */
 @Composable
 private fun FutureDualActions(
     enabled: Boolean,
@@ -1690,7 +1551,6 @@ private fun FutureDualActions(
         }
     }
 }
-/** 未来日期只读态的两枚并排按钮之一：filled = 回到今天，tonal = 结束周期。 */
 @Composable
 private fun HeroDualButton(
     label: String,
@@ -1755,9 +1615,6 @@ private fun SplitPrimaryButton(
     onSecondary: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // M3 Expressive 尺寸档：本按钮 = M（56dp）。圆角与按下形变（药丸 → 收窄圆角）来自
-    // SplitButtonShapes 的 M token，展开菜单时尾段由 checked shape 变成正圆。
-    // 高度随系统字号放大：M 档的纵向内边距 16×2 + 标签行高，固定 56dp 在 2× 字号会把标签裁掉。
     val minHeight = with(LocalDensity.current) {
         MaterialTheme.typography.labelLargeEmphasized.lineHeight.toDp() + 32.dp
     }
@@ -2144,9 +2001,6 @@ private fun EndPeriodPromptCard(dayCount: Int, onClick: () -> Unit) {
     }
 }
 
-// ----------------------------------------------------------------------------
-// 天色背景：实色相位底 + 右上角极淡相位光晕 + 下沿下凸浅弧
-// ----------------------------------------------------------------------------
 @Composable
 private fun SkyBackdrop(
     skyHeight: Dp,
@@ -2182,7 +2036,6 @@ private fun SkyBackdrop(
     }
 }
 
-// 空态的主按钮：M3 Expressive Filled Button（M 档 56dp，按下时从药丸收窄圆角）。
 @Composable
 private fun EmptyStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val height = 56.dp
@@ -2207,7 +2060,6 @@ private fun EmptyStartButton(onClick: () -> Unit, modifier: Modifier = Modifier)
     }
 }
 
-// 空态纸面：与成功态「当日记录 / 当日贴士」同族的整行卡片，大字号下不再两列挤到截断。
 @Composable
 private fun EmptyFactsPane(
     bottomInset: Dp,
@@ -2251,7 +2103,6 @@ private fun EmptyFactsPane(
     }
 }
 
-/** 空态"记录后可获得"整行卡片：与成功态 TipCard 同族（ListCardShape + 图标瓷贴 + 两行文本） */
 @Composable
 private fun EmptyFeatureRow(
     icon: ImageVector,
@@ -2391,10 +2242,6 @@ private fun HomeErrorBody(
     }
 }
 
-// ============================================================================
-// 阶段详情 / 确认弹窗 / 文案与时间
-// ============================================================================
-
 @Composable
 private fun PhaseDetailSheet(
     phase: CyclePhase,
@@ -2404,7 +2251,6 @@ private fun PhaseDetailSheet(
 ) {
     val info = phaseData(phase)
     val tips = stringArrayResource(getTodayTipResArray(phase))
-    // 阶段详情按内容包裹起始；形状 / 限宽 / 顶边让位 / 系统栏 inset / 平板居中态统一由 AdaptiveSheet 决定
     AdaptiveSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -2517,10 +2363,6 @@ private fun expressivePhaseDescriptionRes(phase: CyclePhase): Int = when (phase)
     CyclePhase.SAFE -> R.string.phase_desc_safe
 }
 
-// ============================================================================
-// 预览
-// ============================================================================
-
 private fun previewState(
     cycleDay: Int,
     daysUntilPeriod: Int,
@@ -2532,7 +2374,6 @@ private fun previewState(
     flows: Map<Int, FlowLevel> = emptyMap(),
     recordedOffsets: Set<Int> = emptySet()
 ): HomeUiState.Success {
-    // 预览也走同一份 domain 相位窗口与柱状图构建器，避免预览示例和真实口径不一致
     val cycleLength = 28
     val periodLength = 5
     val lutealPhase = 14
@@ -2779,10 +2620,6 @@ private fun HomePhaseSkyPreviewSelectedPredictedDay() {
         )
     }
 }
-
-// ============================================================================
-// 预览 · 空态（与成功态同一套「天色 + 纸面」构图）
-// ============================================================================
 
 @Preview(showBackground = true, name = "首页空态 Phase Sky · 浅色", widthDp = 393, heightDp = 852)
 @Composable

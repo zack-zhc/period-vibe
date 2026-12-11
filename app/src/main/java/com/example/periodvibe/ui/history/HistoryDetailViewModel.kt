@@ -32,12 +32,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
-/**
- * 单次经期详情页的状态与动作。
- *
- * 数据只按 [cycleId] 从历史数据流里取：详情页不接收序列化传参的整对象，
- * 进程被杀后重建、或列表侧已改动数据，详情仍能自洽刷新。
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryDetailViewModel @Inject constructor(
@@ -75,18 +69,14 @@ class HistoryDetailViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
-    /** 导航参数只负责"看哪一次经期"；重复调用同一 id 不重建数据流。 */
     fun bind(id: Long) {
         if (cycleId.value == id) return
         cycleId.value = id
     }
 
-    /** 读取失败后的重试：递增触发器，重新订阅同一条数据流 */
     fun retry() {
         refreshTrigger.update { it + 1 }
     }
-
-    // ==================== 删除这次经期 ====================
 
     fun requestDeleteCycle() {
         _deleteError.value = null
@@ -116,8 +106,6 @@ class HistoryDetailViewModel @Inject constructor(
             }
         }
     }
-
-    // ==================== 每日记录 ====================
 
     fun requestDeleteRecord(recordId: Long) {
         _deleteError.value = null
@@ -182,8 +170,6 @@ class HistoryDetailViewModel @Inject constructor(
         }
     }
 
-    // ==================== 调整起止日 ====================
-
     fun requestEditPeriod() {
         _screenState.update { it.copy(showEditPeriod = true) }
     }
@@ -244,12 +230,10 @@ sealed interface HistoryDetailUiState {
 
     data class Error(val messageRes: Int) : HistoryDetailUiState
 
-    /** 这次经期已不存在（在别处被删除 / 外部导入覆盖）：页面给出返回出口，不空白。 */
     data object NotFound : HistoryDetailUiState
 
     data class Success(
         val cycle: CycleWithRecords,
-        /** 其它经期的占用区间：调整起止日时做重叠校验（自己的区间不算重叠） */
         val occupiedRanges: List<OccupiedPeriodRange>,
         val totalCycles: Int
     ) : HistoryDetailUiState

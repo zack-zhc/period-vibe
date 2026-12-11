@@ -70,26 +70,6 @@ import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-// ============================================================================
-// 引导页 · Material 3 Expressive（原 iOS 玻璃分页版 OnboardingScreen.kt 保留）。
-//
-// 交互从"自绘 1:1 拖拽 + 动量投射"换成 M3 的 HorizontalPager：分页、吸附、
-// 边界回弹、无障碍翻页手势都由系统承担；页内视觉仍随 pager 偏移做视差，
-// 反馈没有丢，只是不再自己维护一套物理。
-//
-// 三个 expressive 落点（其余保持安静）：
-// 1. 插画放进 primaryContainer 的柔光里，随页面做轻微缩放/上浮；
-// 2. 页码指示器把"当前点"拉成胶囊（宽度动画，走 MotionScheme 的 spatial spec），
-//    非当前点是 outline 中性圆点（对比 ≥3:1，不再用几乎看不见的 outlineVariant）；
-// 3. CTA 文字随页切换（下一步 → 开始使用），用 AnimatedContent 交叉淡入。
-//
-// 自适应：双列只在 Tablet（≥840×≥600）或 WideCompact（矮窗）成立；Wide（600–839）
-// 与竖屏回落单列 + 560dp 限宽居中（不再把 700dp 切成两条 302dp 窄栏）。
-//
-// 无障碍：系统返回映射为"上一步"（BackHandler）；标题带 heading 语义；页码播报
-// "第 X 页，共 Y 页"；"移除动画"开启时插画静态呈现。
-// ============================================================================
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnboardingM3Screen(
@@ -97,7 +77,6 @@ fun OnboardingM3Screen(
     modifier: Modifier = Modifier,
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
-    // 完成/跳过统一由 ViewModel 写标记，这里只做导航（不再重复 markOnboardingCompleted）。
     val onCompleteEvent by viewModel.onComplete.collectAsStateWithLifecycle()
     LaunchedEffect(onCompleteEvent) {
         if (onCompleteEvent) onComplete()
@@ -120,8 +99,6 @@ internal fun OnboardingM3Content(
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == pages.lastIndex
     val metrics = LocalAppFormFactorMetrics.current
-    // 双列门限与项目自适应权威一致（AppFormFactor）：Tablet / WideCompact 才横向分栏，
-    // Wide（600–839dp）回落单列限宽，避免 302dp 窄栏与大片留白。
     val twoColumn = metrics.isTabletForm || metrics.isCompactHeight
 
     val goPrevious: () -> Unit = {
@@ -129,7 +106,6 @@ internal fun OnboardingM3Content(
             pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
         }
     }
-    // 系统返回 = 上一步；第 1 页不拦截，交给系统退出（与页内箭头同一路径）
     BackHandler(enabled = pagerState.currentPage > 0, onBack = goPrevious)
 
     Scaffold(
@@ -146,8 +122,6 @@ internal fun OnboardingM3Content(
                     bottom = inner.calculateBottomPadding()
                 )
         ) {
-            // 顶行：返回（非首页）+ 跳过。两者都是"导航"而不是主行动；
-            // 与初始设置页共用同一枚顶部动作行，保证两页"跳过"位置一致。
             FlowTopActions(
                 skipLabel = stringResource(R.string.onb_skip),
                 onSkip = onCompleteClick,
@@ -164,7 +138,6 @@ internal fun OnboardingM3Content(
             ) { page ->
                 OnboardingM3Page(
                     page = pages[page],
-                    // 与该页的"距离"：0 = 居中；用于插画视差与淡出（-1..1）
                     pageOffset = (pagerState.currentPage - page) +
                         pagerState.currentPageOffsetFraction,
                     twoColumn = twoColumn
@@ -184,11 +157,6 @@ internal fun OnboardingM3Content(
     }
 }
 
-/**
- * 插画循环时钟（24s/圈，与预览稿 orbit/ripple 同源）。
- * 返回 State 而非 Float：读取发生在 Canvas 绘制期，动画帧只重绘插画、不重组页面；
- * 只在允许动效时创建，"移除动画"下不创建（调用方以静态 0f 呈现）。
- */
 @Composable
 private fun rememberIllustrationTime(): State<Float> {
     val infinite = rememberInfiniteTransition(label = "onboardingIllustration")
@@ -206,7 +174,6 @@ private fun OnboardingM3Page(
     pageOffset: Float,
     twoColumn: Boolean
 ) {
-    // 视差：页面滑走时插画轻微缩小、文字上浮淡出（幅度小，避免"抖"）
     val artScale = 1f - (abs(pageOffset) * 0.06f).coerceIn(0f, 0.06f)
     val textAlpha = 1f - (abs(pageOffset) * 0.35f).coerceIn(0f, 0.35f)
     val title = stringResource(page.titleRes)
@@ -251,7 +218,6 @@ private fun OnboardingM3Page(
             }
         }
     } else {
-        // 单列：竖屏 / Wide（600–839dp）共用，最多 560dp 宽并居中
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -301,17 +267,12 @@ private fun OnboardingM3Page(
     }
 }
 
-/**
- * 插画容器：柔光（primaryContainer → 透明）+ 插画本体。
- * 插画是品牌资产（Canvas 绘制），M3 化只改"托着它的容器"，不动画本身。
- */
 @Composable
 private fun IllustrationBloom(
     index: Int,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotion()
-    // 时钟创建在插画这一层：动画帧只重绘 Canvas，不重组页面、pager 与页脚
     val illustrationTime = if (reducedMotion) null else rememberIllustrationTime()
     val timeProvider: () -> Float = { illustrationTime?.value ?: 0f }
 
@@ -319,9 +280,6 @@ private fun IllustrationBloom(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        // 插画是正方形 Canvas（按 minDimension 定标）：显式给边长，
-        // 否则 Canvas 只拿到宽度约束、高度塌成 0（画不出来）。
-        // 上限 340dp：再宽也不放大，多余空间留给文案与呼吸位
         val artSize = minOf(minOf(maxWidth, maxHeight) * 0.88f, 340.dp)
         Box(
             modifier = Modifier
@@ -353,7 +311,6 @@ private fun OnboardingM3Footer(
     onNext: () -> Unit,
     onCompleteClick: () -> Unit
 ) {
-    // 形变走主题的 M3E 动效令牌；不再用 animateDpAsState 的默认弹簧
     val indicatorSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
     val labelSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val pageIndicator = stringResource(R.string.onb_page_indicator, currentPage + 1, pageCount)
@@ -364,8 +321,6 @@ private fun OnboardingM3Footer(
             .padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 页码：当前页那枚点拉成胶囊（M3E 的形状表达），其余是中性圆点。
-        // 整行合成一个节点并播报"第 X 页，共 Y 页"，读屏不再只看到一排无标签的 Box。
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -389,7 +344,6 @@ private fun OnboardingM3Footer(
                             if (active) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                // outline 对 surface ≥3:1（outlineVariant 只有 1.46/1.99，读不出来）
                                 MaterialTheme.colorScheme.outline
                             }
                         )
@@ -400,11 +354,8 @@ private fun OnboardingM3Footer(
             onClick = if (isLastPage) onCompleteClick else onNext,
             modifier = Modifier
                 .padding(top = 24.dp)
-                // widthIn 在外、fillMaxWidth 在内：约束先收到 480dp，再在其中铺满，
-                // 顺序反过来会变成"整窗通栏"（横屏时读作一根长条）
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                // 固定 56dp 在 2× 字号下只剩几像素余量；最小高度给字体缩放留空间
                 .heightIn(min = 56.dp),
             shape = CircleShape
         ) {
@@ -422,7 +373,6 @@ private fun OnboardingM3Footer(
     }
 }
 
-/** pages 的 iconRes 字符串 → 插画索引（与旧版 OnboardingArt 常量一致） */
 private fun String.toArtIndex(): Int = when (this) {
     "prediction" -> 1
     "health" -> 2

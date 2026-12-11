@@ -1,7 +1,6 @@
 <resources>
     <string name="app_name">Bloom</string>
 
-    <!-- Calendar -->
     <string name="cal_no_data">No records yet</string>
     <string name="cal_loading">Loading…</string>
     <string name="cal_expected_period">Period expected %1$s</string>
@@ -11,7 +10,7 @@
     <string name="cal_title">Calendar</string>
     <string name="cal_month_title">%2$s %1$d</string>
     <string name="cal_today">Today</string>
-    <!-- Calendar size handle: swipe down to fill the screen, up to collapse to one week -->
+
     <string name="cal_size_handle">Resize calendar</string>
     <string name="cal_size_handle_state_week">Week view, swipe down to expand</string>
     <string name="cal_size_handle_state_month">Month view, swipe up for one week, down to fill the screen</string>
@@ -73,14 +72,12 @@
         <item>S</item>
     </string-array>
 
-    <!-- Error messages -->
     <string name="error_save_failed">Save failed, please try again</string>
     <string name="error_end_cycle_failed">Failed to end the period, please try again</string>
     <string name="error_delete_failed">Delete failed, please try again</string>
     <string name="error_clear_data_failed">Failed to clear data, please try again</string>
     <string name="set_processing">Processing data…</string>
 
-    <!-- App lock -->
     <string name="set_app_lock_delay">Auto lock timing</string>
     <string name="set_app_lock_delay_immediate">Immediately</string>
     <string name="set_app_lock_delay_1min">1 minute</string>
@@ -109,7 +106,6 @@
     <string name="pin_change_done">PIN updated</string>
     <string name="pin_backspace">Backspace</string>
 
-    <!-- Home info cards -->
     <string name="home_next_phase">Next phase</string>
     <string name="home_pregnancy_status">Pregnancy status</string>
     <string name="home_today_tip">Tip of the day</string>
@@ -166,7 +162,7 @@
     <string name="home_ovulation_day">Predicted ovulation</string>
     <string name="home_current_phase">Current phase</string>
     <string name="home_current_phase_value">%1$s · Day %2$d</string>
-    <!-- Home · Material 3 Expressive -->
+
     <string name="home_expressive_glance">Today at a glance</string>
     <string name="home_expressive_late">Late</string>
     <string name="home_expressive_ovulation">Ovulation</string>
@@ -184,7 +180,7 @@
     <string name="home_empty_title">It all starts today</string>
     <string name="home_empty_message">Log your first cycle to unlock personalized insights and predictions.</string>
     <string name="home_empty_chart_hint">Log a day and your cycle grows here</string>
-    <!-- Home · top bar / late ring state / error state / success feedback -->
+
     <string name="home_page_title">Today</string>
     <string name="home_ring_late_label">Period late</string>
     <string name="home_ring_late_sub">Later than predicted</string>
@@ -193,14 +189,14 @@
     <string name="home_error_message">Your data stays on this device, so retrying usually fixes it.</string>
     <string name="home_error_retry">Retry</string>
     <string name="home_error_open_calendar">Open calendar</string>
-    <!-- Settings error state -->
+
     <string name="settings_error_title">Can\'t load settings right now</string>
     <string name="settings_error_message">Settings are stored on this device, so retrying usually fixes it.</string>
     <string name="home_record_saved">Record saved</string>
     <string name="home_cycle_started">New period started</string>
     <string name="home_cycle_ended">Period ended</string>
     <string name="home_end_cycle_cta">End this period</string>
-    <!-- Home · accessibility: ring description + step actions, stat tiles -->
+
     <string name="home_a11y_ring_day">Period day %1$d, %2$s, %3$d-day cycle</string>
     <string name="home_a11y_ring_preview">Previewing day %1$d, %2$s</string>
     <string name="home_a11y_ring_countdown">%1$d days until your next period, %2$s</string>
@@ -265,7 +261,6 @@
         <item>Rest well and prepare for your next period</item>
     </string-array>
 
-    <!-- Record bottom sheet -->
     <string name="record_edit_title">Edit record</string>
     <string name="record_new_cycle_title">Start period</string>
     <string name="record_today_title">Log status &amp; feelings</string>
@@ -289,7 +284,6 @@
     <string name="record_flow_medium">Medium</string>
     <string name="record_flow_heavy">Heavy</string>
 
-    <!-- Symptoms (multi-select) -->
     <string name="symptom_cramps">Cramps</string>
     <string name="symptom_headache">Headache</string>
     <string name="symptom_bloating">Bloating</string>
@@ -303,14 +297,12 @@
     <string name="symptom_diarrhea">Diarrhea</string>
     <string name="symptom_constipation">Constipation</string>
 
-    <!-- Mood (single select) -->
     <string name="mood_happy">Happy</string>
     <string name="mood_calm">Calm</string>
     <string name="mood_irritable">Irritable</string>
     <string name="mood_anxious">Anxious</string>
     <string name="mood_sad">Sad</string>
 
-    <!-- Phase / flow level names -->
     <string name="phase_menstruation">Period</string>
     <string name="phase_follicular">Follicular</string>
     <string name="phase_ovulation">Ovulation</string>
@@ -331,7 +323,6 @@
     <string name="flow_label_medium">Medium</string>
     <string name="flow_label_heavy">Heavy</string>
 
-    <!-- Home · week bar chart around today -->
     <string name="home_week_chart_day_flow">%1$s · %2$s</string>
     <string name="home_week_chart_day_predicted">%1$s · Predicted period</string>
     <string name="home_week_chart_day_recorded">%1$s · Logged</string>
@@ -342,7 +333,6 @@
     <string name="home_week_chart_guide_medium">Medium</string>
     <string name="home_week_chart_open_day">View this day\'s record</string>
 
-    <!-- Home · selected day record -->
     <string name="home_selected_day_section">Day record</string>
     <string name="home_selected_day_empty">No record for this day</string>
     <string name="home_selected_day_add">Log this day</string>
@@ -358,7 +348,6 @@
     <string name="home_record_day_cta">Log %1$s</string>
     <string name="home_edit_day_cta">Edit %1$s</string>
 
-    <!-- History -->
     <string name="history_title">History</string>
     <string name="history_large_sub">Every period you record lives here</string>
     <string name="history_large_sub_data">%1$d periods · %2$d-day average</string>
@@ -425,7 +414,6 @@
     <string name="history_retry">Retry</string>
     <string name="history_flow_heavy_summary">%1$d heavy days</string>
 
-    <!-- Period detail -->
     <string name="history_detail_title">Period details</string>
     <string name="history_detail_placeholder_status">Nothing selected</string>
     <string name="history_detail_placeholder_title">Select a period</string>
@@ -441,7 +429,6 @@
     <string name="history_detail_delete_cycle">Delete this period</string>
     <string name="history_view_detail">View details</string>
 
-    <!-- Statistics -->
     <string name="stat_title">Analytics</string>
     <string name="stat_large_sub">Your body\'s rhythm, at a glance</string>
     <string name="stat_back">Back</string>
@@ -509,7 +496,6 @@
         <item quantity="other">%1$d times · %2$d%%</item>
     </plurals>
 
-    <!-- Settings common -->
     <string name="set_group_cycle">Cycle</string>
     <string name="set_group_personalize">Personalize</string>
     <string name="set_group_data">Data &amp; privacy</string>
@@ -518,10 +504,10 @@
     <string name="set_group_fertility">Ovulation &amp; fertility</string>
     <string name="set_title">Settings</string>
     <string name="set_large_sub">Your rhythm, defined by you</string>
-    <!-- M3 Expressive settings page (SettingsExpressiveScreen) -->
+
     <string name="set_cycle_overview">Current settings</string>
     <string name="set_cycle_overview_desc">Predictions and reminders follow these values</string>
-    <!-- Screen-reader sentence for the three overview numbers -->
+
     <string name="set_metric_description">%1$s: %2$d days</string>
     <string name="set_days_unit_short">d</string>
     <string name="set_state_on">On</string>
@@ -550,7 +536,6 @@
     <string name="set_save">Save</string>
     <string name="set_close">Close</string>
 
-    <!-- Cycle parameters -->
     <string name="set_cycle_parameters">Cycle Parameters</string>
     <string name="set_auto_calculate_cycle">Auto-calculate cycle</string>
     <string name="set_auto_calculate_description">Calculated automatically from history</string>
@@ -561,7 +546,6 @@
     <string name="set_days">%1$d d</string>
     <string name="set_days_with_space">%1$d days</string>
 
-    <!-- Reminders -->
     <string name="set_reminders">Reminders</string>
     <string name="set_next_reminder">Next reminder</string>
     <string name="set_next_reminder_none">Not scheduled</string>
@@ -598,29 +582,24 @@
     <string name="set_fertile_start_reminder_description">Remind at the start of the predicted fertile window</string>
     <string name="set_reminder_time">Reminder time</string>
 
-    <!-- Theme -->
     <string name="set_theme">Theme</string>
     <string name="set_theme_preference_hint">Choose your preference</string>
     <string name="set_theme_light">Light</string>
     <string name="set_theme_dark">Dark</string>
     <string name="set_theme_system">System</string>
 
-    <!-- Appearance: system dynamic color (Material You) -->
     <string name="set_group_appearance">Appearance</string>
     <string name="set_dynamic_color">Dynamic color</string>
     <string name="set_dynamic_color_description">Take colors from your wallpaper instead of the brand palette</string>
 
-    <!-- Language -->
     <string name="set_language">Language</string>
     <string name="set_language_hint">Choose the app display language</string>
     <string name="set_language_system">Follow system</string>
     <string name="set_language_zh">简体中文</string>
     <string name="set_language_en">English</string>
 
-    <!-- Local data privacy note -->
     <string name="set_local_data_privacy">All data is stored locally on your device for maximum privacy.</string>
 
-    <!-- Notifications -->
     <string name="notif_channel_name">Period reminders</string>
     <string name="notif_channel_description">Channel for period and ovulation reminders</string>
     <string name="notif_period_title">Period reminder</string>
@@ -641,7 +620,6 @@
     <string name="notif_privacy_title">Reminder</string>
     <string name="notif_privacy_message">You have a new notification.</string>
 
-    <!-- Initial setup -->
     <string name="setup_title">Initial setup</string>
     <string name="setup_subtitle">Tell us your rhythm and predictions start working right away. Everything can be changed later.</string>
     <string name="setup_last_period_label">Last period start (optional)</string>
@@ -663,7 +641,6 @@
     <string name="setup_month_prev">Previous month</string>
     <string name="setup_month_next">Next month</string>
 
-    <!-- Onboarding -->
     <string name="onb_welcome_title">Welcome to Bloom</string>
     <string name="onb_welcome_desc">Embark on your body rhythm journey, so every day is filled with warmth and care.</string>
     <string name="onb_prediction_title">Smart predictions</string>
@@ -678,7 +655,6 @@
     <string name="onb_skip">Skip</string>
     <string name="onb_page_indicator">Page %1$d of %2$d</string>
 
-    <!-- App lock -->
     <string name="applock_biometric_title">Bloom biometric login</string>
     <string name="applock_biometric_subtitle">Sign in with your biometric credential</string>
     <string name="applock_biometric_negative">Use PIN</string>
@@ -687,7 +663,6 @@
     <string name="pin_error_mismatch">The two PINs do not match. Please set again</string>
     <string name="pin_error_verify">Wrong PIN. Please try again</string>
 
-    <!-- Import/export errors -->
     <string name="import_error_parse">Data parse failed: %1$s</string>
     <string name="import_error_version">Unsupported data format version: %1$d</string>
     <string name="import_error_cycle_duplicate">Duplicate period data: %1$s</string>
@@ -697,14 +672,12 @@
     <string name="csv_error_empty">CSV file is empty</string>
     <string name="csv_error_row_parse">Failed to parse line %1$d: %2$s</string>
 
-    <!-- Navigation -->
     <string name="nav_home">Home</string>
     <string name="nav_calendar">Calendar</string>
     <string name="nav_analysis">Analytics</string>
     <string name="nav_settings">Settings</string>
     <string name="set_dev_options">Developer options</string>
 
-    <!-- Developer options UI -->
     <string name="dev_intro">Test and debug app features.</string>
     <string name="dev_section_notifications">Notification tests</string>
     <string name="dev_section_quick_switch">Quick settings</string>
@@ -724,13 +697,11 @@
     <string name="dev_disable_privacy">Disable privacy mode</string>
     <string name="dev_privacy_mode_desc">Quickly toggle the privacy mode switch</string>
 
-    <!-- Developer options -->
     <string name="dev_test_notification_title">Test notification</string>
     <string name="dev_test_notification_message">A test notification from Bloom.</string>
     <string name="dev_test_delayed_title">Test delayed notification</string>
     <string name="dev_test_delayed_message">A delayed test notification from Bloom, firing in %1$d seconds.</string>
 
-    <!-- Home screen widget -->
     <string name="widget_description">Period progress widget: current phase and next period countdown</string>
     <string name="widget_empty_title">No period records yet</string>
     <string name="widget_empty_hint">Tap to start logging</string>
@@ -741,7 +712,6 @@
     <string name="widget_cycle_day">Period day %1$d</string>
     <string name="widget_next_period_date">Next period %1$s</string>
 
-    <!-- Privacy -->
     <string name="set_privacy">Privacy</string>
     <string name="set_app_lock">App lock</string>
     <string name="set_app_lock_description">Protect the app with fingerprint or PIN</string>
@@ -750,7 +720,6 @@
     <string name="set_privacy_mode">Privacy mode</string>
     <string name="set_privacy_mode_description">Hide notification content and period details from the lock screen</string>
 
-    <!-- Data management -->
     <string name="set_data_management">Data Management</string>
     <string name="set_export_data">Export data</string>
     <string name="set_export_format_hint">Choose format</string>
@@ -759,7 +728,6 @@
     <string name="set_clear_data">Clear data</string>
     <string name="set_clear_data_description">Delete all records</string>
 
-    <!-- About -->
     <string name="set_about">About</string>
     <string name="set_app_intro">About the app</string>
     <string name="set_about_row_summary">Version, features and local storage</string>
@@ -778,7 +746,6 @@
     <string name="set_feature_data_export">Data export</string>
     <string name="set_feature_data_export_sub">Export or import CSV / JSON anytime</string>
 
-    <!-- Import/export messages -->
     <string name="set_export_success">Exported %1$d period records and %2$d daily records (%3$s format)</string>
     <string name="set_write_file_failed">Failed to write file</string>
     <string name="set_export_failed_with_reason">Export failed: %1$s</string>
@@ -793,7 +760,6 @@
     <string name="set_no_data_to_import">No importable data in the file</string>
     <string name="set_import_warnings">Some data failed to parse and was skipped:\n%1$s</string>
 
-    <!-- Settings dialogs -->
     <string name="dlg_confirm_action">Confirm action</string>
     <string name="dlg_cycle_parameters_title">Cycle parameters</string>
     <string name="dlg_cycle_length_label">Average cycle length (%1$s)</string>
@@ -830,7 +796,6 @@
     <string name="set_processing_clear">Clearing data…</string>
     <string name="dlg_unknown_error">Unknown error</string>
 
-    <!-- Period boundaries: end / backfill / adjust dates -->
     <string name="period_date_ok">OK</string>
     <string name="period_end_title">End period</string>
     <string name="period_end_desc">Choose the last day of this period.</string>
@@ -875,7 +840,7 @@
     <string name="history_edit_period_action">Adjust dates</string>
     <string name="set_group_reminders">Reminders</string>
     <string name="home_period_started">Period started</string>
-    <!-- Home v2 · Phase Sky -->
+
     <string name="home_remaining_label">Left in this phase</string>
     <string name="home_section_next">Up next</string>
     <string name="home_timeline_this_period">This period</string>

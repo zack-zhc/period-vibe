@@ -10,8 +10,6 @@ import com.example.periodvibe.domain.model.NotificationType
 import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.Symptom
 
-/** 领域模型展示名的资源映射（domain 层保持数据/颜色，文案由 UI 层按语言解析） */
-
 fun CyclePhase.displayNameRes(): Int {
     return when (this) {
         CyclePhase.MENSTRATION -> R.string.phase_menstruation
@@ -23,7 +21,6 @@ fun CyclePhase.displayNameRes(): Int {
     }
 }
 
-/** 记录弹窗/日历的经量名（经量少/中/大） */
 fun FlowLevel.displayNameRes(): Int {
     return when (this) {
         FlowLevel.LIGHT -> R.string.flow_label_light
@@ -32,7 +29,6 @@ fun FlowLevel.displayNameRes(): Int {
     }
 }
 
-/** 记录弹窗的经量短名（设计稿 4 档：无/轻微/中等/较多，"无"对应 flowLevel = null） */
 fun FlowLevel?.recordDisplayNameRes(): Int {
     return when (this) {
         null -> R.string.record_flow_none
@@ -42,7 +38,6 @@ fun FlowLevel?.recordDisplayNameRes(): Int {
     }
 }
 
-/** 历史记录行的经量名（少量/中等/大量） */
 fun FlowLevel.historyDisplayNameRes(): Int {
     return when (this) {
         FlowLevel.LIGHT -> R.string.history_flow_light
@@ -51,7 +46,6 @@ fun FlowLevel.historyDisplayNameRes(): Int {
     }
 }
 
-/** 记录弹窗/历史行的症状名 */
 fun Symptom.displayNameRes(): Int {
     return when (this) {
         Symptom.CRAMPS -> R.string.symptom_cramps
@@ -69,7 +63,6 @@ fun Symptom.displayNameRes(): Int {
     }
 }
 
-/** 记录弹窗/历史行的情绪名 */
 fun Mood.displayNameRes(): Int {
     return when (this) {
         Mood.HAPPY -> R.string.mood_happy
@@ -80,7 +73,6 @@ fun Mood.displayNameRes(): Int {
     }
 }
 
-/** 情绪对应的展示 emoji（记录弹窗选择器与历史行共用） */
 fun Mood.emoji(): String = when (this) {
     Mood.HAPPY -> "😊"
     Mood.CALM -> "😌"
@@ -96,7 +88,6 @@ fun ExportFormat.displayNameRes(): Int {
     }
 }
 
-/** 提醒类型的展示名（提醒设置页"下次提醒"行；与通知标题同源，避免两套文案） */
 fun NotificationType.displayNameRes(): Int {
     return when (this) {
         NotificationType.PERIOD_START -> R.string.notif_period_title
@@ -109,7 +100,6 @@ fun NotificationType.displayNameRes(): Int {
     }
 }
 
-/** 统计页的周期规律性评分名（五级） */
 fun CycleStatistics.RegularityScore.displayNameRes(): Int {
     return when (this) {
         CycleStatistics.RegularityScore.VERY_REGULAR -> R.string.stat_regularity_very_regular
@@ -120,7 +110,6 @@ fun CycleStatistics.RegularityScore.displayNameRes(): Int {
     }
 }
 
-/** 首页"预测可信度"的档位名（高 / 中 / 低） */
 fun Prediction.ConfidenceLevel.displayNameRes(): Int {
     return when (this) {
         Prediction.ConfidenceLevel.HIGH -> R.string.home_confidence_high
@@ -128,4 +117,3 @@ fun Prediction.ConfidenceLevel.displayNameRes(): Int {
         Prediction.ConfidenceLevel.LOW -> R.string.home_confidence_low
     }
 }
-

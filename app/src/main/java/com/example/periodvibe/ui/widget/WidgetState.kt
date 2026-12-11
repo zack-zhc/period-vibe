@@ -15,11 +15,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.example.periodvibe.utils.AppDateFormats
 
-/**
- * 小组件渲染数据。Glance 1.1 的会话组合会复用首次 provideGlance 捕获的内容，
- * 因此数据通过 GlanceState（Preferences）推送：每次数据变更由 [WidgetUpdater]
- * 写入新状态，组合内 currentState() 订阅状态流自动重绘。
- */
 data class WidgetState(
     val hasData: Boolean = false,
     val privacyMode: Boolean = false,
@@ -56,7 +51,6 @@ data class WidgetState(
             )
         }
 
-        /** 从数据库读取最新数据并生成渲染文案（在挂起的取数上下文中调用） */
         suspend fun read(context: Context): WidgetState {
             val entryPoint = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
             val homeData = runCatching { entryPoint.getHomeDataUseCase().invoke().first() }.getOrNull()

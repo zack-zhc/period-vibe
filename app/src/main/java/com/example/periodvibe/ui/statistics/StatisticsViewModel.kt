@@ -36,17 +36,14 @@ class StatisticsViewModel @Inject constructor(
         .map { it.toStatisticsUiState() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatisticsUiState.Loading)
 
-    /** 空态顶栏那枚"去记录"的抽屉：就地弹，不再跳回首页（与历史页空态同一路径） */
     private val _screenState = MutableStateFlow(StatisticsScreenState())
     val screenState: StateFlow<StatisticsScreenState> = _screenState.asStateFlow()
 
-    /** 保存失败提示（共享 ErrorSnackbarEffect 消费） */
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
     private fun HistoryData.toStatisticsUiState(): StatisticsUiState.Success {
         val trendPoints = cycles.toTrendPoints()
-        // 规律性评分复用预测引擎同款统计口径（周期长度变异系数）
         val periodLengths = cycles
             .map { it.periodDaysCount }
             .filter { it > 0 }
@@ -76,10 +73,6 @@ class StatisticsViewModel @Inject constructor(
         _screenState.update { it.copy(showRecordSheet = false) }
     }
 
-    /**
-     * 空态"去记录"保存：AUTO 模式——分析页空态必然还没有周期，use case 会先开新周期再落记录
-     * （与首页/历史空态同一条路径）。统计是 Flow 订阅，落库后本页自动从空态切到有数据。
-     */
     fun saveDailyRecord(
         date: LocalDate,
         flowLevel: FlowLevel?,
@@ -106,7 +99,6 @@ class StatisticsViewModel @Inject constructor(
     }
 }
 
-/** 分析页的非数据型 UI 状态（空态"去记录"抽屉） */
 data class StatisticsScreenState(
     val showRecordSheet: Boolean = false
 )
@@ -123,9 +115,7 @@ sealed class StatisticsUiState {
         val longestCycle: Int? = null,
         val shortestCycle: Int? = null,
         val avgPeriodLength: Int? = null,
-        /** 有长度值的周期数（进行中的最新周期除外），不足 3 个时规律性评分显示"数据不足" */
         val validCycleCount: Int = 0,
-        /** 全量每日记录（按日期升序），症状/情绪统计在 UI 层按区间过滤 */
         val dailyRecords: List<DailyRecord> = emptyList()
     ) : StatisticsUiState()
 }

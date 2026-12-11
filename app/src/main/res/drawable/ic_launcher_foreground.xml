@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Bloom 应用图标 · 前景层（自适应图标 108x108）
-  五瓣花：单瓣（尖端朝内、圆端朝外）绕中心 54,54 每 72° 复制一份，花瓣尖端在中心汇成
-  一点，再用品牌深粉圆点收口——比"五个圆叠一朵花"更利落，缩到 24dp（通知小图标）也认得出。
-  整朵花直径 58（花瓣顶点距中心 29），落在自适应图标 66dp 安全圆内。
--->
+
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"

@@ -9,10 +9,6 @@ import com.example.periodvibe.domain.usecase.CycleWithRecords
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-// ============================================================================
-// 历史页 / 详情页预览共用的假数据（只在 @Preview 里用，不进运行路径）
-// ============================================================================
-
 internal fun previewRecord(
     id: Long,
     date: LocalDate,

@@ -19,7 +19,7 @@ class MainViewModel @Inject constructor(
     private val onboardingManager: OnboardingManager,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
-    
+
     private val _showOnboarding = MutableStateFlow<Boolean?>(null)
     val showOnboarding: StateFlow<Boolean?> = _showOnboarding.asStateFlow()
 
@@ -29,15 +29,13 @@ class MainViewModel @Inject constructor(
 
     private fun checkOnboardingStatus() {
         viewModelScope.launch {
-            // 全新安装时数据库没有设置数据，先创建默认设置，
-            // 否则导航逻辑会因为 settings 为 null 而一直停留在空白 Loading 页
             if (settingsRepository.getSettingsSync() == null) {
                 settingsRepository.insertSettings(Settings())
             }
             _showOnboarding.value = onboardingManager.shouldShowOnboarding()
         }
     }
-    
+
     fun markOnboardingCompleted() {
         viewModelScope.launch {
             onboardingManager.markOnboardingCompleted()
@@ -46,14 +44,10 @@ class MainViewModel @Inject constructor(
     }
 
     fun resetOnboarding(onComplete: () -> Unit) {
-        // android.util.Log.d("MainViewModel", "resetOnboarding called")
         viewModelScope.launch {
             onboardingManager.resetOnboarding()
-            // android.util.Log.d("MainViewModel", "Database reset complete")
             _showOnboarding.value = true
-            // android.util.Log.d("MainViewModel", "showOnboarding set to true")
             onComplete()
-            // android.util.Log.d("MainViewModel", "onComplete callback called")
         }
     }
 

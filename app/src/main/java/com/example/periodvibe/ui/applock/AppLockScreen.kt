@@ -65,11 +65,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.example.periodvibe.ui.theme.isDarkTheme
 
-/**
- * 沿 ContextWrapper 链向上查找 FragmentActivity。
- * 全屏 Modal（ModalBottomSheet）会包裹 ContextThemeWrapper，
- * LocalContext.current 不再是 Activity，直接强转会 ClassCastException。
- */
 private fun Context.findFragmentActivity(): FragmentActivity? {
     var current: Context? = this
     while (current is ContextWrapper) {
@@ -79,23 +74,10 @@ private fun Context.findFragmentActivity(): FragmentActivity? {
     return null
 }
 
-// ============================================================================
-// 应用锁门（design-preview/applock-adaptive-preview.html 交互稿）：
-// 门是页不是抽屉——全屏不透明铺盖、返回键吞掉；生物识别双通道：
-// 进入时系统 BiometricPrompt 自动弹（设置开启且设备支持），取消后键盘下方
-// 仍保留指纹标识可手动重试（系统提示是唯一验证 UI，不自建识别面板）。
-// 三机位排布复用 SettingsMetrics：竖屏纵向居中 / 横屏左身份右
-// 键盘横排 / 平板限宽 360 光学居中。错码摇晃摇完即清；输满 4 位 hold 150ms 再校验
-// （completion 节拍）；锁定期键盘 dim 0.3。开门揭示由 NavHost 的
-// LockTransitionMetadata 同帧交叉（门 fadeOut+scaleOut / 内容 fadeIn+scaleIn）。
-// ============================================================================
-
 @Composable
 fun AppLockScreen(
     onUnlock: () -> Unit,
-    // 设置中的"生物识别解锁"开关（默认关闭，需用户手动开启）
     biometricEnabled: Boolean = false,
-    // 忘记 PIN：破坏性确认通过后回调（清数据 + 重置锁 + 回引导页，NavHost 实现）
     onForgotPin: () -> Unit = {},
     viewModel: AppLockViewModel = hiltViewModel()
 ) {
@@ -106,8 +88,6 @@ fun AppLockScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // 进入锁屏页时若残留 Unlocked（AppLock 的 ViewModel 可能被复用，携带上次解锁状态），
-    // 重置为 Idle 显示 PIN 页，避免"自动锁定后被秒解"
     val unlockedOnEntry = remember(viewModel) {
         viewModel.currentUiState is AppLockUiState.Unlocked
     }
@@ -115,8 +95,6 @@ fun AppLockScreen(
         if (unlockedOnEntry) viewModel.resetToIdle()
     }
 
-    // 解锁跳转：仅当状态由"非解锁"变为"解锁"（本次会话内用户验证成功）才触发，
-    // 排除进入时即残留 Unlocked 的情况
     var previousWasUnlocked by remember(viewModel) {
         mutableStateOf(uiState is AppLockUiState.Unlocked)
     }
@@ -130,21 +108,14 @@ fun AppLockScreen(
 
     when (uiState) {
         is AppLockUiState.Unlocked -> {
-            // 不做任何事：Unlocked 只用于触发 onUnlock（见上方 LaunchedEffect），
-            // 残留状态已在进入时重置
         }
         else -> {
-            // 设备是否支持生物识别（指纹等），组合期间不会变化
             val biometricAvailable = remember {
                 BiometricManager.from(context.applicationContext).canAuthenticate(
                     BiometricManager.Authenticators.BIOMETRIC_STRONG
                 ) == BiometricManager.BIOMETRIC_SUCCESS
             }
 
-            // 自动弹生物识别：等 Activity 进入 RESUMED 后再弹，
-            // 避免自动锁定（切后台）场景在 STOP 状态弹窗失败；取消/失败后不重复自动弹，
-            // 仅当再次回前台（生命周期重新进入 RESUMED）时才会重新弹出；
-            // 键盘下方的指纹标识是取消后的手动重试入口。
             LaunchedEffect(biometricEnabled, biometricAvailable) {
                 val activity = context.findFragmentActivity() ?: return@LaunchedEffect
                 val shouldPrompt = AppLockGuard.shouldPromptBiometric(
@@ -165,12 +136,8 @@ fun AppLockScreen(
             var showForgot by remember { mutableStateOf(false) }
             val lockedOut = lockoutRemainingSeconds > 0
 
-            // 键盘下方指纹标识：设置开启且设备已录入生物识别（BIOMETRIC_STRONG）时出现，
-            // 点击重新唤起系统 BiometricPrompt——自动弹被取消后的手动通道。
-            // 锁定倒计时期间不禁用：PIN 锁定只约束 PIN 暴力尝试，生物识别由系统自行判定/锁定。
             val showBiometricEntry = biometricEnabled && biometricAvailable
 
-            // 错码摇晃（与设置/验证抽屉共用 PinDotShake）；摇完立刻清空（因果同拍）
             val shake = rememberPinDotShake()
             LaunchedEffect(uiState) {
                 if (uiState is AppLockUiState.Error) {
@@ -180,12 +147,8 @@ fun AppLockScreen(
                 }
             }
 
-            // 锁门是流的起点：吞掉返回键（§16 Wayfinding：无出处可回，不做陷阱式退出）
             BackHandler { }
 
-            // 外层不透明铺满全窗（含挖孔带）；内层消费横向安全 inset——门在
-            // ChromeHiddenScreens 里没有任何常驻栏兜底挖孔区，
-            // 横屏左侧挖孔会压住左列文案，必须让开（horizontalCutoutInsets 双侧消费）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -196,16 +159,12 @@ fun AppLockScreen(
                     .fillMaxSize()
                     .horizontalCutoutInsets()
             ) {
-                // 锁门三机位排布复用 SettingsMetrics 四档，读根节点 provide 的整窗 WSC
-                //（design-preview/applock-adaptive-preview.html：竖屏纵向居中 / 横屏左文右键盘 /
-                // 平板限宽 360 居中 + 光学留白）；门在 ChromeHiddenScreens 中无常驻栏，整窗即内容区
                 val lockWindowClass = currentWindowSizeClass()
                 val metrics = remember(lockWindowClass) {
                     SettingsMetrics.forWindowSizeClass(lockWindowClass)
                 }
                 val isDark = isDarkTheme()
 
-                // 身份块：标识瓷贴 + 标题 + 副题 + 点阵（摇晃）+ 状态位
                 val gateHead = @Composable { horizontal: Boolean ->
                     val align = if (horizontal) Alignment.Start else Alignment.CenterHorizontally
                     val textAlign = if (horizontal) TextAlign.Start else TextAlign.Center
@@ -278,7 +237,6 @@ fun AppLockScreen(
                         }
                     }
                 }
-                // 忘记 PIN：弱文字入口（§16 Agency：给被锁在自己数据外的人一条明示出路）
                 val forgotEntry = @Composable {
                     Text(
                         text = stringResource(R.string.applock_forgot_pin),
@@ -298,7 +256,6 @@ fun AppLockScreen(
                     )
                 }
                 val keyboard = @Composable {
-                    // 锁定期键盘 dim 0.3（稿 .keypad.locked）；生物识别不受倒计时限制（系统提示）
                     Box(
                         modifier = Modifier.graphicsLayer {
                             alpha = if (lockedOut) 0.3f else 1f
@@ -311,7 +268,6 @@ fun AppLockScreen(
                             onNumberClick = { digit ->
                                 if (viewModel.currentPin.length < PIN_LENGTH) {
                                     viewModel.onPinChange(viewModel.currentPin + digit)
-                                    // 输满 4 位：hold 150ms（completion 节拍）再校验
                                     if (viewModel.currentPin.length == PIN_LENGTH) {
                                         committing = true
                                         scope.launch {
@@ -329,8 +285,6 @@ fun AppLockScreen(
                     }
                 }
 
-                // 指纹标识：纯文字按钮（图标 + 文案），点击唤起系统 BiometricPrompt；
-                // PIN 校验节拍（committing）期间禁用，避免与 150ms 后的 PIN 校验抢状态
                 val biometricEntry = @Composable {
                     TextButton(
                         onClick = {
@@ -355,8 +309,6 @@ fun AppLockScreen(
                 }
 
                 if (metrics.pinHorizontalLayout) {
-                    // 横屏矮高度（稿 landscape gate-body）：身份列贴左、键盘贴右的两端构图，
-                    // 左右边距 = 挖孔 inset（horizontalCutoutInsets）+ 40dp，两侧对称让孔
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -377,10 +329,6 @@ fun AppLockScreen(
                         }
                     }
                 } else {
-                    // 竖屏纵向居中（现状构图）；平板限宽 360 居中 + 顶部留白光学居中。
-                    // 顶部让出状态栏：门是全窗不透明铺盖，但内容不能压到状态栏/挖孔；
-                    // 矮屏（≈640dp 高）加上指纹标识后内容可能超过一屏：滚动兜底，
-                    // heightIn(min = 视口高) 保证内容不足一屏时仍按原样纵向居中
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
@@ -427,7 +375,6 @@ fun AppLockScreen(
             }
             }
 
-            // 忘记 PIN 破坏性确认（iOS 经典居中 alert，§16 确认只用于真不可逆）
             if (showForgot) {
                 ConfirmDialog(
                     title = stringResource(R.string.applock_forgot_alert_title),

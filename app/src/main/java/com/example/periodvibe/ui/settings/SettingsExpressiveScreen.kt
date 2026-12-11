@@ -100,36 +100,14 @@ import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.utils.AppUtils
 
-// ============================================================================
-// 设置主页 · Material 3 Expressive 版。
-//
-// 结构：顶栏脚手架（大标题栏；矮窗降级单行）+ 内容体（加载 / 错误 / 成功三态共用同一
-// 脚手架，所以加载与错误态也有返回钮）。内容体 = 概览卡（全页唯一高饱和表达）+ 三个
-// 分组（section header + 单张列表卡 + 标准 M3 列表行）。
-//
-// 自适应：宽度上限读 ContentWidthPolicy（与历史页同一张表），矮窗判定读
-// isCompactHeightWindow()（WSC 高度 Compact，<480dp），不再各页自写 720dp / screenHeightDp 断点——
-// 双列只在矮窗（手机横屏这类纵向放不下、需横向逃逸的窗口）成立；
-// Wide/Tablet 回落 640dp 单列居中。平板走 list-detail：本页是列表栏，
-// 选中项由 PeriodVibeNavHost 传入（selectedItem），行画 secondaryContainer 选中底 +
-// selected 语义。
-//
-// 无障碍：数字/标签合并成整句（"周期 28 天"）、分组头是 heading、禁用行保留 disabled
-// 语义（见 M3SettingsRow）、装饰图标 contentDescription = null、颜色全部走语义角色。
-// ============================================================================
-
 @Composable
 fun SettingsExpressiveScreen(
     onNavigateToCycleParameters: () -> Unit,
     onNavigateToReminders: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToDataManagement: () -> Unit,
-    // 关于已并进本页：只剩"版本行连点 10 次"这个隐藏入口要去开发者选项
     onNavigateToDeveloperOptions: () -> Unit,
-    // 设置从首页/日历 3 点菜单压栈进入：传入返回回调即在顶栏左侧出返回钮
-    // （宽屏 list/detail 的列表栏里自动隐藏）
     onNavigateBack: (() -> Unit)? = null,
-    // 平板 list/detail：当前详情项（窄窗传 null，根页走普通单页）
     selectedItem: SettingsDetailItem? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
@@ -165,11 +143,6 @@ fun SettingsExpressiveScreen(
     }
 }
 
-/**
- * 顶栏脚手架：三种状态共用（加载/错误也有返回钮与页题）。
- *
- * @param bodyPadding 已并进宿主底栏占位与页面底部留白的内容内边距（top = 顶栏高度）
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsExpressiveScaffold(
@@ -179,13 +152,8 @@ private fun SettingsExpressiveScaffold(
     body: @Composable (PaddingValues, Dp, Boolean) -> Unit
 ) {
     val title = stringResource(R.string.set_title)
-    // 双栏的列表栏里不出返回钮（返回语义交给详情栏与系统返回）
     val listDetailPane = LocalSettingsListDetailPane.current
-    // 矮窗判定读统一入口（WSC 高度 Compact，<480dp）：与历史/分析同一口径
     val compactHeight = isCompactHeightWindow()
-    // 矮窗的单行顶栏用 pinned：exitUntilCollapsed 在"本身就已是收起态"的小顶栏上
-    // 会整条随滚动移出屏幕，页面失去标题、内容还会钻到状态栏下面
-    // （与历史页 / 分析页同一套处理）
     val topAppBarState = rememberTopAppBarState()
     val scrollBehavior: TopAppBarScrollBehavior = if (compactHeight) {
         TopAppBarDefaults.pinnedScrollBehavior(topAppBarState)
@@ -209,11 +177,9 @@ private fun SettingsExpressiveScaffold(
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.surface,
-        // inset 由顶栏与滚动体各自消费，这里不再裁一层视口
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (compactHeight) {
-                // 矮窗：单行顶栏。M3 的大标题栏在紧凑高度下会把正文挤到导航条下面
                 TopAppBar(
                     title = {
                         Text(
@@ -232,8 +198,6 @@ private fun SettingsExpressiveScaffold(
                 )
             } else {
                 LargeFlexibleTopAppBar(
-                    // 标题/副标题不写死字号：大标题栏自己按展开/收起插值文本样式，
-                    // 外部覆盖 style 会让收起态停在 32sp（读作"没缩进去"）
                     title = {
                         Text(
                             text = title,
@@ -269,7 +233,6 @@ private fun SettingsExpressiveScaffold(
     }
 }
 
-/** 加载态：M3 Expressive 的形变加载指示器（顶栏由脚手架提供，可返回） */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsExpressiveLoading(
@@ -289,7 +252,6 @@ private fun SettingsExpressiveLoading(
     }
 }
 
-/** 错误态：一句原因 + 重试（M3 的错误态必须给恢复路径） */
 @Composable
 private fun SettingsExpressiveError(
     innerPadding: PaddingValues,
@@ -363,15 +325,11 @@ private fun SettingsExpressiveContent(
     val context = LocalContext.current
     val versionName = remember { AppUtils.getVersionName(context) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
-    // 版本行的隐藏入口：8 秒内连点 10 次进开发者选项（彩蛋随版本行一起保留）
     var versionClickCount by remember { mutableIntStateOf(0) }
     var versionFirstClickAt by remember { mutableLongStateOf(0L) }
     val scrollState = rememberScrollState()
     val listDetailPane = LocalSettingsListDetailPane.current
-    // 只有真正分栏时才有"选中项"：窄窗单页渲染时行保持普通按钮语义
     val selection = if (listDetailPane) selectedItem else null
-    // 双列仅服务矮窗（WideCompact）：纵向放不下时横向逃逸；
-    // Wide/Tablet 单列 640 居中（条目少的扁平菜单，双列只会撕出参差死空间）
     val twoColumn = compactHeight && contentWidth >= SettingsContentMaxWidth
     val onVersionClick: () -> Unit = {
         val now = System.currentTimeMillis()
@@ -434,7 +392,6 @@ private fun SettingsExpressiveContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            // 内容让开横向挖孔；顶栏材质由顶栏自己处理
             .horizontalCutoutInsets()
             .padding(
                 top = innerPadding.calculateTopPadding(),
@@ -489,11 +446,6 @@ private fun SettingsExpressiveContent(
     }
 }
 
-// ----------------------------------------------------------------------------
-// 关于卡：M3 AlertDialog（标题/图标由 AlertDialog 自己提供对话框语义，读屏打开时会
-// 播报"关于"与标题；原实现是手搓 Dialog + Surface，没有标题语义）。
-// 内容：应用图标 / 名称 / 版本 / 一句简介 / 能力清单，收尾一枚文字按钮。
-// ----------------------------------------------------------------------------
 @Composable
 private fun ExpressiveAboutDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -504,8 +456,6 @@ private fun ExpressiveAboutDialog(onDismiss: () -> Unit) {
             .toBitmap()
             .asImageBitmap()
     }
-    // 四行能力：图标容器统一走中性色（颜色不承载分类语义，避免同一图标在根页/弹窗
-    // 用两种容器色而读不出规律）
     val features = listOf(
         Icons.Rounded.CalendarMonth to (
             stringResource(R.string.set_feature_cycle_prediction) to
@@ -564,7 +514,6 @@ private fun ExpressiveAboutDialog(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
                 features.forEach { (icon, text) ->
-                    // 合并子树：一行只停一个焦点（标题+说明连续朗读），不再是两个节点
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -602,10 +551,6 @@ private fun ExpressiveAboutDialog(onDismiss: () -> Unit) {
     )
 }
 
-// ----------------------------------------------------------------------------
-// 概览卡：全页唯一的 M3E 高饱和表达。三个关键数字直接可读，入口是卡内文字按钮。
-// 分栏时被选中（当前详情 = 周期参数）用 2dp 描边 + 勾号替代箭头，不靠颜色单独表达。
-// ----------------------------------------------------------------------------
 @Composable
 private fun CycleOverviewCard(
     cycleDays: Int,
@@ -640,14 +585,12 @@ private fun CycleOverviewCard(
         color = MaterialTheme.colorScheme.primaryContainer
     ) {
         Column(modifier = Modifier.padding(if (compact) 20.dp else 24.dp)) {
-            // 标题 + 说明合并成一个节点：读屏不再把"当前参数"和说明拆成两次停顿
             Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                 Text(
                     text = stringResource(R.string.set_cycle_overview),
                     style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.2.sp),
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                // 矮窗不再放这句说明：横屏时每一行的高度都直接换成"能不能一屏看完"
                 if (!compact) {
                     Text(
                         text = stringResource(R.string.set_cycle_overview_desc),
@@ -682,8 +625,6 @@ private fun CycleOverviewCard(
                     modifier = Modifier.weight(1f)
                 )
             }
-            // 卡内唯一动作必须读得出"这是按钮"：用 onPrimaryContainer 实底 + primaryContainer
-            // 文字的 M3 反转按钮（对卡片色 13.28:1 浅 / 7.23:1 深），不再用与卡面同色的 TextButton
             Button(
                 onClick = onAdjust,
                 colors = ButtonDefaults.buttonColors(
@@ -717,8 +658,6 @@ private fun OverviewMetric(
     numberSize: androidx.compose.ui.unit.TextUnit = 40.sp
 ) {
     val unit = stringResource(R.string.set_days_unit_short)
-    // 数值 / 单位 / 标签合成一句（"周期 28 天"）：读屏一次读完，不再拆成 3 个焦点。
-    // clearAndSetSemantics 会清掉子文本节点，避免"28 天 周期"与整句描述被重复朗读
     val a11yDescription = stringResource(R.string.set_metric_description, label, value)
     Column(
         modifier = modifier.clearAndSetSemantics {
@@ -748,15 +687,6 @@ private fun OverviewMetric(
     }
 }
 
-// ----------------------------------------------------------------------------
-// 各分组：抽成独立函数，双列/单列两条分支共用同一份内容与顺序
-// ----------------------------------------------------------------------------
-
-// 外观：系统动态取色（Material You）开关。
-//
-// 根页里唯一一枚「即时生效」的开关——其余行都是导航。开启后 colorScheme 改用系统壁纸
-// 提取的动态色板（品牌粉让位），MainActivity 根组合读同一份设置流自动重组，无需重启。
-// ----------------------------------------------------------------------------
 @Composable
 private fun AppearanceSection(
     dynamicColorEnabled: Boolean,
@@ -860,9 +790,6 @@ private fun AboutSection(
     }
 }
 
-// ----------------------------------------------------------------------------
-// 隐私承诺：页面末尾的一枚低饱和容器（secondaryContainer，与列表行的选中底同族）
-// ----------------------------------------------------------------------------
 @Composable
 private fun PrivacyPromise(modifier: Modifier = Modifier) {
     Surface(
@@ -903,9 +830,6 @@ private fun privacySummary(appLockEnabled: Boolean, privacyModeEnabled: Boolean)
     return lock + " · " + stringResource(R.string.set_privacy_mode_on)
 }
 
-// ----------------------------------------------------------------------------
-// 预览：手机竖屏 / 深色 / 横屏双列 / 平板 / 错误态
-// ----------------------------------------------------------------------------
 private fun settingsPreviewState(): SettingsUiState.Success = SettingsUiState.Success(
     autoCalculateCycle = true,
     cycleLengthDefault = 28,

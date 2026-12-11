@@ -36,27 +36,16 @@ import androidx.glance.unit.ColorProvider
 import com.example.periodvibe.MainActivity
 import com.example.periodvibe.R
 
-/**
- * 桌面小组件：周期进度（当前阶段、距离下次经期天数、预计下次经期日期）。
- * 无记录时显示引导文案，隐私模式开启时隐藏所有具体数据。
- *
- * 数据经 GlanceState（Preferences）推送：provideGlance 首次渲染时写入当前数据，
- * 之后的每次数据变更由 [WidgetUpdater] 调用 updateAppWidgetState 写入新状态，
- * 组合通过 currentState() 订阅状态流自动重绘（不依赖会话重跑 provideGlance）。
- */
 class PeriodVibeWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val fresh = WidgetState.read(context)
-        // 写入最新状态，确保组合的 currentState() 首次即可读到真实数据
         runCatching {
             updateAppWidgetState(context, id) { fresh.writeTo(it) }
         }.onFailure {
             android.util.Log.e(TAG, "write initial state failed", it)
         }
         android.util.Log.d(TAG, "provideGlance: hasData=${fresh.hasData} phase=${fresh.phaseName} privacy=${fresh.privacyMode}")
-        // 始终渲染 currentState()：状态流推送的新值（含空状态）会触发重绘；
-        // 若此处回退到 fresh 快照，删除后推送的空状态会被旧数据覆盖。
         provideContent {
             PeriodVibeWidgetContent(state = WidgetState.from(currentState<Preferences>()))
         }
@@ -111,7 +100,6 @@ private fun DataContent(
             .padding(16.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically
     ) {
-        // 阶段色竖条作为左侧强调色
         Box(
             GlanceModifier
                 .fillMaxHeight()

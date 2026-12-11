@@ -40,12 +40,9 @@ class CalendarViewModel @Inject constructor(
     private val backfillPeriodUseCase: BackfillPeriodUseCase
 ) : ViewModel() {
 
-    // 保存多个月份的日历数据
     private val _calendarPages = MutableStateFlow<Map<YearMonth, CalendarUiState>>(emptyMap())
     val calendarPages: StateFlow<Map<YearMonth, CalendarUiState>> = _calendarPages.asStateFlow()
 
-    // 当前显示的月份（Pager 的 key）、选中日与三个弹窗的可见状态收成一个不可变快照：
-    // 屏幕侧一次 collect 就拿到一致的一组状态，不再逐 Flow 各自失效
     private val _screenState = MutableStateFlow(CalendarScreenState())
     val screenState: StateFlow<CalendarScreenState> = _screenState.asStateFlow()
 
@@ -58,34 +55,23 @@ class CalendarViewModel @Inject constructor(
     private val _activeCycle = MutableStateFlow<com.example.periodvibe.domain.model.Cycle?>(null)
     val activeCycle: StateFlow<com.example.periodvibe.domain.model.Cycle?> = _activeCycle.asStateFlow()
 
-    // 历史页同一份"周期 + 记录"数据（含按下一周期开始日算出的周期长度）：
-    // 日历页底部的本月记录卡直接复用它，两处读到的同一个周期永远是同一份数字。
-    // 月份过滤放在页面侧（按 pager 当前页算）——卡片跟着手指翻页即时切换，
-    // 不必等 pager 停稳把月份回灌给 VM 才更新
     val historyCycles: StateFlow<List<CycleWithRecords>> = getHistoryDataUseCase()
         .map { it.cycles }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    // 错误消息资源 ID，用于 Snackbar 反馈
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
-    // 活动周期的加载 Job，避免快速切换日期时旧结果覆盖新结果
     private var activeCycleJob: Job? = null
 
-    // 预加载的月份数量
     private val preloadCount = 2
 
-    // 离当前月份超过该距离的月份会被移出缓存并取消加载，防止订阅和内存无限增长
     private val maxCachedDistance = preloadCount + 2
 
-    // 各月份的加载 Job，用于滑动远离后取消订阅。
-    // 使用线程安全容器：collect 回调（Room 后台线程）与 invokeOnCompletion 可能并发访问
     private val loadJobs = ConcurrentHashMap<YearMonth, Job>()
 
     init {
         loadActiveCycle()
-        // 初始加载当前月及前后各2个月的数据
         loadMonthsAround(YearMonth.now())
     }
 
@@ -112,14 +98,12 @@ class CalendarViewModel @Inject constructor(
         if (!forceReload && _calendarPages.value.containsKey(yearMonth)) {
             return
         }
-        // 刷新时保留旧数据，避免整页 Loading 闪烁
         if (_calendarPages.value[yearMonth] !is CalendarUiState.Success) {
             _calendarPages.update { it + (yearMonth to CalendarUiState.Loading) }
         }
         val job = viewModelScope.launch {
             getCalendarDataUseCase(yearMonth).collect { data ->
                 if (!isWithinCacheWindow(yearMonth)) {
-                    // 已被滑出缓存窗口（竞态：取消尚未生效），丢弃结果
                     loadJobs[yearMonth]?.cancel()
                     _calendarPages.update { it - yearMonth }
                     return@collect
@@ -142,7 +126,6 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
-    // 移除离当前月份过远的数据并取消对应订阅
     private fun evictFarMonths() {
         val staleMonths = _calendarPages.value.keys
             .filter { !isWithinCacheWindow(it) }
@@ -156,7 +139,6 @@ class CalendarViewModel @Inject constructor(
     fun onPageChanged(yearMonth: YearMonth) {
         if (_screenState.value.currentYearMonth != yearMonth) {
             _screenState.update { it.copy(currentYearMonth = yearMonth, selectedDate = null) }
-            // 预加载更多月份
             loadMonthsAround(yearMonth)
             evictFarMonths()
         }
@@ -231,7 +213,6 @@ class CalendarViewModel @Inject constructor(
         _screenState.update { it.copy(backfillDate = null) }
     }
 
-    /** 补记一次历史经期（开始日 + 结束日）；成功后重排并刷新缓存月份 */
     fun backfillPeriod(startDate: LocalDate, endDate: LocalDate) {
         viewModelScope.launch {
             backfillPeriodUseCase(startDate, endDate)
@@ -257,7 +238,6 @@ class CalendarViewModel @Inject constructor(
         note: String? = null
     ) {
         viewModelScope.launch {
-            // 与首页一致：存在活动周期时，开始新周期需用户确认（会结束当前周期）
             if (mode == RecordMode.NEW_CYCLE && cycleRepository.getActiveCycle() != null) {
                 pendingNewCycleDate = date
                 pendingNewCycleFlowLevel = flowLevel
@@ -321,12 +301,8 @@ class CalendarViewModel @Inject constructor(
         _errorMessage.value = null
     }
 
-    // 取消所有订阅并重新加载缓存窗口内的月份，保证数据最新
-    // 保留已有 Success 数据，新数据到达后再替换，避免整页 Loading 闪烁
     fun refreshAllCachedMonths() {
         val monthsToReload = _calendarPages.value.keys.toList()
-        // 先快照再取消：cancel() 可能让协程在 Room 后台线程完成取消，
-        // invokeOnCompletion 会在该线程修改 loadJobs，迭代中取消会抛 ConcurrentModificationException
         val jobsToCancel = loadJobs.values.toList()
         loadJobs.clear()
         jobsToCancel.forEach { it.cancel() }
@@ -346,7 +322,6 @@ sealed class CalendarUiState {
     ) : CalendarUiState()
 }
 
-/** 日历页的非数据型 UI 状态：一次快照拿全（月份 / 选中日 / 三个弹窗） */
 data class CalendarScreenState(
     val currentYearMonth: YearMonth = YearMonth.now(),
     val selectedDate: LocalDate? = LocalDate.now(),

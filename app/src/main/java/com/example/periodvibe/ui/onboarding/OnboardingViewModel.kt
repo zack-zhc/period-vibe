@@ -36,11 +36,6 @@ class OnboardingViewModel @Inject constructor() : ViewModel() {
         )
     )
 
-    /**
-     * 完成/跳过只发导航事件；完成标记由 NavHost 的 onComplete 调
-     * `MainViewModel.markOnboardingCompleted()` 写一次（同时更新 showOnboarding 流），
-     * 避免"屏幕回调 + ViewModel"各写一遍。
-     */
     fun onComplete() {
         _onComplete.value = true
     }

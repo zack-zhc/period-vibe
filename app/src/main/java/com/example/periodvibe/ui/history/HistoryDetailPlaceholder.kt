@@ -39,20 +39,8 @@ import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 
-// ============================================================================
-// 历史页 list/detail 双栏的详情栏空态（由 HistoryListDetailMetadata.ListPane 经
-// ListDetailSceneStrategy.listPane(detailPlaceholder = ...) 提供）：
-// 宽屏分栏时列表栏未选中任何经期，详情栏显示本占位；窄窗落回单栏，本页不出现。
-//
-// 形态：一句引导 + 详情页同构的轻量内容预览（概览卡 + 分段每日记录行骨架）。
-// 预览只回答"点选后右侧会长出什么"，所以用中性容器色、不写数据，并整体从语义树隐藏；
-// 它不是加载态（加载有独立的加载指示器），也不放动作按钮——点选在左侧列表完成。
-// ============================================================================
-
-/** 预览列宽：比详情页内容列（640dp）窄一档，读作"点选后的缩略预览"而不是真页面 */
 private val PlaceholderContentMaxWidth = 420.dp
 
-/** 预览行数：两行足够读出"每日记录列表"，同时保证 480dp 高的最小双栏窗口不用滚动 */
 private const val PlaceholderRowCount = 2
 
 private val SkeletonRowHeight = 72.dp
@@ -73,8 +61,6 @@ private val SkeletonRowLastShape = RoundedCornerShape(
 @Composable
 fun HistoryDetailPlaceholder(modifier: Modifier = Modifier) {
     Box(
-        // 双栏空态必须自己铺主题底：场景层虽已铺 surface，这里再显式画一层，
-        // 保证单独预览/单独复用时也不会露出 windowBackground
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
@@ -82,7 +68,6 @@ fun HistoryDetailPlaceholder(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Column(
-            // 最小双栏窗口（480dp 高）放不下时允许滚动而不是裁掉引导文字
             modifier = Modifier
                 .widthIn(max = PlaceholderContentMaxWidth)
                 .verticalScroll(rememberScrollState())
@@ -112,7 +97,6 @@ fun HistoryDetailPlaceholder(modifier: Modifier = Modifier) {
     }
 }
 
-/** 详情页内容骨架：概览卡 / 小节头 / 每日记录分段行，组件与真页面同形但用中性块代替数据 */
 @Composable
 private fun PlaceholderContentPreview() {
     Column(
@@ -146,7 +130,6 @@ private fun PlaceholderSummaryCard() {
     Surface(
         shape = CardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        // 中性卡面与页面只有 1.13:1 的明度差，补 1dp 描边保证边界可辨（与详情栏中性 hero 一致）
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {

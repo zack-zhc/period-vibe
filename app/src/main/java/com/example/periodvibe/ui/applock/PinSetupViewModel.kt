@@ -49,7 +49,6 @@ class PinSetupViewModel @Inject constructor(
         _verifyPin.value = ""
     }
 
-    /** 验证当前 PIN（修改 PIN / 关闭应用锁场景），同步返回是否匹配 */
     fun verifyCurrentPin(): Boolean = securityRepository.getPin() == _verifyPin.value
 
     fun onSetPin() {

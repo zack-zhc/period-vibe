@@ -69,24 +69,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-// ============================================================================
-// 初始设置 · Material 3 Expressive（原 iOS 玻璃表单版 InitialSetupScreen.kt 保留）。
-//
-// - 数值用两枚 M3 离散滑杆（Slider：区间取值的 M3 对应控件；M3 没有 stepper 组件），
-//   每次拖动只改本地，松手才写 ViewModel——语义不变：不碰就保持自动计算。
-// - 日期用 M3 DatePickerDialog（系统日历，自带月份切换、无障碍与输入模式），
-//   并把可选日期限制在今天及以前；未选择时"确定"禁用（不再是可点无动作的死按钮）。
-// - 顶部"实时预测"卡片保留：它是这一页的 expressive 焦点，用 primaryContainer 承载
-//   下次经期日期与倒计时，用户改滑杆/日期时这里立即跟着变。
-// - 提交有进行中/失败态：写库期间 CTA 禁用并显示进度，失败给原因可重试。
-//
-// 自适应（与 AppFormFactor 权威分档一致）：
-// - 双列只在 Tablet（≥840×≥600）或 WideCompact（矮窗）成立；
-//   Wide（600–839）与竖屏回落单列 + 560dp 限宽居中（不再把 700dp 切成 302dp 窄栏）。
-// - 矮窗双列时主 CTA 固定在底部操作区，保证首帧可见（不再被切在屏外）。
-// - "跳过"放在跨窗口顶栏行，且与引导页共用 FlowTopActions，两页位置完全一致。
-// ============================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InitialSetupM3Screen(
@@ -94,8 +76,6 @@ fun InitialSetupM3Screen(
     modifier: Modifier = Modifier,
     viewModel: InitialSetupViewModel = hiltViewModel()
 ) {
-    // 不在每次组合时 reset：配置变化（旋转/深浅色/字号/折叠展开）必须保留用户已填内容。
-    // ViewModel 在导航 entry 作用域内随 Activity 重建存活，草稿用 rememberSaveable。
     val setupData by viewModel.setupData.collectAsStateWithLifecycle()
     val onCompleteEvent by viewModel.onComplete.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
@@ -113,8 +93,6 @@ fun InitialSetupM3Screen(
         val metrics = LocalAppFormFactorMetrics.current
         val twoColumn = metrics.isTabletForm || metrics.isCompactHeight
         val compactHeight = metrics.isCompactHeight
-        // 滑杆的实时值：拖动只改本地（预测卡跟着变），松手才写库；
-        // rememberSaveable 让旋转/重建后草稿仍在（不再随配置变化清空）
         var cycle by rememberSaveable {
             mutableIntStateOf(setupData.cycleLength ?: SetupLimits.DEFAULT_CYCLE)
         }
@@ -132,7 +110,6 @@ fun InitialSetupM3Screen(
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
             ) {
-                // 顶行动作行与引导页共用：两页"跳过"的位置由 FlowTopActions 唯一决定
                 FlowTopActions(
                     skipLabel = stringResource(R.string.setup_skip),
                     onSkip = viewModel::skip,
@@ -149,7 +126,6 @@ fun InitialSetupM3Screen(
                             .fillMaxWidth()
                             .weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(32.dp),
-                        // 顶部对齐：两列共享同一条内容基线，不再各自垂直居中留大片空白
                         verticalAlignment = Alignment.Top
                     ) {
                         Box(
@@ -198,7 +174,6 @@ fun InitialSetupM3Screen(
                                     onPeriodChange = { period = it },
                                     onPeriodCommit = viewModel::updatePeriodLength
                                 )
-                                // 矮窗把 CTA 放到下方固定区（见下）；错误提示也只在那里显示一次
                                 if (!compactHeight) {
                                     SetupError(errorRes = saveError)
                                     SetupCta(
@@ -301,11 +276,6 @@ private fun SetupHeader(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * 实时预测卡：这一页唯一的 expressive 焦点。
- * 没有日期时用"选择日期后显示"占位；有日期时给下次经期日期 + 倒计时。
- * 整卡合成一个语义节点，读屏不再把眉心/日期/注脚拆成三次焦点。
- */
 @Composable
 private fun PredictionSummary(
     startDate: LocalDate?,
@@ -335,7 +305,6 @@ private fun PredictionSummary(
                     modifier = Modifier.padding(top = if (compact) 8.dp else 12.dp)
                 )
                 Text(
-                    // 用"不确定也没关系，可以先跳过"替代泛泛说明：空态最需要的是下一步的安抚
                     text = stringResource(R.string.setup_no_date_hint),
                     style = AppType.setupFootnote(),
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -388,8 +357,6 @@ private fun SetupForm(
         item {
             M3SettingRow(
                 title = stringResource(R.string.setup_last_period_label),
-                // 日期放 supporting（标题下方）而不是尾部 value：英文标题本身就占两行，
-                // 尾值会把标题挤成三行
                 supporting = dateText ?: stringResource(R.string.setup_date_placeholder),
                 icon = Icons.Rounded.CalendarMonth,
                 tone = SettingsIconTone.Cycle,
@@ -402,7 +369,6 @@ private fun SetupForm(
                 value = cycle,
                 range = SetupLimits.CYCLE_RANGE,
                 valueText = "$cycle $unit",
-                // 区间端点写出来：滑杆可拖范围不再只存在于代码里
                 description = "${SetupLimits.CYCLE_RANGE.first}–${SetupLimits.CYCLE_RANGE.last} $unit",
                 onValueChange = onCycleChange,
                 onValueChangeFinished = { onCycleCommit(cycle) }
@@ -427,7 +393,6 @@ private fun SetupForm(
         modifier = Modifier.padding(start = 4.dp, top = 4.dp)
     )
     if (hasDate) {
-        // 清除是"针对日期"的次要动作：靠右收在表单下方，不与左侧说明混成一条
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
@@ -444,7 +409,6 @@ private fun SetupForm(
     }
 }
 
-/** 写库失败提示：与重试同一路径（再点一次"完成"），用 liveRegion 让读屏即时播报。 */
 @Composable
 private fun SetupError(errorRes: Int?, modifier: Modifier = Modifier) {
     if (errorRes == null) return
@@ -477,7 +441,6 @@ private fun SetupCta(
     }
 }
 
-/** 矮窗底部固定 CTA：不随表单滚动，保证 443dp 高下首帧就能看到完整主行动。 */
 @Composable
 private fun SetupCtaBar(onComplete: () -> Unit, isSaving: Boolean) {
     Box(
@@ -515,11 +478,6 @@ private fun SetupCtaLabel(isSaving: Boolean) {
     }
 }
 
-/**
- * 日期选择：M3 DatePickerDialog（UTC 毫秒 ↔ LocalDate 互转）。
- * - 可选日期限制在今天及以前（"上次经期开始"不可能在未来）；
- * - 未选择时"确定"禁用，不再可点但无动作。
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SetupDatePickerDialog(

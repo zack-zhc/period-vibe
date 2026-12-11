@@ -51,33 +51,17 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-// ============================================================================
-// 经期边界对话框（三个共用同一套日期字段与校验展示）
-//
-// 1. EndPeriodDialog     —— 结束进行中的经期：结束日可选（默认今天，最晚今天），
-//                           实时把"将被记为经期的区间 / 天数 / 自动补记天数"写出来；
-// 2. BackfillPeriodDialog—— 补记一次已结束的历史经期（开始日 + 结束日），
-//                           入口独立，避免"补记"被误当成"开始新经期"；
-// 3. EditPeriodDialog    —— 调整某一次经期的开始日 / 结束日（可改回"进行中"）。
-//
-// 日期选择统一走 M3 DatePickerDialog；可选范围由调用方给定，非法组合在本地先拦一次
-// （领域层仍会二次校验，见 CycleRepository 的 PeriodEditException）。
-// ============================================================================
-
-/** 日期 → DatePicker 需要的 UTC 零点毫秒（M3 DatePicker 的约定） */
 private fun LocalDate.toUtcMillis(): Long =
     atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
 private fun Long.toUtcLocalDate(): LocalDate =
     Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 
-/** 对话框草稿（选中日期）在旋转 / 进程重建后保留：LocalDate 不是 Bundle 原生类型，按 epochDay 存 */
 private val LocalDateSaver: Saver<LocalDate, Long> = Saver(
     save = { it.toEpochDay() },
     restore = { LocalDate.ofEpochDay(it) }
 )
 
-/** 其余经期的占用区间（用于本地先判重叠）；进行中的经期按"到今天"算 */
 data class OccupiedPeriodRange(val start: LocalDate, val end: LocalDate)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -220,9 +204,6 @@ private fun DialogRangeSummary(
 private fun daysInclusive(start: LocalDate, end: LocalDate): Int =
     ChronoUnit.DAYS.between(start, end).toInt() + 1
 
-// ============================================================================
-// 1. 结束经期
-// ============================================================================
 @Composable
 fun EndPeriodDialog(
     info: ActivePeriod,
@@ -297,9 +278,6 @@ fun EndPeriodDialog(
     )
 }
 
-// ============================================================================
-// 2. 补记经期
-// ============================================================================
 @Composable
 fun BackfillPeriodDialog(
     initialDate: LocalDate,
@@ -393,9 +371,6 @@ fun BackfillPeriodDialog(
     )
 }
 
-// ============================================================================
-// 3. 编辑经期起止日
-// ============================================================================
 @Composable
 fun EditPeriodDialog(
     cycle: Cycle,
@@ -420,7 +395,6 @@ fun EditPeriodDialog(
         !effectiveEnd.isBefore(range.start) && !startDate.isAfter(range.end)
     }
     val invalidRange = !ongoing && startDate.isAfter(endDate)
-    // 区间外、属于这次经期的记录会被删除：先把数量说清楚
     val removedCount = if (ongoing) {
         0
     } else {

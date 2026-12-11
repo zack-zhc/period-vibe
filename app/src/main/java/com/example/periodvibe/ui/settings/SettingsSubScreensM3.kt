@@ -87,23 +87,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
-// ============================================================================
-// 设置子页 · Material 3 Expressive 版（与 SettingsExpressiveScreen 同一套组件）。
-//
-// 与 iOS 版 SettingsSubScreens.kt 的对应关系：功能、ViewModel、系统权限跳转一字不改，
-// 只换表达层——小顶栏 + section/单卡 + 标准行 + M3 开关/分段/对话框。
-// 原实现保留用于对照与逐页回滚。
-//
-// 三处刻意的 M3 决策：
-// 1. 子页用**小顶栏**（TopAppBar）而不是根页的大标题栏：二级页的"返回 + 页题"必须
-//    稳定停在同一行，随滚动收起的只有根页。
-// 2. 禁用态落在**控件**上（0.38α + 不可点），不是整组蒙一层半透明：M3 的 disabled
-//    状态属于组件，读屏也据此跳过；组头与说明保持可读，用户知道"为什么灰了"。
-// 3. 危险动作（清除数据）用 error 角色标在文字与图标上，并在确认框里保留 destructive
-//    确认色——颜色+文案+确认步骤三处同时表达，不靠颜色单独传达。
-// ============================================================================
-
-// ==================== 周期参数 ====================
 @Composable
 fun CycleParametersM3Screen(
     onNavigateBack: () -> Unit,
@@ -141,8 +124,6 @@ fun CycleParametersM3Screen(
         }
 
         M3SettingsSection(title = stringResource(R.string.set_manual_values_title)) {
-            // 滑杆的实时值先落在本地，松手才写库：拖动时 1:1 跟手，
-            // 又不会每滑一格触发一次数据库写入
             item {
                 var cycleDraft by rememberSaveable(state.cycleLengthDefault) {
                     mutableIntStateOf(state.cycleLengthDefault)
@@ -188,7 +169,6 @@ fun CycleParametersM3Screen(
             }
         }
 
-        // 说明为什么禁用：M3 里"灰掉"必须配一句为什么
         if (state.autoCalculateCycle) {
             Text(
                 text = stringResource(R.string.set_manual_disabled_hint),
@@ -200,7 +180,6 @@ fun CycleParametersM3Screen(
     }
 }
 
-// ==================== 提醒设置 ====================
 @Composable
 fun RemindersM3Screen(
     onNavigateBack: () -> Unit,
@@ -303,7 +282,6 @@ fun RemindersM3Screen(
         modifier = modifier,
         snackbarHostState = snackbarHostState
     ) {
-        // 系统通知被关 / 缺精确闹钟权限：先说明"为什么收不到"，再给恢复入口
         if (!systemNotificationsEnabled) {
             M3WarningBanner(
                 title = stringResource(R.string.set_notif_permission_title),
@@ -480,7 +458,6 @@ fun RemindersM3Screen(
                     title = stringResource(R.string.set_battery_unrestricted),
                     supporting = stringResource(R.string.set_battery_unrestricted_desc),
                     icon = Icons.Rounded.BatteryFull,
-                    // 状态承载语义：当前被限制时用 error 档；正常时回到"提醒/可靠性"的常规档
                     tone = if (batteryUnrestricted) {
                         SettingsIconTone.Reminders
                     } else {
@@ -507,7 +484,6 @@ fun RemindersM3Screen(
     }
 }
 
-// ==================== 隐私设置 ====================
 @Composable
 fun PrivacyM3Screen(
     onNavigateBack: () -> Unit,
@@ -541,11 +517,8 @@ fun PrivacyM3Screen(
             return@M3SettingsPage
         }
         val lockOn = state.appLockEnabled
-        // 自动锁定时机：库里只存分钟数，界面固定三档（立即 / 1 分钟 / 5 分钟）
         val lockDelayOptions = listOf(0, 1, 5)
 
-        // 应用锁不是"即时开关"：开启要先走 PIN 设置流程，关闭要先验证 PIN。
-        // 用列表行（值显示当前状态）而不是 Switch——Switch 点了不翻转会被读成坏控件。
         M3SettingsSection {
             item {
                 M3SettingRow(
@@ -571,8 +544,6 @@ fun PrivacyM3Screen(
 
         M3SettingsSection(title = stringResource(R.string.set_group_lock)) {
             item {
-                // 连接式按钮组（Connected button group）：M3 Expressive 的单选控件，
-                // 三段共用一条容器轮廓，选中项形变为胶囊
                 M3ConnectedButtonGroupSetting(
                     label = stringResource(R.string.set_app_lock_delay),
                     options = listOf(
@@ -603,7 +574,6 @@ fun PrivacyM3Screen(
             item {
                 M3SettingRow(
                     title = stringResource(R.string.set_change_pin),
-                    // 禁用时把"为什么灰"贴在控件旁边；启用时不加多余说明
                     supporting = if (lockOn) {
                         null
                     } else {
@@ -641,7 +611,6 @@ fun PrivacyM3Screen(
     }
 
     if (showDisableAppLockSheet) {
-        // 验证 PIN 复用全站共用的 M3 模态抽屉（AdaptiveSheet：底部抽屉 / 平板居中对话框）
         val verifyWindowClass = currentWindowSizeClass()
         val verifyMetrics = remember(verifyWindowClass) {
             SettingsMetrics.forWindowSizeClass(verifyWindowClass)
@@ -658,7 +627,6 @@ fun PrivacyM3Screen(
     }
 }
 
-// ==================== 数据管理 ====================
 @Composable
 fun DataManagementM3Screen(
     onNavigateBack: () -> Unit,
@@ -934,7 +902,6 @@ fun DataManagementM3Screen(
     }
 }
 
-/** 设置写入失败的统一出口：写库失败 → 一次性 errorMessage → Snackbar（展示后清空） */
 @Composable
 private fun rememberSettingsErrorHost(viewModel: SettingsViewModel): SnackbarHostState {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -949,7 +916,6 @@ private fun rememberSettingsErrorHost(viewModel: SettingsViewModel): SnackbarHos
     return snackbarHostState
 }
 
-// 子页错误态：与根页同一套恢复路径（错误不能停在没有出口的加载态）
 @Composable
 private fun M3PageError(onRetry: () -> Unit) {
     Column(
@@ -985,7 +951,6 @@ private fun M3PageError(onRetry: () -> Unit) {
     }
 }
 
-// 子页加载态：与根页同一枚 M3 形变指示器
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun M3PageLoading() {
@@ -1002,7 +967,6 @@ private fun M3PageLoading() {
     }
 }
 
-// ==================== 预览 ====================
 private fun m3PreviewState(
     autoCalculateCycle: Boolean = true,
     notificationEnabled: Boolean = true,
@@ -1038,7 +1002,6 @@ private fun m3PreviewState(
 @Composable
 private fun CycleParametersM3Preview() {
     PeriodVibeTheme {
-        // 预览只渲染内容，不接 ViewModel：直接复用组件拼同一屏
         M3SettingsPage(title = "周期参数", onBack = {}) {
             M3SettingsSection {
                 item {
@@ -1067,25 +1030,15 @@ private fun CycleParametersM3Preview() {
     }
 }
 
-// ============================================================================
-// 通知权限 / 系统设置跳转 / 导出文件名（设置根页与子页共用）
-// ============================================================================
-
-/** 系统通知设置页（应用级通知开关）意图 */
 internal fun appNotificationSettingsIntent(context: Context): Intent =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     }
 
-/** 通知能否真正送达：应用通知总开关（含 Android 13+ 权限）+ 提醒渠道开关 */
 internal fun areNotificationsDeliverable(context: Context): Boolean =
     NotificationPermissions.areNotificationsEnabled(context) &&
         !NotificationPermissions.isChannelBlocked(context)
 
-/**
- * 在系统侧可变的布尔状态（系统通知可用 / 电池优化白名单）：
- * 初值即查询，回到前台（用户从系统设置返回）重新查询。
- */
 @Composable
 internal fun rememberSystemStateOnResume(query: () -> Boolean): MutableState<Boolean> {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1102,10 +1055,6 @@ internal fun rememberSystemStateOnResume(query: () -> Boolean): MutableState<Boo
     return state
 }
 
-/**
- * 生成导出备份文件名（SAF CreateDocument 建议名）。
- * 顶层函数：仅在导出格式确认回调里调用，时间戳取调用时刻，不参与组合。
- */
 internal fun generateExportFileName(format: ExportFormat): String {
     val formatter = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
     val timestamp = LocalDateTime.now().format(formatter)

@@ -90,27 +90,10 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-// ============================================================================
-// 历史页列表与详情页共用的件：可左滑的行 / 节奏柱状图 / 数字格式化。
-//
-// 列表只负责"扫读"（日期 / 周期长度 / 经期天数与经量）+ 左滑删除整次经期，
-// 每日记录行与删除确认细节在详情页；两边共用同一套滑动行，避免交互漂移。
-// ============================================================================
-
-
-/**
- * 历史列表与详情共用的内容列宽：取 ContentWidthPolicy.ReadingMaxWidth（640dp）。
- *
- * M3 Lists – Adaptive design（Line length）：容器变宽时应限制行宽或改多列，而不是把单行
- * 拉满整屏。两页共用同一列宽后，横屏单栏下不再出现"列表通栏、详情收窄"的跳变；
- * 竖屏（<640dp）内容仍是全宽，平板双栏仍走 list/detail 策略。
- */
 internal val HistoryContentMaxWidth = ContentWidthPolicy.ReadingMaxWidth
 
-/** 点径上限：点带的行高按它对齐，避免量少的点把行高拉低 */
 internal val FlowDotMaxSize: Dp = 11.dp
 
-/** 经量点的固定不透明度：primary@0.78 对卡片 4.70:1（浅）/ 6.39:1（深），过非文本 3:1 */
 internal const val FlowDotAlpha = 0.78f
 
 internal fun flowDotSize(level: FlowLevel?): Dp = when (level) {
@@ -120,10 +103,6 @@ internal fun flowDotSize(level: FlowLevel?): Dp = when (level) {
     null -> 5.dp
 }
 
-/**
- * 迷你周期节奏柱状图：每根柱子 = 一个已完结周期的长度。
- * 纯视觉摘要（详细趋势在分析页），对读屏清空语义，数值由上方摘要与列表承担。
- */
 @Composable
 internal fun CycleRhythmBars(
     lengths: List<Int>,
@@ -136,12 +115,10 @@ internal fun CycleRhythmBars(
         val maxLength = lengths.max()
         val span = (maxLength - minLength).coerceAtLeast(6)
         val slot = size.width / lengths.size
-        // 柱宽只占槽位的 42%：留白让柱条读作"柱状图"，而不是一排色块
         val barWidth = (slot * 0.42f).coerceAtLeast(3f)
         val corner = 3.dp.toPx().coerceAtMost(barWidth / 2f)
         lengths.forEachIndexed { index, length ->
             val fraction = ((length - minLength).toFloat() / span).coerceIn(0f, 1f)
-            // 最低也有 26% 的高度，柱条不会因为"最小值"缩成一根线
             val barHeight = size.height * (0.26f + 0.74f * fraction)
             val left = index * slot + (slot - barWidth) / 2f
             val isLatest = index == lengths.lastIndex
@@ -155,39 +132,16 @@ internal fun CycleRhythmBars(
     }
 }
 
-/**
- * 数字按用户语言格式化（阿拉伯语 / 印地语等会把数字渲染成本地字形）。
- *
- * 关掉分组：年份（"2026"）不能被写成 "2,026"；本页的计数最大也就三位数，
- * 关掉分组不影响可读性。
- */
 internal fun localizedNumber(value: Int, locale: Locale): String =
     NumberFormat.getIntegerInstance(locale)
         .apply { isGroupingUsed = false }
         .format(value)
 
-// ============================================================================
-// M3 Expressive 分段列表：分段行形变 + 分段间隙
-//
-// 规格（Lists – Specs）：
-// - Expressive list 是推荐变体：segmented 样式 + 圆角；
-// - 未选中：内侧 4dp / 外侧 16dp；选中：16dp 全圆（shape morphing）；
-// - 有容器/分组用 gap 定义组，divider 只留给无容器或复杂列表。
-// 行本身按 M3 基线双行度量：行高 72dp、label 左 16dp、trailing 左 16dp / 右 24dp、
-// 触达目标 ≥48dp。
-// ============================================================================
-
-/** 分段之间的间隙：用 gap 而不是 divider 划分列表组 */
 internal val HistorySegmentGap = 2.dp
 
 private val SegmentOuterRadius = 16.dp
 private val SegmentInnerRadius = 4.dp
 
-/**
- * 分段行形状：
- * - 未选中：组内首行上两角 16dp、末行下两角 16dp，其余 4dp；
- * - 选中：16dp 全部（M3 Expressive shape morphing，用空间动效过渡）。
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun historySegmentShape(
@@ -216,19 +170,6 @@ internal fun historySegmentShape(
     )
 }
 
-// ============================================================================
-// 可左滑的行（M3 Lists – Swipe，按文档里的按钮式 swipe actions）
-//
-// 历史列表（删除一次经期）与详情页（编辑 / 删除每日记录）共用这套滑动行为：
-// - 左滑把行拉开，end 侧露出动作按钮：次要动作用 tonal（编辑），
-//   主操作必须是 end 侧最后一个按钮，用 error（删除）；
-// - 整行滑出（拉开后继续滑到底）→ 直接触发主操作；
-// - 可滑动行必须留一条非手势入口：详情页行尾 ⋮ 菜单里的「编辑 / 删除」；
-// - 动作按钮滑开后停住、可以点，不是"滑完就弹回"的假按钮。
-// 删除仍走确认框（与菜单同一条路径），取消即回到原位。
-// ============================================================================
-
-/** 一个滑出的动作按钮：icon + 无障碍标签 + M3 按钮配色 */
 @Immutable
 internal data class HistorySwipeAction(
     val icon: ImageVector,
@@ -238,19 +179,14 @@ internal data class HistorySwipeAction(
     val onClick: () -> Unit
 )
 
-/** 动作按钮的基准尺寸：M3 swipe action 的 56dp */
 private val SwipeActionSize = 56.dp
 
-/** 动作按钮之间的间距（也是行内容与动作区的间距） */
 private val SwipeActionGap = 8.dp
 
-/** 每个动作占用的基准宽度（按钮 + 一处间距） */
 private val SwipeActionStride = SwipeActionSize + SwipeActionGap
 
-/** 行被拉到的三个位置：收起 / 露出动作 / 整行滑出（松手即触发主操作） */
 private enum class SwipeState { Settled, Revealed, Dismissed }
 
-/** 松手后的归位 / 露出动画：220ms 标准减速 */
 private val SwipeSnapSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -267,7 +203,6 @@ internal fun HistorySwipeRow(
 ) {
     require(actions.isNotEmpty()) { "A swipe row needs at least one action" }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // end 方向：LTR 向左（负偏移），RTL 向右（正偏移）
     val endSign = if (isRtl) 1f else -1f
     val revealWidthPx = with(LocalDensity.current) {
         (SwipeActionStride * actions.size).toPx()
@@ -311,7 +246,6 @@ internal fun HistorySwipeRow(
             }
 
             SwipeState.Dismissed -> {
-                // 整行滑出：松手即触发主操作（删除确认），然后回到原位
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onDismissed()
                 settleTo(SwipeState.Settled)
@@ -319,14 +253,12 @@ internal fun HistorySwipeRow(
         }
     }
 
-    // 别的行滑开时，这一行自动收起（同一组里只留一行露出动作）
     LaunchedEffect(revealed) {
         if (!revealed && settledState == SwipeState.Revealed) {
             settleTo(SwipeState.Settled)
         }
     }
 
-    // 动作按钮只在行被拉开时参与组合：收起态它们被行盖住，不该进读屏与命中测试
     val actionsVisible by remember { derivedStateOf { revealedAmount > 0.5f } }
 
     fun closeThen(action: () -> Unit) {
@@ -349,7 +281,6 @@ internal fun HistorySwipeRow(
             SwipeActionsLayer(
                 actions = actions,
                 modifier = Modifier.matchParentSize(),
-                // 在测量阶段读偏移：拖动时按钮尺寸逐帧跟随，但只重新布局、不重组
                 gapPx = { revealedAmount },
                 isRtl = isRtl,
                 onActionClick = { action -> closeThen(action.onClick) }
@@ -364,7 +295,6 @@ internal fun HistorySwipeRow(
                     onDragStopped = { velocity ->
                         settleJob?.cancel()
                         val width = rowWidthPx.coerceAtLeast(revealWidthPx)
-                        // 松手时按「当前拉开距离 + 速度投影」选落点
                         val projected =
                             (revealedAmount + velocity * endSign * 0.1f).coerceAtLeast(0f)
                         when {
@@ -378,7 +308,6 @@ internal fun HistorySwipeRow(
                         }
                     }
                 ),
-            // 动作已露出时点行先收起；收起态点行才触发内容点击
             {
                 if (settledState == SwipeState.Revealed) {
                     settleTo(SwipeState.Settled)
@@ -453,12 +382,6 @@ internal fun HistoryRecordRow(
     }
 }
 
-/**
- * 动作按钮层：高度始终等于行高，只有宽度跟随行被拉开的距离（= end 侧露出的空隙）增长。
- *
- * 张开到「动作数 × 基准宽度」之前，所有按钮一起变宽；过了基准之后
- * 次要动作封顶（保持基准宽度），只有主操作（end 侧最后一个）继续变大。
- */
 @Composable
 private fun SwipeActionsLayer(
     actions: List<HistorySwipeAction>,
@@ -478,15 +401,12 @@ private fun SwipeActionsLayer(
         val gap = gapPx().coerceIn(0f, constraints.maxWidth.toFloat())
         val revealPx = SwipeActionStride.toPx() * actions.size
         val progress = (gap / revealPx).coerceIn(0f, 1f)
-        // 间隔随拖动一起长出来：行内容与首个动作之间、每两个动作之间各留一处
         val spacing = SwipeActionGap.toPx() * progress
         val available = (gap - spacing * actions.size).coerceAtLeast(0f)
-        // 次要动作宽到基准尺寸就不再长；主操作拿剩下的宽度
         val secondaryWidth = minOf(available / actions.size, SwipeActionSize.toPx()).roundToInt()
         val primaryWidth = (available - secondaryWidth.toFloat() * (actions.size - 1))
             .roundToInt()
             .coerceAtLeast(0)
-        // 高度不参与动画：按钮从出现起就是行高
         val height = constraints.maxHeight
         val placeables = measurables.mapIndexed { index, measurable ->
             val width = if (index == actions.lastIndex) primaryWidth else secondaryWidth
@@ -495,7 +415,6 @@ private fun SwipeActionsLayer(
         layout(constraints.maxWidth, constraints.maxHeight) {
             val spacingPx = spacing.roundToInt()
             if (isRtl) {
-                // RTL：主操作贴在 end（左）侧，其余动作向右排，末尾留出与内容的间距
                 var cursor = 0
                 for (index in actions.lastIndex downTo 0) {
                     placeables[index].place(cursor, 0)
@@ -514,14 +433,11 @@ private fun SwipeActionsLayer(
     }
 }
 
-/** 滑出的动作按钮：tonal / filled 两种 M3 按钮形态，主操作是 end 端最后一个 */
 @Composable
 private fun SwipeActionButton(
     action: HistorySwipeAction,
     onClick: () -> Unit
 ) {
-    // 用 clickable 而不是 Surface(onClick)：clickable 会把图标语义并进同一个节点，
-    // 读屏读到的就是"编辑 / 删除"按钮，而不是一个没名字的按钮 + 一个图标
     CompositionLocalProvider(LocalContentColor provides action.contentColor) {
         Box(
             modifier = Modifier
@@ -534,7 +450,6 @@ private fun SwipeActionButton(
             Icon(
                 imageVector = action.icon,
                 contentDescription = action.label,
-                // 图标跟着按钮一起缩放，小按钮里不会被裁掉
                 modifier = Modifier.fillMaxSize(0.45f)
             )
         }
@@ -566,7 +481,6 @@ private fun RecordRowSurface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth()
     ) {
-        // M3 双行度量：行高 72dp；leading 16dp；trailing 图标 24dp + 右 12dp（视觉右缘 24dp）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -579,7 +493,6 @@ private fun RecordRowSurface(
                 .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // leading：经量点（非经期为 ghost 占位保持日期列对齐），点径表达经量
             Box(
                 modifier = Modifier.size(FlowDotMaxSize),
                 contentAlignment = Alignment.Center
@@ -653,7 +566,6 @@ private fun RecordRowSurface(
                     )
                 }
             }
-            // trailing 次要操作：M3 multi-action 把补充动作放 trailing，主操作仍是整行
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(

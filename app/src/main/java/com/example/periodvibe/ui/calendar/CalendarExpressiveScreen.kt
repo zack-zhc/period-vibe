@@ -64,15 +64,6 @@ import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-// ============================================================================
-// 日历页（整页日历版）
-//
-// - 页面本身只有：M3 顶栏（左：年月+相位；右：今天/溢出）+ 周一开头的星期行
-//   + 占满剩余高度的月网格；没有常驻的选中日操作卡片。
-// - 点日期 → 底部操作抽屉；图例 / 本月记录在顶栏溢出菜单里按需打开。
-// - 翻月只靠横向滑动（不放 ‹ › 按钮）。
-// ============================================================================
-
 private val CalendarContentMaxWidth = ContentWidthPolicy.CalendarMaxWidth
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +111,6 @@ fun CalendarExpressiveScreen(
         onPauseOrDispose { }
     }
 
-    // Pager：前后各 10 年
     val startMonth = remember { YearMonth.now().minusMonths(120) }
     val endMonth = remember { YearMonth.now().plusMonths(120) }
     val totalMonths = remember(startMonth, endMonth) {
@@ -218,7 +208,6 @@ fun CalendarExpressiveScreen(
         ?.nextPeriodStart
     val currentMonthLoading = currentUiState !is CalendarUiState.Success
 
-    // 翻月时选中被清空：抽屉同步关闭
     LaunchedEffect(selectedDay) {
         if (showDaySheet && selectedDay == null) showDaySheet = false
     }

@@ -83,17 +83,6 @@ import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.util.Locale
 
-// ============================================================================
-// 经期详情页
-//
-// 列表负责"扫描与定位"，这一页负责"看每日记录 / 编辑 / 删除"：
-// - 顶栏：返回（双栏详情栏里隐藏）+ 日期区间 + 溢出菜单（调整起止日 / 删除这次经期）；
-// - 概览卡（primaryContainer，与列表页概览同族）：本次的周期长度 / 经期天数 / 经量；
-// - 每日记录：整行点按编辑，左滑露出「编辑 / 删除」动作按钮（滑到底直接触发删除），
-//   行尾溢出菜单是等价的非手势入口；
-// - 状态：加载 / 读取失败（可重试）/ 已被删除（给返回出口）/ 正常。
-// ============================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryExpressiveDetailScreen(
@@ -111,7 +100,6 @@ fun HistoryExpressiveDetailScreen(
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val deleteErrorRes by viewModel.deleteError.collectAsStateWithLifecycle()
 
-    // 删除成功后回列表 / 回到详情栏占位：由导航层决定具体去向
     LaunchedEffect(screenState.isDeleted) { if (screenState.isDeleted) onDeleted() }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -145,7 +133,6 @@ fun HistoryExpressiveDetailScreen(
                     )
                 },
                 navigationIcon = {
-                    // 双栏详情栏不出返回箭头：返回语义交给列表栏与系统返回
                     if (!listDetailPane) {
                         IconButton(onClick = onNavigateBack) {
                             Icon(
@@ -231,14 +218,11 @@ fun HistoryExpressiveDetailScreen(
                 bottomInset = innerPadding.calculateBottomPadding(),
                 onRecordEdit = viewModel::requestEditRecord,
                 onRecordDelete = viewModel::requestDeleteRecord,
-                // 双栏详情栏：列表栏已有 primaryContainer 概览卡，详情这里改中性卡，
-                // 避免两栏各有一块高饱和 hero 互相抢焦点；单栏整页仍用品牌 hero
                 useTonalHero = listDetailPane
             )
         }
     }
 
-    // ---------------- 确认弹窗 ----------------
     val deleteErrorContent: (@Composable ColumnScope.() -> Unit)? = if (deleteErrorText != null) {
         {
             Text(
@@ -280,7 +264,6 @@ fun HistoryExpressiveDetailScreen(
         )
     }
 
-    // ---------------- 编辑记录 / 调整起止日 ----------------
     screenState.editRecord?.let { record ->
         RecordSheetM3(
             initialDate = record.date,
@@ -358,10 +341,6 @@ private fun HistoryDetailStatus(
     }
 }
 
-// ============================================================================
-// 详情内容（独立出来供预览复用）
-// ============================================================================
-
 @Composable
 internal fun HistoryDetailContent(
     state: HistoryDetailUiState.Success,
@@ -373,7 +352,6 @@ internal fun HistoryDetailContent(
     useTonalHero: Boolean = false
 ) {
     val compactHeight = isCompactHeightWindow()
-    // 同一分组里只留一行滑开：动作按钮是原地露出的，多行同时开着会互相打架
     var revealedRecordId by remember { mutableStateOf<Long?>(null) }
     Box(
         modifier = modifier
@@ -387,7 +365,6 @@ internal fun HistoryDetailContent(
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    // 与历史列表同一套 M3 list 边距：列表组容器 16dp，行内再按 16/24 取值
                     start = 16.dp,
                     end = 16.dp,
                     top = topInset + 8.dp,
@@ -426,10 +403,8 @@ internal fun HistoryDetailContent(
             if (state.cycle.records.isEmpty()) {
                 HistoryDetailNoRecords()
             } else {
-                // 每日记录也是一个 M3 Expressive 分段组：2dp gap + 16/4dp 分段圆角，不用 divider
                 Column(verticalArrangement = Arrangement.spacedBy(HistorySegmentGap)) {
                     state.cycle.records.forEachIndexed { index, record ->
-                        // 按记录 id 固定每行身份：删除一行后，滑动手势/分片形状不会串到下一行
                         key(record.id) {
                             HistoryRecordRow(
                                 record = record,
@@ -488,14 +463,6 @@ private fun HistoryDetailNoRecords() {
     }
 }
 
-/**
- * 详情概览卡：本次经期的核心读数。
- *
- * 三种形态都有内容、没有破折号占位：
- * - 已完结且有下一次：周期长度；
- * - 进行中：本次经期已记录的天数（"本次经期"）；
- * - 已完结但还没有下一次：经期长度 + "记录下一次后计算周期长度"。
- */
 @Composable
 private fun HistoryDetailSummaryCard(
     cycle: CycleWithRecords,
@@ -564,7 +531,6 @@ private fun HistoryDetailSummaryCard(
         } else {
             MaterialTheme.colorScheme.primaryContainer
         },
-        // 中性卡面与页面只有 1.13:1 的明度差，补 1dp 描边保证边界可辨
         border = if (useTonalHero) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         } else {
@@ -610,10 +576,6 @@ private fun HistoryDetailSummaryCard(
         }
     }
 }
-
-// ============================================================================
-// 预览
-// ============================================================================
 
 @Composable
 private fun HistoryDetailPreviewContent(state: HistoryDetailUiState.Success) {

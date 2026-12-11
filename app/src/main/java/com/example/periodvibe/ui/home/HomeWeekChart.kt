@@ -94,21 +94,6 @@ import kotlin.math.sin
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-// ============================================================================
-// 首页 Hero · 「滚轮」式柱状图（M3 Expressive）
-// ----------------------------------------------------------------------------
-// 视口永远只露 7 根柱子：正中 = 聚焦日，左右各 3 天。左右拨动时整条日期带像转盘
-// 一样滚动，松手后吸附到最近的一天；离中心越远的柱子越淡、越小，形成"滚轮"的透视感。
-// 滚到正中的那天就是当前聚焦日（下方纸面换成它的当日记录/贴士）。
-//
-// 造型语言：
-//   · 宽胶囊柱（两端全圆）站在同一条隐形基线上；
-//   · 横向一条很淡的「量中」参考线（柱区 70% 高度，右端 9sp 小字）；
-//   · 有经量记录的日子在柱顶内部嵌一枚花形印章（14 瓣 scalloped seal + 对勾）；
-//   · 预测经期只描边不填实色，与"实红柱 + 印章"的已记录态一眼分开；
-//   · 聚焦列背后浮起浅色焦点胶囊（淡入 + 展开），柱子同时轻微抬升。
-// ============================================================================
-
 private val BarWidthFraction = 0.66f
 private val GuideLineFraction = 0.70f
 private val BadgeHeightFraction = 0.28f
@@ -119,12 +104,10 @@ private val BarLabelGap = 8.dp
 private val BarLabelRowHeight = 20.dp
 private val TodayCaptionRowHeight = 12.dp
 
-// 滚轮边缘的淡出/缩放幅度：正中最实最大，两侧逐渐退后
 private const val EdgeFade = 0.42f
 private const val EdgeScale = 0.10f
 private const val CenterColumnOffset = HOME_CHART_VISIBLE_BARS / 2
 
-/** 柱高占绘图区的比例：唯一的高度映射（经量 > 预测 > 相位提示 > 无记录） */
 private fun HomeWeekBar.heightFraction(): Float = when {
     flowLevel == FlowLevel.HEAVY -> 0.88f
     flowLevel == FlowLevel.MEDIUM -> 0.70f
@@ -150,19 +133,6 @@ private fun HomeWeekBar.barColor(
     else -> neutral
 }
 
-/**
- * 首页「滚轮」柱状图。
- *
- * @param bars 可滚动的每日事实（升序；视口只露 [HOME_CHART_VISIBLE_BARS] 根）
- * @param selectedDate 当前聚焦日（居中并带焦点胶囊）
- * @param initialCenterDate 初始居中的日期（默认今天；恢复选择时传选中日）
- * @param onCenterDayChange 居中日期实时变化（滚动跨过半格就回报，不等松手吸附）
- * @param onCenterDayClick 点击正中那一天（调用方做选中/取消选中）
- * @param onScrollInProgressChange 用户/程序触发的滚动进行状态（页面据此关掉重排版动画）
- * @param chartHeight 柱区高度（不含星期标签）
- * @param showLegend 是否在下方显示图例
- * @param showTodayCaption 矮窗可关掉「今天」小字，省一行
- */
 @Composable
 internal fun HomeWeekChart(
     bars: List<HomeWeekBar>,
@@ -202,7 +172,6 @@ internal fun HomeWeekChart(
     var revealed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { revealed = true }
 
-    // 标签行高随系统字号放大：固定高度在 2× 字号下会把星期字裁掉
     val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
     val barLabelRowHeight = BarLabelRowHeight * fontScale
     val todayCaptionRowHeight = TodayCaptionRowHeight * fontScale
@@ -233,8 +202,6 @@ internal fun HomeWeekChart(
             val scope = rememberCoroutineScope()
             val currentOnCenterDayChange = rememberUpdatedState(onCenterDayChange)
             val currentOnScrollInProgressChange = rememberUpdatedState(onScrollInProgressChange)
-            // 程序驱动的滚动（点侧边柱 / 外部聚焦日）期间先不回报：页面主语已经是目标日，
-            // 别让中间路过的那几天把页头日期来回刷。
             var programmaticScroll by remember { mutableStateOf(false) }
             var reportedCenter by remember { mutableStateOf<LocalDate?>(null) }
 
@@ -251,8 +218,6 @@ internal fun HomeWeekChart(
                 }
             }
 
-            // 滚动过程中连续回报"离视口正中最近的那天"：跨过半格就换，不等松手吸附完成
-            // （初始布局不回报，避免一进首页就切成当日记录）
             LaunchedEffect(listState, bars, cellPx) {
                 var initialEmission = true
                 snapshotFlow { centerIndexNow() }
@@ -276,8 +241,6 @@ internal fun HomeWeekChart(
                     }
             }
 
-            // 外部聚焦日变化（点今天 / 「回到今天」/ 未来日期回今天）时，把轮盘滚到那一天；
-            // 轮盘自身回报的聚焦日不再反向滚动，否则会和手指抢滚动
             LaunchedEffect(selectedDate, bars) {
                 val target = selectedDate ?: return@LaunchedEffect
                 if (target == reportedCenter) return@LaunchedEffect
@@ -297,7 +260,6 @@ internal fun HomeWeekChart(
                 }
             }
 
-            // 量中参考线：压在柱子下面（柱子不透明，会盖住自己那一小段）
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -324,21 +286,17 @@ internal fun HomeWeekChart(
                     )
                     val interactionSource = remember { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
-                    // 按下缩放只传给图层：列表项本身不在 composition 里读动画值，避免每帧重组
                     val pressScale = animateFloatAsState(
                         targetValue = if (pressed) 0.94f else 1f,
                         animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120),
                         label = "weekBarPress$index"
                     )
 
-                    // 是否正中在点击时才读滚动位置：滚动过程中不必为每根柱子重组
                     fun centerThisDay() {
                         val centered = index == centerIndexNow()
                         if (centered) {
-                            // 正中那天：点一下 = 选中 / 取消选中
                             onCenterDayClick?.invoke(bar.date)
                         } else {
-                            // 侧边那天：像拨轮子一样把它转到正中，平稳后自动聚焦
                             scope.launch {
                                 programmaticScroll = true
                                 try {
@@ -376,8 +334,6 @@ internal fun HomeWeekChart(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
-                                    // 滚轮透视（淡出/缩小）只在图层里读滚动位置：
-                                    // 滚动时只更新图层参数，不触发每根柱子的重组
                                     val centerFloat = listState.firstVisibleItemIndex +
                                         CenterColumnOffset +
                                         listState.firstVisibleItemScrollOffset / cellPx
@@ -486,7 +442,6 @@ internal fun HomeWeekChart(
                 }
             }
 
-            // 参考线标签压在最上层：滚动时不会被柱子压住
             Text(
                 text = stringResource(R.string.home_week_chart_guide_medium),
                 style = MaterialTheme.typography.labelSmall.copy(
@@ -515,7 +470,6 @@ internal fun HomeWeekChart(
     }
 }
 
-/** 单根柱 + 选中焦点 + 柱顶印章；横向尺寸由滚轮单元格决定 */
 @Composable
 private fun WheelBar(
     bar: HomeWeekBar,
@@ -530,14 +484,11 @@ private fun WheelBar(
     isSelected: Boolean,
     revealed: Boolean,
     reducedMotion: Boolean,
-    /** 滚轮正在滚动：焦点胶囊直接跳到当前柱，不做缓动，否则会明显落后于轮盘 */
     animateSelection: Boolean,
     pressScale: State<Float>,
     index: Int
 ) {
     val fraction = bar.heightFraction()
-    // 柱高 / 选中态 / 印章都只在布局与绘制 lambda 里读动画值：揭示与滚动期间只失效对应阶段，
-    // 不在 composition 里逐帧重组 7 根柱子
     val animatedFraction = animateFloatAsState(
         targetValue = if (revealed) fraction else 0f,
         animationSpec = tween(
@@ -556,10 +507,8 @@ private fun WheelBar(
         },
         label = "weekBarSelection$index"
     )
-    // 显隐只看阈值是否跨过：跨过时重组一次，动画中间帧只更新图层
     val selectionVisible by remember { derivedStateOf { selectionProgress.value > 0.001f } }
     val badgeInset = badgeSize * BadgeInsetFactor
-    // 印章是否已长到能整枚装下：派生布尔只在翻转时重组
     val badgeFits by remember(revealed, chartHeight, badgeSize) {
         derivedStateOf {
             revealed && chartHeight * animatedFraction.value >= badgeSize + badgeInset
@@ -584,7 +533,6 @@ private fun WheelBar(
             .height(chartHeight),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // 选中焦点：比柱子宽一圈的浅色胶囊，从底部展开并淡入
         if (selectionVisible) {
             Box(
                 modifier = Modifier
@@ -646,7 +594,6 @@ private fun WheelBar(
     }
 }
 
-/** 柱高：动画值在 measure 阶段读，柱高变化只重新布局 / 绘制，不触发重组 */
 private fun Modifier.animatedBarHeight(fraction: State<Float>): Modifier =
     layout { measurable, constraints ->
         val height = (constraints.maxHeight * fraction.value.coerceIn(0f, 1f)).roundToInt()
@@ -656,12 +603,6 @@ private fun Modifier.animatedBarHeight(fraction: State<Float>): Modifier =
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 
-/**
- * 柱顶「已记录」印章：14 瓣花形底 + 对勾，整枚嵌在胶囊柱内部。
- *
- * 花形不用路径算正弦波，而是 14 个同色小圆环着中心叠一圈、再用一个中心圆补实：
- * 同色不透明圆叠出来就是圆润的证章边，比手工贝塞尔更稳、任意尺寸都不走形。
- */
 @Composable
 private fun RecordBadge(
     size: Dp,

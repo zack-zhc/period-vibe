@@ -1,7 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   API 30 及以下的整机备份规则：经期数据不外流（本地存储承诺）。
-   见 data_extraction_rules.xml（API 31+ 的对应声明）。
--->
+<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="root" path="." />
     <exclude domain="database" path="." />

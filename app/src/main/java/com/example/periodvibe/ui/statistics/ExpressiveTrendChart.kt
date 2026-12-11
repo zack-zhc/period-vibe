@@ -56,32 +56,16 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// ============================================================================
-// 分析页 · M3 Expressive 趋势折线图（StatisticsExpressiveScreen 专用）
-//
-// 画法与数据语义（数据来自 TrendData / CycleTrendPoint）：
-// - 折线为圆滑曲线 + 主色渐变面积（无第三方图表库，纯 Canvas）；
-// - 正常范围带保留（21–35 天），但压成一层很淡的主色底，让曲线成为主体；
-// - 分类不再只靠颜色：正常 / 偏短 / 偏长同时用图例文字与点的描边环表达，
-//   读屏可通过图表整体描述与上方的读数文字获得同一信息；
-// - 交互保留"点按 + 横向拖动擦洗"，但去掉动量投射与橡皮筋——M3 的手势反馈
-//   以直接、可预测为先，擦洗指示线跟手即可，不再自建一套物理。
-// ============================================================================
-
-// 画布内边距：右侧留给 Y 轴刻度，底部留给日期标签
 private val ChartPadLeft = 8.dp
 private val ChartPadRight = 46.dp
 private val ChartPadTop = 16.dp
 private val ChartPadBottom = 24.dp
 
-// Y 轴刻度数（含首尾）与 X 轴日期标签上限（避免窄屏重叠）
 private const val Y_TICK_COUNT = 4
 private const val X_LABEL_MAX_COUNT = 5
 
-// Y 轴最小跨度（天）：数据极平坦时也保留可读的纵向尺度
 private const val MIN_Y_SPAN = 6f
 
-/** 画布几何：数据点坐标 + 坐标轴换算，绘制与手势共用同一份 */
 private class TrendChartGeometry(
     val width: Float,
     val height: Float,
@@ -96,7 +80,6 @@ private class TrendChartGeometry(
     val normalBottom: Float,
     val averageY: Float
 ) {
-    /** 离给定 x 最近的数据点下标（画布坐标，与绘制同源） */
     fun nearestIndex(x: Float): Int {
         var best = 0
         var bestDistance = Float.MAX_VALUE
@@ -129,7 +112,6 @@ private fun buildGeometry(
         val plotH = h - padT - padB
         if (plotW <= 0f || plotH <= 0f) return null
 
-        // 纵轴范围把数据、正常范围与平均值一起包住：正常范围带始终完整可见
         val lengths = points.map { it.cycleLength.toFloat() }
         val rawMin = min(lengths.min(), min(NORMAL_RANGE_START.toFloat(), averageCycleLength))
         val rawMax = max(lengths.max(), max(NORMAL_RANGE_END.toFloat(), averageCycleLength))
@@ -140,8 +122,6 @@ private fun buildGeometry(
 
         fun yFor(days: Float): Float = padT + plotH * (1f - (days - yMin) / (yMax - yMin))
 
-        // 单点时居中，其余按序号等距铺满绘图区；首尾各留一档内缩，
-        // 让边缘数据点的圆环与选中指示线不贴着 Y 轴 / 右边界被切掉
         val n = points.size
         val edgeInset = 10.dp.toPx()
         fun xFor(index: Int): Float = if (n == 1) {
@@ -171,10 +151,6 @@ private fun buildGeometry(
     }
 }
 
-/**
- * 图表文字的排版结果。揭示动画每帧只重画、不重新排版：
- * 实测一次 Y 轴刻度与 X 轴日期标签（含抽稀结果），画布按缓存取用。
- */
 private class TrendChartTextLayout(
     val yTicks: List<TextLayoutResult>,
     val xLabels: List<Pair<Int, TextLayoutResult>>
@@ -193,9 +169,6 @@ private fun buildTextLayout(
         textMeasurer.measure(value.roundToInt().toString(), axisLabelStyle)
     }
 
-    // X 轴日期标签：按实测文本宽度抽稀，首尾尽量保留。
-    // 字体放大到 1.5× 时 5 个标签会互相压住，所以这里不是固定取 5 个，
-    // 而是从 5 个往下试，直到相邻标签的间距 ≥ 文本宽度 + 一档呼吸
     val measuredLabels = points.map { point ->
         textMeasurer.measure(point.startDate.format(dateFormatter), axisLabelStyle)
     }
@@ -225,15 +198,6 @@ private fun buildTextLayout(
     )
 }
 
-/**
- * 周期长度趋势图（M3 Expressive 版）。
- *
- * @param points 升序趋势点（≥1 个；调用方保证非空）
- * @param averageCycleLength 全量平均周期长度（平均虚线，不随显示范围变化）
- * @param selectedIndex 当前选中的周期下标
- * @param onSelectedIndexChange 点按 / 擦洗选中回调
- * @param chartContentDescription 图表整体无障碍描述
- */
 @Composable
 internal fun ExpressiveCycleTrendChart(
     points: List<CycleTrendPoint>,
@@ -252,15 +216,11 @@ internal fun ExpressiveCycleTrendChart(
     val isDark = isDarkTheme()
     val density = LocalDensity.current
 
-    // 语义色全部取自主题角色：主色 = 折线/面积/正常点，secondary = 偏短，tertiary = 偏长
     val lineColor = MaterialTheme.colorScheme.primary
     val fillTopColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.26f else 0.16f)
-    // 正常范围带用中性容器角色：粉色的含义留给"数据"本身，背景参照保持中性
     val bandColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    // 网格线用装饰级描边角色（tone 80），不再靠"给自己叠透明度"凑淡
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val averageColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-    // 坐标刻度用 onSurfaceVariant：tone 30 不透明，压在卡面上 9:1，11sp 小字达标
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     val shortColor = MaterialTheme.colorScheme.secondary
@@ -293,7 +253,6 @@ internal fun ExpressiveCycleTrendChart(
         }
     }
 
-    // 数据变化时的折线揭示动画（入场只播一次；切换范围会重播）
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(points) {
         reveal.snapTo(0f)
@@ -301,7 +260,6 @@ internal fun ExpressiveCycleTrendChart(
     }
 
     val safeSelectedIndex = selectedIndex.coerceIn(0, points.lastIndex)
-    // 无障碍：图表本身不可点，但读屏用户要能逐点查看——用两个自定义动作代替擦洗
     val previousActionLabel = stringResource(R.string.stat_chart_previous)
     val nextActionLabel = stringResource(R.string.stat_chart_next)
 
@@ -371,7 +329,6 @@ internal fun ExpressiveCycleTrendChart(
     }
 }
 
-/** 分类点的颜色：正常 = 主色，偏短 = secondary，偏长 = tertiary */
 private fun categoryColor(
     category: CycleLengthCategory,
     normalColor: Color,
@@ -383,10 +340,6 @@ private fun categoryColor(
     CycleLengthCategory.LONG -> longColor
 }
 
-/**
- * Catmull-Rom → 三次贝塞尔：曲线经过每个数据点、且控制点纵向夹在该段两端之间，
- * 因此不会出现"曲线跑到数据范围之外"的过冲（趋势图里那会被读成不存在的数据）。
- */
 private fun buildSmoothPath(centers: List<Offset>): Path {
     val path = Path()
     if (centers.isEmpty()) return path
@@ -429,14 +382,12 @@ private fun DrawScope.drawTrendChart(
     val progress = reveal.coerceIn(0f, 1f)
     val revealX = g.plotLeft + (g.plotRight - g.plotLeft) * progress
 
-    // 1. 正常范围带（21–35 天）：很淡的主色底，作为"健康区间"的背景参照
     drawRect(
         color = bandColor,
         topLeft = Offset(g.plotLeft, g.normalTop),
         size = Size(g.plotRight - g.plotLeft, (g.normalBottom - g.normalTop).coerceAtLeast(0f))
     )
 
-    // 2. Y 轴网格 + 右侧刻度（刻度值是"天"，与纵轴同源）
     repeat(Y_TICK_COUNT) { index ->
         val value = g.yMin + (g.yMax - g.yMin) * index / (Y_TICK_COUNT - 1)
         val y = g.plotBottom -
@@ -457,7 +408,6 @@ private fun DrawScope.drawTrendChart(
         )
     }
 
-    // 3. 平均虚线（全量平均，不随显示范围变化）
     drawLine(
         color = averageColor,
         start = Offset(g.plotLeft, g.averageY),
@@ -469,7 +419,6 @@ private fun DrawScope.drawTrendChart(
         )
     )
 
-    // 4. 面积 + 折线：用横向裁剪做揭示动画（曲线、填充、点共用一条进度）
     val smoothPath = buildSmoothPath(g.centers)
     if (progress > 0.001f) {
         clipRect(
@@ -506,7 +455,6 @@ private fun DrawScope.drawTrendChart(
         }
     }
 
-    // 5. 选中点的竖向指示线：常驻一条很淡的主色线，擦洗时与手指同步
     val selectedCenter = g.centers[selectedIndex]
     drawLine(
         color = lineColor.copy(alpha = 0.24f),
@@ -515,8 +463,6 @@ private fun DrawScope.drawTrendChart(
         strokeWidth = 1.5.dp.toPx()
     )
 
-    // 6. 数据点：曲线揭示到位的点才出现；选中点加一圈卡面色描边环，
-    //    让"选中"不只靠颜色/大小，也在深浅背景上始终读得出
     val pointRadius = 5.dp.toPx()
     val selectedRadius = 7.5.dp.toPx()
     val ringWidth = 2.5.dp.toPx()
@@ -534,10 +480,8 @@ private fun DrawScope.drawTrendChart(
         drawCircle(color = color, radius = radius, center = center)
     }
 
-    // 7. X 轴日期标签：抽稀与排版结果都在画布外算好，揭示动画每帧只重画
     textLayout.xLabels.forEach { (index, measured) ->
         val halfWidth = measured.size.width / 2f
-        // 两端标签各自向内夹住，不越出绘图区；间距在抽稀时已保证不重叠
         val centerX = g.centers[index].x.coerceIn(
             g.plotLeft + halfWidth,
             (g.plotRight - halfWidth).coerceAtLeast(g.plotLeft + halfWidth)
