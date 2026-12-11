@@ -29,6 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +70,12 @@ private fun LocalDate.toUtcMillis(): Long =
 
 private fun Long.toUtcLocalDate(): LocalDate =
     Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
+
+/** 对话框草稿（选中日期）在旋转 / 进程重建后保留：LocalDate 不是 Bundle 原生类型，按 epochDay 存 */
+private val LocalDateSaver: Saver<LocalDate, Long> = Saver(
+    save = { it.toEpochDay() },
+    restore = { LocalDate.ofEpochDay(it) }
+)
 
 /** 其余经期的占用区间（用于本地先判重叠）；进行中的经期按"到今天"算 */
 data class OccupiedPeriodRange(val start: LocalDate, val end: LocalDate)
@@ -219,12 +227,13 @@ private fun daysInclusive(start: LocalDate, end: LocalDate): Int =
 fun EndPeriodDialog(
     info: ActivePeriod,
     onConfirm: (LocalDate) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val today = LocalDate.now()
     val start = info.cycle.startDate
     val minEnd = info.lastRecordedDate.coerceAtLeast(start).coerceAtMost(today)
-    var endDate by remember(info.cycle.id) {
+    var endDate by rememberSaveable(info.cycle.id, stateSaver = LocalDateSaver) {
         mutableStateOf(if (today.isBefore(minEnd)) minEnd else today)
     }
     val days = daysInclusive(start, endDate)
@@ -233,6 +242,7 @@ fun EndPeriodDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.EventAvailable,
@@ -295,12 +305,15 @@ fun BackfillPeriodDialog(
     initialDate: LocalDate,
     occupiedRanges: List<OccupiedPeriodRange>,
     onConfirm: (start: LocalDate, end: LocalDate) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val today = LocalDate.now()
     val initialStart = initialDate.coerceAtMost(today)
-    var startDate by remember { mutableStateOf(initialStart) }
-    var endDate by remember {
+    var startDate by rememberSaveable(stateSaver = LocalDateSaver) {
+        mutableStateOf(initialStart)
+    }
+    var endDate by rememberSaveable(stateSaver = LocalDateSaver) {
         mutableStateOf(initialStart.plusDays(4).coerceAtMost(today))
     }
 
@@ -317,6 +330,7 @@ fun BackfillPeriodDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.History,
@@ -388,12 +402,15 @@ fun EditPeriodDialog(
     records: List<DailyRecord>,
     occupiedRanges: List<OccupiedPeriodRange>,
     onConfirm: (start: LocalDate, end: LocalDate?) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val today = LocalDate.now()
-    var startDate by remember(cycle.id) { mutableStateOf(cycle.startDate.coerceAtMost(today)) }
-    var ongoing by remember(cycle.id) { mutableStateOf(cycle.endDate == null) }
-    var endDate by remember(cycle.id) {
+    var startDate by rememberSaveable(cycle.id, stateSaver = LocalDateSaver) {
+        mutableStateOf(cycle.startDate.coerceAtMost(today))
+    }
+    var ongoing by rememberSaveable(cycle.id) { mutableStateOf(cycle.endDate == null) }
+    var endDate by rememberSaveable(cycle.id, stateSaver = LocalDateSaver) {
         mutableStateOf((cycle.endDate ?: today).coerceAtMost(today))
     }
 
@@ -423,6 +440,7 @@ fun EditPeriodDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.EventAvailable,

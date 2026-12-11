@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,9 +74,9 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,10 +116,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.FlowLevel
-import com.example.periodvibe.domain.usecase.CycleWithRecords
+import com.example.periodvibe.ui.components.ConfirmDialog
 import com.example.periodvibe.ui.components.EmptyStateLabel
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
-import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.isCompactHeightWindow
@@ -184,12 +185,9 @@ fun HistoryExpressiveScreen(
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val historyData by viewModel.historyData.collectAsStateWithLifecycle()
-    val pendingDeleteCycleId by viewModel.pendingDeleteCycleId.collectAsStateWithLifecycle()
-    val showBackfillDialog by viewModel.showBackfillDialog.collectAsStateWithLifecycle()
-    val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val deleteErrorRes by viewModel.deleteError.collectAsStateWithLifecycle()
-    val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     ErrorSnackbarEffect(
@@ -245,8 +243,9 @@ fun HistoryExpressiveScreen(
         }
     }
 
-    // 空态才铺的暖色洗光：从状态栏一直铺到页面中段。顶栏容器随之透明，
-    // 否则洗光会在标题栏下缘切出一条硬边。非空态时 alpha = 0，页面仍是纯 surface。
+    // 空态才铺的暖色洗光：从状态栏铺到页面中段。非空态时 alpha = 0，页面仍是纯 surface。
+    // 顶栏用 M3 自带的容器色 surface → surfaceContainer（与设置页同一套）：容器色必须
+    // 不透明——透明（= 黑，alpha 0）会让 M3 的颜色插值经过半透明深灰，滚动时顶栏发暗。
     val emptyWash = animateFloatAsState(
         targetValue = if (historyState?.hasData == false) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -279,9 +278,8 @@ fun HistoryExpressiveScreen(
         contentWindowInsets = bottomBarContentWindowInsets(),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            val topBarExtraTop = historyTopBarExtraTop()
             val appBarColors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
+                containerColor = pageSurfaceColor,
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
             )
             val topBarFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
@@ -320,8 +318,7 @@ fun HistoryExpressiveScreen(
                             BackfillAction(onClick = { viewModel.showBackfillDialog() })
                         },
                         colors = appBarColors,
-                        scrollBehavior = largeScrollBehavior,
-                        modifier = Modifier.padding(top = topBarExtraTop)
+                        scrollBehavior = largeScrollBehavior
                     )
                 } else {
                     TopAppBar(
@@ -342,8 +339,7 @@ fun HistoryExpressiveScreen(
                             BackfillAction(onClick = { viewModel.showBackfillDialog() })
                         },
                         colors = appBarColors,
-                        scrollBehavior = pinnedScrollBehavior,
-                        modifier = Modifier.padding(top = topBarExtraTop)
+                        scrollBehavior = pinnedScrollBehavior
                     )
                 }
             }
@@ -405,26 +401,42 @@ fun HistoryExpressiveScreen(
 
     // ---------------- M3 确认弹窗 ----------------
     val deleteErrorText = deleteErrorRes?.let { stringResource(it) }
-    pendingDeleteCycleId?.let { pendingId ->
-        HistoryDeleteDialog(
+    val deleteErrorContent: (@Composable ColumnScope.() -> Unit)? = if (deleteErrorText != null) {
+        {
+            Text(
+                text = deleteErrorText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+    } else {
+        null
+    }
+    val isDeleting = screenState.isDeleting
+    screenState.pendingDeleteCycleId?.let { pendingId ->
+        ConfirmDialog(
             title = stringResource(R.string.history_delete_cycle_title),
             message = stringResource(R.string.history_delete_cycle_message),
-            errorMessage = deleteErrorText,
-            confirming = isDeleting,
+            confirmText = stringResource(R.string.history_delete),
+            cancelText = stringResource(R.string.history_cancel),
             onConfirm = { viewModel.confirmDeleteCycle() },
             onDismiss = {
+                if (isDeleting) return@ConfirmDialog
                 viewModel.hideDeleteCycleDialog()
                 // 取消删除：把为了弹确认框而先关掉的详情栏恢复回去
                 if (deletingSelectedCycleId == pendingId) {
                     deletingSelectedCycleId = null
                     onCycleClick(pendingId)
                 }
-            }
+            },
+            destructive = true,
+            content = deleteErrorContent
         )
     }
 
     // ---------------- 空态"记录今天" ----------------
-    if (showRecordSheet) {
+    if (screenState.showRecordSheet) {
         RecordSheetM3(
             hasCurrentCycle = false,
             onDismiss = { viewModel.hideRecordSheet() },
@@ -435,7 +447,7 @@ fun HistoryExpressiveScreen(
     }
 
     // ---------------- 补记经期（独立入口） ----------------
-    if (showBackfillDialog) {
+    if (screenState.showBackfillDialog) {
         val occupiedRanges = remember(historyState) {
             historyState?.cycles.orEmpty().map {
                 com.example.periodvibe.ui.components.OccupiedPeriodRange(
@@ -513,10 +525,6 @@ private fun BackfillAction(onClick: () -> Unit) {
     }
 }
 
-/** 顶部 chrome 占位：宽屏为左侧导航轨，顶部不再有悬浮胶囊（恒为 0）。 */
-@Composable
-private fun historyTopBarExtraTop(): Dp = LocalTopBarInset.current
-
 // ============================================================================
 // 列表主体：概览头 + 年份分组（M3 Expressive segmented list）
 // ============================================================================
@@ -536,8 +544,10 @@ internal fun HistoryListBody(
     modifier: Modifier = Modifier
 ) {
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val cyclesByYear = remember(state.cycles) {
-        state.cycles.groupBy { it.year }.toSortedMap(reverseOrder())
+    val locale = LocalConfiguration.current.locales[0]
+    // 行展示模型按数据发射预计算一次：年份分组 / 经期天数 / 平均经量 / 日期格式化都不进 composition
+    val entries = remember(state.cycles, locale) {
+        buildHistoryListEntries(state.cycles, locale)
     }
     // 同一分组里只留一行滑开：动作按钮是原地露出的，多行同时开着会互相打架
     var revealedCycleId by remember { mutableStateOf<Long?>(null) }
@@ -562,7 +572,7 @@ internal fun HistoryListBody(
                 bottom = bottomInset + 24.dp
             )
         ) {
-            item(key = "overview") {
+            item(key = "overview", contentType = "overview") {
                 HistoryOverviewCard(
                     state = state,
                     compactHeight = compactHeight,
@@ -570,51 +580,56 @@ internal fun HistoryListBody(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            cyclesByYear.forEach { (year, yearCycles) ->
-                item(key = "year-$year") {
-                    YearGroupHeader(
-                        year = year,
-                        cycleCount = yearCycles.size,
+            items(
+                items = entries,
+                key = { it.key },
+                contentType = { it.contentType }
+            ) { entry ->
+                when (entry) {
+                    is HistoryListEntry.YearHeader -> YearGroupHeader(
+                        year = entry.year,
+                        cycleCount = entry.cycleCount,
                         compactHeight = compactHeight
                     )
-                }
-                item(key = "group-$year") {
-                    // 一个年份 = 一个分段组：行间 2dp gap（不用 divider），
-                    // 首/中/末行按 16dp 外角、4dp 内角出形；选中行 16dp 全圆。
-                    Column(verticalArrangement = Arrangement.spacedBy(HistorySegmentGap)) {
-                        yearCycles.forEachIndexed { index, item ->
-                            val cycleId = item.cycle.id
-                            val isSelected = selectedPaneCycleId == cycleId
-                            // 按 cycleId 固定每行身份：删除一行后，滑动手势 / 分片形状不会串到下一行
-                            key(cycleId) {
-                                HistoryCycleRow(
-                                    cycleWithRecords = item,
-                                    isSelected = isSelected,
-                                    shape = historySegmentShape(
-                                        index = index,
-                                        lastIndex = yearCycles.lastIndex,
-                                        selected = isSelected
-                                    ),
-                                    compactHeight = compactHeight,
-                                    revealed = revealedCycleId == cycleId,
-                                    onRevealedChange = { isRevealed ->
-                                        revealedCycleId = when {
-                                            isRevealed -> cycleId
-                                            revealedCycleId == cycleId -> null
-                                            else -> revealedCycleId
-                                        }
-                                    },
-                                    onClick = {
-                                        revealedCycleId = null
-                                        onRowClick(cycleId)
-                                    },
-                                    onDeleteClick = {
-                                        revealedCycleId = null
-                                        onRowDelete(cycleId)
-                                    }
-                                )
-                            }
-                        }
+
+                    is HistoryListEntry.Cycle -> {
+                        val row = entry.row
+                        val cycleId = row.cycleId
+                        val isSelected = selectedPaneCycleId == cycleId
+                        HistoryCycleRow(
+                            row = row,
+                            isSelected = isSelected,
+                            shape = historySegmentShape(
+                                index = row.positionInGroup,
+                                lastIndex = row.lastPositionInGroup,
+                                selected = isSelected
+                            ),
+                            compactHeight = compactHeight,
+                            revealed = revealedCycleId == cycleId,
+                            onRevealedChange = { isRevealed ->
+                                revealedCycleId = when {
+                                    isRevealed -> cycleId
+                                    revealedCycleId == cycleId -> null
+                                    else -> revealedCycleId
+                                }
+                            },
+                            onClick = {
+                                revealedCycleId = null
+                                onRowClick(cycleId)
+                            },
+                            onDeleteClick = {
+                                revealedCycleId = null
+                                onRowDelete(cycleId)
+                            },
+                            // 同一年的行仍是一个分段组：行间留 2dp gap（不用 divider）
+                            modifier = Modifier.padding(
+                                bottom = if (row.positionInGroup == row.lastPositionInGroup) {
+                                    0.dp
+                                } else {
+                                    HistorySegmentGap
+                                }
+                            )
+                        )
                     }
                 }
             }
@@ -629,7 +644,7 @@ internal fun HistoryListBody(
 
 @Composable
 private fun HistoryCycleRow(
-    cycleWithRecords: CycleWithRecords,
+    row: HistoryCycleRowModel,
     isSelected: Boolean,
     shape: Shape,
     compactHeight: Boolean,
@@ -640,25 +655,31 @@ private fun HistoryCycleRow(
     modifier: Modifier = Modifier
 ) {
     val deleteLabel = stringResource(R.string.history_delete)
+    val currentDeleteClick by rememberUpdatedState(onDeleteClick)
+    val containerColor = MaterialTheme.colorScheme.error
+    val contentColor = MaterialTheme.colorScheme.onError
+    val actions = remember(deleteLabel, containerColor, contentColor) {
+        listOf(
+            HistorySwipeAction(
+                icon = Icons.Rounded.Delete,
+                label = deleteLabel,
+                containerColor = containerColor,
+                contentColor = contentColor,
+                onClick = { currentDeleteClick() }
+            )
+        )
+    }
     HistorySwipeRow(
         shape = shape,
         revealed = revealed,
         onRevealedChange = onRevealedChange,
         onContentClick = onClick,
         onDismissed = onDeleteClick,
-        actions = listOf(
-            HistorySwipeAction(
-                icon = Icons.Rounded.Delete,
-                label = deleteLabel,
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-                onClick = onDeleteClick
-            )
-        ),
+        actions = actions,
         modifier = modifier
     ) { contentModifier, rowClick ->
         CycleRowSurface(
-            cycleWithRecords = cycleWithRecords,
+            row = row,
             isSelected = isSelected,
             shape = shape,
             compactHeight = compactHeight,
@@ -670,25 +691,22 @@ private fun HistoryCycleRow(
 
 @Composable
 private fun CycleRowSurface(
-    cycleWithRecords: CycleWithRecords,
+    row: HistoryCycleRowModel,
     isSelected: Boolean,
     shape: Shape,
     compactHeight: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val locale = LocalConfiguration.current.locales[0]
-    val dateRange = cycleWithRecords.dateRangeWithoutYear(locale)
-    val cycleLength = cycleWithRecords.cycleLengthDays
-    val periodDays = cycleWithRecords.periodDaysCount
-    val isInProgress = cycleWithRecords.cycle.endDate == null
+    val cycleLength = row.cycleLengthText
     val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val flowText = when (cycleWithRecords.averageFlowLevel) {
+    val flowText = when (row.averageFlowLevel) {
         FlowLevel.LIGHT -> stringResource(R.string.history_flow_light)
         FlowLevel.MEDIUM -> stringResource(R.string.history_flow_medium)
         FlowLevel.HEAVY -> stringResource(R.string.history_flow_heavy)
         null -> ""
     }
+    val periodDays = row.periodDaysCount
     val supporting = listOfNotNull(
         if (periodDays > 0) {
             pluralStringResource(R.plurals.history_period_days_chip, periodDays, periodDays)
@@ -737,7 +755,7 @@ private fun CycleRowSurface(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = dateRange,
+                    text = row.dateRange,
                     style = AppType.historyRowLabel(),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
@@ -760,7 +778,7 @@ private fun CycleRowSurface(
                 Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = localizedNumber(cycleLength, locale),
+                            text = cycleLength,
                             style = AppType.historyRowTrailing(),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -777,7 +795,7 @@ private fun CycleRowSurface(
                         color = supportingColor
                     )
                 }
-            } else if (isInProgress) {
+            } else if (row.isInProgress) {
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest

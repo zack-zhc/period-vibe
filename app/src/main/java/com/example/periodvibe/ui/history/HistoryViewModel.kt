@@ -10,14 +10,22 @@ import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.BackfillPeriodUseCase
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
+import com.example.periodvibe.domain.usecase.HistoryData
 import com.example.periodvibe.domain.usecase.SaveRecordUseCase
 import com.example.periodvibe.ui.periodEditErrorRes
 import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
@@ -28,6 +36,7 @@ import javax.inject.Inject
  * 列表行左滑删除一次经期（连同它的每日记录）；每日记录、调整起止日等细节在
  * [HistoryDetailViewModel]，通过 [com.example.periodvibe.navigation.Screen.HistoryDetail] 进入。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val getHistoryDataUseCase: GetHistoryDataUseCase,
@@ -36,36 +45,7 @@ class HistoryViewModel @Inject constructor(
     private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
-    private val _historyData = MutableStateFlow<HistoryUiState>(HistoryUiState.Loading)
-    val historyData: StateFlow<HistoryUiState> = _historyData.asStateFlow()
-
-    // 待删除的单次经期（左滑删除后的确认框）
-    private val _pendingDeleteCycleId = MutableStateFlow<Long?>(null)
-    val pendingDeleteCycleId: StateFlow<Long?> = _pendingDeleteCycleId.asStateFlow()
-
-    // 补记经期对话框（独立入口：开始日 + 结束日）
-    private val _showBackfillDialog = MutableStateFlow(false)
-    val showBackfillDialog: StateFlow<Boolean> = _showBackfillDialog.asStateFlow()
-
-    // 空态"去记录"就地弹的记录抽屉（不再回首页）
-    private val _showRecordSheet = MutableStateFlow(false)
-    val showRecordSheet: StateFlow<Boolean> = _showRecordSheet.asStateFlow()
-
-    // 错误消息资源 ID，用于 Snackbar 反馈
-    private val _errorMessage = MutableStateFlow<Int?>(null)
-    val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
-
-    // 删除中的忙态：确认框按钮据此禁用，避免重复提交删除
-    private val _isDeleting = MutableStateFlow(false)
-    val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
-
-    // 删除失败的原因：落在确认框内而不是 Snackbar
-    private val _deleteError = MutableStateFlow<Int?>(null)
-    val deleteError: StateFlow<Int?> = _deleteError.asStateFlow()
-
-    init {
-        loadHistoryData()
-    }
+    private val refreshTrigger = MutableStateFlow(0)
 
     /**
      * 订阅历史数据。
@@ -73,37 +53,46 @@ class HistoryViewModel @Inject constructor(
      * 失败必须落到 [HistoryUiState.Error]：没有 catch 时，Room/IO 异常会在
      * viewModelScope 里变成未捕获异常（崩），或者让状态永远停在 Loading（转圈不动）。
      */
-    private fun loadHistoryData() {
-        _historyData.value = HistoryUiState.Loading
-        viewModelScope.launch {
+    val historyData: StateFlow<HistoryUiState> = refreshTrigger
+        .flatMapLatest { refreshCount ->
             getHistoryDataUseCase()
+                .map { data -> data.toUiState() }
+                // 首帧由 stateIn 的 initial 承担；只有重试才回到 Loading，
+                // 避免 WhileSubscribed 重新订阅（切回本页）时闪一下转圈
+                .onStart { if (refreshCount > 0) emit(HistoryUiState.Loading) }
                 .catch { e ->
                     e.printStackTrace()
-                    _historyData.value = HistoryUiState.Error(R.string.error_load_failed)
-                }
-                .collect { data ->
-                    _historyData.value = HistoryUiState.Success(
-                        cycles = data.cycles,
-                        totalCycles = data.totalCycles,
-                        hasData = data.hasData,
-                        avgCycleLength = data.avgCycleLength,
-                        longestCycle = data.longestCycle,
-                        shortestCycle = data.shortestCycle,
-                        avgPeriodLength = data.avgPeriodLength
-                    )
+                    emit(HistoryUiState.Error(R.string.error_load_failed))
                 }
         }
-    }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = HistoryUiState.Loading
+        )
+
+    private val _screenState = MutableStateFlow(HistoryScreenState())
+    val screenState: StateFlow<HistoryScreenState> = _screenState.asStateFlow()
+
+    // 错误消息资源 ID，用于 Snackbar 反馈
+    private val _errorMessage = MutableStateFlow<Int?>(null)
+    val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
+
+    // 删除失败的原因：落在确认框内而不是 Snackbar
+    private val _deleteError = MutableStateFlow<Int?>(null)
+    val deleteError: StateFlow<Int?> = _deleteError.asStateFlow()
 
     /** 错误态里的「重试」 */
-    fun retry() = loadHistoryData()
+    fun retry() {
+        refreshTrigger.update { it + 1 }
+    }
 
     fun showRecordSheet() {
-        _showRecordSheet.value = true
+        _screenState.update { it.copy(showRecordSheet = true) }
     }
 
     fun hideRecordSheet() {
-        _showRecordSheet.value = false
+        _screenState.update { it.copy(showRecordSheet = false) }
     }
 
     /**
@@ -135,29 +124,30 @@ class HistoryViewModel @Inject constructor(
 
     fun requestDeleteCycle(cycleId: Long) {
         _deleteError.value = null
-        _pendingDeleteCycleId.value = cycleId
+        _screenState.update { it.copy(pendingDeleteCycleId = cycleId) }
     }
 
     fun hideDeleteCycleDialog() {
         _deleteError.value = null
-        _pendingDeleteCycleId.value = null
+        _screenState.update { it.copy(pendingDeleteCycleId = null) }
     }
 
     fun confirmDeleteCycle() {
-        if (_isDeleting.value) return
-        val cycleId = _pendingDeleteCycleId.value ?: return
+        val state = _screenState.value
+        if (state.isDeleting) return
+        val cycleId = state.pendingDeleteCycleId ?: return
         viewModelScope.launch {
-            _isDeleting.value = true
+            _screenState.update { it.copy(isDeleting = true) }
             _deleteError.value = null
             try {
                 getHistoryDataUseCase.deleteCycle(cycleId)
-                _pendingDeleteCycleId.value = null
+                _screenState.update { it.copy(pendingDeleteCycleId = null) }
             } catch (e: Exception) {
                 e.printStackTrace()
                 // 失败时保留确认框与目标：清掉会让用户重新左滑一次
                 _deleteError.value = R.string.error_delete_failed
             } finally {
-                _isDeleting.value = false
+                _screenState.update { it.copy(isDeleting = false) }
             }
         }
     }
@@ -165,11 +155,11 @@ class HistoryViewModel @Inject constructor(
     // ==================== 补记经期 ====================
 
     fun showBackfillDialog() {
-        _showBackfillDialog.value = true
+        _screenState.update { it.copy(showBackfillDialog = true) }
     }
 
     fun hideBackfillDialog() {
-        _showBackfillDialog.value = false
+        _screenState.update { it.copy(showBackfillDialog = false) }
     }
 
     fun backfillPeriod(startDate: LocalDate, endDate: LocalDate) {
@@ -192,7 +182,34 @@ class HistoryViewModel @Inject constructor(
     fun consumeError() {
         _errorMessage.value = null
     }
+
+    private fun HistoryData.toUiState(): HistoryUiState = HistoryUiState.Success(
+        cycles = cycles,
+        totalCycles = totalCycles,
+        hasData = hasData,
+        avgCycleLength = avgCycleLength,
+        longestCycle = longestCycle,
+        shortestCycle = shortestCycle,
+        avgPeriodLength = avgPeriodLength
+    )
 }
+
+/**
+ * 列表页的瞬时 UI 状态（对话框 / 抽屉 / 删除忙态）。
+ *
+ * 与 [HistoryUiState] 分开：数据状态走 Room 流，这里只存用户交互产生的瞬时快照，
+ * 两者合流会让每次交互都重建整份列表状态。
+ */
+data class HistoryScreenState(
+    // 待删除的单次经期（左滑删除后的确认框）
+    val pendingDeleteCycleId: Long? = null,
+    // 补记经期对话框（独立入口：开始日 + 结束日）
+    val showBackfillDialog: Boolean = false,
+    // 空态"去记录"就地弹的记录抽屉（不再回首页）
+    val showRecordSheet: Boolean = false,
+    // 删除中的忙态：确认框不可关闭，避免重复提交删除
+    val isDeleting: Boolean = false
+)
 
 sealed class HistoryUiState {
     object Loading : HistoryUiState()

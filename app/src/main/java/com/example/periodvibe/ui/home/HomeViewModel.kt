@@ -16,16 +16,22 @@ import com.example.periodvibe.domain.usecase.EndCycleUseCase
 import com.example.periodvibe.domain.usecase.GetActivePeriodUseCase
 import com.example.periodvibe.domain.usecase.GetDailyRecordByDateUseCase
 import com.example.periodvibe.domain.usecase.GetHomeDataUseCase
+import com.example.periodvibe.domain.usecase.GetHomeDataUseCase.HomeData
 import com.example.periodvibe.domain.usecase.SaveRecordUseCase
 import com.example.periodvibe.ui.periodEditErrorRes
 import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -42,6 +48,7 @@ import javax.inject.Inject
  *   · `today` 由 [getHomeDataUseCase] 一次算出并随状态下发，跨零点在这里重新取数，
  *     UI 不再自己读系统时钟（旧实现里 UI 每 30 秒轮询 LocalDateTime.now()）。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val getHomeDataUseCase: GetHomeDataUseCase,
@@ -52,42 +59,31 @@ class HomeViewModel @Inject constructor(
     private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
-    private val _homeData = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
-    val homeData: StateFlow<HomeUiState> = _homeData.asStateFlow()
+    private val refreshRequests = MutableStateFlow(0L)
 
-    private val _showRecordSheet = MutableStateFlow(false)
-    val showRecordSheet: StateFlow<Boolean> = _showRecordSheet.asStateFlow()
+    // 数据流交给 WhileSubscribed 托管：页面不可见时释放 Room 订阅，回来时重订阅；
+    // 保存后 / 跨零点的刷新通过 refreshRequests 触发重新取数。
+    val homeData: StateFlow<HomeUiState> = refreshRequests
+        .flatMapLatest {
+            getHomeDataUseCase()
+                .map { data -> data.toUiState() }
+                // 读失败不能停在 Loading：首页会给"重试"出口，Duration 状态机因此有终态
+                .catch { e ->
+                    e.printStackTrace()
+                    emit(HomeUiState.Error(R.string.error_load_failed))
+                }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
-    private val _showNewCycleSheet = MutableStateFlow(false)
-    val showNewCycleSheet: StateFlow<Boolean> = _showNewCycleSheet.asStateFlow()
-
-    private val _selectedDate = MutableStateFlow(LocalDate.now())
-    val selectedDate: StateFlow<LocalDate> = _selectedDate.asStateFlow()
-
-    private val _recordMode = MutableStateFlow(RecordMode.AUTO)
-    val recordMode: StateFlow<RecordMode> = _recordMode.asStateFlow()
-
-    private val _existingRecord = MutableStateFlow<DailyRecord?>(null)
-    val existingRecord: StateFlow<DailyRecord?> = _existingRecord.asStateFlow()
-
-    /** 结束经期对话框的上下文（开始日 + 已记录经期日）；非空即显示对话框 */
-    private val _endPeriodInfo = MutableStateFlow<ActivePeriod?>(null)
-    val endPeriodInfo: StateFlow<ActivePeriod?> = _endPeriodInfo.asStateFlow()
-
-    private val _showNewCycleConfirmation = MutableStateFlow(false)
-    val showNewCycleConfirmation: StateFlow<Boolean> = _showNewCycleConfirmation.asStateFlow()
+    // 面板 / 对话框 / 选中的日期 / 提交中：收成一个不可变快照，页面一次 collect 拿到一致状态
+    private val _screenState = MutableStateFlow(HomeScreenState())
+    val screenState: StateFlow<HomeScreenState> = _screenState.asStateFlow()
 
     private var pendingNewCycleDate: LocalDate? = null
     private var pendingNewCycleFlowLevel: FlowLevel? = null
     private var pendingNewCycleSymptoms: Set<Symptom> = emptySet()
     private var pendingNewCycleMood: Mood? = null
     private var pendingNewCycleNote: String? = null
-
-    private var loadJob: Job? = null
-
-    /** 提交进行中（保存记录 / 开始新周期 / 结束经期）：按钮据此禁用，避免重复提交 */
-    private val _isSaving = MutableStateFlow(false)
-    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
 
     // 错误消息资源 ID，用于 Snackbar 反馈
     private val _errorMessage = MutableStateFlow<Int?>(null)
@@ -98,48 +94,38 @@ class HomeViewModel @Inject constructor(
     val messageRes: StateFlow<Int?> = _messageRes.asStateFlow()
 
     init {
-        loadHomeData()
         // 跨零点自动换日：首页所有日期派生都依赖 HomeData.today，
         // 由逻辑层定时重取，UI 不需要再自己轮询系统时间
         scheduleDateRolloverRefresh()
     }
 
-    private fun loadHomeData() {
-        loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            getHomeDataUseCase()
-                // 读失败不能停在 Loading：首页会给"重试"出口，Duration 状态机因此有终态
-                .catch { e ->
-                    e.printStackTrace()
-                    _homeData.value = HomeUiState.Error(R.string.error_load_failed)
-                }
-                .collect { data ->
-                    _homeData.value = if (data.cycleInfo != null) {
-                        HomeUiState.Success(
-                            today = data.today,
-                            cycleDay = data.cycleInfo.dayInCycle,
-                            daysUntilPeriod = data.cycleInfo.daysUntilNextPeriod ?: 0,
-                            phase = data.cycleInfo.phase,
-                            hasCurrentCycle = data.cycleInfo.cycle.isCurrentCycle,
-                            cycleLength = data.cycleLength,
-                            periodLength = data.periodLength,
-                            phaseStartDay = data.phaseStartDay,
-                            phaseLength = (data.phaseEndDay - data.phaseStartDay + 1).coerceAtLeast(1),
-                            lutealPhase = data.lutealPhase,
-                            ovulationDate = data.ovulationDate,
-                            overdueDays = data.overdueDays,
-                            hasTodayRecord = data.hasTodayRecord,
-                            weekBars = data.weekBars,
-                            weekRecords = data.weekRecords,
-                            confidence = data.confidence,
-                            confidenceSampleCount = data.confidenceSampleCount,
-                            suggestEndPeriod = data.suggestEndPeriod
-                        )
-                    } else {
-                        HomeUiState.NoData(today = data.today)
-                    }
-                }
-        }
+    private fun HomeData.toUiState(): HomeUiState = if (cycleInfo != null) {
+        HomeUiState.Success(
+            today = today,
+            cycleDay = cycleInfo.dayInCycle,
+            daysUntilPeriod = cycleInfo.daysUntilNextPeriod ?: 0,
+            phase = cycleInfo.phase,
+            hasCurrentCycle = cycleInfo.cycle.isCurrentCycle,
+            cycleLength = cycleLength,
+            periodLength = periodLength,
+            phaseStartDay = phaseStartDay,
+            phaseLength = (phaseEndDay - phaseStartDay + 1).coerceAtLeast(1),
+            lutealPhase = lutealPhase,
+            ovulationDate = ovulationDate,
+            overdueDays = overdueDays,
+            hasTodayRecord = hasTodayRecord,
+            weekBars = weekBars,
+            weekRecords = weekRecords,
+            confidence = confidence,
+            confidenceSampleCount = confidenceSampleCount,
+            suggestEndPeriod = suggestEndPeriod
+        )
+    } else {
+        HomeUiState.NoData(today = today)
+    }
+
+    private fun requestHomeData() {
+        refreshRequests.update { it + 1 }
     }
 
     /** 到下一个零点重新取数：让 `today`、相位天数、贴士在不重启的情况下换日。 */
@@ -150,35 +136,49 @@ class HomeViewModel @Inject constructor(
                 val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
                 val waitMillis = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
                 delay(waitMillis)
-                loadHomeData()
+                requestHomeData()
             }
         }
     }
 
     fun showRecordSheet(date: LocalDate = LocalDate.now()) {
-        _selectedDate.value = date
+        _screenState.update {
+            it.copy(
+                selectedDate = date,
+                showRecordSheet = true,
+                existingRecord = null,
+                recordMode = RecordMode.AUTO
+            )
+        }
         viewModelScope.launch {
             val record = getDailyRecordByDateUseCase(date)
-            _existingRecord.value = record
-            _recordMode.value = if (record != null) RecordMode.EDIT else RecordMode.AUTO
+            // 结果是异步回来的：用户可能已经关掉/换了日期，过期结果不能盖掉当前面板
+            _screenState.update { current ->
+                if (current.showRecordSheet && current.selectedDate == date) {
+                    current.copy(
+                        existingRecord = record,
+                        recordMode = if (record != null) RecordMode.EDIT else RecordMode.AUTO
+                    )
+                } else {
+                    current
+                }
+            }
         }
-        _showRecordSheet.value = true
     }
 
     fun hideRecordSheet() {
-        _showRecordSheet.value = false
-        _existingRecord.value = null
+        _screenState.update { it.copy(showRecordSheet = false, existingRecord = null) }
     }
 
     fun showNewCycleSheet(date: LocalDate = LocalDate.now()) {
-        _selectedDate.value = date
-        _existingRecord.value = null // 新周期不应该显示为编辑记录
-        _showNewCycleSheet.value = true
+        // 新周期不应该显示为编辑记录
+        _screenState.update {
+            it.copy(selectedDate = date, existingRecord = null, showNewCycleSheet = true)
+        }
     }
 
     fun hideNewCycleSheet() {
-        _showNewCycleSheet.value = false
-        _existingRecord.value = null
+        _screenState.update { it.copy(showNewCycleSheet = false, existingRecord = null) }
     }
 
     fun saveDailyRecord(
@@ -188,11 +188,20 @@ class HomeViewModel @Inject constructor(
         mood: Mood? = null,
         note: String? = null
     ) {
-        if (_isSaving.value) return
-        _isSaving.value = true
+        if (_screenState.value.isSaving) return
+        _screenState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
-                saveRecordUseCase(date, _recordMode.value, flowLevel, symptoms, mood, note, _existingRecord.value)
+                val current = _screenState.value
+                saveRecordUseCase(
+                    date,
+                    current.recordMode,
+                    flowLevel,
+                    symptoms,
+                    mood,
+                    note,
+                    current.existingRecord
+                )
                     .onSuccess {
                         hideRecordSheet()
                         refresh()
@@ -204,7 +213,7 @@ class HomeViewModel @Inject constructor(
                         _errorMessage.value = periodEditErrorRes(e)
                     }
             } finally {
-                _isSaving.value = false
+                _screenState.update { it.copy(isSaving = false) }
             }
         }
     }
@@ -216,7 +225,7 @@ class HomeViewModel @Inject constructor(
         mood: Mood? = null,
         note: String? = null
     ) {
-        if (_isSaving.value) return
+        if (_screenState.value.isSaving) return
         viewModelScope.launch {
             // "是否已有进行中经期"是领域事实，走 UseCase 而不是直接查 Repository
             val hasActiveCycle = getActivePeriodUseCase() != null
@@ -226,7 +235,7 @@ class HomeViewModel @Inject constructor(
                 pendingNewCycleSymptoms = symptoms
                 pendingNewCycleMood = mood
                 pendingNewCycleNote = note
-                _showNewCycleConfirmation.value = true
+                _screenState.update { it.copy(showNewCycleConfirmation = true) }
             } else {
                 saveNewCycleInternal(date, flowLevel, symptoms, mood, note)
             }
@@ -234,7 +243,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun confirmNewCycle() {
-        if (_isSaving.value) return
+        if (_screenState.value.isSaving) return
         val date = pendingNewCycleDate ?: return
         val flowLevel = pendingNewCycleFlowLevel
         val symptoms = pendingNewCycleSymptoms
@@ -242,7 +251,7 @@ class HomeViewModel @Inject constructor(
         val note = pendingNewCycleNote
         viewModelScope.launch {
             saveNewCycleInternal(date, flowLevel, symptoms, mood, note)
-            _showNewCycleConfirmation.value = false
+            _screenState.update { it.copy(showNewCycleConfirmation = false) }
             pendingNewCycleDate = null
             pendingNewCycleFlowLevel = null
             pendingNewCycleSymptoms = emptySet()
@@ -252,7 +261,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun cancelNewCycle() {
-        _showNewCycleConfirmation.value = false
+        _screenState.update { it.copy(showNewCycleConfirmation = false) }
         pendingNewCycleDate = null
         pendingNewCycleFlowLevel = null
         pendingNewCycleSymptoms = emptySet()
@@ -267,7 +276,7 @@ class HomeViewModel @Inject constructor(
         mood: Mood? = null,
         note: String? = null
     ) {
-        _isSaving.value = true
+        _screenState.update { it.copy(isSaving = true) }
         try {
             saveRecordUseCase(date, RecordMode.NEW_CYCLE, flowLevel, symptoms, mood, note)
                 .onSuccess {
@@ -281,24 +290,25 @@ class HomeViewModel @Inject constructor(
                     _errorMessage.value = periodEditErrorRes(e)
                 }
         } finally {
-            _isSaving.value = false
+            _screenState.update { it.copy(isSaving = false) }
         }
     }
 
     fun showEndCycleDialog() {
         viewModelScope.launch {
-            _endPeriodInfo.value = getActivePeriodUseCase()
+            val info = getActivePeriodUseCase()
+            _screenState.update { it.copy(endPeriodInfo = info) }
         }
     }
 
     fun hideEndCycleDialog() {
-        _endPeriodInfo.value = null
+        _screenState.update { it.copy(endPeriodInfo = null) }
     }
 
     /** @param endDate 用户选定的经期结束日（默认今天，最晚今天） */
     fun endCycle(endDate: LocalDate) {
-        if (_isSaving.value) return
-        _isSaving.value = true
+        if (_screenState.value.isSaving) return
+        _screenState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             try {
                 endCycleUseCase(endDate)
@@ -313,13 +323,13 @@ class HomeViewModel @Inject constructor(
                         _errorMessage.value = R.string.error_end_cycle_failed
                     }
             } finally {
-                _isSaving.value = false
+                _screenState.update { it.copy(isSaving = false) }
             }
         }
     }
 
     fun refresh() {
-        loadHomeData()
+        requestHomeData()
     }
 
     fun consumeError() {
@@ -330,6 +340,18 @@ class HomeViewModel @Inject constructor(
         _messageRes.value = null
     }
 }
+
+/** 首页的非数据型 UI 状态：一次快照拿全（面板 / 对话框 / 选中日期 / 提交中） */
+data class HomeScreenState(
+    val showRecordSheet: Boolean = false,
+    val showNewCycleSheet: Boolean = false,
+    val showNewCycleConfirmation: Boolean = false,
+    val selectedDate: LocalDate = LocalDate.now(),
+    val recordMode: RecordMode = RecordMode.AUTO,
+    val existingRecord: DailyRecord? = null,
+    val endPeriodInfo: ActivePeriod? = null,
+    val isSaving: Boolean = false
+)
 
 /**
  * 首页 UI 状态：只放 UI 真正会读的字段（不再镜像 domain 的整张表）。

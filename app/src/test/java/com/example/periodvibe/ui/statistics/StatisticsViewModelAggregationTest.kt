@@ -13,8 +13,10 @@ import io.mockk.mockk
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,7 +74,7 @@ class StatisticsViewModelAggregationTest {
     )
 
     @Test
-    fun `统计状态把趋势点 均值 最值与症状记录原样汇总`() {
+    fun `统计状态把趋势点 均值 最值与症状记录原样汇总`() = runTest(dispatcher) {
         val d1 = LocalDate.of(2024, 1, 1)
         val d2 = d1.plusDays(26)
         val d3 = d2.plusDays(30)
@@ -98,6 +100,7 @@ class StatisticsViewModelAggregationTest {
         )
 
         val viewModel = StatisticsViewModel(getHistoryDataUseCase, saveRecordUseCase, notificationScheduler)
+        backgroundScope.launch { viewModel.statisticsData.collect {} }
         dispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.statisticsData.value
@@ -118,7 +121,7 @@ class StatisticsViewModelAggregationTest {
     }
 
     @Test
-    fun `规律性依据趋势点变异系数 数据不足时趋势为空`() {
+    fun `规律性依据趋势点变异系数 数据不足时趋势为空`() = runTest(dispatcher) {
         val d1 = LocalDate.of(2024, 1, 1)
         val d2 = d1.plusDays(28)
         every { getHistoryDataUseCase() } returns flowOf(
@@ -133,6 +136,7 @@ class StatisticsViewModelAggregationTest {
         )
 
         val viewModel = StatisticsViewModel(getHistoryDataUseCase, saveRecordUseCase, notificationScheduler)
+        backgroundScope.launch { viewModel.statisticsData.collect {} }
         dispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.statisticsData.value as StatisticsUiState.Success
@@ -146,7 +150,7 @@ class StatisticsViewModelAggregationTest {
     }
 
     @Test
-    fun `只有一条周期时趋势点不足且规律性按单点处理`() {
+    fun `只有一条周期时趋势点不足且规律性按单点处理`() = runTest(dispatcher) {
         every { getHistoryDataUseCase() } returns flowOf(
             HistoryData(
                 cycles = listOf(
@@ -164,6 +168,7 @@ class StatisticsViewModelAggregationTest {
         )
 
         val viewModel = StatisticsViewModel(getHistoryDataUseCase, saveRecordUseCase, notificationScheduler)
+        backgroundScope.launch { viewModel.statisticsData.collect {} }
         dispatcher.scheduler.advanceUntilIdle()
 
         val state = viewModel.statisticsData.value as StatisticsUiState.Success

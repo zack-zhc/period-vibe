@@ -34,10 +34,10 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PinGateLayout(
     horizontal: Boolean,
-    head: @Composable (horizontal: Boolean) -> Unit,
-    keyboard: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    fillHeight: Boolean = false
+    fillHeight: Boolean = false,
+    head: @Composable (horizontal: Boolean) -> Unit,
+    keyboard: @Composable () -> Unit
 ) {
     if (horizontal) {
         // 横排：满高档（横屏贴屏抽屉与竖屏同档）时整行在卡内竖直居中；

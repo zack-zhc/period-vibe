@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -67,9 +68,9 @@ import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
+import com.example.periodvibe.ui.components.ConfirmDialog
 import com.example.periodvibe.ui.components.EditPeriodDialog
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
-import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.isCompactHeightWindow
@@ -106,17 +107,12 @@ fun HistoryExpressiveDetailScreen(
     LaunchedEffect(cycleId) { viewModel.bind(cycleId) }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val editRecord by viewModel.editRecord.collectAsStateWithLifecycle()
-    val showEditPeriod by viewModel.showEditPeriod.collectAsStateWithLifecycle()
-    val showDeleteCycleDialog by viewModel.showDeleteCycleDialog.collectAsStateWithLifecycle()
-    val showDeleteRecordDialog by viewModel.showDeleteRecordDialog.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val deleteErrorRes by viewModel.deleteError.collectAsStateWithLifecycle()
-    val isDeleting by viewModel.isDeleting.collectAsStateWithLifecycle()
-    val isDeleted by viewModel.isDeleted.collectAsStateWithLifecycle()
 
     // 删除成功后回列表 / 回到详情栏占位：由导航层决定具体去向
-    LaunchedEffect(isDeleted) { if (isDeleted) onDeleted() }
+    LaunchedEffect(screenState.isDeleted) { if (screenState.isDeleted) onDeleted() }
 
     val snackbarHostState = remember { SnackbarHostState() }
     ErrorSnackbarEffect(
@@ -198,8 +194,7 @@ fun HistoryExpressiveDetailScreen(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                modifier = Modifier.padding(top = LocalTopBarInset.current)
+                )
             )
         }
     ) { innerPadding ->
@@ -244,29 +239,49 @@ fun HistoryExpressiveDetailScreen(
     }
 
     // ---------------- 确认弹窗 ----------------
-    if (showDeleteCycleDialog) {
-        HistoryDeleteDialog(
+    val deleteErrorContent: (@Composable ColumnScope.() -> Unit)? = if (deleteErrorText != null) {
+        {
+            Text(
+                text = deleteErrorText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+    } else {
+        null
+    }
+    if (screenState.showDeleteCycleDialog) {
+        ConfirmDialog(
             title = stringResource(R.string.history_delete_cycle_title),
             message = stringResource(R.string.history_delete_cycle_message),
-            errorMessage = deleteErrorText,
-            confirming = isDeleting,
+            confirmText = stringResource(R.string.history_delete),
+            cancelText = stringResource(R.string.history_cancel),
             onConfirm = viewModel::confirmDeleteCycle,
-            onDismiss = viewModel::hideDeleteCycleDialog
+            onDismiss = {
+                if (!screenState.isDeleting) viewModel.hideDeleteCycleDialog()
+            },
+            destructive = true,
+            content = deleteErrorContent
         )
     }
-    showDeleteRecordDialog?.let { recordId ->
-        HistoryDeleteDialog(
+    screenState.showDeleteRecordDialog?.let { recordId ->
+        ConfirmDialog(
             title = stringResource(R.string.history_delete_record_title),
             message = stringResource(R.string.history_delete_record_message),
-            errorMessage = deleteErrorText,
-            confirming = isDeleting,
+            confirmText = stringResource(R.string.history_delete),
+            cancelText = stringResource(R.string.history_cancel),
             onConfirm = { viewModel.confirmDeleteRecord(recordId) },
-            onDismiss = viewModel::hideDeleteRecordDialog
+            onDismiss = {
+                if (!screenState.isDeleting) viewModel.hideDeleteRecordDialog()
+            },
+            destructive = true,
+            content = deleteErrorContent
         )
     }
 
     // ---------------- 编辑记录 / 调整起止日 ----------------
-    editRecord?.let { record ->
+    screenState.editRecord?.let { record ->
         RecordSheetM3(
             initialDate = record.date,
             initialFlowLevel = record.flowLevel,
@@ -279,7 +294,7 @@ fun HistoryExpressiveDetailScreen(
         )
     }
     val success = state as? HistoryDetailUiState.Success
-    if (showEditPeriod && success != null) {
+    if (screenState.showEditPeriod && success != null) {
         EditPeriodDialog(
             cycle = success.cycle.cycle,
             records = success.cycle.records,

@@ -11,11 +11,14 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.Delete
@@ -28,6 +31,9 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -51,12 +58,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.periodvibe.R
 import com.example.periodvibe.data.exportimport.ExportFormat
+import com.example.periodvibe.ui.components.ConfirmDialog
 import com.example.periodvibe.ui.components.currentWindowSizeClass
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.settings.components.M3ConnectedButtonGroupSetting
-import com.example.periodvibe.ui.settings.components.M3ConfirmDialog
 import com.example.periodvibe.ui.settings.components.M3ExportFormatDialog
-import com.example.periodvibe.ui.settings.components.M3ImportConfirmDialog
 import com.example.periodvibe.ui.settings.components.M3ProcessingOverlay
 import com.example.periodvibe.ui.settings.components.M3ResultDialog
 import com.example.periodvibe.ui.settings.components.M3SettingRow
@@ -138,7 +144,7 @@ fun CycleParametersM3Screen(
             // 滑杆的实时值先落在本地，松手才写库：拖动时 1:1 跟手，
             // 又不会每滑一格触发一次数据库写入
             item {
-                var cycleDraft by remember(state.cycleLengthDefault) {
+                var cycleDraft by rememberSaveable(state.cycleLengthDefault) {
                     mutableIntStateOf(state.cycleLengthDefault)
                 }
                 M3SliderRow(
@@ -152,7 +158,7 @@ fun CycleParametersM3Screen(
                 )
             }
             item {
-                var periodDraft by remember(state.periodLengthDefault) {
+                var periodDraft by rememberSaveable(state.periodLengthDefault) {
                     mutableIntStateOf(state.periodLengthDefault)
                 }
                 M3SliderRow(
@@ -166,7 +172,7 @@ fun CycleParametersM3Screen(
                 )
             }
             item {
-                var lutealDraft by remember(state.lutealPhaseDefault) {
+                var lutealDraft by rememberSaveable(state.lutealPhaseDefault) {
                     mutableIntStateOf(state.lutealPhaseDefault)
                 }
                 M3SliderRow(
@@ -202,7 +208,7 @@ fun RemindersM3Screen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val showTimeDialog by viewModel.showTimeDialog.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val snackbarHostState = rememberSettingsErrorHost(viewModel)
 
     val context = LocalContext.current
@@ -367,7 +373,7 @@ fun RemindersM3Screen(
                 )
             }
             item {
-                var daysBeforeDraft by remember(state.notificationDaysBefore) {
+                var daysBeforeDraft by rememberSaveable(state.notificationDaysBefore) {
                     mutableIntStateOf(state.notificationDaysBefore)
                 }
                 M3SliderRow(
@@ -420,7 +426,7 @@ fun RemindersM3Screen(
                 )
             }
             item {
-                var ovulationDaysDraft by remember(state.ovulationNotificationDaysBefore) {
+                var ovulationDaysDraft by rememberSaveable(state.ovulationNotificationDaysBefore) {
                     mutableIntStateOf(state.ovulationNotificationDaysBefore)
                 }
                 M3SliderRow(
@@ -492,7 +498,7 @@ fun RemindersM3Screen(
     }
 
     val state = uiState
-    if (showTimeDialog && state is SettingsUiState.Success) {
+    if (screenState.showTimeDialog && state is SettingsUiState.Success) {
         NotificationTimeDialog(
             time = state.notificationTime,
             onDismiss = { viewModel.hideTimeDialog() },
@@ -660,17 +666,8 @@ fun DataManagementM3Screen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    val showClearDataConfirmationDialog by viewModel.showClearDataConfirmationDialog.collectAsStateWithLifecycle()
-    val showImportConfirmationDialog by viewModel.showImportConfirmationDialog.collectAsStateWithLifecycle()
-    val showImportResultDialog by viewModel.showImportResultDialog.collectAsStateWithLifecycle()
-    val showExportResultDialog by viewModel.showExportResultDialog.collectAsStateWithLifecycle()
-    val showExportFormatDialog by viewModel.showExportFormatDialog.collectAsStateWithLifecycle()
-    val importResult by viewModel.importResult.collectAsStateWithLifecycle()
-    val exportResult by viewModel.exportResult.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
-    val isProcessing by viewModel.isProcessing.collectAsStateWithLifecycle()
-    val processingOperation by viewModel.processingOperation.collectAsStateWithLifecycle()
-    val lastExportedFile by viewModel.lastExportedFile.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessageText = errorMessageRes?.let { stringResource(it) }
@@ -774,8 +771,8 @@ fun DataManagementM3Screen(
             )
         }
 
-        if (isProcessing) {
-            val labelRes = when (processingOperation) {
+        if (screenState.isProcessing) {
+            val labelRes = when (screenState.processingOperation) {
                 ProcessingOperation.EXPORT -> R.string.set_processing_export
                 ProcessingOperation.IMPORT -> R.string.set_processing_import
                 ProcessingOperation.CLEAR -> R.string.set_processing_clear
@@ -787,35 +784,90 @@ fun DataManagementM3Screen(
         }
     }
 
-    if (showClearDataConfirmationDialog) {
-        M3ConfirmDialog(
+    if (screenState.showClearDataConfirmationDialog) {
+        ConfirmDialog(
             title = stringResource(R.string.dlg_clear_data_title),
             message = stringResource(R.string.dlg_clear_data_message),
             confirmText = stringResource(R.string.dlg_confirm_clear),
             cancelText = stringResource(R.string.set_cancel),
-            destructive = true,
             onConfirm = { viewModel.clearAllData() },
-            onDismiss = { viewModel.hideClearDataConfirmationDialog() }
+            onDismiss = { viewModel.hideClearDataConfirmationDialog() },
+            destructive = true
         )
     }
 
-    if (showImportConfirmationDialog) {
+    if (screenState.showImportConfirmationDialog) {
         val (cycleCount, recordCount) = viewModel.getPendingImportDataCount()
-        M3ImportConfirmDialog(
-            cycleCount = cycleCount,
-            recordCount = recordCount,
-            fileName = viewModel.getPendingImportFileName(),
-            warnings = viewModel.getPendingImportWarnings(),
-            onDismiss = { viewModel.hideImportConfirmationDialog() },
-            onConfirm = { mode ->
-                viewModel.setImportMode(mode)
+        val fileName = viewModel.getPendingImportFileName()
+        val warnings = viewModel.getPendingImportWarnings()
+        var importMode by rememberSaveable { mutableStateOf(ImportMode.OVERWRITE) }
+        val destructive = importMode == ImportMode.OVERWRITE
+        ConfirmDialog(
+            title = stringResource(R.string.dlg_import_confirm_title),
+            message = stringResource(R.string.dlg_import_summary, cycleCount, recordCount),
+            confirmText = stringResource(R.string.dlg_confirm_import),
+            cancelText = stringResource(R.string.set_cancel),
+            onConfirm = {
+                viewModel.setImportMode(importMode)
                 viewModel.confirmImportData()
+            },
+            onDismiss = { viewModel.hideImportConfirmationDialog() },
+            destructive = destructive
+        ) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (fileName != null) {
+                    Text(
+                        text = fileName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.dlg_import_mode_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        stringResource(R.string.dlg_import_mode_overwrite),
+                        stringResource(R.string.dlg_import_mode_merge)
+                    ).forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = (importMode == ImportMode.OVERWRITE) == (index == 0),
+                            onClick = {
+                                importMode = if (index == 0) ImportMode.OVERWRITE else ImportMode.MERGE
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = 2)
+                        ) {
+                            Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Text(
+                    text = if (destructive) {
+                        stringResource(R.string.dlg_import_overwrite_hint)
+                    } else {
+                        stringResource(R.string.dlg_import_merge_hint)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (warnings.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.set_import_warnings, warnings.joinToString("\n")),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
-        )
+        }
     }
 
-    if (showImportResultDialog && importResult != null) {
-        val result = importResult
+    if (screenState.showImportResultDialog && screenState.importResult != null) {
+        val result = screenState.importResult
         val (success, message) = when (result) {
             is com.example.periodvibe.data.exportimport.ImportResult.Success -> {
                 val baseMessage = stringResource(
@@ -850,9 +902,10 @@ fun DataManagementM3Screen(
         )
     }
 
-    if (showExportResultDialog && exportResult != null) {
-        val (success, message) = exportResult ?: Pair(false, stringResource(R.string.dlg_unknown_error))
-        val exportedFile = lastExportedFile
+    if (screenState.showExportResultDialog && screenState.exportResult != null) {
+        val (success, message) = screenState.exportResult
+            ?: Pair(false, stringResource(R.string.dlg_unknown_error))
+        val exportedFile = screenState.lastExportedFile
         M3ResultDialog(
             success = success,
             title = stringResource(
@@ -869,7 +922,7 @@ fun DataManagementM3Screen(
         )
     }
 
-    if (showExportFormatDialog) {
+    if (screenState.showExportFormatDialog) {
         M3ExportFormatDialog(
             onDismiss = { viewModel.hideExportFormatDialog() },
             onFormatSelected = { format ->

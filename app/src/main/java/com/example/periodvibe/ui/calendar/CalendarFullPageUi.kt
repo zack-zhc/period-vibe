@@ -42,7 +42,7 @@ import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.automirrored.rounded.EventNote
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
@@ -236,7 +236,7 @@ internal fun CalendarPageHeader(
                     )
                     AppMenuItem(
                         text = stringResource(R.string.cal_month_records),
-                        leadingIcon = Icons.Rounded.EventNote,
+                        leadingIcon = Icons.AutoMirrored.Rounded.EventNote,
                         onClick = {
                             onOverflowChange(false)
                             onMonthRecordsClick()

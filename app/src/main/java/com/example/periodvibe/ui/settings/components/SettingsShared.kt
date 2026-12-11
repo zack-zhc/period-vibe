@@ -21,11 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,14 +75,20 @@ private val DlgShape = RoundedCornerShape(28.dp)
 fun NotificationTimeDialog(
     time: LocalTime,
     onDismiss: () -> Unit,
-    onConfirm: (LocalTime) -> Unit
+    onConfirm: (LocalTime) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val timePickerState = remember {
-        TimePickerState(initialHour = time.hour, initialMinute = time.minute, is24Hour = true)
-    }
+    // rememberTimePickerState 自带 rememberSaveable：对话框可见性在 ViewModel，
+    // 旋转后草稿（选到的小时/分钟）必须跟着恢复
+    val timePickerState = rememberTimePickerState(
+        initialHour = time.hour,
+        initialMinute = time.minute,
+        is24Hour = true
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         shape = DlgShape,
         title = { Text(stringResource(R.string.dlg_notification_time_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
         text = {
@@ -125,10 +131,12 @@ fun VerifyPinSheet(
     verify: (String) -> Boolean,
     onVerified: () -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     metrics: SettingsMetrics = SettingsMetrics.Default
 ) {
     AdaptiveSheet(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         metrics = metrics,
         // 竖屏高度与记录抽屉同档（满高）
         phoneHeightFraction = RecordSheetHeightFraction
@@ -150,9 +158,9 @@ private fun VerifyPinContent(
     onVerified: () -> Unit,
     onCancel: () -> Unit
 ) {
-    var pin by remember { mutableStateOf("") }
+    var pin by rememberSaveable { mutableStateOf("") }
     // iOS 式 tips：错码就地顶替副题行转红（非独立错误行），重输第一位恢复
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     // 取消胶囊底 = seg-track 令牌（预览 .pin-cancel 同值），非 surfaceVariant 洗白
     val wrongTip = stringResource(R.string.pin_error_verify)
     val scope = rememberCoroutineScope()

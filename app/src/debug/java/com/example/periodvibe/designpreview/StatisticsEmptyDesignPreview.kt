@@ -230,7 +230,7 @@ fun StatisticsEmptyDesignPreview(
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),
-                    topBar = { StatisticsPreviewTopBar(scrollBehavior = scrollBehavior, wash = !shown) },
+                    topBar = { StatisticsPreviewTopBar(scrollBehavior = scrollBehavior) },
                     bottomBar = {
                         if (!showRail) {
                             PeriodBottomNavigation(
@@ -262,12 +262,9 @@ fun StatisticsEmptyDesignPreview(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StatisticsPreviewTopBar(
-    scrollBehavior: TopAppBarScrollBehavior,
-    wash: Boolean
-) {
+private fun StatisticsPreviewTopBar(scrollBehavior: TopAppBarScrollBehavior) {
     val colors = TopAppBarDefaults.topAppBarColors(
-        containerColor = if (wash) Color.Transparent else MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surface,
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
     )
     val title: @Composable () -> Unit = {

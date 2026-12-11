@@ -147,8 +147,8 @@ fun sheetContentWindowInsets(): WindowInsets =
 @Composable
 fun AdaptiveSheet(
     onDismissRequest: () -> Unit,
-    metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current,
     modifier: Modifier = Modifier,
+    metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current,
     sheetMaxWidthOverride: Dp? = null,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     phoneHeightFraction: Float? = null,

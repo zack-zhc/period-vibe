@@ -21,19 +21,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -53,28 +50,24 @@ import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.CalendarDay
 import com.example.periodvibe.domain.usecase.CycleWithRecords
+import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.BackfillPeriodDialog
 import com.example.periodvibe.ui.components.ContentWidthPolicy
 import com.example.periodvibe.ui.components.EndPeriodDialog
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalBottomBarInset
-import com.example.periodvibe.ui.components.bottomSheetSpecMaxWidth
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.rememberReducedMotion
-import com.example.periodvibe.ui.components.sheetContentWindowInsets
-import com.example.periodvibe.ui.components.sheetTopGap
 import com.example.periodvibe.ui.home.RecordSheetM3
-import com.example.periodvibe.ui.theme.BottomSheetTopShape
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 // ============================================================================
 // 日历页（整页日历版）
 //
-// - 页面本身只有：相位天幕顶栏（左：年月+相位；右：今天/溢出）+ 周一开头的星期行
+// - 页面本身只有：M3 顶栏（左：年月+相位；右：今天/溢出）+ 周一开头的星期行
 //   + 占满剩余高度的月网格；没有常驻的选中日操作卡片。
 // - 点日期 → 底部操作抽屉；图例 / 本月记录在顶栏溢出菜单里按需打开。
 // - 翻月只靠横向滑动（不放 ‹ › 按钮）。
@@ -92,19 +85,20 @@ fun CalendarExpressiveScreen(
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
     val calendarPages by viewModel.calendarPages.collectAsStateWithLifecycle()
-    val currentYearMonth by viewModel.currentYearMonth.collectAsStateWithLifecycle()
-    val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val activeCycle by viewModel.activeCycle.collectAsStateWithLifecycle()
-    val endPeriodInfo by viewModel.endPeriodInfo.collectAsStateWithLifecycle()
-    val backfillDate by viewModel.backfillDate.collectAsStateWithLifecycle()
-    val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
     val historyCycles by viewModel.historyCycles.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
+
+    val currentYearMonth = screenState.currentYearMonth
+    val selectedDate = screenState.selectedDate
+    val endPeriodInfo = screenState.endPeriodInfo
+    val backfillDate = screenState.backfillDate
+    val showNewCycleConfirmation = screenState.showNewCycleConfirmation
 
     val today = remember { LocalDate.now() }
     val reducedMotion = rememberReducedMotion()
     val bottomInset = LocalBottomBarInset.current
-    val scope = rememberCoroutineScope()
 
     var overflowExpanded by remember { mutableStateOf(false) }
     var showDaySheet by rememberSaveable { mutableStateOf(false) }
@@ -290,15 +284,7 @@ fun CalendarExpressiveScreen(
 
     if (showDaySheet && selectedDay != null) {
         val day = selectedDay
-        ModalBottomSheet(
-            onDismissRequest = { showDaySheet = false },
-            modifier = Modifier.padding(top = sheetTopGap()),
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            sheetMaxWidth = bottomSheetSpecMaxWidth(),
-            shape = BottomSheetTopShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentWindowInsets = { sheetContentWindowInsets() }
-        ) {
+        AdaptiveSheet(onDismissRequest = { showDaySheet = false }) {
             DayDetailsSheetContent(
                 day = day,
                 actions = actions,
@@ -356,15 +342,7 @@ fun CalendarExpressiveScreen(
     }
 
     if (monthRecordsVisible) {
-        ModalBottomSheet(
-            onDismissRequest = { monthRecordsVisible = false },
-            modifier = Modifier.padding(top = sheetTopGap()),
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            sheetMaxWidth = bottomSheetSpecMaxWidth(),
-            shape = BottomSheetTopShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentWindowInsets = { sheetContentWindowInsets() }
-        ) {
+        AdaptiveSheet(onDismissRequest = { monthRecordsVisible = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

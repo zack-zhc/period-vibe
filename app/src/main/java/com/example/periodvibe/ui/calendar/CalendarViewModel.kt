@@ -17,8 +17,12 @@ import com.example.periodvibe.ui.periodEditErrorRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -40,24 +44,10 @@ class CalendarViewModel @Inject constructor(
     private val _calendarPages = MutableStateFlow<Map<YearMonth, CalendarUiState>>(emptyMap())
     val calendarPages: StateFlow<Map<YearMonth, CalendarUiState>> = _calendarPages.asStateFlow()
 
-    // 当前显示的月份（用于 Pager 的 key）
-    private val _currentYearMonth = MutableStateFlow(YearMonth.now())
-    val currentYearMonth: StateFlow<YearMonth> = _currentYearMonth.asStateFlow()
-
-    private val _selectedDate = MutableStateFlow<LocalDate?>(LocalDate.now())
-    val selectedDate: StateFlow<LocalDate?> = _selectedDate.asStateFlow()
-
-    /** 结束经期对话框的上下文（开始日 + 已记录经期日）；非空即显示对话框 */
-    private val _endPeriodInfo = MutableStateFlow<ActivePeriod?>(null)
-    val endPeriodInfo: StateFlow<ActivePeriod?> = _endPeriodInfo.asStateFlow()
-
-    /** 补记经期对话框：非空 = 打开，值为预填的开始日（选中日） */
-    private val _backfillDate = MutableStateFlow<LocalDate?>(null)
-    val backfillDate: StateFlow<LocalDate?> = _backfillDate.asStateFlow()
-
-    // 新周期确认弹窗（与首页行为一致，避免误触直接结束当前周期）
-    private val _showNewCycleConfirmation = MutableStateFlow(false)
-    val showNewCycleConfirmation: StateFlow<Boolean> = _showNewCycleConfirmation.asStateFlow()
+    // 当前显示的月份（Pager 的 key）、选中日与三个弹窗的可见状态收成一个不可变快照：
+    // 屏幕侧一次 collect 就拿到一致的一组状态，不再逐 Flow 各自失效
+    private val _screenState = MutableStateFlow(CalendarScreenState())
+    val screenState: StateFlow<CalendarScreenState> = _screenState.asStateFlow()
 
     private var pendingNewCycleDate: LocalDate? = null
     private var pendingNewCycleFlowLevel: FlowLevel? = null
@@ -72,8 +62,9 @@ class CalendarViewModel @Inject constructor(
     // 日历页底部的本月记录卡直接复用它，两处读到的同一个周期永远是同一份数字。
     // 月份过滤放在页面侧（按 pager 当前页算）——卡片跟着手指翻页即时切换，
     // 不必等 pager 停稳把月份回灌给 VM 才更新
-    private val _historyCycles = MutableStateFlow<List<CycleWithRecords>>(emptyList())
-    val historyCycles: StateFlow<List<CycleWithRecords>> = _historyCycles.asStateFlow()
+    val historyCycles: StateFlow<List<CycleWithRecords>> = getHistoryDataUseCase()
+        .map { it.cycles }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // 错误消息资源 ID，用于 Snackbar 反馈
     private val _errorMessage = MutableStateFlow<Int?>(null)
@@ -96,19 +87,13 @@ class CalendarViewModel @Inject constructor(
         loadActiveCycle()
         // 初始加载当前月及前后各2个月的数据
         loadMonthsAround(YearMonth.now())
-        // 本月记录卡的数据源：历史页同一支用例（Room Flow，落库/删除后自动刷新）
-        viewModelScope.launch {
-            getHistoryDataUseCase().collect { data ->
-                _historyCycles.value = data.cycles
-            }
-        }
     }
 
     private fun monthDistance(from: YearMonth, to: YearMonth): Int =
         (from.year - to.year) * 12 + (from.monthValue - to.monthValue)
 
     private fun isWithinCacheWindow(yearMonth: YearMonth): Boolean =
-        kotlin.math.abs(monthDistance(yearMonth, _currentYearMonth.value)) <= maxCachedDistance
+        kotlin.math.abs(monthDistance(yearMonth, _screenState.value.currentYearMonth)) <= maxCachedDistance
 
     private fun loadMonthsAround(centerMonth: YearMonth) {
         val monthsToLoad = mutableListOf<YearMonth>()
@@ -129,22 +114,24 @@ class CalendarViewModel @Inject constructor(
         }
         // 刷新时保留旧数据，避免整页 Loading 闪烁
         if (_calendarPages.value[yearMonth] !is CalendarUiState.Success) {
-            _calendarPages.value = _calendarPages.value + (yearMonth to CalendarUiState.Loading)
+            _calendarPages.update { it + (yearMonth to CalendarUiState.Loading) }
         }
         val job = viewModelScope.launch {
             getCalendarDataUseCase(yearMonth).collect { data ->
                 if (!isWithinCacheWindow(yearMonth)) {
                     // 已被滑出缓存窗口（竞态：取消尚未生效），丢弃结果
                     loadJobs[yearMonth]?.cancel()
-                    _calendarPages.value = _calendarPages.value - yearMonth
+                    _calendarPages.update { it - yearMonth }
                     return@collect
                 }
-                _calendarPages.value = _calendarPages.value + (yearMonth to CalendarUiState.Success(
-                    yearMonth = data.yearMonth,
-                    days = data.days,
-                    prediction = data.prediction,
-                    hasData = data.hasData
-                ))
+                _calendarPages.update {
+                    it + (yearMonth to CalendarUiState.Success(
+                        yearMonth = data.yearMonth,
+                        days = data.days,
+                        prediction = data.prediction,
+                        hasData = data.hasData
+                    ))
+                }
             }
         }
         loadJobs[yearMonth] = job
@@ -163,13 +150,12 @@ class CalendarViewModel @Inject constructor(
         staleMonths.forEach { yearMonth ->
             loadJobs.remove(yearMonth)?.cancel()
         }
-        _calendarPages.value = _calendarPages.value.filterKeys { isWithinCacheWindow(it) }
+        _calendarPages.update { pages -> pages.filterKeys { isWithinCacheWindow(it) } }
     }
 
     fun onPageChanged(yearMonth: YearMonth) {
-        if (_currentYearMonth.value != yearMonth) {
-            _currentYearMonth.value = yearMonth
-            _selectedDate.value = null
+        if (_screenState.value.currentYearMonth != yearMonth) {
+            _screenState.update { it.copy(currentYearMonth = yearMonth, selectedDate = null) }
             // 预加载更多月份
             loadMonthsAround(yearMonth)
             evictFarMonths()
@@ -193,29 +179,32 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun selectDate(date: LocalDate) {
-        _selectedDate.value = date
+        _screenState.update { it.copy(selectedDate = date) }
         loadActiveCycleForDate(date)
     }
 
     fun clearSelectedDate() {
-        _selectedDate.value = null
+        _screenState.update { it.copy(selectedDate = null) }
     }
 
     fun navigateToToday() {
-        _currentYearMonth.value = YearMonth.now()
-        _selectedDate.value = LocalDate.now()
-        loadMonthsAround(YearMonth.now())
+        val today = LocalDate.now()
+        _screenState.update {
+            it.copy(currentYearMonth = YearMonth.from(today), selectedDate = today)
+        }
+        loadMonthsAround(YearMonth.from(today))
         evictFarMonths()
     }
 
     fun showEndCycleDialog() {
         viewModelScope.launch {
-            _endPeriodInfo.value = getActivePeriodUseCase()
+            val info = getActivePeriodUseCase()
+            _screenState.update { it.copy(endPeriodInfo = info) }
         }
     }
 
     fun hideEndCycleDialog() {
-        _endPeriodInfo.value = null
+        _screenState.update { it.copy(endPeriodInfo = null) }
     }
 
     fun endCycle(endDate: LocalDate) {
@@ -235,11 +224,11 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun showBackfillDialog(date: LocalDate) {
-        _backfillDate.value = date
+        _screenState.update { it.copy(backfillDate = date) }
     }
 
     fun hideBackfillDialog() {
-        _backfillDate.value = null
+        _screenState.update { it.copy(backfillDate = null) }
     }
 
     /** 补记一次历史经期（开始日 + 结束日）；成功后重排并刷新缓存月份 */
@@ -275,7 +264,7 @@ class CalendarViewModel @Inject constructor(
                 pendingNewCycleSymptoms = symptoms
                 pendingNewCycleMood = mood
                 pendingNewCycleNote = note
-                _showNewCycleConfirmation.value = true
+                _screenState.update { it.copy(showNewCycleConfirmation = true) }
                 return@launch
             }
             doSaveRecord(date, mode, flowLevel, existingRecord, symptoms, mood, note)
@@ -290,7 +279,7 @@ class CalendarViewModel @Inject constructor(
         val note = pendingNewCycleNote
         viewModelScope.launch {
             doSaveRecord(date, RecordMode.NEW_CYCLE, flowLevel, null, symptoms, mood, note)
-            _showNewCycleConfirmation.value = false
+            _screenState.update { it.copy(showNewCycleConfirmation = false) }
             pendingNewCycleDate = null
             pendingNewCycleFlowLevel = null
             pendingNewCycleSymptoms = emptySet()
@@ -300,7 +289,7 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun cancelNewCycle() {
-        _showNewCycleConfirmation.value = false
+        _screenState.update { it.copy(showNewCycleConfirmation = false) }
         pendingNewCycleDate = null
         pendingNewCycleFlowLevel = null
         pendingNewCycleSymptoms = emptySet()
@@ -356,3 +345,12 @@ sealed class CalendarUiState {
         val hasData: Boolean
     ) : CalendarUiState()
 }
+
+/** 日历页的非数据型 UI 状态：一次快照拿全（月份 / 选中日 / 三个弹窗） */
+data class CalendarScreenState(
+    val currentYearMonth: YearMonth = YearMonth.now(),
+    val selectedDate: LocalDate? = LocalDate.now(),
+    val endPeriodInfo: ActivePeriod? = null,
+    val backfillDate: LocalDate? = null,
+    val showNewCycleConfirmation: Boolean = false
+)

@@ -95,7 +95,6 @@ import com.example.periodvibe.ui.settings.components.containerColor
 import com.example.periodvibe.ui.settings.components.contentColor
 import com.example.periodvibe.ui.settings.components.SettingsWideContentHPadding
 import com.example.periodvibe.ui.settings.components.SettingsWideContentMaxWidth
-import com.example.periodvibe.ui.settings.components.settingsTopBarExtraTop
 import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
@@ -193,7 +192,6 @@ private fun SettingsExpressiveScaffold(
     } else {
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
     }
-    val topBarExtraTop = settingsTopBarExtraTop()
     val backIcon: @Composable () -> Unit = {
         if (onNavigateBack != null && !listDetailPane) {
             IconButton(onClick = onNavigateBack) {
@@ -230,8 +228,7 @@ private fun SettingsExpressiveScaffold(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
-                    scrollBehavior = scrollBehavior,
-                    modifier = Modifier.padding(top = topBarExtraTop)
+                    scrollBehavior = scrollBehavior
                 )
             } else {
                 LargeFlexibleTopAppBar(
@@ -256,8 +253,7 @@ private fun SettingsExpressiveScaffold(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
-                    scrollBehavior = scrollBehavior,
-                    modifier = Modifier.padding(top = topBarExtraTop)
+                    scrollBehavior = scrollBehavior
                 )
             }
         }

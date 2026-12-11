@@ -234,7 +234,7 @@ fun PeriodVibeNavHost(
     // 二者同源于仓库，clearAllData 为仓库操作，无状态冲突）
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val showOnboarding by mainViewModel.showOnboarding.collectAsStateWithLifecycle()
-    val settings by mainViewModel.getSettings().collectAsStateWithLifecycle(initialValue = null)
+    val settings by mainViewModel.settings.collectAsStateWithLifecycle()
 
     var showPinSetupSheet by rememberSaveable { mutableStateOf(false) }
     var pinSetupMode by remember { mutableStateOf(PinSetupMode.SETUP) }
@@ -647,7 +647,7 @@ fun PeriodVibeNavHost(
             )
         }
 
-        // 子页面 - 开发者选项（带滑动动画；磨砂顶栏在页面内）
+        // 子页面 - 开发者选项（带滑动动画；顶栏由页内 M3SettingsPage 提供）
         entry<Screen.DeveloperOptions>(metadata = SlideInFromRightMetadata + CardPopMetadata) {
             PredictiveBackCard {
                 DeveloperOptionsM3Screen(

@@ -116,10 +116,7 @@ data class CycleWithRecords(
 
     fun dateRangeFormatted(locale: Locale): String {
         val monthDayFormatter = AppDateFormats.monthDayFormatter(locale)
-        val yearFormatter = DateTimeFormatter.ofPattern(
-            if (isChinese(locale)) "yyyy年" else "yyyy",
-            locale
-        )
+        val yearFormatter = AppDateFormats.yearFormatter(locale)
 
         val periodRecords = records.filter { it.isPeriod }.sortedBy { it.date }
         val startDisplay = periodRecords.firstOrNull()?.date ?: cycle.startDate
@@ -146,27 +143,30 @@ data class CycleWithRecords(
     val cycleLengthDays: Int?
         get() = calculatedCycleLength ?: cycle.cycleLength
 
-    val periodDaysCount: Int
-        get() = records.count { it.isPeriod }
+    val periodDaysCount: Int = records.count { it.isPeriod }
 
-    val averageFlowLevel: FlowLevel?
-        get() = records
-            .mapNotNull { it.flowLevel }
-            .takeIf { it.isNotEmpty() }
-            ?.groupingBy { it }
-            ?.eachCount()
-            ?.maxByOrNull { it.value }
-            ?.key
+    val averageFlowLevel: FlowLevel? = records
+        .mapNotNull { it.flowLevel }
+        .takeIf { it.isNotEmpty() }
+        ?.groupingBy { it }
+        ?.eachCount()
+        ?.maxByOrNull { it.value }
+        ?.key
 
     val year: Int
         get() = cycle.startDate.year
 
-    fun dateRangeWithoutYear(locale: Locale): String {
-        val monthDayFormatter = AppDateFormats.monthDayFormatter(locale)
-        val yearFormatter = DateTimeFormatter.ofPattern(
-            if (isChinese(locale)) "yyyy年" else "yyyy",
-            locale
-        )
+    fun dateRangeWithoutYear(locale: Locale): String = dateRangeWithoutYear(
+        locale = locale,
+        monthDayFormatter = AppDateFormats.monthDayFormatter(locale),
+        yearFormatter = AppDateFormats.yearFormatter(locale)
+    )
+
+    fun dateRangeWithoutYear(
+        locale: Locale,
+        monthDayFormatter: DateTimeFormatter,
+        yearFormatter: DateTimeFormatter
+    ): String {
         val periodRecords = records.filter { it.isPeriod }.sortedBy { it.date }
         val startDisplay = periodRecords.firstOrNull()?.date ?: cycle.startDate
         val endDisplay = if (cycle.endDate != null) {

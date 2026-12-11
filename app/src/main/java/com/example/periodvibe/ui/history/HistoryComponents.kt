@@ -31,10 +31,6 @@ import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,15 +38,17 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,11 +63,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -95,7 +91,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 // ============================================================================
-// 历史页列表与详情页共用的件：可左滑的行 / 节奏柱状图 / 删除弹窗 / 数字格式化。
+// 历史页列表与详情页共用的件：可左滑的行 / 节奏柱状图 / 数字格式化。
 //
 // 列表只负责"扫读"（日期 / 周期长度 / 经期天数与经量）+ 左滑删除整次经期，
 // 每日记录行与删除确认细节在详情页；两边共用同一套滑动行，避免交互漂移。
@@ -233,7 +229,8 @@ internal fun historySegmentShape(
 // ============================================================================
 
 /** 一个滑出的动作按钮：icon + 无障碍标签 + M3 按钮配色 */
-internal class HistorySwipeAction(
+@Immutable
+internal data class HistorySwipeAction(
     val icon: ImageVector,
     val label: String,
     val containerColor: Color,
@@ -266,7 +263,7 @@ internal fun HistorySwipeRow(
     onDismissed: () -> Unit,
     actions: List<HistorySwipeAction>,
     modifier: Modifier = Modifier,
-    content: @Composable (Modifier, () -> Unit) -> Unit
+    content: @Composable (contentModifier: Modifier, onClick: () -> Unit) -> Unit
 ) {
     require(actions.isNotEmpty()) { "A swipe row needs at least one action" }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -330,7 +327,7 @@ internal fun HistorySwipeRow(
     }
 
     // 动作按钮只在行被拉开时参与组合：收起态它们被行盖住，不该进读屏与命中测试
-    val actionsVisible = revealedAmount > 0.5f
+    val actionsVisible by remember { derivedStateOf { revealedAmount > 0.5f } }
 
     fun closeThen(action: () -> Unit) {
         action()
@@ -405,28 +402,44 @@ internal fun HistoryRecordRow(
 ) {
     val editLabel = stringResource(R.string.history_edit)
     val deleteLabel = stringResource(R.string.history_delete)
+    val currentEditClick by rememberUpdatedState(onEditClick)
+    val currentDeleteClick by rememberUpdatedState(onDeleteClick)
+    val editContainerColor = MaterialTheme.colorScheme.secondaryContainer
+    val editContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+    val deleteContainerColor = MaterialTheme.colorScheme.error
+    val deleteContentColor = MaterialTheme.colorScheme.onError
+    val actions = remember(
+        editLabel,
+        deleteLabel,
+        editContainerColor,
+        editContentColor,
+        deleteContainerColor,
+        deleteContentColor
+    ) {
+        listOf(
+            HistorySwipeAction(
+                icon = Icons.Rounded.Edit,
+                label = editLabel,
+                containerColor = editContainerColor,
+                contentColor = editContentColor,
+                onClick = { currentEditClick() }
+            ),
+            HistorySwipeAction(
+                icon = Icons.Rounded.Delete,
+                label = deleteLabel,
+                containerColor = deleteContainerColor,
+                contentColor = deleteContentColor,
+                onClick = { currentDeleteClick() }
+            )
+        )
+    }
     HistorySwipeRow(
         shape = shape,
         revealed = revealed,
         onRevealedChange = onRevealedChange,
         onContentClick = onEditClick,
         onDismissed = onDeleteClick,
-        actions = listOf(
-            HistorySwipeAction(
-                icon = Icons.Rounded.Edit,
-                label = editLabel,
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                onClick = onEditClick
-            ),
-            HistorySwipeAction(
-                icon = Icons.Rounded.Delete,
-                label = deleteLabel,
-                containerColor = MaterialTheme.colorScheme.error,
-                contentColor = MaterialTheme.colorScheme.onError,
-                onClick = onDeleteClick
-            )
-        ),
+        actions = actions,
         modifier = modifier
     ) { contentModifier, onClick ->
         RecordRowSurface(
@@ -675,84 +688,4 @@ private fun RecordRowSurface(
             }
         }
     }
-}
-
-// ============================================================================
-// 删除确认弹窗（列表删除单次经期 / 详情删除经期 / 记录删除共用）
-// ============================================================================
-
-@Composable
-internal fun HistoryDeleteDialog(
-    title: String,
-    message: String,
-    errorMessage: String? = null,
-    confirming: Boolean = false,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = { if (!confirming) onDismiss() },
-        icon = {
-            Icon(
-                imageVector = Icons.Rounded.Delete,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
-        },
-        title = { Text(text = title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                // 失败原因落在框内：Snackbar 会被对话框窗口 + 遮罩压住
-                if (errorMessage != null) {
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        // 主操作是填充式 error 按钮、取消是中性文字按钮：
-        // 品牌 primary 本身就是红色，两个 TextButton 都是"红字"时，
-        // 取消读起来和删除一样危险
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !confirming,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                    disabledContainerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.38f),
-                    disabledContentColor = MaterialTheme.colorScheme.onError
-                )
-            ) {
-                if (confirming) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onError
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-                Text(text = stringResource(R.string.history_delete))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !confirming,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Text(text = stringResource(R.string.history_cancel))
-            }
-        }
-    )
 }

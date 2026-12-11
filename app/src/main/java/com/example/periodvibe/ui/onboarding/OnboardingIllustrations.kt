@@ -110,6 +110,13 @@ fun OnboardingIllustration(
     index: Int,
     timeSec: Float,
     modifier: Modifier = Modifier
+) = OnboardingIllustration(index = index, timeProvider = { timeSec }, modifier = modifier)
+
+@Composable
+fun OnboardingIllustration(
+    index: Int,
+    timeProvider: () -> Float,
+    modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
     val luteal = phaseData(CyclePhase.LUTEAL)
@@ -129,6 +136,7 @@ fun OnboardingIllustration(
     )
 
     Canvas(modifier = modifier) {
+        val timeSec = timeProvider()
         val s = size.minDimension / DESIGN
         val art = ArtScale(s, size.width / 2f - 100f * s, size.height / 2f - 100f * s)
         when (index) {
@@ -231,19 +239,19 @@ private fun DrawScope.drawPrediction(art: ArtScale, colors: ArtColors, timeSec: 
 private fun DrawScope.drawStar(art: ArtScale, center: Offset, r: Float, waist: Float, brush: Brush) {
     val path = Path().apply {
         moveTo(center.x, center.y - r)
-        quadraticBezierTo(
+        quadraticTo(
             center.x + r * waist, center.y - r * waist,
             center.x + r, center.y
         )
-        quadraticBezierTo(
+        quadraticTo(
             center.x + r * waist, center.y + r * waist,
             center.x, center.y + r
         )
-        quadraticBezierTo(
+        quadraticTo(
             center.x - r * waist, center.y + r * waist,
             center.x - r, center.y
         )
-        quadraticBezierTo(
+        quadraticTo(
             center.x - r * waist, center.y - r * waist,
             center.x, center.y - r
         )

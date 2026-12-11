@@ -36,6 +36,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +56,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -68,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
@@ -320,7 +324,8 @@ internal fun HomeWeekChart(
                     )
                     val interactionSource = remember { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
-                    val pressScale by animateFloatAsState(
+                    // 按下缩放只传给图层：列表项本身不在 composition 里读动画值，避免每帧重组
+                    val pressScale = animateFloatAsState(
                         targetValue = if (pressed) 0.94f else 1f,
                         animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120),
                         label = "weekBarPress$index"
@@ -527,11 +532,13 @@ private fun WheelBar(
     reducedMotion: Boolean,
     /** 滚轮正在滚动：焦点胶囊直接跳到当前柱，不做缓动，否则会明显落后于轮盘 */
     animateSelection: Boolean,
-    pressScale: Float,
+    pressScale: State<Float>,
     index: Int
 ) {
     val fraction = bar.heightFraction()
-    val animatedFraction by animateFloatAsState(
+    // 柱高 / 选中态 / 印章都只在布局与绘制 lambda 里读动画值：揭示与滚动期间只失效对应阶段，
+    // 不在 composition 里逐帧重组 7 根柱子
+    val animatedFraction = animateFloatAsState(
         targetValue = if (revealed) fraction else 0f,
         animationSpec = tween(
             durationMillis = if (reducedMotion) 0 else 360,
@@ -540,7 +547,7 @@ private fun WheelBar(
         ),
         label = "weekBar$index"
     )
-    val selectionProgress by animateFloatAsState(
+    val selectionProgress = animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = if (reducedMotion || !animateSelection) {
             tween(durationMillis = 0)
@@ -548,6 +555,27 @@ private fun WheelBar(
             MaterialTheme.motionScheme.defaultSpatialSpec()
         },
         label = "weekBarSelection$index"
+    )
+    // 显隐只看阈值是否跨过：跨过时重组一次，动画中间帧只更新图层
+    val selectionVisible by remember { derivedStateOf { selectionProgress.value > 0.001f } }
+    val badgeInset = badgeSize * BadgeInsetFactor
+    // 印章是否已长到能整枚装下：派生布尔只在翻转时重组
+    val badgeFits by remember(revealed, chartHeight, badgeSize) {
+        derivedStateOf {
+            revealed && chartHeight * animatedFraction.value >= badgeSize + badgeInset
+        }
+    }
+    val badgeScale = animateFloatAsState(
+        targetValue = if (badgeFits) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            tween(durationMillis = 0)
+        } else {
+            spring(
+                dampingRatio = 0.55f,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        },
+        label = "weekBadge$index"
     )
 
     Box(
@@ -557,15 +585,16 @@ private fun WheelBar(
         contentAlignment = Alignment.BottomCenter
     ) {
         // 选中焦点：比柱子宽一圈的浅色胶囊，从底部展开并淡入
-        if (selectionProgress > 0.001f) {
+        if (selectionVisible) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(SelectionCapsuleWidthFraction)
                     .fillMaxHeight()
                     .graphicsLayer {
-                        alpha = selectionProgress
-                        scaleX = 0.62f + 0.38f * selectionProgress
-                        scaleY = 0.88f + 0.12f * selectionProgress
+                        val progress = selectionProgress.value
+                        alpha = progress
+                        scaleX = 0.62f + 0.38f * progress
+                        scaleY = 0.88f + 0.12f * progress
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     }
                     .clip(barShape)
@@ -576,9 +605,9 @@ private fun WheelBar(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val selectedLift = 1f + 0.03f * selectionProgress
-                    scaleX = pressScale * selectedLift
-                    scaleY = pressScale * selectedLift
+                    val selectedLift = 1f + 0.03f * selectionProgress.value
+                    scaleX = pressScale.value * selectedLift
+                    scaleY = pressScale.value * selectedLift
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 },
             contentAlignment = Alignment.BottomCenter
@@ -586,7 +615,7 @@ private fun WheelBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth(BarWidthFraction)
-                    .fillMaxHeight(animatedFraction.coerceAtLeast(0f))
+                    .animatedBarHeight(animatedFraction)
                     .background(barColor, barShape)
                     .then(
                         if (bar.isPredictedPeriod) {
@@ -597,21 +626,6 @@ private fun WheelBar(
                     )
             )
             if (bar.flowLevel != null) {
-                val badgeInset = badgeSize * BadgeInsetFactor
-                // 柱长到能装下整枚印章之后再弹出来，印章全程留在胶囊内部
-                val badgeFits = revealed && chartHeight * animatedFraction >= badgeSize + badgeInset
-                val badgeScale by animateFloatAsState(
-                    targetValue = if (badgeFits) 1f else 0f,
-                    animationSpec = if (reducedMotion) {
-                        tween(durationMillis = 0)
-                    } else {
-                        spring(
-                            dampingRatio = 0.55f,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    },
-                    label = "weekBadge$index"
-                )
                 RecordBadge(
                     size = badgeSize,
                     sealColor = badgeSurface,
@@ -619,12 +633,28 @@ private fun WheelBar(
                     scale = badgeScale,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = badgeSize - chartHeight * animatedFraction + badgeInset)
+                        .offset {
+                            IntOffset(
+                                x = 0,
+                                y = (badgeSize - chartHeight * animatedFraction.value + badgeInset)
+                                    .roundToPx()
+                            )
+                        }
                 )
             }
         }
     }
 }
+
+/** 柱高：动画值在 measure 阶段读，柱高变化只重新布局 / 绘制，不触发重组 */
+private fun Modifier.animatedBarHeight(fraction: State<Float>): Modifier =
+    layout { measurable, constraints ->
+        val height = (constraints.maxHeight * fraction.value.coerceIn(0f, 1f)).roundToInt()
+        val placeable = measurable.measure(
+            constraints.copy(minHeight = height, maxHeight = height)
+        )
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
 
 /**
  * 柱顶「已记录」印章：14 瓣花形底 + 对勾，整枚嵌在胶囊柱内部。
@@ -637,15 +667,15 @@ private fun RecordBadge(
     size: Dp,
     sealColor: Color,
     checkColor: Color,
-    scale: Float,
+    scale: State<Float>,
     modifier: Modifier = Modifier
 ) {
     Canvas(
         modifier = modifier
             .size(size)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale.value
+                scaleY = scale.value
             }
     ) {
         val radius = this.size.minDimension / 2f

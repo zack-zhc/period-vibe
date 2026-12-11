@@ -99,25 +99,27 @@ fun AppLockScreen(
     onForgotPin: () -> Unit = {},
     viewModel: AppLockViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val lockoutRemainingSeconds by viewModel.lockoutRemainingSeconds.collectAsStateWithLifecycle()
-    val pin by viewModel.pin.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
+    val uiState = screenState.uiState
+    val lockoutRemainingSeconds = screenState.lockoutRemainingSeconds
+    val pin = screenState.pin
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // 进入锁屏页时若残留 Unlocked（AppLock 的 ViewModel 可能被复用，携带上次解锁状态），
     // 重置为 Idle 显示 PIN 页，避免"自动锁定后被秒解"
-    var staleUnlockedOnEntry by remember { mutableStateOf(uiState is AppLockUiState.Unlocked) }
-    if (staleUnlockedOnEntry) {
-        staleUnlockedOnEntry = false
-        LaunchedEffect(Unit) {
-            viewModel.resetToIdle()
-        }
+    val unlockedOnEntry = remember(viewModel) {
+        viewModel.currentUiState is AppLockUiState.Unlocked
+    }
+    LaunchedEffect(Unit) {
+        if (unlockedOnEntry) viewModel.resetToIdle()
     }
 
     // 解锁跳转：仅当状态由"非解锁"变为"解锁"（本次会话内用户验证成功）才触发，
     // 排除进入时即残留 Unlocked 的情况
-    var previousWasUnlocked by remember { mutableStateOf(uiState is AppLockUiState.Unlocked) }
+    var previousWasUnlocked by remember(viewModel) {
+        mutableStateOf(uiState is AppLockUiState.Unlocked)
+    }
     LaunchedEffect(uiState) {
         val unlockedNow = uiState is AppLockUiState.Unlocked
         if (unlockedNow && !previousWasUnlocked) {
@@ -307,10 +309,10 @@ fun AppLockScreen(
                             keySizeCap = metrics.pinKeySize,
                             keySpacing = metrics.pinKeySpacing,
                             onNumberClick = { digit ->
-                                if (viewModel.pin.value.length < PIN_LENGTH) {
-                                    viewModel.onPinChange(viewModel.pin.value + digit)
+                                if (viewModel.currentPin.length < PIN_LENGTH) {
+                                    viewModel.onPinChange(viewModel.currentPin + digit)
                                     // 输满 4 位：hold 150ms（completion 节拍）再校验
-                                    if (viewModel.pin.value.length == PIN_LENGTH) {
+                                    if (viewModel.currentPin.length == PIN_LENGTH) {
                                         committing = true
                                         scope.launch {
                                             delay(150)
@@ -321,7 +323,7 @@ fun AppLockScreen(
                                 }
                             },
                             onBackspaceClick = {
-                                viewModel.onPinChange(viewModel.pin.value.dropLast(1))
+                                viewModel.onPinChange(viewModel.currentPin.dropLast(1))
                             }
                         )
                     }

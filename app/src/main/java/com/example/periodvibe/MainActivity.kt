@@ -74,8 +74,7 @@ class MainActivity : FragmentActivity() {
 
             // 根组合只需要设置里的两件事：隐私门（FLAG_SECURE）与动态取色开关。
             // 读同一份 Room 流：设置页改动后这里自动重组，主题立即切换，无需重启 Activity。
-            val settings by mainViewModel.getSettings()
-                .collectAsStateWithLifecycle(initialValue = null)
+            val settings by mainViewModel.settings.collectAsStateWithLifecycle()
 
             // 隐私门双触发：应用锁或隐私模式任一开启即禁截屏/recents 缩略图
             LaunchedEffect(settings?.appLockEnabled, settings?.privacyModeEnabled) {

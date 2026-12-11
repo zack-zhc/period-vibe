@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -170,6 +172,60 @@ private fun buildGeometry(
 }
 
 /**
+ * 图表文字的排版结果。揭示动画每帧只重画、不重新排版：
+ * 实测一次 Y 轴刻度与 X 轴日期标签（含抽稀结果），画布按缓存取用。
+ */
+private class TrendChartTextLayout(
+    val yTicks: List<TextLayoutResult>,
+    val xLabels: List<Pair<Int, TextLayoutResult>>
+)
+
+private fun buildTextLayout(
+    geometry: TrendChartGeometry,
+    points: List<CycleTrendPoint>,
+    axisLabelStyle: TextStyle,
+    textMeasurer: TextMeasurer,
+    dateFormatter: DateTimeFormatter,
+    density: Density
+): TrendChartTextLayout {
+    val yTicks = (0 until Y_TICK_COUNT).map { index ->
+        val value = geometry.yMin + (geometry.yMax - geometry.yMin) * index / (Y_TICK_COUNT - 1)
+        textMeasurer.measure(value.roundToInt().toString(), axisLabelStyle)
+    }
+
+    // X 轴日期标签：按实测文本宽度抽稀，首尾尽量保留。
+    // 字体放大到 1.5× 时 5 个标签会互相压住，所以这里不是固定取 5 个，
+    // 而是从 5 个往下试，直到相邻标签的间距 ≥ 文本宽度 + 一档呼吸
+    val measuredLabels = points.map { point ->
+        textMeasurer.measure(point.startDate.format(dateFormatter), axisLabelStyle)
+    }
+    val widestLabel = measuredLabels.maxOf { it.size.width }
+    val minGap = widestLabel + with(density) { 16.dp.toPx() }
+    val labelIndexes = if (points.size <= 1) {
+        listOf(0)
+    } else {
+        var chosen: List<Int>? = null
+        for (count in minOf(X_LABEL_MAX_COUNT, points.size) downTo 2) {
+            val candidate = (0 until count)
+                .map { k -> ((k.toFloat() * (points.size - 1)) / (count - 1)).roundToInt() }
+                .distinct()
+            val fits = candidate.size >= 2 && candidate.zipWithNext().all { (a, b) ->
+                geometry.centers[b].x - geometry.centers[a].x >= minGap
+            }
+            if (fits) {
+                chosen = candidate
+                break
+            }
+        }
+        chosen ?: listOf(0, points.lastIndex)
+    }
+    return TrendChartTextLayout(
+        yTicks = yTicks,
+        xLabels = labelIndexes.map { index -> index to measuredLabels[index] }
+    )
+}
+
+/**
  * 周期长度趋势图（M3 Expressive 版）。
  *
  * @param points 升序趋势点（≥1 个；调用方保证非空）
@@ -223,6 +279,18 @@ internal fun ExpressiveCycleTrendChart(
             canvasSize = canvasSize,
             density = density
         )
+    }
+    val textLayout = remember(geometry, points, axisLabelStyle, dateFormatter, density) {
+        geometry?.let {
+            buildTextLayout(
+                geometry = it,
+                points = points,
+                axisLabelStyle = axisLabelStyle,
+                textMeasurer = textMeasurer,
+                dateFormatter = dateFormatter,
+                density = density
+            )
+        }
     }
 
     // 数据变化时的折线揭示动画（入场只播一次；切换范围会重播）
@@ -282,6 +350,7 @@ internal fun ExpressiveCycleTrendChart(
                 }
         ) {
             val g = geometry ?: return@Canvas
+            val texts = textLayout ?: return@Canvas
             drawTrendChart(
                 geometry = g,
                 points = points,
@@ -296,9 +365,7 @@ internal fun ExpressiveCycleTrendChart(
                 containerColor = containerColor,
                 shortColor = shortColor,
                 longColor = longColor,
-                axisLabelStyle = axisLabelStyle,
-                textMeasurer = textMeasurer,
-                dateFormatter = dateFormatter
+                textLayout = texts
             )
         }
     }
@@ -356,9 +423,7 @@ private fun DrawScope.drawTrendChart(
     containerColor: Color,
     shortColor: Color,
     longColor: Color,
-    axisLabelStyle: TextStyle,
-    textMeasurer: androidx.compose.ui.text.TextMeasurer,
-    dateFormatter: DateTimeFormatter
+    textLayout: TrendChartTextLayout
 ) {
     val g = geometry
     val progress = reveal.coerceIn(0f, 1f)
@@ -382,13 +447,12 @@ private fun DrawScope.drawTrendChart(
             end = Offset(g.plotRight, y),
             strokeWidth = 1f
         )
-        val label = value.roundToInt().toString()
-        val measured = textMeasurer.measure(label, axisLabelStyle)
+        val label = textLayout.yTicks[index]
         drawText(
-            textLayoutResult = measured,
+            textLayoutResult = label,
             topLeft = Offset(
                 g.width - ChartPadRight.toPx() + 12.dp.toPx(),
-                y - measured.size.height / 2f
+                y - label.size.height / 2f
             )
         )
     }
@@ -470,28 +534,8 @@ private fun DrawScope.drawTrendChart(
         drawCircle(color = color, radius = radius, center = center)
     }
 
-    // 7. X 轴日期标签：按实测文本宽度抽稀，首尾尽量保留。
-    //    字体放大到 1.5× 时 5 个标签会互相压住，所以这里不是固定取 5 个，
-    //    而是从 5 个往下试，直到相邻标签的间距 ≥ 文本宽度 + 一档呼吸
-    val labels = points.map { it.startDate.format(dateFormatter) }
-    val measuredLabels = labels.map { textMeasurer.measure(it, axisLabelStyle) }
-    val widestLabel = measuredLabels.maxOf { it.size.width }
-    val minGap = widestLabel + 16.dp.toPx()
-    val labelIndexes = run {
-        if (points.size <= 1) return@run listOf(0)
-        for (count in minOf(X_LABEL_MAX_COUNT, points.size) downTo 2) {
-            val candidate = (0 until count)
-                .map { k -> ((k.toFloat() * (points.size - 1)) / (count - 1)).roundToInt() }
-                .distinct()
-            val fits = candidate.size >= 2 && candidate.zipWithNext().all { (a, b) ->
-                g.centers[b].x - g.centers[a].x >= minGap
-            }
-            if (fits) return@run candidate
-        }
-        listOf(0, points.lastIndex)
-    }
-    labelIndexes.forEach { index ->
-        val measured = measuredLabels[index]
+    // 7. X 轴日期标签：抽稀与排版结果都在画布外算好，揭示动画每帧只重画
+    textLayout.xLabels.forEach { (index, measured) ->
         val halfWidth = measured.size.width / 2f
         // 两端标签各自向内夹住，不越出绘图区；间距在抽稀时已保证不重叠
         val centerX = g.centers[index].x.coerceIn(

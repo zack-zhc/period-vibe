@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun SkeletonBar(
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     height: Dp = 10.dp,
     shape: Shape = CircleShape
 ) {

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.example.periodvibe.data.exportimport.CsvExportImportService
 import com.example.periodvibe.data.exportimport.DataExportImportService
+import com.example.periodvibe.data.exportimport.ImportResult
 import com.example.periodvibe.data.local.AppDatabase
 import com.example.periodvibe.data.repository.CycleRepository
 import com.example.periodvibe.data.repository.SecurityRepository
@@ -24,6 +25,9 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -88,6 +92,64 @@ class SettingsViewModelTest {
                 match { !it.appLockEnabled && !it.appLockBiometricEnabled }
             )
         }
+    }
+
+    /**
+     * 弹层可见性收敛为单一 screenState 快照：任一次开/关都会整体替换，页面只收一条流。
+     */
+    @Test
+    fun `screenState collapses dialog visibility into one snapshot`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.showTimeDialog()
+        assertTrue(viewModel.screenState.value.showTimeDialog)
+        viewModel.hideTimeDialog()
+        assertFalse(viewModel.screenState.value.showTimeDialog)
+
+        viewModel.showExportFormatDialog()
+        viewModel.showClearDataConfirmationDialog()
+        val state = viewModel.screenState.value
+        assertTrue(state.showExportFormatDialog)
+        assertTrue(state.showClearDataConfirmationDialog)
+    }
+
+    /**
+     * 导入失败结果与"处理中"旗标必须落在同一个快照里：遮罩先落下、再弹结果框。
+     */
+    @Test
+    fun `confirmImportData without pending data reports failure and resets processing`() =
+        runTest(dispatcher) {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            viewModel.showImportConfirmationDialog()
+            viewModel.confirmImportData()
+            advanceUntilIdle()
+
+            val state = viewModel.screenState.value
+            assertFalse(state.isProcessing)
+            assertNull(state.processingOperation)
+            assertTrue(state.showImportResultDialog)
+            assertTrue(state.importResult is ImportResult.Failure)
+        }
+
+    /** 清除数据：确认框先关，耗时操作结束（成功或失败）后处理中旗标必须复位。 */
+    @Test
+    fun `clearAllData closes confirmation and resets processing`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.showClearDataConfirmationDialog()
+        assertTrue(viewModel.screenState.value.showClearDataConfirmationDialog)
+
+        viewModel.clearAllData()
+        advanceUntilIdle()
+
+        val state = viewModel.screenState.value
+        assertFalse(state.showClearDataConfirmationDialog)
+        assertFalse(state.isProcessing)
+        assertNull(state.processingOperation)
     }
 
     /** 其它设置项不能被动到：重置的只是锁，不是整份设置。 */

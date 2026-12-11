@@ -9,6 +9,7 @@ import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.RecordMode
 import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
+import com.example.periodvibe.domain.usecase.HistoryData
 import com.example.periodvibe.domain.usecase.SaveRecordUseCase
 import com.example.periodvibe.utils.NotificationScheduler
 import com.example.periodvibe.ui.periodEditErrorRes
@@ -16,8 +17,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -27,55 +32,48 @@ class StatisticsViewModel @Inject constructor(
     private val notificationScheduler: NotificationScheduler
 ) : ViewModel() {
 
-    private val _statisticsData = MutableStateFlow<StatisticsUiState>(StatisticsUiState.Loading)
-    val statisticsData: StateFlow<StatisticsUiState> = _statisticsData.asStateFlow()
+    val statisticsData: StateFlow<StatisticsUiState> = getHistoryDataUseCase()
+        .map { it.toStatisticsUiState() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatisticsUiState.Loading)
 
     /** 空态顶栏那枚"去记录"的抽屉：就地弹，不再跳回首页（与历史页空态同一路径） */
-    private val _showRecordSheet = MutableStateFlow(false)
-    val showRecordSheet: StateFlow<Boolean> = _showRecordSheet.asStateFlow()
+    private val _screenState = MutableStateFlow(StatisticsScreenState())
+    val screenState: StateFlow<StatisticsScreenState> = _screenState.asStateFlow()
 
     /** 保存失败提示（共享 ErrorSnackbarEffect 消费） */
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
-    init {
-        loadStatisticsData()
-    }
-
-    private fun loadStatisticsData() {
-        viewModelScope.launch {
-            getHistoryDataUseCase().collect { data ->
-                val trendPoints = data.cycles.toTrendPoints()
-                // 规律性评分复用预测引擎同款统计口径（周期长度变异系数）
-                val periodLengths = data.cycles
-                    .map { it.periodDaysCount }
-                    .filter { it > 0 }
-                val statistics = CycleStatistics.fromCycleLengths(
-                    cycleLengths = trendPoints.map { it.cycleLength },
-                    periodLengths = periodLengths
-                )
-                _statisticsData.value = StatisticsUiState.Success(
-                    trendPoints = trendPoints,
-                    statistics = statistics,
-                    totalCycles = data.totalCycles,
-                    hasData = data.hasData,
-                    avgCycleLength = data.avgCycleLength,
-                    longestCycle = data.longestCycle,
-                    shortestCycle = data.shortestCycle,
-                    avgPeriodLength = data.avgPeriodLength,
-                    validCycleCount = trendPoints.size,
-                    dailyRecords = data.dailyRecords
-                )
-            }
-        }
+    private fun HistoryData.toStatisticsUiState(): StatisticsUiState.Success {
+        val trendPoints = cycles.toTrendPoints()
+        // 规律性评分复用预测引擎同款统计口径（周期长度变异系数）
+        val periodLengths = cycles
+            .map { it.periodDaysCount }
+            .filter { it > 0 }
+        val statistics = CycleStatistics.fromCycleLengths(
+            cycleLengths = trendPoints.map { it.cycleLength },
+            periodLengths = periodLengths
+        )
+        return StatisticsUiState.Success(
+            trendPoints = trendPoints,
+            statistics = statistics,
+            totalCycles = totalCycles,
+            hasData = hasData,
+            avgCycleLength = avgCycleLength,
+            longestCycle = longestCycle,
+            shortestCycle = shortestCycle,
+            avgPeriodLength = avgPeriodLength,
+            validCycleCount = trendPoints.size,
+            dailyRecords = dailyRecords
+        )
     }
 
     fun showRecordSheet() {
-        _showRecordSheet.value = true
+        _screenState.update { it.copy(showRecordSheet = true) }
     }
 
     fun hideRecordSheet() {
-        _showRecordSheet.value = false
+        _screenState.update { it.copy(showRecordSheet = false) }
     }
 
     /**
@@ -107,6 +105,11 @@ class StatisticsViewModel @Inject constructor(
         _errorMessage.value = null
     }
 }
+
+/** 分析页的非数据型 UI 状态（空态"去记录"抽屉） */
+data class StatisticsScreenState(
+    val showRecordSheet: Boolean = false
+)
 
 sealed class StatisticsUiState {
     object Loading : StatisticsUiState()

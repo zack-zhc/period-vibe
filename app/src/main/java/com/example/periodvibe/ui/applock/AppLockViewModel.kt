@@ -8,10 +8,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.data.repository.SecurityRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -22,14 +25,33 @@ class AppLockViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<AppLockUiState>(AppLockUiState.Idle)
-    val uiState: StateFlow<AppLockUiState> = _uiState.asStateFlow()
 
     // 锁定倒计时（秒），0 表示未在锁定中
     private val _lockoutRemainingSeconds = MutableStateFlow(0L)
-    val lockoutRemainingSeconds: StateFlow<Long> = _lockoutRemainingSeconds.asStateFlow()
 
     private val _pin = MutableStateFlow("")
-    val pin: StateFlow<String> = _pin.asStateFlow()
+
+    val screenState: StateFlow<AppLockScreenState> =
+        combine(_uiState, _lockoutRemainingSeconds, _pin) { uiState, lockoutRemainingSeconds, pin ->
+            AppLockScreenState(
+                uiState = uiState,
+                lockoutRemainingSeconds = lockoutRemainingSeconds,
+                pin = pin
+            )
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            AppLockScreenState(
+                uiState = _uiState.value,
+                lockoutRemainingSeconds = _lockoutRemainingSeconds.value,
+                pin = _pin.value
+            )
+        )
+
+    val currentUiState: AppLockUiState get() = _uiState.value
+    val currentPin: String get() = _pin.value
+
+    private var lockoutTickerJob: Job? = null
 
     fun onPinChange(newPin: String) {
         _pin.value = newPin
@@ -52,7 +74,8 @@ class AppLockViewModel @Inject constructor(
     }
 
     private fun startLockoutTicker() {
-        viewModelScope.launch {
+        lockoutTickerJob?.cancel()
+        lockoutTickerJob = viewModelScope.launch {
             while (true) {
                 val remainingMillis = securityRepository.getLockoutRemainingMillis()
                 _lockoutRemainingSeconds.value = (remainingMillis + 999L) / 1000L
@@ -165,3 +188,9 @@ sealed class AppLockUiState {
         val message: String? = null
     ) : AppLockUiState()
 }
+
+data class AppLockScreenState(
+    val uiState: AppLockUiState = AppLockUiState.Idle,
+    val lockoutRemainingSeconds: Long = 0L,
+    val pin: String = ""
+)

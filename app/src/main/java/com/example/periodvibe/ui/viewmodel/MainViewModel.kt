@@ -7,8 +7,10 @@ import com.example.periodvibe.domain.model.Settings
 import com.example.periodvibe.utils.OnboardingManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -55,5 +57,6 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun getSettings() = settingsRepository.getSettings()
+    val settings: StateFlow<Settings?> = settingsRepository.getSettings()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

@@ -58,6 +58,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -107,7 +108,6 @@ import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.ui.components.EmptyStateLabel
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
-import com.example.periodvibe.ui.components.LocalTopBarInset
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.isCompactHeightWindow
@@ -182,7 +182,7 @@ fun StatisticsExpressiveScreen(
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.statisticsData.collectAsStateWithLifecycle()
-    val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val errorMessageRes by viewModel.errorMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     ErrorSnackbarEffect(
@@ -200,7 +200,7 @@ fun StatisticsExpressiveScreen(
             modifier = modifier
         )
 
-    if (showRecordSheet) {
+    if (screenState.showRecordSheet) {
         // 空态"去记录"：就地弹记录弹窗（与首页/历史/日历同一张 M3 RecordSheetM3）。
         // 空态必然还没有任何周期 → hasCurrentCycle = false，保存走 AUTO 模式；
         // 统计是 Flow 订阅，落库后本页自动从空态切到有数据，不需要跳回首页
@@ -233,13 +233,12 @@ private fun StatisticsExpressiveScaffold(
     } else {
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
     }
-    // 大屏 chrome（顶部悬浮胶囊）是整窗浮层：页面顶栏要让到胶囊下沿，
-    // 否则大标题会与胶囊同排（与设置根页同一条规则）
-    val topBarExtraTop = statisticsTopBarExtraTop()
     val title = stringResource(R.string.stat_title)
     var menuExpanded by remember { mutableStateOf(false) }
-    // 空态才铺的品牌色洗光：顶栏容器随之透明，否则洗光会在标题栏下缘切出一条硬边。
-    // 有数据 / 加载 / 错误态 alpha = 0，页面仍是纯 surface（与历史页空态同一套做法）。
+    // 空态才铺的品牌色洗光：页面背景从状态栏铺到页面中段，页面仍是纯 surface。
+    // 顶栏用 M3 自带的容器色 surface → surfaceContainer：颜色插值由组件负责，
+    // 滚动收起后与设置页完全一致。容器色必须不透明——透明（= 黑，alpha 0）
+    // 会让插值中途经过半透明深灰，滚动时顶栏发暗。
     val emptyState = uiState is StatisticsUiState.Success && !uiState.hasData
     val emptyWash by animateFloatAsState(
         targetValue = if (emptyState) 1f else 0f,
@@ -251,7 +250,7 @@ private fun StatisticsExpressiveScaffold(
     val washPrimary = MaterialTheme.colorScheme.primary
     val washTertiary = MaterialTheme.colorScheme.tertiary
     val appBarColors = TopAppBarDefaults.topAppBarColors(
-        containerColor = Color.Transparent,
+        containerColor = pageSurfaceColor,
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
     )
 
@@ -341,8 +340,7 @@ private fun StatisticsExpressiveScaffold(
                     navigationIcon = navigationIcon,
                     actions = appBarActions,
                     colors = appBarColors,
-                    scrollBehavior = scrollBehavior,
-                    modifier = Modifier.padding(top = topBarExtraTop)
+                    scrollBehavior = scrollBehavior
                 )
             } else {
                 LargeFlexibleTopAppBar(
@@ -363,8 +361,7 @@ private fun StatisticsExpressiveScaffold(
                     navigationIcon = navigationIcon,
                     actions = appBarActions,
                     colors = appBarColors,
-                    scrollBehavior = scrollBehavior,
-                    modifier = Modifier.padding(top = topBarExtraTop)
+                    scrollBehavior = scrollBehavior
                 )
             }
         }
@@ -407,13 +404,6 @@ private fun StatisticsExpressiveScaffold(
         }
     }
 }
-
-/**
- * 顶部 chrome 占位：宽屏已改为左侧导航轨，顶部不再有悬浮胶囊（恒为 0）。
- * 与其它页一样读 [LocalTopBarInset]。
- */
-@Composable
-private fun statisticsTopBarExtraTop(): Dp = LocalTopBarInset.current
 
 // ============================================================================
 // 有数据的内容：单列瀑布流（≤719dp）/ 宽窗重排（≥720dp）
@@ -1657,7 +1647,7 @@ private fun StatisticsEmptyCta(onRecordClick: () -> Unit, modifier: Modifier = M
 
 @Composable
 private fun StatisticsEmptyTrendCard(
-    progress: Float,
+    progress: State<Float>,
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -1733,11 +1723,12 @@ private fun StatisticsEmptyTrendCard(
 }
 
 @Composable
-private fun StatisticsEmptyTrendChart(progress: Float, modifier: Modifier = Modifier) {
+private fun StatisticsEmptyTrendChart(progress: State<Float>, modifier: Modifier = Modifier) {
     val primary = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
     Canvas(modifier = modifier.clearAndSetSemantics {}) {
+        val enterProgress = progress.value
         val edge = 12.dp.toPx()
         val left = edge
         val right = size.width - edge
@@ -1755,7 +1746,7 @@ private fun StatisticsEmptyTrendChart(progress: Float, modifier: Modifier = Modi
             Offset(right, size.height * 0.36f)
         )
         val linePath = emptyTrendPath(nodes)
-        val revealX = left + (right - left) * progress.coerceIn(0f, 1f)
+        val revealX = left + (right - left) * enterProgress.coerceIn(0f, 1f)
         clipRect(right = revealX) {
             val area = Path().apply {
                 addPath(linePath)
@@ -1785,7 +1776,7 @@ private fun StatisticsEmptyTrendChart(progress: Float, modifier: Modifier = Modi
             )
         }
         nodes.forEachIndexed { index, node ->
-            val appear = ((progress - index * 0.24f) / 0.22f).coerceIn(0f, 1f)
+            val appear = ((enterProgress - index * 0.24f) / 0.22f).coerceIn(0f, 1f)
             if (appear <= 0.01f) return@forEachIndexed
             if (index == 0) {
                 drawCircle(
@@ -1845,11 +1836,11 @@ private fun emptyTrendPath(points: List<Offset>): Path {
 }
 
 @Composable
-private fun rememberStatisticsEmptyEnter(): Float {
+private fun rememberStatisticsEmptyEnter(): State<Float> {
     val reducedMotion = rememberReducedMotion()
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
-    val progress by animateFloatAsState(
+    return animateFloatAsState(
         targetValue = if (entered || reducedMotion) 1f else 0f,
         animationSpec = if (reducedMotion) {
             tween(durationMillis = 0)
@@ -1858,11 +1849,10 @@ private fun rememberStatisticsEmptyEnter(): Float {
         },
         label = "statisticsEmptyEnter"
     )
-    return progress
 }
 
-private fun Modifier.enterEffect(entered: Float, delay: Float = 0f): Modifier = graphicsLayer {
-    val progress = ((entered - delay) / (1f - delay)).coerceIn(0f, 1f)
+private fun Modifier.enterEffect(entered: State<Float>, delay: Float = 0f): Modifier = graphicsLayer {
+    val progress = ((entered.value - delay) / (1f - delay)).coerceIn(0f, 1f)
     alpha = progress
     translationY = (1f - progress) * 18.dp.toPx()
 }

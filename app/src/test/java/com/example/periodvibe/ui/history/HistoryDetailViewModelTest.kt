@@ -12,9 +12,14 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,7 +30,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
 
 /**
  * 详情页状态映射的回归测试：
@@ -81,6 +85,12 @@ class HistoryDetailViewModelTest {
     private fun viewModel(): HistoryDetailViewModel =
         HistoryDetailViewModel(getHistoryDataUseCase, updatePeriodDatesUseCase, notificationScheduler)
 
+    private fun collectUiState(scope: TestScope, viewModel: HistoryDetailViewModel) {
+        scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
+            viewModel.uiState.collect()
+        }
+    }
+
     @Test
     fun `bind 已有经期返回成功 且占用区间排除自己`() = runTest(dispatcher) {
         val first = cycle(1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 5), true)
@@ -88,6 +98,7 @@ class HistoryDetailViewModelTest {
         every { getHistoryDataUseCase() } returns flowOf(historyData(listOf(second, first)))
 
         val vm = viewModel()
+        collectUiState(this, vm)
         vm.bind(2)
         advanceUntilIdle()
 
@@ -103,6 +114,7 @@ class HistoryDetailViewModelTest {
         every { getHistoryDataUseCase() } returns flowOf(historyData(listOf(only)))
 
         val vm = viewModel()
+        collectUiState(this, vm)
         vm.bind(99)
         advanceUntilIdle()
 
@@ -116,12 +128,13 @@ class HistoryDetailViewModelTest {
         coEvery { getHistoryDataUseCase.deleteCycle(1) } returns Unit
 
         val vm = viewModel()
+        collectUiState(this, vm)
         vm.bind(1)
         advanceUntilIdle()
         vm.confirmDeleteCycle()
         advanceUntilIdle()
 
-        assertTrue(vm.isDeleted.value)
+        assertTrue(vm.screenState.value.isDeleted)
         coVerify(exactly = 1) { getHistoryDataUseCase.deleteCycle(1) }
     }
 
@@ -132,13 +145,14 @@ class HistoryDetailViewModelTest {
         coEvery { getHistoryDataUseCase.deleteCycle(1) } throws IllegalStateException("boom")
 
         val vm = viewModel()
+        collectUiState(this, vm)
         vm.bind(1)
         advanceUntilIdle()
         vm.confirmDeleteCycle()
         advanceUntilIdle()
 
-        assertFalse(vm.isDeleted.value)
+        assertFalse(vm.screenState.value.isDeleted)
         assertEquals(R.string.error_delete_failed, vm.deleteError.value)
-        assertFalse(vm.isDeleting.value)
+        assertFalse(vm.screenState.value.isDeleting)
     }
 }

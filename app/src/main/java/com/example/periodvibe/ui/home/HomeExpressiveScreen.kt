@@ -1,7 +1,4 @@
-@file:OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class
-)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.example.periodvibe.ui.home
 
@@ -66,7 +63,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Today
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,7 +74,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -87,13 +82,15 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -139,22 +136,20 @@ import com.example.periodvibe.domain.model.HomeWeekBar
 import com.example.periodvibe.domain.model.Prediction
 import com.example.periodvibe.domain.model.buildHomeWeekBars
 import com.example.periodvibe.domain.model.phaseWindowForDay
+import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.components.AppFormFactor
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
+import com.example.periodvibe.ui.components.ConfirmDialog
 import com.example.periodvibe.ui.components.EndPeriodDialog
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
 import com.example.periodvibe.ui.components.SimpleAppFormFactorMetrics
 import com.example.periodvibe.ui.components.LocalBottomBarInset
-import com.example.periodvibe.ui.components.bottomSheetSpecMaxWidth
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
 import com.example.periodvibe.ui.components.rememberReducedMotion
-import com.example.periodvibe.ui.components.sheetContentWindowInsets
-import com.example.periodvibe.ui.components.sheetTopGap
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.theme.AppType
-import com.example.periodvibe.ui.theme.BottomSheetTopShape
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
@@ -223,13 +218,14 @@ fun HomeExpressiveScreen(
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val homeData by viewModel.homeData.collectAsStateWithLifecycle()
-    val showRecordSheet by viewModel.showRecordSheet.collectAsStateWithLifecycle()
-    val showNewCycleSheet by viewModel.showNewCycleSheet.collectAsStateWithLifecycle()
-    val endPeriodInfo by viewModel.endPeriodInfo.collectAsStateWithLifecycle()
-    val showNewCycleConfirmation by viewModel.showNewCycleConfirmation.collectAsStateWithLifecycle()
-    val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
-    val existingRecord by viewModel.existingRecord.collectAsStateWithLifecycle()
-    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
+    val screenState by viewModel.screenState.collectAsStateWithLifecycle()
+    val showRecordSheet = screenState.showRecordSheet
+    val showNewCycleSheet = screenState.showNewCycleSheet
+    val endPeriodInfo = screenState.endPeriodInfo
+    val showNewCycleConfirmation = screenState.showNewCycleConfirmation
+    val selectedDate = screenState.selectedDate
+    val existingRecord = screenState.existingRecord
+    val isSaving = screenState.isSaving
 
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showPhaseDetail by rememberSaveable { mutableStateOf(false) }
@@ -380,10 +376,9 @@ fun HomeExpressiveScreen(
     }
 
     if (showNewCycleConfirmation) {
-        HomeConfirmDialog(
+        ConfirmDialog(
             title = stringResource(R.string.home_new_cycle_title),
             message = stringResource(R.string.home_new_cycle_message),
-            icon = Icons.Rounded.PlayArrow,
             confirmText = stringResource(R.string.cal_start_cycle),
             cancelText = stringResource(R.string.home_cancel),
             onConfirm = { viewModel.confirmNewCycle() },
@@ -413,7 +408,8 @@ fun HomeExpressiveScreen(
 // Loading / Error ↔ 首页仍是整页 fade-through（那才是整页换骨架）。
 // ============================================================================
 
-private class HomeHeroModel(
+@Immutable
+private data class HomeHeroModel(
     val success: HomeUiState.Success?,
     val today: LocalDate,
     val weekBars: List<HomeWeekBar>,
@@ -474,7 +470,11 @@ private fun rememberHomeHeroModel(
     // 滚轮被拨动时查看日实时跟随，但下方当日卡片的进退场动画要先关掉：
     // 否则一次快速滚动会连续叠出十几份卡片内容
     var isWheelScrolling by remember { mutableStateOf(false) }
-    val onWheelScrollChange: (Boolean) -> Unit = { isWheelScrolling = it }
+    // 模型要能通过 Strong Skipping 的 == 闸门：回调必须跨重组保持同一实例，
+    // 否则 data class 的 equals 永远不等，子组合每帧都要重建
+    val onWheelScrollChange: (Boolean) -> Unit = remember {
+        { scrolling -> isWheelScrolling = scrolling }
+    }
     val weekBars = remember(success, today) {
         success?.weekBars ?: emptyWeekBars(today)
     }
@@ -535,7 +535,24 @@ private fun rememberHomeHeroModel(
         FocusedDayCta.StartCycle
     }
 
-    val backToToday: () -> Unit = { focusedEpochDay = today.toEpochDay() }
+    val backToToday: () -> Unit = remember(today) {
+        { focusedEpochDay = today.toEpochDay() }
+    }
+    val onCenterDayChange: ((LocalDate) -> Unit)? = remember(success == null) {
+        if (success == null) {
+            null
+        } else {
+            { date -> focusedEpochDay = date.toEpochDay() }
+        }
+    }
+    val currentIsTodayFocused by rememberUpdatedState(isTodayFocused)
+    val onCenterDayClick: ((LocalDate) -> Unit)? = remember(success == null, backToToday) {
+        if (success == null) {
+            null
+        } else {
+            { _ -> if (!currentIsTodayFocused) backToToday() }
+        }
+    }
     return HomeHeroModel(
         success = success,
         today = today,
@@ -551,16 +568,8 @@ private fun rememberHomeHeroModel(
         isWheelScrolling = isWheelScrolling,
         onWheelScrollChange = onWheelScrollChange,
         backToToday = backToToday,
-        onCenterDayChange = if (success == null) {
-            null
-        } else {
-            { date -> focusedEpochDay = date.toEpochDay() }
-        },
-        onCenterDayClick = if (success == null) {
-            null
-        } else {
-            { if (!isTodayFocused) backToToday() }
-        }
+        onCenterDayChange = onCenterDayChange,
+        onCenterDayClick = onCenterDayClick
     )
 }
 
@@ -1561,11 +1570,12 @@ private fun HeroPrimaryActions(
         },
         label = "heroActionsMorph"
     )
-    val singleProgress = (progress * 2f).coerceIn(0f, 1f)
-    val dualProgress = ((progress - 0.5f) * 2f).coerceIn(0f, 1f)
     val morphOrigin = TransformOrigin(0.5f, 0.5f)
-    val singleEnabled = !isSaving && progress < 0.5f
-    val dualEnabled = !isSaving && progress >= 0.5f
+    // 形变进度只在图层 lambda / 派生布尔里读：原先在 composition 里每帧读，会让整组按钮 60fps 重组
+    val singleEnabled by remember(isSaving) { derivedStateOf { !isSaving && progress < 0.5f } }
+    val dualEnabled by remember(isSaving) { derivedStateOf { !isSaving && progress >= 0.5f } }
+    val singleSemanticsCleared by remember { derivedStateOf { progress > 0.3f } }
+    val dualSemanticsCleared by remember { derivedStateOf { progress < 0.7f } }
     // 两层在动画期间叠加；非激活层仍带 pointerInput（禁用态 Button 也会参与命中测试），
     // 会把点击从下面的激活层抢走。用 zIndex 保证"视觉上在上"的那层同时是命中测试的最上层。
     val singleZ = if (isFutureFocused) 0f else 1f
@@ -1577,11 +1587,12 @@ private fun HeroPrimaryActions(
                 .fillMaxWidth()
                 .zIndex(singleZ)
                 .graphicsLayer {
+                    val singleProgress = (progress * 2f).coerceIn(0f, 1f)
                     alpha = 1f - singleProgress
                     scaleX = 1f - 0.45f * singleProgress
                     transformOrigin = morphOrigin
                 }
-                .then(if (progress > 0.3f) Modifier.clearAndSetSemantics { } else Modifier)
+                .then(if (singleSemanticsCleared) Modifier.clearAndSetSemantics { } else Modifier)
         ) {
             SplitPrimaryButton(
                 label = focusedCtaLabel(cta, focusedDate, today),
@@ -1606,11 +1617,12 @@ private fun HeroPrimaryActions(
                 .fillMaxWidth()
                 .zIndex(dualZ)
                 .graphicsLayer {
+                    val dualProgress = ((progress - 0.5f) * 2f).coerceIn(0f, 1f)
                     alpha = dualProgress
                     scaleX = 0.55f + 0.45f * dualProgress
                     transformOrigin = morphOrigin
                 }
-                .then(if (progress < 0.7f) Modifier.clearAndSetSemantics { } else Modifier)
+                .then(if (dualSemanticsCleared) Modifier.clearAndSetSemantics { } else Modifier)
         ) {
             FutureDualActions(
                 enabled = dualEnabled,
@@ -2392,20 +2404,8 @@ private fun PhaseDetailSheet(
 ) {
     val info = phaseData(phase)
     val tips = stringArrayResource(getTodayTipResArray(phase))
-    // 阶段详情：按内容/满高起始，不先停在半高（原因见 ui/components/AdaptiveSheet.kt）；
-    // 形状 / 限宽 / 顶边让位 / 系统栏 inset 统一走 ui/components/AdaptiveSheet.kt。
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val topGap = sheetTopGap()
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.padding(top = topGap),
-        sheetState = sheetState,
-        sheetMaxWidth = bottomSheetSpecMaxWidth(),
-        shape = BottomSheetTopShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentWindowInsets = { sheetContentWindowInsets() }
-    ) {
+    // 阶段详情按内容包裹起始；形状 / 限宽 / 顶边让位 / 系统栏 inset / 平板居中态统一由 AdaptiveSheet 决定
+    AdaptiveSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2489,40 +2489,6 @@ private fun PhaseDetailSheet(
             }
         }
     }
-}
-
-@Composable
-private fun HomeConfirmDialog(
-    title: String,
-    message: String,
-    icon: ImageVector,
-    confirmText: String,
-    cancelText: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = { Text(text = title) },
-        text = { Text(text = message) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(text = confirmText)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = cancelText)
-            }
-        }
-    )
 }
 
 @Composable

@@ -33,7 +33,6 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -42,9 +41,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -58,12 +54,8 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -89,8 +81,6 @@ import com.example.periodvibe.data.exportimport.ExportFormat
 import com.example.periodvibe.ui.components.AppSwitch
 import com.example.periodvibe.ui.components.ConnectedButtonGroup
 import com.example.periodvibe.ui.components.ContentWidthPolicy
-import com.example.periodvibe.ui.components.LocalTopBarInset
-import com.example.periodvibe.ui.settings.ImportMode
 import com.example.periodvibe.ui.theme.AppType
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.SettingsItemInnerCorner
@@ -257,9 +247,9 @@ private fun SettingsItemCard(
 @Composable
 fun M3SettingIcon(
     icon: ImageVector,
+    modifier: Modifier = Modifier,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    content: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier: Modifier = Modifier
+    content: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     Surface(shape = CircleShape, color = container, modifier = modifier.size(SettingsRowIconSize)) {
         Box(contentAlignment = Alignment.Center) {
@@ -272,13 +262,6 @@ fun M3SettingIcon(
         }
     }
 }
-
-/**
- * 顶部 chrome 占位：宽屏已改为左侧导航轨，顶部不再有悬浮胶囊（恒为 0）。
- * 设置根页与各子页共用同一个入口，将来若恢复顶部 chrome 只需改这里。
- */
-@Composable
-fun settingsTopBarExtraTop(): androidx.compose.ui.unit.Dp = LocalTopBarInset.current
 
 /**
  * 设置子页脚手架：M3 小顶栏（返回 + 页题）+ 单列内容（限宽 640dp）。
@@ -296,7 +279,6 @@ fun M3SettingsPage(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val listDetailPane = LocalSettingsListDetailPane.current
-    val extraTop = settingsTopBarExtraTop()
     // 子页顶栏始终固定，滚动只负责切换 scrolledContainer 底色：
     // 与设置根页（大标题栏收起 / 矮窗单行顶栏）在滚动后的顶栏颜色保持一致
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
@@ -341,8 +323,7 @@ fun M3SettingsPage(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                     ),
-                    scrollBehavior = scrollBehavior,
-                    modifier = Modifier.padding(top = extraTop)
+                    scrollBehavior = scrollBehavior
                 )
             }
         },
@@ -871,74 +852,6 @@ fun M3ProcessingOverlay(label: String, modifier: Modifier = Modifier) {
 // M3 对话框（替代 iOS 玻璃警示框）
 // ----------------------------------------------------------------------------
 
-/**
- * 确认框：标题 + 说明 + 取消/确认。
- * [destructive] 时确认按钮走 error 角色（清除数据、覆盖导入）。
- */
-@Composable
-fun M3ConfirmDialog(
-    title: String,
-    message: String?,
-    confirmText: String,
-    cancelText: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    destructive: Boolean = false,
-    content: (@Composable ColumnScope.() -> Unit)? = null
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge,
-        title = { Text(text = title, style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            ) {
-                if (message != null) {
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                content?.invoke(this)
-            }
-        },
-        confirmButton = {
-            if (destructive) {
-                // 危险确认用**实底 error 按钮**：本应用 primary 与 error 同属红粉色相，
-                // 只靠文字色区分不出来，靠"实底 vs 文字"这层形状/权重大小才读得开
-                Button(
-                    onClick = onConfirm,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Text(text = confirmText)
-                }
-            } else {
-                TextButton(onClick = onConfirm) {
-                    Text(text = confirmText)
-                }
-            }
-        },
-        dismissButton = {
-            // 取消走中性色：本应用 primary 与 error 同属红粉，若取消也用 primary，
-            // 危险确认框里两个动作会读成"两个红色按钮"
-            TextButton(
-                onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Text(text = cancelText)
-            }
-        }
-    )
-}
-
 /** 结果框：成功/失败图标 + 标题 + 说明（+ 可选额外动作，如"分享"） */
 @Composable
 fun M3ResultDialog(
@@ -946,11 +859,13 @@ fun M3ResultDialog(
     title: String,
     message: String,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
     actionText: String? = null,
     onAction: (() -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
         icon = {
             Icon(
@@ -982,82 +897,16 @@ fun M3ResultDialog(
     )
 }
 
-/** 导入确认：文件信息 + 覆盖/合并二选一 + 各自后果说明 + 解析警告 */
-@Composable
-fun M3ImportConfirmDialog(
-    cycleCount: Int,
-    recordCount: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (ImportMode) -> Unit,
-    fileName: String? = null,
-    warnings: List<String> = emptyList()
-) {
-    var selectedMode by rememberSaveable { mutableStateOf(ImportMode.OVERWRITE) }
-    val destructive = selectedMode == ImportMode.OVERWRITE
-    M3ConfirmDialog(
-        title = stringResource(R.string.dlg_import_confirm_title),
-        message = stringResource(R.string.dlg_import_summary, cycleCount, recordCount),
-        confirmText = stringResource(R.string.dlg_confirm_import),
-        cancelText = stringResource(R.string.set_cancel),
-        destructive = destructive,
-        onConfirm = { onConfirm(selectedMode) },
-        onDismiss = onDismiss
-    ) {
-        if (fileName != null) {
-            Text(
-                text = fileName,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            text = stringResource(R.string.dlg_import_mode_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            listOf(
-                stringResource(R.string.dlg_import_mode_overwrite),
-                stringResource(R.string.dlg_import_mode_merge)
-            ).forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = (selectedMode == ImportMode.OVERWRITE) == (index == 0),
-                    onClick = {
-                        selectedMode = if (index == 0) ImportMode.OVERWRITE else ImportMode.MERGE
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 2)
-                ) {
-                    Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        Text(
-            text = if (destructive) {
-                stringResource(R.string.dlg_import_overwrite_hint)
-            } else {
-                stringResource(R.string.dlg_import_merge_hint)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (warnings.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.set_import_warnings, warnings.joinToString("\n")),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-    }
-}
-
 /** 导出格式：两枚即点即走的选项卡（JSON 推荐 / CSV），不需要额外选中态 */
 @Composable
 fun M3ExportFormatDialog(
     onDismiss: () -> Unit,
-    onFormatSelected: (ExportFormat) -> Unit
+    onFormatSelected: (ExportFormat) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
         title = { Text(text = stringResource(R.string.dlg_export_format_title)) },
         text = {

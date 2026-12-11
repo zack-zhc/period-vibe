@@ -2,6 +2,7 @@ package com.example.periodvibe.ui.settings
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.periodvibe.data.exportimport.CsvExportImportService
@@ -22,14 +23,22 @@ import com.example.periodvibe.utils.NotificationScheduler
 import androidx.room.withTransaction
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -44,11 +53,34 @@ class SettingsViewModel @Inject constructor(
 
     private val alarmScheduler = AlarmScheduler(context)
 
-    private val _uiState = MutableStateFlow<SettingsUiState>(SettingsUiState.Loading)
-    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    // 重试计数：每次自增都会重建设置流（错误态的唯一出口见 retryLoad）
+    private val loadAttempt = MutableStateFlow(0)
 
-    private val _showTimeDialog = MutableStateFlow(false)
-    val showTimeDialog: StateFlow<Boolean> = _showTimeDialog.asStateFlow()
+    val uiState: StateFlow<SettingsUiState> = loadAttempt
+        .flatMapLatest { attempt ->
+            settingsRepository.getSettings()
+                .map { settings ->
+                    if (settings == null) {
+                        settingsRepository.insertSettings(defaultSettings())
+                        SettingsUiState.Loading
+                    } else {
+                        settings.toUiState()
+                    }
+                }
+                // 读库失败不能停在没有出口的加载态：发一次错误态，由页面给"重试"
+                .catch { e ->
+                    e.printStackTrace()
+                    emit(SettingsUiState.Error)
+                }
+                .let { flow ->
+                    if (attempt == 0) flow else flow.onStart { emit(SettingsUiState.Loading) }
+                }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            SettingsUiState.Loading
+        )
 
     /**
      * 已安排的提醒快照（提醒设置页"下次提醒"展示）。
@@ -58,42 +90,13 @@ class SettingsViewModel @Inject constructor(
     private val _scheduledAlarms = MutableStateFlow<List<AlarmScheduler.ScheduledAlarm>>(emptyList())
     val scheduledAlarms: StateFlow<List<AlarmScheduler.ScheduledAlarm>> = _scheduledAlarms.asStateFlow()
 
-    private val _showClearDataConfirmationDialog = MutableStateFlow(false)
-    val showClearDataConfirmationDialog: StateFlow<Boolean> = _showClearDataConfirmationDialog.asStateFlow()
-
-    private val _showImportConfirmationDialog = MutableStateFlow(false)
-    val showImportConfirmationDialog: StateFlow<Boolean> = _showImportConfirmationDialog.asStateFlow()
-
-    private val _showImportResultDialog = MutableStateFlow(false)
-    val showImportResultDialog: StateFlow<Boolean> = _showImportResultDialog.asStateFlow()
-
-    private val _showExportResultDialog = MutableStateFlow(false)
-    val showExportResultDialog: StateFlow<Boolean> = _showExportResultDialog.asStateFlow()
-
-    private val _importResult = MutableStateFlow<ImportResult?>(null)
-    val importResult: StateFlow<ImportResult?> = _importResult.asStateFlow()
-
-    private val _exportResult = MutableStateFlow<Pair<Boolean, String>?>(null)
-    val exportResult: StateFlow<Pair<Boolean, String>?> = _exportResult.asStateFlow()
-
-    private val _showExportFormatDialog = MutableStateFlow(false)
-    val showExportFormatDialog: StateFlow<Boolean> = _showExportFormatDialog.asStateFlow()
+    // 弹层/导入导出/处理中的一次性状态：与数据态 uiState 分开，页面只收一条快照流
+    private val _screenState = MutableStateFlow(SettingsScreenState())
+    val screenState: StateFlow<SettingsScreenState> = _screenState.asStateFlow()
 
     // 错误消息资源 ID，用于 Snackbar 反馈
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
-
-    // 导入/导出/清除数据等耗时操作进行中（用于悬浮进度指示）
-    private val _isProcessing = MutableStateFlow(false)
-    val isProcessing: StateFlow<Boolean> = _isProcessing.asStateFlow()
-
-    // 进行中的操作类型（用于进度遮罩区分文案）
-    private val _processingOperation = MutableStateFlow<ProcessingOperation?>(null)
-    val processingOperation: StateFlow<ProcessingOperation?> = _processingOperation.asStateFlow()
-
-    // 最近一次导出成功的文件（Uri + 格式），供结果对话框分享
-    private val _lastExportedFile = MutableStateFlow<Pair<Uri, ExportFormat>?>(null)
-    val lastExportedFile: StateFlow<Pair<Uri, ExportFormat>?> = _lastExportedFile.asStateFlow()
 
     // 当前选择的导出格式
     private var selectedExportFormat: ExportFormat = ExportFormat.JSON
@@ -113,80 +116,15 @@ class SettingsViewModel @Inject constructor(
     private var pendingImportMode: ImportMode = ImportMode.OVERWRITE
 
     init {
-        loadSettings()
         // 进入设置页先取一次调度记录（应用启动时已重排过，这里只是把现状读出来）
         viewModelScope.launch {
             _scheduledAlarms.value = alarmScheduler.scheduledAll()
         }
     }
 
-    private fun loadSettings() {
-        viewModelScope.launch {
-            settingsRepository.getSettings()
-                // 读库失败不能停在没有出口的加载态：发一次错误态，由页面给"重试"
-                .catch { e ->
-                    e.printStackTrace()
-                    _uiState.value = SettingsUiState.Error
-                }
-                .collect { settings ->
-                if (settings != null) {
-                    _uiState.value = SettingsUiState.Success(
-                        autoCalculateCycle = settings.autoCalculateCycle,
-                        cycleLengthDefault = settings.cycleLengthDefault,
-                        periodLengthDefault = settings.periodLengthDefault,
-                        cycleLengthRange = settings.cycleLengthRange,
-                        periodLengthRange = settings.periodLengthRange,
-                        lutealPhaseDefault = settings.lutealPhaseDefault,
-                        notificationEnabled = settings.notificationEnabled,
-                        notificationDaysBefore = settings.notificationDaysBefore,
-                        notificationTime = settings.notificationTime,
-                        themeMode = settings.themeMode,
-                        dynamicColorEnabled = settings.dynamicColorEnabled,
-                        appLockEnabled = settings.appLockEnabled,
-                        appLockDelayMinutes = settings.appLockDelayMinutes,
-                        appLockBiometricEnabled = settings.appLockBiometricEnabled,
-                        privacyModeEnabled = settings.privacyModeEnabled,
-                        language = settings.language,
-                        periodNotificationEnabled = settings.periodNotificationEnabled,
-                        ovulationNotificationEnabled = settings.ovulationNotificationEnabled,
-                        ovulationNotificationDaysBefore = settings.ovulationNotificationDaysBefore,
-                        padChangeNotificationEnabled = settings.padChangeNotificationEnabled,
-                        missedLogNotificationEnabled = settings.missedLogNotificationEnabled,
-                        periodEndNotificationEnabled = settings.periodEndNotificationEnabled,
-                        periodDueNotificationEnabled = settings.periodDueNotificationEnabled,
-                        fertileStartNotificationEnabled = settings.fertileStartNotificationEnabled
-                    )
-                } else {
-                    // 创建默认设置
-                    val defaultSettings = com.example.periodvibe.domain.model.Settings(
-                        autoCalculateCycle = true,
-                        cycleLengthDefault = 28,
-                        periodLengthDefault = 5,
-                        cycleLengthRange = 21..35,
-                        periodLengthRange = 3..7,
-                        notificationEnabled = true,
-                        notificationDaysBefore = 1,
-                        notificationTime = java.time.LocalTime.of(9, 0),
-                        themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
-                        appLockEnabled = false,
-                        appLockDelayMinutes = 0,
-                        appLockBiometricEnabled = false,
-                        privacyModeEnabled = false,
-                        language = "system",
-                        periodNotificationEnabled = true,
-                        ovulationNotificationEnabled = true,
-                        ovulationNotificationDaysBefore = 1
-                    )
-                    settingsRepository.insertSettings(defaultSettings)
-                }
-            }
-        }
-    }
-
-    /** 错误态的重试入口：回到加载态并重新订阅设置流 */
+    /** 错误态的重试入口：重建设置流（[loadAttempt] 自增会先发出加载态） */
     fun retryLoad() {
-        _uiState.value = SettingsUiState.Loading
-        loadSettings()
+        loadAttempt.update { it + 1 }
     }
 
     /**
@@ -228,56 +166,54 @@ class SettingsViewModel @Inject constructor(
 
 
     fun showTimeDialog() {
-        _showTimeDialog.value = true
+        _screenState.update { it.copy(showTimeDialog = true) }
     }
 
     fun hideTimeDialog() {
-        _showTimeDialog.value = false
+        _screenState.update { it.copy(showTimeDialog = false) }
     }
 
     fun showClearDataConfirmationDialog() {
-        _showClearDataConfirmationDialog.value = true
+        _screenState.update { it.copy(showClearDataConfirmationDialog = true) }
     }
 
     fun hideClearDataConfirmationDialog() {
-        _showClearDataConfirmationDialog.value = false
+        _screenState.update { it.copy(showClearDataConfirmationDialog = false) }
     }
 
     fun showImportConfirmationDialog() {
-        _showImportConfirmationDialog.value = true
+        _screenState.update { it.copy(showImportConfirmationDialog = true) }
     }
 
     fun hideImportConfirmationDialog() {
-        _showImportConfirmationDialog.value = false
+        _screenState.update { it.copy(showImportConfirmationDialog = false) }
         pendingImportData = null
         pendingImportWarnings = emptyList()
         pendingImportFileName = null
     }
 
     fun showImportResultDialog() {
-        _showImportResultDialog.value = true
+        _screenState.update { it.copy(showImportResultDialog = true) }
     }
 
     fun hideImportResultDialog() {
-        _showImportResultDialog.value = false
-        _importResult.value = null
+        _screenState.update { it.copy(showImportResultDialog = false, importResult = null) }
     }
 
     fun showExportResultDialog() {
-        _showExportResultDialog.value = true
+        _screenState.update { it.copy(showExportResultDialog = true) }
     }
 
     fun hideExportResultDialog() {
-        _showExportResultDialog.value = false
-        _exportResult.value = null
+        _screenState.update { it.copy(showExportResultDialog = false, exportResult = null) }
     }
 
     fun showExportFormatDialog() {
-        _showExportFormatDialog.value = true
+        _screenState.update { it.copy(showExportFormatDialog = true) }
     }
 
     fun hideExportFormatDialog() {
-        _showExportFormatDialog.value = false
+        _screenState.update { it.copy(showExportFormatDialog = false) }
     }
 
     fun setSelectedExportFormat(format: ExportFormat) {
@@ -292,9 +228,13 @@ class SettingsViewModel @Inject constructor(
      */
     fun exportData(uri: Uri) {
         viewModelScope.launch {
-            _isProcessing.value = true
-            _processingOperation.value = ProcessingOperation.EXPORT
-            _lastExportedFile.value = null
+            _screenState.update {
+                it.copy(
+                    isProcessing = true,
+                    processingOperation = ProcessingOperation.EXPORT,
+                    lastExportedFile = null
+                )
+            }
             try {
                 val cycles = cycleRepository.getAllCyclesOnce()
                 val dailyRecords = cycleRepository.getAllDailyRecordsOnce()
@@ -311,16 +251,45 @@ class SettingsViewModel @Inject constructor(
                 }
 
                 if (success) {
-                    _lastExportedFile.value = Pair(uri, selectedExportFormat)
-                    _exportResult.value = Pair(true, context.getString(com.example.periodvibe.R.string.set_export_success, cycles.size, dailyRecords.size, context.getString(selectedExportFormat.displayNameRes())))
+                    val exportedFile = Pair(uri, selectedExportFormat)
+                    _screenState.update {
+                        it.copy(
+                            lastExportedFile = exportedFile,
+                            exportResult = Pair(
+                                true,
+                                context.getString(
+                                    com.example.periodvibe.R.string.set_export_success,
+                                    cycles.size,
+                                    dailyRecords.size,
+                                    context.getString(selectedExportFormat.displayNameRes())
+                                )
+                            )
+                        )
+                    }
                 } else {
-                    _exportResult.value = Pair(false, context.getString(com.example.periodvibe.R.string.set_write_file_failed))
+                    _screenState.update {
+                        it.copy(
+                            exportResult = Pair(
+                                false,
+                                context.getString(com.example.periodvibe.R.string.set_write_file_failed)
+                            )
+                        )
+                    }
                 }
             } catch (e: Exception) {
-                _exportResult.value = Pair(false, context.getString(com.example.periodvibe.R.string.set_export_failed_with_reason, e.message))
+                _screenState.update {
+                    it.copy(
+                        exportResult = Pair(
+                            false,
+                            context.getString(
+                                com.example.periodvibe.R.string.set_export_failed_with_reason,
+                                e.message
+                            )
+                        )
+                    )
+                }
             } finally {
-                _isProcessing.value = false
-                _processingOperation.value = null
+                _screenState.update { it.copy(isProcessing = false, processingOperation = null) }
             }
             showExportResultDialog()
         }
@@ -332,8 +301,9 @@ class SettingsViewModel @Inject constructor(
      */
     fun previewImportData(uri: Uri, fileName: String? = null) {
         viewModelScope.launch {
-            _isProcessing.value = true
-            _processingOperation.value = ProcessingOperation.IMPORT
+            _screenState.update {
+                it.copy(isProcessing = true, processingOperation = ProcessingOperation.IMPORT)
+            }
             pendingImportFileName = fileName
             try {
                 // 获取文件扩展名
@@ -342,7 +312,13 @@ class SettingsViewModel @Inject constructor(
                 // 读取文件全部内容
                 val fileContent = csvExportImportService.readFileContent(context, uri)
                     ?: run {
-                        _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_read_file_failed))
+                        _screenState.update {
+                            it.copy(
+                                importResult = ImportResult.Failure(
+                                    context.getString(com.example.periodvibe.R.string.set_read_file_failed)
+                                )
+                            )
+                        }
                         showImportResultDialog()
                         return@launch
                     }
@@ -374,7 +350,16 @@ class SettingsViewModel @Inject constructor(
                                     if (isCsvByExtension || fileType != CsvExportImportService.FileType.UNKNOWN) {
                                         // 继续尝试 CSV
                                     } else {
-                                        _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_json_parse_failed, result.errorMessage))
+                                        _screenState.update {
+                                            it.copy(
+                                                importResult = ImportResult.Failure(
+                                                    context.getString(
+                                                        com.example.periodvibe.R.string.set_json_parse_failed,
+                                                        result.errorMessage
+                                                    )
+                                                )
+                                            )
+                                        }
                                         showImportResultDialog()
                                         return@launch
                                     }
@@ -421,7 +406,16 @@ class SettingsViewModel @Inject constructor(
                                         return@launch
                                     }
                                     is CsvImportResult.Failure -> {
-                                        _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_csv_parse_failed, cyclesResult.errorMessage))
+                                        _screenState.update {
+                                            it.copy(
+                                                importResult = ImportResult.Failure(
+                                                    context.getString(
+                                                        com.example.periodvibe.R.string.set_csv_parse_failed,
+                                                        cyclesResult.errorMessage
+                                                    )
+                                                )
+                                            )
+                                        }
                                         showImportResultDialog()
                                         return@launch
                                     }
@@ -438,7 +432,16 @@ class SettingsViewModel @Inject constructor(
                                         return@launch
                                     }
                                     is CsvImportResult.Failure -> {
-                                        _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_csv_parse_failed, recordsResult.errorMessage))
+                                        _screenState.update {
+                                            it.copy(
+                                                importResult = ImportResult.Failure(
+                                                    context.getString(
+                                                        com.example.periodvibe.R.string.set_csv_parse_failed,
+                                                        recordsResult.errorMessage
+                                                    )
+                                                )
+                                            )
+                                        }
                                         showImportResultDialog()
                                         return@launch
                                     }
@@ -451,20 +454,33 @@ class SettingsViewModel @Inject constructor(
                 }
 
                 // 所有方法都失败了
-                _importResult.value = ImportResult.Failure(
-                    context.getString(
-                        com.example.periodvibe.R.string.set_unrecognized_format,
-                        fileExtension ?: context.getString(com.example.periodvibe.R.string.set_unknown),
-                        fileContent.length
+                _screenState.update {
+                    it.copy(
+                        importResult = ImportResult.Failure(
+                            context.getString(
+                                com.example.periodvibe.R.string.set_unrecognized_format,
+                                fileExtension ?: context.getString(com.example.periodvibe.R.string.set_unknown),
+                                fileContent.length
+                            )
+                        )
                     )
-                )
+                }
                 showImportResultDialog()
             } catch (e: Exception) {
-                _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_import_failed_with_reason, e.javaClass.simpleName, e.message))
+                _screenState.update {
+                    it.copy(
+                        importResult = ImportResult.Failure(
+                            context.getString(
+                                com.example.periodvibe.R.string.set_import_failed_with_reason,
+                                e.javaClass.simpleName,
+                                e.message
+                            )
+                        )
+                    )
+                }
                 showImportResultDialog()
             } finally {
-                _isProcessing.value = false
-                _processingOperation.value = null
+                _screenState.update { it.copy(isProcessing = false, processingOperation = null) }
             }
         }
     }
@@ -488,9 +504,13 @@ class SettingsViewModel @Inject constructor(
     private fun showNoDataErrorIfEmpty(): Boolean {
         val (cycles, records) = pendingImportData ?: return false
         if (cycles.isEmpty() && records.isEmpty()) {
-            _importResult.value = ImportResult.Failure(
-                context.getString(com.example.periodvibe.R.string.set_no_data_to_import)
-            )
+            _screenState.update {
+                it.copy(
+                    importResult = ImportResult.Failure(
+                        context.getString(com.example.periodvibe.R.string.set_no_data_to_import)
+                    )
+                )
+            }
             showImportResultDialog()
             return true
         }
@@ -509,17 +529,30 @@ class SettingsViewModel @Inject constructor(
      */
     fun confirmImportData() {
         viewModelScope.launch {
-            _isProcessing.value = true
-            _processingOperation.value = ProcessingOperation.IMPORT
+            _screenState.update {
+                it.copy(isProcessing = true, processingOperation = ProcessingOperation.IMPORT)
+            }
             try {
                 val (cycles, dailyRecords) = pendingImportData ?: run {
-                    _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_no_pending_import))
+                    _screenState.update {
+                        it.copy(
+                            importResult = ImportResult.Failure(
+                                context.getString(com.example.periodvibe.R.string.set_no_pending_import)
+                            )
+                        )
+                    }
                     showImportResultDialog()
                     return@launch
                 }
 
                 if (cycles.isEmpty() && dailyRecords.isEmpty()) {
-                    _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_no_data_to_import))
+                    _screenState.update {
+                        it.copy(
+                            importResult = ImportResult.Failure(
+                                context.getString(com.example.periodvibe.R.string.set_no_data_to_import)
+                            )
+                        )
+                    }
                     hideImportConfirmationDialog()
                     showImportResultDialog()
                     return@launch
@@ -534,12 +567,20 @@ class SettingsViewModel @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
-                _importResult.value = ImportResult.Failure(context.getString(com.example.periodvibe.R.string.set_import_failed_simple, e.message))
+                _screenState.update {
+                    it.copy(
+                        importResult = ImportResult.Failure(
+                            context.getString(
+                                com.example.periodvibe.R.string.set_import_failed_simple,
+                                e.message
+                            )
+                        )
+                    )
+                }
                 hideImportConfirmationDialog()
                 showImportResultDialog()
             } finally {
-                _isProcessing.value = false
-                _processingOperation.value = null
+                _screenState.update { it.copy(isProcessing = false, processingOperation = null) }
             }
         }
     }
@@ -578,12 +619,16 @@ class SettingsViewModel @Inject constructor(
         tryRescheduleNotification()
 
         // 结果仅用于展示数量统计
-        _importResult.value = ImportResult.Success(
-            cycles,
-            dailyRecords,
-            warnings = pendingImportWarnings,
-            filledRecordCount = pendingImportFilledCount
-        )
+        _screenState.update {
+            it.copy(
+                importResult = ImportResult.Success(
+                    cycles,
+                    dailyRecords,
+                    warnings = pendingImportWarnings,
+                    filledRecordCount = pendingImportFilledCount
+                )
+            )
+        }
         hideImportConfirmationDialog()
         showImportResultDialog()
     }
@@ -635,12 +680,16 @@ class SettingsViewModel @Inject constructor(
         // 重新安排通知
         tryRescheduleNotification()
 
-        _importResult.value = ImportResult.Success(
-            newCyclesWithIds.first,
-            newCyclesWithIds.second,
-            warnings = pendingImportWarnings,
-            filledRecordCount = pendingImportFilledCount
-        )
+        _screenState.update {
+            it.copy(
+                importResult = ImportResult.Success(
+                    newCyclesWithIds.first,
+                    newCyclesWithIds.second,
+                    warnings = pendingImportWarnings,
+                    filledRecordCount = pendingImportFilledCount
+                )
+            )
+        }
         hideImportConfirmationDialog()
         showImportResultDialog()
     }
@@ -772,8 +821,9 @@ class SettingsViewModel @Inject constructor(
     fun clearAllData() {
         viewModelScope.launch {
             hideClearDataConfirmationDialog()
-            _isProcessing.value = true
-            _processingOperation.value = ProcessingOperation.CLEAR
+            _screenState.update {
+                it.copy(isProcessing = true, processingOperation = ProcessingOperation.CLEAR)
+            }
             try {
                 // 删除所有周期和日常记录数据
                 cycleRepository.deleteAllDailyRecords()
@@ -784,8 +834,7 @@ class SettingsViewModel @Inject constructor(
                 e.printStackTrace()
                 _errorMessage.value = com.example.periodvibe.R.string.error_clear_data_failed
             } finally {
-                _isProcessing.value = false
-                _processingOperation.value = null
+                _screenState.update { it.copy(isProcessing = false, processingOperation = null) }
             }
         }
     }
@@ -822,6 +871,7 @@ sealed class SettingsUiState {
     /** 读设置失败：页面必须给"重试"出口，而不是永久停在加载中 */
     object Error : SettingsUiState()
 
+    @Immutable
     data class Success(
         val autoCalculateCycle: Boolean,
         val cycleLengthDefault: Int,
@@ -849,3 +899,71 @@ sealed class SettingsUiState {
         val fertileStartNotificationEnabled: Boolean
     ) : SettingsUiState()
 }
+
+/**
+ * 设置页的弹层/导入导出/处理中状态（单一不可变快照）。
+ *
+ * 与数据态 [SettingsUiState] 分开：数据态来自设置流（可由 [SettingsViewModel.uiState] 重建），
+ * 这些是一次性交互状态，只能由用户动作和异步任务改写。
+ */
+@Immutable
+data class SettingsScreenState(
+    val showTimeDialog: Boolean = false,
+    val showClearDataConfirmationDialog: Boolean = false,
+    val showImportConfirmationDialog: Boolean = false,
+    val showImportResultDialog: Boolean = false,
+    val showExportResultDialog: Boolean = false,
+    val showExportFormatDialog: Boolean = false,
+    val importResult: ImportResult? = null,
+    val exportResult: Pair<Boolean, String>? = null,
+    val isProcessing: Boolean = false,
+    val processingOperation: ProcessingOperation? = null,
+    val lastExportedFile: Pair<Uri, ExportFormat>? = null
+)
+
+private fun Settings.toUiState(): SettingsUiState.Success = SettingsUiState.Success(
+    autoCalculateCycle = autoCalculateCycle,
+    cycleLengthDefault = cycleLengthDefault,
+    periodLengthDefault = periodLengthDefault,
+    cycleLengthRange = cycleLengthRange,
+    periodLengthRange = periodLengthRange,
+    lutealPhaseDefault = lutealPhaseDefault,
+    notificationEnabled = notificationEnabled,
+    notificationDaysBefore = notificationDaysBefore,
+    notificationTime = notificationTime,
+    themeMode = themeMode,
+    dynamicColorEnabled = dynamicColorEnabled,
+    appLockEnabled = appLockEnabled,
+    appLockDelayMinutes = appLockDelayMinutes,
+    appLockBiometricEnabled = appLockBiometricEnabled,
+    privacyModeEnabled = privacyModeEnabled,
+    language = language,
+    periodNotificationEnabled = periodNotificationEnabled,
+    ovulationNotificationEnabled = ovulationNotificationEnabled,
+    ovulationNotificationDaysBefore = ovulationNotificationDaysBefore,
+    padChangeNotificationEnabled = padChangeNotificationEnabled,
+    missedLogNotificationEnabled = missedLogNotificationEnabled,
+    periodEndNotificationEnabled = periodEndNotificationEnabled,
+    periodDueNotificationEnabled = periodDueNotificationEnabled,
+    fertileStartNotificationEnabled = fertileStartNotificationEnabled
+)
+
+private fun defaultSettings(): Settings = Settings(
+    autoCalculateCycle = true,
+    cycleLengthDefault = 28,
+    periodLengthDefault = 5,
+    cycleLengthRange = 21..35,
+    periodLengthRange = 3..7,
+    notificationEnabled = true,
+    notificationDaysBefore = 1,
+    notificationTime = java.time.LocalTime.of(9, 0),
+    themeMode = com.example.periodvibe.domain.model.Settings.ThemeMode.SYSTEM,
+    appLockEnabled = false,
+    appLockDelayMinutes = 0,
+    appLockBiometricEnabled = false,
+    privacyModeEnabled = false,
+    language = "system",
+    periodNotificationEnabled = true,
+    ovulationNotificationEnabled = true,
+    ovulationNotificationDaysBefore = 1
+)

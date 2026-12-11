@@ -169,7 +169,7 @@ fun HistoryEmptyDesignPreview(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val wash = MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
-    // 整页底的暖色洗光：从状态栏一直铺到页面中段，顶栏透明压在上面（不留横向硬边）
+    // 整页底的暖色洗光（与正式页同一套）：顶栏用 M3 自带的不透明容器色，洗光到标题栏下缘为止
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -250,7 +250,7 @@ private fun HistoryPreviewTopBar(scrollBehavior: TopAppBarScrollBehavior) {
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
+            containerColor = MaterialTheme.colorScheme.surface,
             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         scrollBehavior = scrollBehavior

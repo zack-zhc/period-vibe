@@ -23,13 +23,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -44,19 +47,13 @@ import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
-import com.example.periodvibe.ui.components.bottomSheetSpecMaxWidth
-import com.example.periodvibe.ui.components.sheetContentWindowInsets
-import com.example.periodvibe.ui.components.sheetTopGap
+import com.example.periodvibe.ui.components.AdaptiveSheet
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.recordDisplayNameRes
-import com.example.periodvibe.ui.theme.BottomSheetTopShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.utils.AppDateFormats
-import kotlinx.coroutines.launch
 import java.time.LocalDate
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 // ============================================================================
 // 记录 / 编辑 / 开始新周期 · Material 3 Expressive 底部弹窗
@@ -69,14 +66,35 @@ import androidx.compose.runtime.setValue
 //   4. 今日情绪：emoji + 文案的 FilterChip（选中带勾、再点取消）；
 //   5. 底部主操作：全宽 Filled Button「保存记录」。
 //
-// 与旧版的差异：玻璃外壳 / 居中 ✕✓ 顶部动作行 / track 底自绘芯片 → M3 ModalBottomSheet +
-// M3 FilterChip + 底部主操作；日期仍是只读（记录=今天、编辑=原记录日期），备注原样透传。
+// 与旧版的差异：玻璃外壳 / 居中 ✕✓ 顶部动作行 / track 底自绘芯片 → M3 AdaptiveSheet
+// （手机 / 宽屏底部抽屉，平板居中大对话框）+ M3 FilterChip + 底部主操作；
+// 日期仍是只读（记录=今天、编辑=原记录日期），备注原样透传。
 // 颜色：选中 = primaryContainer 药丸 + onPrimaryContainer 图文；未选中 = surfaceContainerHigh
 // 实底（本主题 outline 过淡，实底比描边更清楚），选中态同时用勾选图标表达，不只靠颜色。
 // ============================================================================
 
 /** 经量选项：无（null）+ 全部档位 */
 private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entries
+
+/** 记录表单草稿：顺序即保存顺序，全按枚举 ordinal / 位掩码存成 Int，Bundle 可直接携带 */
+private val RecordDraftSaver: Saver<RecordDraft, Any> = listSaver(
+    save = { draft ->
+        listOf(
+            draft.flowLevel?.ordinal ?: -1,
+            draft.mood?.ordinal ?: -1,
+            draft.symptoms.fold(0) { mask, symptom -> mask or (1 shl symptom.ordinal) }
+        )
+    },
+    restore = { saved ->
+        RecordDraft(
+            flowLevel = saved[0].takeIf { it >= 0 }?.let { FlowLevel.entries[it] },
+            mood = saved[1].takeIf { it >= 0 }?.let { Mood.entries[it] },
+            symptoms = Symptom.entries.filterIndexed { index, _ ->
+                (saved[2] and (1 shl index)) != 0
+            }.toSet()
+        )
+    }
+)
 
 /**
  * 记录/编辑底部弹窗（M3）。
@@ -91,12 +109,6 @@ private val FlowLevelOptions: List<FlowLevel?> = listOf(null) + FlowLevel.entrie
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordSheetM3(
-    initialDate: LocalDate = LocalDate.now(),
-    /** 逻辑层的"今天"：日期标签用它判断是否补记历史日期，UI 不再自己读系统时钟 */
-    today: LocalDate = LocalDate.now(),
-    initialFlowLevel: FlowLevel? = FlowLevel.LIGHT,
-    hasCurrentCycle: Boolean = false,
-    existingRecord: DailyRecord? = null,
     onDismiss: () -> Unit,
     onSave: (
         date: LocalDate,
@@ -104,24 +116,23 @@ fun RecordSheetM3(
         symptoms: Set<Symptom>,
         mood: Mood?,
         note: String?
-    ) -> Unit
+    ) -> Unit,
+    modifier: Modifier = Modifier,
+    initialDate: LocalDate = LocalDate.now(),
+    /** 逻辑层的"今天"：日期标签用它判断是否补记历史日期，UI 不再自己读系统时钟 */
+    today: LocalDate = LocalDate.now(),
+    initialFlowLevel: FlowLevel? = FlowLevel.LIGHT,
+    hasCurrentCycle: Boolean = false,
+    existingRecord: DailyRecord? = null
 ) {
-    // 表单类抽屉：按内容/满高起始，不先停在半高——本表单的主操作「保存记录」在底部，
+    // 表单类抽屉：满高起始，不先停在半高——本表单的主操作「保存记录」在底部，
     // 半屏起始会把它推到屏幕外（原因见 ui/components/AdaptiveSheet.kt 文件头）。
-    // 形状 / 限宽 / 顶边让位 / 系统栏 inset 统一走 ui/components/AdaptiveSheet.kt。
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    val topGap = sheetTopGap()
-
-    ModalBottomSheet(
+    // 形状 / 限宽 / 顶边让位 / 系统栏 inset / 平板居中态统一由 AdaptiveSheet 决定。
+    AdaptiveSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.padding(top = topGap),
-        sheetState = sheetState,
-        sheetMaxWidth = bottomSheetSpecMaxWidth(),
-        shape = BottomSheetTopShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentWindowInsets = { sheetContentWindowInsets() }
-    ) {
+        modifier = modifier,
+        phoneHeightFraction = RecordSheetHeightFraction
+    ) { sheetScope ->
         RecordSheetM3Content(
             initialDate = initialDate,
             today = today,
@@ -130,10 +141,8 @@ fun RecordSheetM3(
             existingRecord = existingRecord,
             onSave = { date, flowLevel, symptoms, mood, note ->
                 // 先收起再落库：列表/首页在保存后立刻刷新，面板已滑出不会闪
-                scope.launch { sheetState.hide() }.invokeOnCompletion {
-                    if (!sheetState.isVisible) {
-                        onSave(date, flowLevel, symptoms, mood, note)
-                    }
+                sheetScope.dismissAfterAnimation {
+                    onSave(date, flowLevel, symptoms, mood, note)
                 }
             }
         )
@@ -151,15 +160,18 @@ private fun RecordSheetM3Content(
     onSave: (LocalDate, FlowLevel?, Set<Symptom>, Mood?, String?) -> Unit
 ) {
     val selectedDate = existingRecord?.date ?: initialDate
-    // 以 existingRecord 为 key：首页的 existingRecord 是异步取回来的（先弹面板、后到记录），
-    // 记录到达时要按它重新初始化选中态，否则会停在"新建"的默认值上
-    var flowLevel by remember(existingRecord) {
-        mutableStateOf(existingRecord?.flowLevel ?: initialFlowLevel)
+    // 草稿存 rememberSaveable：旋转 / 折叠时面板还开着（可见性在 ViewModel），输入不能丢。
+    // 首页的 existingRecord 是异步取回来的：只有用户还没动过表单时才按它初始化，
+    // 否则记录到达会把用户刚选的经量/症状/情绪盖掉。
+    var draft by rememberSaveable(stateSaver = RecordDraftSaver) {
+        mutableStateOf(draftFromRecord(existingRecord, initialFlowLevel))
     }
-    var symptoms by remember(existingRecord) {
-        mutableStateOf(existingRecord?.symptoms ?: emptySet())
+    var draftEdited by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(existingRecord, initialFlowLevel) {
+        if (!draftEdited) {
+            draft = draftFromRecord(existingRecord, initialFlowLevel)
+        }
     }
-    var mood by remember(existingRecord) { mutableStateOf(existingRecord?.mood) }
 
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter = remember(locale) { AppDateFormats.monthDayWeekdayFormatter(locale) }
@@ -215,10 +227,13 @@ private fun RecordSheetM3Content(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FlowLevelOptions.forEach { level ->
-                val selected = flowLevel == level
+                val selected = draft.flowLevel == level
                 RecordFilterChip(
                     selected = selected,
-                    onClick = { flowLevel = level },
+                    onClick = {
+                        draft = draft.copy(flowLevel = level)
+                        draftEdited = true
+                    },
                     label = stringResource(level.recordDisplayNameRes())
                 )
             }
@@ -238,11 +253,18 @@ private fun RecordSheetM3Content(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Symptom.entries.forEach { symptom ->
-                val selected = symptom in symptoms
+                val selected = symptom in draft.symptoms
                 RecordFilterChip(
                     selected = selected,
                     onClick = {
-                        symptoms = if (selected) symptoms - symptom else symptoms + symptom
+                        draft = draft.copy(
+                            symptoms = if (selected) {
+                                draft.symptoms - symptom
+                            } else {
+                                draft.symptoms + symptom
+                            }
+                        )
+                        draftEdited = true
                     },
                     label = stringResource(symptom.displayNameRes())
                 )
@@ -260,10 +282,13 @@ private fun RecordSheetM3Content(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Mood.entries.forEach { entry ->
-                val selected = mood == entry
+                val selected = draft.mood == entry
                 FilterChip(
                     selected = selected,
-                    onClick = { mood = if (selected) null else entry },
+                    onClick = {
+                        draft = draft.copy(mood = if (selected) null else entry)
+                        draftEdited = true
+                    },
                     label = {
                         Text(
                             text = stringResource(entry.displayNameRes()),
@@ -301,9 +326,9 @@ private fun RecordSheetM3Content(
             onClick = {
                 onSave(
                     selectedDate,
-                    flowLevel,
-                    symptoms,
-                    mood,
+                    draft.flowLevel,
+                    draft.symptoms,
+                    draft.mood,
                     existingRecord?.note
                 )
             },
@@ -327,6 +352,19 @@ private fun RecordSheetM3Content(
         }
     }
 }
+
+private data class RecordDraft(
+    val flowLevel: FlowLevel?,
+    val symptoms: Set<Symptom>,
+    val mood: Mood?
+)
+
+private fun draftFromRecord(existingRecord: DailyRecord?, initialFlowLevel: FlowLevel?): RecordDraft =
+    RecordDraft(
+        flowLevel = existingRecord?.flowLevel ?: initialFlowLevel,
+        symptoms = existingRecord?.symptoms ?: emptySet(),
+        mood = existingRecord?.mood
+    )
 
 /** 小节标题 + 可选提示（多选），与页面的 section header 同一档 */
 @Composable
@@ -422,4 +460,3 @@ private fun RecordSheetM3Preview_New() {
  * 面板顶端停在顶部安全区（状态栏）下沿，玻璃不画进状态栏区域。
  */
 val RecordSheetHeightFraction = 1f
-

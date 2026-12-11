@@ -9,6 +9,7 @@ import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.domain.usecase.GetHistoryDataUseCase
+import com.example.periodvibe.domain.usecase.HistoryData
 import com.example.periodvibe.domain.usecase.UpdatePeriodDatesUseCase
 import com.example.periodvibe.ui.components.OccupiedPeriodRange
 import com.example.periodvibe.ui.periodEditErrorRes
@@ -16,12 +17,17 @@ import com.example.periodvibe.utils.NotificationScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
@@ -41,30 +47,27 @@ class HistoryDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val cycleId = MutableStateFlow<Long?>(null)
+    private val refreshTrigger = MutableStateFlow(0)
 
-    private val _uiState =
-        MutableStateFlow<HistoryDetailUiState>(HistoryDetailUiState.Loading)
-    val uiState: StateFlow<HistoryDetailUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<HistoryDetailUiState> = combine(cycleId, refreshTrigger) { id, _ -> id }
+        .filterNotNull()
+        .flatMapLatest { id ->
+            getHistoryDataUseCase()
+                .map { data -> data.toUiState(id) }
+                .onStart { emit(HistoryDetailUiState.Loading) }
+                .catch { e ->
+                    e.printStackTrace()
+                    emit(HistoryDetailUiState.Error(R.string.error_load_failed))
+                }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = HistoryDetailUiState.Loading
+        )
 
-    // ---------------- 删除这次经期 ----------------
-    private val _showDeleteCycleDialog = MutableStateFlow(false)
-    val showDeleteCycleDialog: StateFlow<Boolean> = _showDeleteCycleDialog.asStateFlow()
-
-    // ---------------- 删除单条每日记录 ----------------
-    private val _showDeleteRecordDialog = MutableStateFlow<Long?>(null)
-    val showDeleteRecordDialog: StateFlow<Long?> = _showDeleteRecordDialog.asStateFlow()
-
-    // ---------------- 编辑单条每日记录 ----------------
-    private val _editRecord = MutableStateFlow<DailyRecord?>(null)
-    val editRecord: StateFlow<DailyRecord?> = _editRecord.asStateFlow()
-
-    // ---------------- 调整经期起止日 ----------------
-    private val _showEditPeriod = MutableStateFlow(false)
-    val showEditPeriod: StateFlow<Boolean> = _showEditPeriod.asStateFlow()
-
-    // ---------------- 通用 ----------------
-    private val _isDeleting = MutableStateFlow(false)
-    val isDeleting: StateFlow<Boolean> = _isDeleting.asStateFlow()
+    private val _screenState = MutableStateFlow(HistoryDetailScreenState())
+    val screenState: StateFlow<HistoryDetailScreenState> = _screenState.asStateFlow()
 
     private val _deleteError = MutableStateFlow<Int?>(null)
     val deleteError: StateFlow<Int?> = _deleteError.asStateFlow()
@@ -72,85 +75,44 @@ class HistoryDetailViewModel @Inject constructor(
     private val _errorMessage = MutableStateFlow<Int?>(null)
     val errorMessage: StateFlow<Int?> = _errorMessage.asStateFlow()
 
-    private val _isDeleted = MutableStateFlow(false)
-    val isDeleted: StateFlow<Boolean> = _isDeleted.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            cycleId
-                .filterNotNull()
-                .flatMapLatest { id ->
-                    getHistoryDataUseCase().map { data -> id to data }
-                }
-                .catch { e ->
-                    e.printStackTrace()
-                    _uiState.value = HistoryDetailUiState.Error(R.string.error_load_failed)
-                }
-                .collect { (id, data) ->
-                    val cycle = data.cycles.firstOrNull { it.cycle.id == id }
-                    _uiState.value = if (cycle == null) {
-                        HistoryDetailUiState.NotFound
-                    } else {
-                        HistoryDetailUiState.Success(
-                            cycle = cycle,
-                            occupiedRanges = data.cycles
-                                .filterNot { it.cycle.id == id }
-                                .map {
-                                    OccupiedPeriodRange(
-                                        start = it.cycle.startDate,
-                                        end = it.cycle.endDate ?: LocalDate.now()
-                                    )
-                                },
-                            totalCycles = data.totalCycles
-                        )
-                    }
-                }
-        }
-    }
-
     /** 导航参数只负责"看哪一次经期"；重复调用同一 id 不重建数据流。 */
     fun bind(id: Long) {
         if (cycleId.value == id) return
-        _uiState.value = HistoryDetailUiState.Loading
         cycleId.value = id
     }
 
-    /** 读取失败后的重试：置空再放回同一个 id，重新订阅数据流 */
+    /** 读取失败后的重试：递增触发器，重新订阅同一条数据流 */
     fun retry() {
-        val id = cycleId.value ?: return
-        cycleId.value = null
-        _uiState.value = HistoryDetailUiState.Loading
-        cycleId.value = id
+        refreshTrigger.update { it + 1 }
     }
 
     // ==================== 删除这次经期 ====================
 
     fun requestDeleteCycle() {
         _deleteError.value = null
-        _showDeleteCycleDialog.value = true
+        _screenState.update { it.copy(showDeleteCycleDialog = true) }
     }
 
     fun hideDeleteCycleDialog() {
         _deleteError.value = null
-        _showDeleteCycleDialog.value = false
+        _screenState.update { it.copy(showDeleteCycleDialog = false) }
     }
 
     fun confirmDeleteCycle() {
-        if (_isDeleting.value) return
         val id = cycleId.value ?: return
+        if (_screenState.value.isDeleting) return
         viewModelScope.launch {
-            _isDeleting.value = true
+            _screenState.update { it.copy(isDeleting = true) }
             _deleteError.value = null
             try {
                 getHistoryDataUseCase.deleteCycle(id)
-                _showDeleteCycleDialog.value = false
-                // 由屏幕消费：返回列表/回到详情栏占位
-                _isDeleted.value = true
+                _screenState.update {
+                    it.copy(showDeleteCycleDialog = false, isDeleting = false, isDeleted = true)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
+                _screenState.update { it.copy(isDeleting = false) }
                 _deleteError.value = R.string.error_delete_failed
-            } finally {
-                _isDeleting.value = false
             }
         }
     }
@@ -159,37 +121,38 @@ class HistoryDetailViewModel @Inject constructor(
 
     fun requestDeleteRecord(recordId: Long) {
         _deleteError.value = null
-        _showDeleteRecordDialog.value = recordId
+        _screenState.update { it.copy(showDeleteRecordDialog = recordId) }
     }
 
     fun hideDeleteRecordDialog() {
         _deleteError.value = null
-        _showDeleteRecordDialog.value = null
+        _screenState.update { it.copy(showDeleteRecordDialog = null) }
     }
 
     fun confirmDeleteRecord(recordId: Long) {
-        if (_isDeleting.value) return
+        if (_screenState.value.isDeleting) return
         viewModelScope.launch {
-            _isDeleting.value = true
+            _screenState.update { it.copy(isDeleting = true) }
             _deleteError.value = null
             try {
                 getHistoryDataUseCase.deleteDailyRecord(recordId)
-                _showDeleteRecordDialog.value = null
+                _screenState.update {
+                    it.copy(showDeleteRecordDialog = null, isDeleting = false)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
+                _screenState.update { it.copy(isDeleting = false) }
                 _deleteError.value = R.string.error_delete_failed
-            } finally {
-                _isDeleting.value = false
             }
         }
     }
 
     fun requestEditRecord(record: DailyRecord) {
-        _editRecord.value = record
+        _screenState.update { it.copy(editRecord = record) }
     }
 
     fun hideEditRecord() {
-        _editRecord.value = null
+        _screenState.update { it.copy(editRecord = null) }
     }
 
     fun saveEditedRecord(
@@ -211,7 +174,7 @@ class HistoryDetailViewModel @Inject constructor(
                         note = note
                     )
                 )
-                _editRecord.value = null
+                hideEditRecord()
             } catch (e: Exception) {
                 e.printStackTrace()
                 _errorMessage.value = periodEditErrorRes(e)
@@ -222,11 +185,11 @@ class HistoryDetailViewModel @Inject constructor(
     // ==================== 调整起止日 ====================
 
     fun requestEditPeriod() {
-        _showEditPeriod.value = true
+        _screenState.update { it.copy(showEditPeriod = true) }
     }
 
     fun hideEditPeriod() {
-        _showEditPeriod.value = false
+        _screenState.update { it.copy(showEditPeriod = false) }
     }
 
     fun confirmEditPeriod(startDate: LocalDate, endDate: LocalDate?) {
@@ -247,7 +210,33 @@ class HistoryDetailViewModel @Inject constructor(
     fun consumeError() {
         _errorMessage.value = null
     }
+
+    private fun HistoryData.toUiState(id: Long): HistoryDetailUiState {
+        val cycle = cycles.firstOrNull { it.cycle.id == id }
+            ?: return HistoryDetailUiState.NotFound
+        return HistoryDetailUiState.Success(
+            cycle = cycle,
+            occupiedRanges = cycles
+                .filterNot { it.cycle.id == id }
+                .map {
+                    OccupiedPeriodRange(
+                        start = it.cycle.startDate,
+                        end = it.cycle.endDate ?: LocalDate.now()
+                    )
+                },
+            totalCycles = totalCycles
+        )
+    }
 }
+
+data class HistoryDetailScreenState(
+    val showDeleteCycleDialog: Boolean = false,
+    val showDeleteRecordDialog: Long? = null,
+    val editRecord: DailyRecord? = null,
+    val showEditPeriod: Boolean = false,
+    val isDeleting: Boolean = false,
+    val isDeleted: Boolean = false
+)
 
 sealed interface HistoryDetailUiState {
 

@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -118,9 +119,6 @@ internal fun OnboardingM3Content(
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == pages.lastIndex
-    val reducedMotion = rememberReducedMotion()
-    // 时钟只在允许动效时创建；"移除动画"下为 0，插画静态呈现
-    val illustrationTime = if (reducedMotion) 0f else rememberIllustrationTime()
     val metrics = LocalAppFormFactorMetrics.current
     // 双列门限与项目自适应权威一致（AppFormFactor）：Tablet / WideCompact 才横向分栏，
     // Wide（600–839dp）回落单列限宽，避免 302dp 窄栏与大片留白。
@@ -166,7 +164,6 @@ internal fun OnboardingM3Content(
             ) { page ->
                 OnboardingM3Page(
                     page = pages[page],
-                    timeSec = illustrationTime,
                     // 与该页的"距离"：0 = 居中；用于插画视差与淡出（-1..1）
                     pageOffset = (pagerState.currentPage - page) +
                         pagerState.currentPageOffsetFraction,
@@ -189,24 +186,23 @@ internal fun OnboardingM3Content(
 
 /**
  * 插画循环时钟（24s/圈，与预览稿 orbit/ripple 同源）。
- * 只在允许动效时调用；调用方负责把"移除动画"映射为静态值 0f。
+ * 返回 State 而非 Float：读取发生在 Canvas 绘制期，动画帧只重绘插画、不重组页面；
+ * 只在允许动效时创建，"移除动画"下不创建（调用方以静态 0f 呈现）。
  */
 @Composable
-private fun rememberIllustrationTime(): Float {
+private fun rememberIllustrationTime(): State<Float> {
     val infinite = rememberInfiniteTransition(label = "onboardingIllustration")
-    val timeSec by infinite.animateFloat(
+    return infinite.animateFloat(
         initialValue = 0f,
         targetValue = 24f,
         animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing)),
         label = "illustrationTime"
     )
-    return timeSec
 }
 
 @Composable
 private fun OnboardingM3Page(
     page: OnboardingPage,
-    timeSec: Float,
     pageOffset: Float,
     twoColumn: Boolean
 ) {
@@ -226,7 +222,6 @@ private fun OnboardingM3Page(
         ) {
             IllustrationBloom(
                 index = page.iconRes.toArtIndex(),
-                timeSec = timeSec,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(0.8f)
@@ -272,7 +267,6 @@ private fun OnboardingM3Page(
                 Spacer(modifier = Modifier.weight(0.8f))
                 IllustrationBloom(
                     index = page.iconRes.toArtIndex(),
-                    timeSec = timeSec,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(2.6f)
@@ -314,9 +308,13 @@ private fun OnboardingM3Page(
 @Composable
 private fun IllustrationBloom(
     index: Int,
-    timeSec: Float,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotion()
+    // 时钟创建在插画这一层：动画帧只重绘 Canvas，不重组页面、pager 与页脚
+    val illustrationTime = if (reducedMotion) null else rememberIllustrationTime()
+    val timeProvider: () -> Float = { illustrationTime?.value ?: 0f }
+
     BoxWithConstraints(
         modifier = modifier,
         contentAlignment = Alignment.Center
@@ -340,7 +338,7 @@ private fun IllustrationBloom(
         )
         OnboardingIllustration(
             index = index,
-            timeSec = timeSec,
+            timeProvider = timeProvider,
             modifier = Modifier.size(artSize)
         )
     }

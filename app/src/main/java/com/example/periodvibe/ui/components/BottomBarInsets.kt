@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 // 永久压在玻璃胶囊下（首页 CTA / 日历末行实测如此）。底栏自身的导航条 inset
 // 由 PeriodBottomNavigation 内部的 windowInsetsPadding 消费，页面侧不重复计。
 //
-// 0.dp = 无底栏：大屏顶栏档，以及加载/引导/初始设置/应用锁等全屏流程页
+// 0.dp = 无底栏：宽屏导航轨档，以及加载/引导/初始设置/应用锁等全屏流程页
 // （ChromeHiddenScreens），与改造前逐像素一致。
 // ============================================================================
 
@@ -76,27 +76,16 @@ fun pageContentWidthDp(): Int {
 }
 
 /**
- * 大屏宿主顶栏占位高度。顶部悬浮胶囊（PeriodTopTabBar）已被左侧导航轨取代，
- * 当前恒为 0；保留这个 Local 作为页面顶栏的统一入口（[settingsTopBarExtraTop] 等
- * 直接读它），将来若恢复顶部 chrome 不必再改各页。
- */
-val LocalTopBarInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
-
-/**
- * 页面 Scaffold 的 contentWindowInsets：系统栏（含宿主已消费后的余量）∪ 悬浮底栏占位
- * ∪ 大屏顶栏占位，各边取较大者；其余三边与 [ScaffoldDefaults.contentWindowInsets] 一致。
- * 两个占位都为 0 时等价于默认值（现状）。
+ * 页面 Scaffold 的 contentWindowInsets：系统栏（含宿主已消费后的余量）∪ 悬浮底栏占位，
+ * 各边取较大者；其余三边与 [ScaffoldDefaults.contentWindowInsets] 一致。
+ * 无底栏时等价于默认值。
  */
 @Composable
 fun bottomBarContentWindowInsets(): WindowInsets {
     val bottomBarInset = LocalBottomBarInset.current
-    val topBarInset = LocalTopBarInset.current
     var insets = ScaffoldDefaults.contentWindowInsets
     if (bottomBarInset > 0.dp) {
         insets = insets.union(WindowInsets(bottom = bottomBarInset))
-    }
-    if (topBarInset > 0.dp) {
-        insets = insets.union(WindowInsets(top = topBarInset))
     }
     return insets
 }
