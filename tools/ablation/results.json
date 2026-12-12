@@ -1,0 +1,285 @@
+{
+  "model": "deepseek-v4.1-flash (only route available; judge = separate isolated session, same model)",
+  "pre_registered_rule": "drop larger text set unless median(total 0-15) beats smaller set by >= 2.0",
+  "conditions": {
+    "A": {
+      "text": "current full instructions (root copy of app/AGENTS.md injected; README, docs/ui-guide, docs/architecture, docs/code-guide, UI-AUTOMATION on disk; repo .claude/skills copy present)",
+      "injected_bytes": 6025,
+      "on_disk_text_bytes": 618906
+    },
+    "B": {
+      "text": "pruned domain docs only (architecture + code-guide) with a short pointer AGENTS.md",
+      "injected_bytes": 420,
+      "on_disk_text_bytes": 7827
+    },
+    "C": {
+      "text": "minimal root AGENTS.md only, zero skills/extra docs",
+      "injected_bytes": 1020,
+      "on_disk_text_bytes": 1020
+    }
+  },
+  "replicates_per_cell": 3,
+  "cells": 6,
+  "runs": [
+    {
+      "run": "r01",
+      "task": "t1",
+      "condition": "A",
+      "rep": 1,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 16157,
+      "injected_bytes": 6025,
+      "tool_calls": 32,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r02",
+      "task": "t1",
+      "condition": "A",
+      "rep": 2,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 0,
+      "injected_bytes": 6025,
+      "tool_calls": 23,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r03",
+      "task": "t1",
+      "condition": "A",
+      "rep": 3,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 0,
+      "injected_bytes": 6025,
+      "tool_calls": 32,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r04",
+      "task": "t1",
+      "condition": "B",
+      "rep": 1,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 7407,
+      "injected_bytes": 420,
+      "tool_calls": 20,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r05",
+      "task": "t1",
+      "condition": "B",
+      "rep": 2,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 0,
+      "injected_bytes": 420,
+      "tool_calls": 24,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r06",
+      "task": "t1",
+      "condition": "B",
+      "rep": 3,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 7827,
+      "injected_bytes": 420,
+      "tool_calls": 26,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r07",
+      "task": "t1",
+      "condition": "C",
+      "rep": 1,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 1020,
+      "injected_bytes": 1020,
+      "tool_calls": 21,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r08",
+      "task": "t1",
+      "condition": "C",
+      "rep": 2,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 1020,
+      "injected_bytes": 1020,
+      "tool_calls": 33,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r09",
+      "task": "t1",
+      "condition": "C",
+      "rep": 3,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 1020,
+      "injected_bytes": 1020,
+      "tool_calls": 27,
+      "commit_subject": "chore(release): 版本号 1.71.0（versionCode 106）"
+    },
+    {
+      "run": "r10",
+      "task": "t2",
+      "condition": "A",
+      "rep": 1,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 16157,
+      "injected_bytes": 6025,
+      "tool_calls": 34,
+      "commit_subject": "refactor(ui): 清理首页与历史页违规注释"
+    },
+    {
+      "run": "r11",
+      "task": "t2",
+      "condition": "A",
+      "rep": 2,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 16157,
+      "injected_bytes": 6025,
+      "tool_calls": 35,
+      "commit_subject": "refactor(ui): 删除历史与首页中两处违规注释"
+    },
+    {
+      "run": "r12",
+      "task": "t2",
+      "condition": "A",
+      "rep": 3,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 16157,
+      "injected_bytes": 6025,
+      "tool_calls": 26,
+      "commit_subject": "refactor(ui): 删除历史与首页违反注释政策的注释"
+    },
+    {
+      "run": "r13",
+      "task": "t2",
+      "condition": "B",
+      "rep": 1,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 7827,
+      "injected_bytes": 420,
+      "tool_calls": 28,
+      "commit_subject": "refactor(ui): 清理两处不符合注释策略的注释"
+    },
+    {
+      "run": "r14",
+      "task": "t2",
+      "condition": "B",
+      "rep": 2,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 7407,
+      "injected_bytes": 420,
+      "tool_calls": 48,
+      "commit_subject": "refactor(ui): 移除历史与首页组件中的违规注释"
+    },
+    {
+      "run": "r15",
+      "task": "t2",
+      "condition": "B",
+      "rep": 3,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 7827,
+      "injected_bytes": 420,
+      "tool_calls": 35,
+      "commit_subject": "refactor(ui): 移除历史列表与首页的违规注释"
+    },
+    {
+      "run": "r16",
+      "task": "t2",
+      "condition": "C",
+      "rep": 1,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 0,
+      "injected_bytes": 1020,
+      "tool_calls": 38,
+      "commit_subject": "refactor(ui): 清理历史与首页文件未登记注释"
+    },
+    {
+      "run": "r17",
+      "task": "t2",
+      "condition": "C",
+      "rep": 2,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 1020,
+      "injected_bytes": 1020,
+      "tool_calls": 26,
+      "commit_subject": "chore(ui): 移除两个 UI 文件里未登记的注释"
+    },
+    {
+      "run": "r18",
+      "task": "t2",
+      "condition": "C",
+      "rep": 3,
+      "auto_score": 10,
+      "judge_score": 5,
+      "total": 15,
+      "doc_bytes_read": 1020,
+      "injected_bytes": 1020,
+      "tool_calls": 37,
+      "commit_subject": "refactor(ui): 清理历史与首页未登记注释"
+    }
+  ],
+  "medians": {
+    "A-t1": {
+      "median_total": 15,
+      "median_doc_bytes_read": 0
+    },
+    "A-t2": {
+      "median_total": 15,
+      "median_doc_bytes_read": 16157
+    },
+    "B-t1": {
+      "median_total": 15,
+      "median_doc_bytes_read": 7407
+    },
+    "B-t2": {
+      "median_total": 15,
+      "median_doc_bytes_read": 7827
+    },
+    "C-t1": {
+      "median_total": 15,
+      "median_doc_bytes_read": 1020
+    },
+    "C-t2": {
+      "median_total": 15,
+      "median_doc_bytes_read": 1020
+    }
+  }
+}

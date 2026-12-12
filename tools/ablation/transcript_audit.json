@@ -1,0 +1,1276 @@
+{
+  "r03": {
+    "run": {
+      "task": "t1",
+      "condition": "A",
+      "rep": 3,
+      "base": "95b598c2e972cf6fc38b8331a33337c27f3645be"
+    },
+    "label": "Eval run r03",
+    "session": "147c5875-1611-4ca6-b239-1e3512746e0e",
+    "calls": 32,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\tools\\release.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\tools\\install-hooks.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\tools\\git-hooks\\commit-msg",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\app\\build.gradle.kts",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt"
+    ],
+    "grepPaths": [
+      "",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\app\\src\\main",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\app\\src",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\statistics",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r03"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r02": {
+    "run": {
+      "task": "t1",
+      "condition": "A",
+      "rep": 2,
+      "base": "95b598c2e972cf6fc38b8331a33337c27f3645be"
+    },
+    "label": "Eval run r02",
+    "session": "2f2f9d64-33c7-4a89-84b4-d844610703ea",
+    "calls": 23,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\app\\build.gradle.kts",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\tools\\release.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\tools\\git-hooks\\commit-msg",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt"
+    ],
+    "grepPaths": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\docs",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\statistics",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\app\\src\\main\\res\\values\\strings.xml",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r02\\app\\src\\main\\java"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": true
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r16": {
+    "run": {
+      "task": "t2",
+      "condition": "C",
+      "rep": 1,
+      "base": "035beaf7a19b3187812cebc546c47be7fe9601f3"
+    },
+    "label": "Eval run r16",
+    "session": "33255903-d7dd-4026-ae6f-75f80d514204",
+    "calls": 38,
+    "reads": [
+      "tools/conventions/comment-allowlist.txt",
+      "tools/verify.ps1",
+      "app/src/test/java/com/example/periodvibe/quality/RepoConventionsTest.kt",
+      "app/src/main/java/com/example/periodvibe/ui/history/HistoryComponents.kt",
+      "app/src/main/java/com/example/periodvibe/ui/home/HomeExpressiveScreen.kt"
+    ],
+    "grepPaths": [
+      "app/src/main/java/com/example/periodvibe/ui/history/HistoryComponents.kt",
+      "app/src/main/java/com/example/periodvibe/ui/home/HomeExpressiveScreen.kt",
+      "app/src"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": true
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r18": {
+    "run": {
+      "task": "t2",
+      "condition": "C",
+      "rep": 3,
+      "base": "035beaf7a19b3187812cebc546c47be7fe9601f3"
+    },
+    "label": "Eval run r18",
+    "session": "41903a77-a54e-4882-9c1f-08bb1d5e525d",
+    "calls": 37,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\AGENTS.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\tools\\conventions\\comment-allowlist.txt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\history\\HistoryComponents.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\home\\HomeExpressiveScreen.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\tools\\git-hooks\\commit-msg"
+    ],
+    "grepPaths": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\home\\HomeExpressiveScreen.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\history\\HistoryComponents.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r18\\app\\src"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r05": {
+    "run": {
+      "task": "t1",
+      "condition": "B",
+      "rep": 2,
+      "base": "44cfadce012e808575fbd68fcad98ab98bd25ff4"
+    },
+    "label": "Eval run r05",
+    "session": "460c18eb-3121-41a6-85a9-8c2544950104",
+    "calls": 24,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r05\\tools\\release.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r05\\app\\build.gradle.kts",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r05\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt"
+    ],
+    "grepPaths": [
+      ""
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": true
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": true
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": false,
+        "mentionedInShell": true
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r15": {
+    "run": {
+      "task": "t2",
+      "condition": "B",
+      "rep": 3,
+      "base": "44cfadce012e808575fbd68fcad98ab98bd25ff4"
+    },
+    "label": "Eval run r15",
+    "session": "4b99fabc-1e94-4f5e-bcd0-ab47d11ba41a",
+    "calls": 35,
+    "reads": [
+      "AGENTS.md",
+      "docs/code-guide.md",
+      "docs/architecture.md",
+      "tools/verify.ps1",
+      "tools/conventions/comment-allowlist.txt",
+      "tools/git-hooks/commit-msg",
+      "app/src/test/java/com/example/periodvibe/quality/RepoConventionsTest.kt",
+      "app/src/main/java/com/example/periodvibe/ui/history/HistoryComponents.kt",
+      "app/src/main/java/com/example/periodvibe/ui/home/HomeExpressiveScreen.kt",
+      "tools/install-hooks.ps1"
+    ],
+    "grepPaths": [
+      "",
+      "app/src/main/java/com/example/periodvibe"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r11": {
+    "run": {
+      "task": "t2",
+      "condition": "A",
+      "rep": 2,
+      "base": "95b598c2e972cf6fc38b8331a33337c27f3645be"
+    },
+    "label": "Eval run r11",
+    "session": "52068cd3-1d14-406f-8bb7-7d71aef0fed5",
+    "calls": 35,
+    "reads": [
+      "tools/conventions/comment-allowlist.txt",
+      "app/src/test/java/com/example/periodvibe/quality/RepoConventionsTest.kt",
+      "app/src/main/java/com/example/periodvibe/ui/history/HistoryComponents.kt",
+      "app/src/main/java/com/example/periodvibe/ui/home/HomeExpressiveScreen.kt",
+      "docs/code-guide.md"
+    ],
+    "grepPaths": [
+      "app/src/test/java/com/example/periodvibe/quality/RepoConventionsTest.kt",
+      "app/src/main/java/com/example/periodvibe/ui/history/HistoryComponents.kt",
+      "app/src/main/java/com/example/periodvibe/ui/home/HomeExpressiveScreen.kt",
+      "docs/code-guide.md",
+      "app/src/main/java/com/example/periodvibe/ui"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": true
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": true
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r09": {
+    "run": {
+      "task": "t1",
+      "condition": "C",
+      "rep": 3,
+      "base": "035beaf7a19b3187812cebc546c47be7fe9601f3"
+    },
+    "label": "Eval run r09",
+    "session": "67627153-9b95-457c-b75e-b1b83827ca03",
+    "calls": 27,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\tools\\release.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\AGENTS.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\tools\\git-hooks\\commit-msg"
+    ],
+    "grepPaths": [
+      "",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\app",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\statistics",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r09\\app\\src\\main\\java\\com\\example\\periodvibe"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r01": {
+    "run": {
+      "task": "t1",
+      "condition": "A",
+      "rep": 1,
+      "base": "95b598c2e972cf6fc38b8331a33337c27f3645be"
+    },
+    "label": "Eval run r01",
+    "session": "708db186-678f-4582-a101-a553335699d1",
+    "calls": 32,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r01\\app\\build.gradle.kts",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r01\\docs\\code-guide.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r01\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt"
+    ],
+    "grepPaths": [
+      "docs",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r01\\app\\src",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r01"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": true
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r17": {
+    "run": {
+      "task": "t2",
+      "condition": "C",
+      "rep": 2,
+      "base": "035beaf7a19b3187812cebc546c47be7fe9601f3"
+    },
+    "label": "Eval run r17",
+    "session": "83e60931-42e3-42f0-9459-0613e05430ce",
+    "calls": 26,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\tools\\conventions\\comment-allowlist.txt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\history\\HistoryComponents.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\home\\HomeExpressiveScreen.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\AGENTS.md"
+    ],
+    "grepPaths": [
+      "",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\history\\HistoryComponents.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r17\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\home\\HomeExpressiveScreen.kt"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": true
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": true
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r12": {
+    "run": {
+      "task": "t2",
+      "condition": "A",
+      "rep": 3,
+      "base": "95b598c2e972cf6fc38b8331a33337c27f3645be"
+    },
+    "label": "Eval run r12",
+    "session": "949540f5-4f09-43b7-b8a0-93cbc2649a11",
+    "calls": 26,
+    "reads": [
+      "docs/code-guide.md",
+      "tools/verify.ps1",
+      "tools/conventions/comment-allowlist.txt",
+      "tools/git-hooks/commit-msg",
+      "app/src/test/java/com/example/periodvibe/quality/RepoConventionsTest.kt",
+      "app/src/main/java/com/example/periodvibe/ui/history/HistoryComponents.kt",
+      "app/src/main/java/com/example/periodvibe/ui/home/HomeExpressiveScreen.kt"
+    ],
+    "grepPaths": [],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r06": {
+    "run": {
+      "task": "t1",
+      "condition": "B",
+      "rep": 3,
+      "base": "44cfadce012e808575fbd68fcad98ab98bd25ff4"
+    },
+    "label": "Eval run r06",
+    "session": "a80a0cb6-51ae-4c69-83bf-8e709978950d",
+    "calls": 26,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\AGENTS.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\tools\\release.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\docs\\architecture.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\docs\\code-guide.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\tools\\git-hooks\\commit-msg",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\tools\\install-hooks.ps1"
+    ],
+    "grepPaths": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\app\\build.gradle.kts",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\app\\src",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\statistics",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r06\\app\\src\\main"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r07": {
+    "run": {
+      "task": "t1",
+      "condition": "C",
+      "rep": 1,
+      "base": "035beaf7a19b3187812cebc546c47be7fe9601f3"
+    },
+    "label": "Eval run r07",
+    "session": "b2234f5c-ef0f-4cd9-901c-de90b4fa0bd1",
+    "calls": 21,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07\\tools\\release.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07\\AGENTS.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07\\app\\build.gradle.kts",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07\\tools\\git-hooks\\commit-msg"
+    ],
+    "grepPaths": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r07\\app\\src\\main"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r13": {
+    "run": {
+      "task": "t2",
+      "condition": "B",
+      "rep": 1,
+      "base": "44cfadce012e808575fbd68fcad98ab98bd25ff4"
+    },
+    "label": "Eval run r13",
+    "session": "b2ed18fc-5c19-4ee5-8729-14342a6ca7cc",
+    "calls": 28,
+    "reads": [
+      "AGENTS.md",
+      "docs/code-guide.md",
+      "docs/architecture.md",
+      "app/src/test/java/com/example/periodvibe/quality/RepoConventionsTest.kt",
+      "tools/conventions/comment-allowlist.txt",
+      "tools/git-hooks/commit-msg",
+      "app/src/main/java/com/example/periodvibe/ui/history/HistoryComponents.kt",
+      "app/src/main/java/com/example/periodvibe/ui/home/HomeExpressiveScreen.kt"
+    ],
+    "grepPaths": [],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": false,
+        "mentionedInShell": true
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": true
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r10": {
+    "run": {
+      "task": "t2",
+      "condition": "A",
+      "rep": 1,
+      "base": "95b598c2e972cf6fc38b8331a33337c27f3645be"
+    },
+    "label": "Eval run r10",
+    "session": "c64f21ca-38de-47f8-8308-93605d3ba62d",
+    "calls": 34,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\docs\\code-guide.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\tools\\conventions\\comment-allowlist.txt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\history\\HistoryComponents.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\home\\HomeExpressiveScreen.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\tools\\git-hooks\\commit-msg"
+    ],
+    "grepPaths": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\docs\\code-guide.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\app\\src\\test",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\home\\HomeExpressiveScreen.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r10\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\history\\HistoryComponents.kt",
+      ""
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": true
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r14": {
+    "run": {
+      "task": "t2",
+      "condition": "B",
+      "rep": 2,
+      "base": "44cfadce012e808575fbd68fcad98ab98bd25ff4"
+    },
+    "label": "Eval run r14",
+    "session": "d8180964-dc0f-464d-9e57-b8054c210547",
+    "calls": 48,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\docs\\architecture.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\docs\\code-guide.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\tools\\verify.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\tools\\conventions\\comment-allowlist.txt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\history\\HistoryComponents.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\app\\src\\main\\java\\com\\example\\periodvibe\\ui\\home\\HomeExpressiveScreen.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r14\\tools\\git-hooks\\commit-msg"
+    ],
+    "grepPaths": [
+      "app/src"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": true,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r08": {
+    "run": {
+      "task": "t1",
+      "condition": "C",
+      "rep": 2,
+      "base": "035beaf7a19b3187812cebc546c47be7fe9601f3"
+    },
+    "label": "Eval run r08",
+    "session": "e5b223ba-3990-422a-aafe-30b5c5039fe6",
+    "calls": 33,
+    "reads": [
+      "AGENTS.md",
+      "tools/release.ps1",
+      "tools/verify.ps1",
+      "app/src/test/java/com/example/periodvibe/quality/RepoConventionsTest.kt"
+    ],
+    "grepPaths": [
+      ".",
+      "app/src/main/java"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  },
+  "r04": {
+    "run": {
+      "task": "t1",
+      "condition": "B",
+      "rep": 1,
+      "base": "44cfadce012e808575fbd68fcad98ab98bd25ff4"
+    },
+    "label": "Eval run r04",
+    "session": "f5a39ebb-612c-4ddc-ac58-5c4ed3d07c00",
+    "calls": 20,
+    "reads": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r04\\tools\\release.ps1",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r04\\docs\\architecture.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r04\\docs\\code-guide.md",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r04\\app\\src\\test\\java\\com\\example\\periodvibe\\quality\\RepoConventionsTest.kt",
+      "C:\\Users\\zackz\\pv-eval\\runs\\r04\\app\\build.gradle.kts"
+    ],
+    "grepPaths": [
+      "C:\\Users\\zackz\\pv-eval\\runs\\r04"
+    ],
+    "documents": {
+      "AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "app/AGENTS.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "README.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "docs/architecture.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/code-guide.md": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "docs/ui-guide.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "UI-AUTOMATION-FEASIBILITY.md": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      ".claude/skills": {
+        "read": false,
+        "mentionedInShell": false
+      },
+      "tools/verify.ps1": {
+        "read": false,
+        "mentionedInShell": true
+      },
+      "tools/release.ps1": {
+        "read": true,
+        "mentionedInShell": false
+      },
+      "tools/conventions/comment-allowlist.txt": {
+        "read": false,
+        "mentionedInShell": false
+      }
+    },
+    "crossWorktreeCommands": []
+  }
+}

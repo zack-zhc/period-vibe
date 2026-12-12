@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env pwsh
+#!/usr/bin/env pwsh
 [CmdletBinding()]
 param(
     [switch]$Connected,
@@ -17,7 +17,7 @@ try {
     Write-Host "Changed files: $($changed.Count)"
     Write-Host "Verification: $($tasks -join ' ')"
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    & .\gradlew.bat @tasks --console=plain
+    cmd.exe /c ("{0} --console=plain" -f (".\gradlew.bat " + ($tasks -join " ")))
     $exit = $LASTEXITCODE
     $watch.Stop()
     Write-Host ("Verification {0} in {1:n1}s" -f $(if ($exit -eq 0) { "passed" } else { "FAILED" }), $watch.Elapsed.TotalSeconds)

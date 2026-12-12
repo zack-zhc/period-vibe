@@ -554,4 +554,27 @@ class RepoConventionsTest {
         }
         assertEquals("current build file disagrees with git history", previous, current)
     }
+
+    @Test
+    fun `agent-facing markdown surface stays pruned`() {
+        val allowedMarkdown = setOf("AGENTS.md", "AGENT-TEXT-AUDIT.md")
+        val skippedDirs = setOf(
+            "build", ".git", ".gradle", ".idea", ".worktrees", ".kotlin", ".zcode", ".claude", "design-preview",
+        )
+        val prose = repoRoot.walkTopDown()
+            .onEnter { it.name !in skippedDirs }
+            .filter { it.isFile && it.extension == "md" }
+            .map { it.relativeTo(repoRoot).invariantSeparatorsPath }
+            .filter { it !in allowedMarkdown }
+            .toList()
+        assertTrue(
+            "markdown that failed the ablation must not come back; put decisions into AGENTS.md, tests, " +
+                "or the commit message: $prose",
+            prose.isEmpty()
+        )
+        assertTrue(
+            ".claude/skills duplicates harness-global skills and must not be copied into the workspace",
+            !File(repoRoot, ".claude/skills").exists()
+        )
+    }
 }
