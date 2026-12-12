@@ -1,0 +1,28 @@
+#!/bin/sh
+first=$(head -n 1 "$1")
+case "$first" in
+  Merge*|Revert*|fixup!*|squash!*) exit 0 ;;
+esac
+case "$first" in
+  feat:*) ;;
+  fix:*) ;;
+  refactor:*) ;;
+  test:*) ;;
+  chore:*) ;;
+  docs:*) ;;
+  feat\(*\):*) ;;
+  fix\(*\):*) ;;
+  refactor\(*\):*) ;;
+  test\(*\):*) ;;
+  chore\(*\):*) ;;
+  docs\(*\):*) ;;
+  *)
+    echo "commit-msg: expected 'type(scope): 中文摘要' with type in feat|fix|refactor|test|chore|docs" >&2
+    exit 1
+    ;;
+esac
+if ! LC_ALL=C printf '%s' "$first" | grep -q '[^ -~]'; then
+  echo "commit-msg: summary must be Chinese" >&2
+  exit 1
+fi
+exit 0

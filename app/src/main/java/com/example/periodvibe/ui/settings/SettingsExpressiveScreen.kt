@@ -278,14 +278,14 @@ private fun SettingsExpressiveError(
             modifier = Modifier.size(40.dp)
         )
         Text(
-            text = stringResource(R.string.settings_error_title),
+            text = stringResource(R.string.set_error_title),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 16.dp)
         )
         Text(
-            text = stringResource(R.string.settings_error_message),
+            text = stringResource(R.string.set_error_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

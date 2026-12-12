@@ -1,0 +1,7 @@
+行沿 end 方向被拉开的距离（0..行宽）。不用 AnchoredDraggable：它在这版
+Compose 里 settle 后会把 isAnimationRunning 卡在 true，下一次点击的 DOWN
+会被拖动节点在 Initial 阶段消费，整行的点击（编辑）就再也收不到了。
+逻辑层的跨零点定时刷新在设备深睡时会被推迟（delay 走 uptime，睡眠期不前进）：
+回到前台再补一次取数，保证页头日期 / 贴士 / "补记昨天" / 相位天数不滞留在昨天
+两层在动画期间叠加；非激活层仍带 pointerInput（禁用态 Button 也会参与命中测试），
+会把点击从下面的激活层抢走。用 zIndex 保证"视觉上在上"的那层同时是命中测试的最上层。

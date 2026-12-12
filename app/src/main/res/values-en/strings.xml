@@ -190,8 +190,8 @@
     <string name="home_error_retry">Retry</string>
     <string name="home_error_open_calendar">Open calendar</string>
 
-    <string name="settings_error_title">Can\'t load settings right now</string>
-    <string name="settings_error_message">Settings are stored on this device, so retrying usually fixes it.</string>
+    <string name="set_error_title">Can\'t load settings right now</string>
+    <string name="set_error_message">Settings are stored on this device, so retrying usually fixes it.</string>
     <string name="home_record_saved">Record saved</string>
     <string name="home_cycle_started">New period started</string>
     <string name="home_cycle_ended">Period ended</string>

@@ -188,8 +188,8 @@
     <string name="home_error_retry">重试</string>
     <string name="home_error_open_calendar">打开日历</string>
 
-    <string name="settings_error_title">暂时读不到设置</string>
-    <string name="settings_error_message">设置都存在本机，重试通常就能恢复。</string>
+    <string name="set_error_title">暂时读不到设置</string>
+    <string name="set_error_message">设置都存在本机，重试通常就能恢复。</string>
     <string name="home_record_saved">记录已保存</string>
     <string name="home_cycle_started">已开始新的经期</string>
     <string name="home_cycle_ended">经期已结束</string>

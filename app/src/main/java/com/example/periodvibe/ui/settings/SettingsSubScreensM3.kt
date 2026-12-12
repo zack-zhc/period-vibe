@@ -931,13 +931,13 @@ private fun M3PageError(onRetry: () -> Unit) {
             modifier = Modifier.size(32.dp)
         )
         Text(
-            text = stringResource(R.string.settings_error_title),
+            text = stringResource(R.string.set_error_title),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = 12.dp)
         )
         Text(
-            text = stringResource(R.string.settings_error_message),
+            text = stringResource(R.string.set_error_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
