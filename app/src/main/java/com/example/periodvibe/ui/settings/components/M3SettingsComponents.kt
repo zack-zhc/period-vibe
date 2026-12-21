@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -53,6 +54,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -510,6 +512,15 @@ fun M3SliderRow(
     enabled: Boolean = true
 ) {
     val contentAlpha = if (enabled) 1f else 0.38f
+    val sliderSteps = (range.last - range.first - 1).coerceAtLeast(0)
+    val sliderRange = range.first.toFloat()..range.last.toFloat()
+    val sliderState = remember(sliderSteps, sliderRange) {
+        SliderState(value = value.toFloat(), steps = sliderSteps, trackRange = sliderRange)
+    }
+    SideEffect {
+        val target = value.toFloat()
+        if (sliderState.value != target) sliderState.value = target
+    }
     SettingsItemCard(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -546,11 +557,9 @@ fun M3SliderRow(
                 )
             }
             Slider(
-                value = value.toFloat(),
+                state = sliderState,
                 onValueChange = { onValueChange(it.roundToInt()) },
                 onValueChangeFinished = onValueChangeFinished,
-                valueRange = range.first.toFloat()..range.last.toFloat(),
-                steps = (range.last - range.first - 1).coerceAtLeast(0),
                 enabled = enabled,
                 modifier = Modifier
                     .fillMaxWidth()

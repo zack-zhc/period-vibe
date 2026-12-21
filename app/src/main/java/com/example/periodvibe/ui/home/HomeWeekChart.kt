@@ -1,10 +1,7 @@
 package com.example.periodvibe.ui.home
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -241,7 +238,7 @@ internal fun HomeWeekChart(
                     }
             }
 
-            LaunchedEffect(selectedDate, bars) {
+            LaunchedEffect(selectedDate, bars, reducedMotion) {
                 val target = selectedDate ?: return@LaunchedEffect
                 if (target == reportedCenter) return@LaunchedEffect
                 val targetIndex = bars.indexOfFirst { it.date == target }
@@ -252,7 +249,11 @@ internal fun HomeWeekChart(
                 if (!centered) {
                     programmaticScroll = true
                     try {
-                        listState.animateScrollToItem(desiredFirst)
+                        if (reducedMotion) {
+                            listState.scrollToItem(desiredFirst)
+                        } else {
+                            listState.animateScrollToItem(desiredFirst)
+                        }
                     } finally {
                         programmaticScroll = false
                         reportCenter()
@@ -288,7 +289,11 @@ internal fun HomeWeekChart(
                     val pressed by interactionSource.collectIsPressedAsState()
                     val pressScale = animateFloatAsState(
                         targetValue = if (pressed) 0.94f else 1f,
-                        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 120),
+                        animationSpec = if (reducedMotion) {
+                            snap()
+                        } else {
+                            MaterialTheme.motionScheme.fastSpatialSpec()
+                        },
                         label = "weekBarPress$index"
                     )
 
@@ -300,9 +305,12 @@ internal fun HomeWeekChart(
                             scope.launch {
                                 programmaticScroll = true
                                 try {
-                                    listState.animateScrollToItem(
-                                        (index - CenterColumnOffset).coerceIn(0, maxFirstVisible)
-                                    )
+                                    val target = (index - CenterColumnOffset).coerceIn(0, maxFirstVisible)
+                                    if (reducedMotion) {
+                                        listState.scrollToItem(target)
+                                    } else {
+                                        listState.animateScrollToItem(target)
+                                    }
                                 } finally {
                                     programmaticScroll = false
                                     reportCenter()
@@ -340,7 +348,7 @@ internal fun HomeWeekChart(
                                     val edge = (abs(index - centerFloat) / CenterColumnOffset)
                                         .coerceIn(0f, 1f)
                                     alpha = 1f - EdgeFade * edge
-                                    val scale = 1f - EdgeScale * edge
+                                    val scale = if (reducedMotion) 1f else 1f - EdgeScale * edge
                                     scaleX = scale
                                     scaleY = scale
                                     transformOrigin = TransformOrigin(0.5f, 1f)
@@ -491,23 +499,34 @@ private fun WheelBar(
     val fraction = bar.heightFraction()
     val animatedFraction = animateFloatAsState(
         targetValue = if (revealed) fraction else 0f,
-        animationSpec = tween(
-            durationMillis = if (reducedMotion) 0 else 360,
-            delayMillis = if (reducedMotion) 0 else abs(index) * 8,
-            easing = FastOutSlowInEasing
-        ),
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            MaterialTheme.motionScheme.defaultSpatialSpec()
+        },
         label = "weekBar$index"
     )
     val selectionProgress = animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = if (reducedMotion || !animateSelection) {
-            tween(durationMillis = 0)
+            snap()
         } else {
             MaterialTheme.motionScheme.defaultSpatialSpec()
         },
         label = "weekBarSelection$index"
     )
-    val selectionVisible by remember { derivedStateOf { selectionProgress.value > 0.001f } }
+    val selectionOpacity by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = if (!animateSelection) {
+            snap()
+        } else {
+            MaterialTheme.motionScheme.fastEffectsSpec()
+        },
+        label = "weekBarSelectionAlpha$index"
+    )
+    val selectionVisible by remember {
+        derivedStateOf { selectionProgress.value > 0.001f || selectionOpacity > 0.001f }
+    }
     val badgeInset = badgeSize * BadgeInsetFactor
     val badgeFits by remember(revealed, chartHeight, badgeSize) {
         derivedStateOf {
@@ -517,12 +536,9 @@ private fun WheelBar(
     val badgeScale = animateFloatAsState(
         targetValue = if (badgeFits) 1f else 0f,
         animationSpec = if (reducedMotion) {
-            tween(durationMillis = 0)
+            snap()
         } else {
-            spring(
-                dampingRatio = 0.55f,
-                stiffness = Spring.StiffnessMediumLow
-            )
+            MaterialTheme.motionScheme.fastSpatialSpec()
         },
         label = "weekBadge$index"
     )
@@ -540,7 +556,7 @@ private fun WheelBar(
                     .fillMaxHeight()
                     .graphicsLayer {
                         val progress = selectionProgress.value
-                        alpha = progress
+                        alpha = selectionOpacity
                         scaleX = 0.62f + 0.38f * progress
                         scaleY = 0.88f + 0.12f * progress
                         transformOrigin = TransformOrigin(0.5f, 1f)

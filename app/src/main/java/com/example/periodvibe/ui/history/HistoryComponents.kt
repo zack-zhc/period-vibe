@@ -1,9 +1,8 @@
 package com.example.periodvibe.ui.history
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -78,6 +77,7 @@ import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.ui.components.ContentWidthPolicy
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.historyDisplayNameRes
@@ -149,7 +149,12 @@ internal fun historySegmentShape(
     lastIndex: Int,
     selected: Boolean
 ): Shape {
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
+    val reducedMotion = rememberReducedMotion()
+    val spatialSpec = if (reducedMotion) {
+        snap<Dp>()
+    } else {
+        MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
+    }
     val first = index == 0
     val last = index == lastIndex
     val topRadius by animateDpAsState(
@@ -187,9 +192,7 @@ private val SwipeActionStride = SwipeActionSize + SwipeActionGap
 
 private enum class SwipeState { Settled, Revealed, Dismissed }
 
-private val SwipeSnapSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
-
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun HistorySwipeRow(
     shape: Shape,
@@ -204,6 +207,8 @@ internal fun HistorySwipeRow(
     require(actions.isNotEmpty()) { "A swipe row needs at least one action" }
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val endSign = if (isRtl) 1f else -1f
+    val motion = MaterialTheme.motionScheme
+    val reducedMotion = rememberReducedMotion()
     val revealWidthPx = with(LocalDensity.current) {
         (SwipeActionStride * actions.size).toPx()
     }
@@ -218,30 +223,50 @@ internal fun HistorySwipeRow(
     var settledState by remember { mutableStateOf(SwipeState.Settled) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
 
-    fun settleTo(target: SwipeState) {
+    fun settleTo(target: SwipeState, releaseVelocity: Float = 0f) {
         settleJob?.cancel()
         when (target) {
             SwipeState.Settled -> {
                 settledState = SwipeState.Settled
-                settleJob = scope.launch {
-                    animate(revealedAmount, 0f, animationSpec = SwipeSnapSpec) { value, _ ->
-                        revealedAmount = value
-                    }
+                if (reducedMotion) {
+                    revealedAmount = 0f
                     onRevealedChange(false)
+                } else {
+                    settleJob = scope.launch {
+                        Animatable(
+                            initialValue = revealedAmount,
+                            visibilityThreshold = 0.5f
+                        ).animateTo(
+                            targetValue = 0f,
+                            animationSpec = motion.defaultSpatialSpec<Float>(),
+                            initialVelocity = releaseVelocity
+                        ) {
+                            revealedAmount = value.coerceIn(0f, rowWidthPx)
+                        }
+                        onRevealedChange(false)
+                    }
                 }
             }
 
             SwipeState.Revealed -> {
                 settledState = SwipeState.Revealed
-                settleJob = scope.launch {
-                    animate(
-                        revealedAmount,
-                        revealWidthPx,
-                        animationSpec = SwipeSnapSpec
-                    ) { value, _ ->
-                        revealedAmount = value
-                    }
+                if (reducedMotion) {
+                    revealedAmount = revealWidthPx.coerceIn(0f, rowWidthPx)
                     onRevealedChange(true)
+                } else {
+                    settleJob = scope.launch {
+                        Animatable(
+                            initialValue = revealedAmount,
+                            visibilityThreshold = 0.5f
+                        ).animateTo(
+                            targetValue = revealWidthPx,
+                            animationSpec = motion.defaultSpatialSpec<Float>(),
+                            initialVelocity = releaseVelocity
+                        ) {
+                            revealedAmount = value.coerceIn(0f, rowWidthPx)
+                        }
+                        onRevealedChange(true)
+                    }
                 }
             }
 
@@ -297,14 +322,15 @@ internal fun HistorySwipeRow(
                         val width = rowWidthPx.coerceAtLeast(revealWidthPx)
                         val projected =
                             (revealedAmount + velocity * endSign * 0.1f).coerceAtLeast(0f)
+                        val releaseVelocity = velocity * endSign
                         when {
                             projected >= width * 0.6f ->
-                                settleTo(SwipeState.Dismissed)
+                                settleTo(SwipeState.Dismissed, releaseVelocity)
 
                             projected >= revealWidthPx * 0.45f ->
-                                settleTo(SwipeState.Revealed)
+                                settleTo(SwipeState.Revealed, releaseVelocity)
 
-                            else -> settleTo(SwipeState.Settled)
+                            else -> settleTo(SwipeState.Settled, releaseVelocity)
                         }
                     }
                 ),

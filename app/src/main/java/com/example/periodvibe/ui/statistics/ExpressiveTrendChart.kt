@@ -1,8 +1,6 @@
 package com.example.periodvibe.ui.statistics
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -48,6 +46,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.periodvibe.R
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.utils.AppDateFormats
 import java.time.format.DateTimeFormatter
@@ -210,6 +209,7 @@ internal fun ExpressiveCycleTrendChart(
 ) {
     if (points.isEmpty()) return
 
+    val reducedMotion = rememberReducedMotion()
     val locale = LocalConfiguration.current.locales[0]
     val dateFormatter = remember(locale) { AppDateFormats.monthDayFormatter(locale) }
     val textMeasurer = rememberTextMeasurer()
@@ -253,10 +253,15 @@ internal fun ExpressiveCycleTrendChart(
         }
     }
 
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(points) {
-        reveal.snapTo(0f)
-        reveal.animateTo(1f, animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing))
+    val revealSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val reveal = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(points, reducedMotion) {
+        if (reducedMotion) {
+            reveal.snapTo(1f)
+        } else {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, animationSpec = revealSpec)
+        }
     }
 
     val safeSelectedIndex = selectedIndex.coerceIn(0, points.lastIndex)

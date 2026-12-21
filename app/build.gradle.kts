@@ -8,7 +8,8 @@ plugins {
 
 android {
     namespace = "com.example.periodvibe"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.example.periodvibe"
@@ -63,8 +64,8 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
-    implementation("androidx.compose.material3:material3:1.5.0-alpha18")
-    implementation("androidx.compose.material3:material3-window-size-class:1.5.0-alpha18")
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.material3.window.size)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.graphics.shapes)

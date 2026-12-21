@@ -97,7 +97,8 @@ fun RecordSheetM3(
     AdaptiveSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        phoneHeightFraction = RecordSheetHeightFraction
+        phoneHeightFraction = RecordSheetHeightFraction,
+        contentHandlesScrolling = true
     ) { sheetScope ->
         RecordSheetM3Content(
             initialDate = initialDate,

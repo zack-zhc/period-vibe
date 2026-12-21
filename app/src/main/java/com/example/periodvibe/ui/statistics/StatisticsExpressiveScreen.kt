@@ -1,10 +1,8 @@
 package com.example.periodvibe.ui.statistics
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -1169,6 +1167,7 @@ private fun SymptomStatsCard(
     records: List<DailyRecord>,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotion()
     val stats = remember(records) { records.toSymptomStats() }
     val daysWithSymptoms = remember(records) { records.count { it.symptoms.isNotEmpty() } }
     val supportingColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1205,7 +1204,11 @@ private fun SymptomStatsCard(
                     }
                     val fraction by animateFloatAsState(
                         targetValue = target,
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                        animationSpec = if (reducedMotion) {
+                            snap()
+                        } else {
+                            MaterialTheme.motionScheme.defaultSpatialSpec()
+                        },
                         label = "symptomBar"
                     )
                     Column(
@@ -1437,9 +1440,13 @@ private fun StatisticsExpressiveEmptyState(
                     }
                     Box(modifier = Modifier.weight(1f).widthIn(max = 560.dp)) {
                         StatisticsEmptyTrendCard(
-                            progress = entered,
+                            effectsProgress = entered.effects,
                             compact = compactHeight,
-                            modifier = Modifier.enterEffect(entered, delay = 0.1f)
+                            modifier = Modifier.enterEffect(
+                                spatial = entered.spatial,
+                                effects = entered.effects,
+                                delay = 0.1f
+                            )
                         )
                     }
                 }
@@ -1470,9 +1477,13 @@ private fun StatisticsExpressiveEmptyState(
                     StatisticsEmptyHeadline(centered = true, titleSize = 32.sp)
                     Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 22.dp))
                     StatisticsEmptyTrendCard(
-                        progress = entered,
+                        effectsProgress = entered.effects,
                         compact = compactHeight,
-                        modifier = Modifier.enterEffect(entered, delay = 0.1f)
+                        modifier = Modifier.enterEffect(
+                            spatial = entered.spatial,
+                            effects = entered.effects,
+                            delay = 0.1f
+                        )
                     )
                     Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 22.dp))
                     StatisticsEmptyCta(
@@ -1524,7 +1535,7 @@ private fun StatisticsEmptyCta(onRecordClick: () -> Unit, modifier: Modifier = M
 
 @Composable
 private fun StatisticsEmptyTrendCard(
-    progress: State<Float>,
+    effectsProgress: State<Float>,
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -1566,7 +1577,7 @@ private fun StatisticsEmptyTrendCard(
             }
             Spacer(modifier = Modifier.height(if (compact) 10.dp else 14.dp))
             StatisticsEmptyTrendChart(
-                progress = progress,
+                effectsProgress = effectsProgress,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(if (compact) 108.dp else 150.dp)
@@ -1600,12 +1611,15 @@ private fun StatisticsEmptyTrendCard(
 }
 
 @Composable
-private fun StatisticsEmptyTrendChart(progress: State<Float>, modifier: Modifier = Modifier) {
+private fun StatisticsEmptyTrendChart(
+    effectsProgress: State<Float>,
+    modifier: Modifier = Modifier
+) {
     val primary = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
     Canvas(modifier = modifier.clearAndSetSemantics {}) {
-        val enterProgress = progress.value
+        val enterProgress = effectsProgress.value
         val edge = 12.dp.toPx()
         val left = edge
         val right = size.width - edge
@@ -1712,26 +1726,42 @@ private fun emptyTrendPath(points: List<Offset>): Path {
     return path
 }
 
+private data class StatisticsEmptyEnter(
+    val spatial: State<Float>,
+    val effects: State<Float>
+)
+
 @Composable
-private fun rememberStatisticsEmptyEnter(): State<Float> {
+private fun rememberStatisticsEmptyEnter(): StatisticsEmptyEnter {
     val reducedMotion = rememberReducedMotion()
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
-    return animateFloatAsState(
+    val spatial = animateFloatAsState(
         targetValue = if (entered || reducedMotion) 1f else 0f,
         animationSpec = if (reducedMotion) {
-            tween(durationMillis = 0)
+            snap()
         } else {
-            spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)
+            MaterialTheme.motionScheme.defaultSpatialSpec()
         },
-        label = "statisticsEmptyEnter"
+        label = "statisticsEmptySpatial"
     )
+    val effects = animateFloatAsState(
+        targetValue = if (entered) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "statisticsEmptyEffects"
+    )
+    return StatisticsEmptyEnter(spatial = spatial, effects = effects)
 }
 
-private fun Modifier.enterEffect(entered: State<Float>, delay: Float = 0f): Modifier = graphicsLayer {
-    val progress = ((entered.value - delay) / (1f - delay)).coerceIn(0f, 1f)
-    alpha = progress
-    translationY = (1f - progress) * 18.dp.toPx()
+private fun Modifier.enterEffect(
+    spatial: State<Float>,
+    effects: State<Float>,
+    delay: Float = 0f
+): Modifier = graphicsLayer {
+    val spatialProgress = ((spatial.value - delay) / (1f - delay)).coerceIn(0f, 1f)
+    val effectsProgress = ((effects.value - delay) / (1f - delay)).coerceIn(0f, 1f)
+    alpha = effectsProgress
+    translationY = (1f - spatialProgress) * 18.dp.toPx()
 }
 
 private fun expressivePreviewPoints(

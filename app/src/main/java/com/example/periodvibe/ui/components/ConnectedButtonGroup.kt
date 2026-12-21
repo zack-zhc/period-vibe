@@ -42,7 +42,7 @@ fun ConnectedButtonGroup(
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = ToggleButtonDefaults.toggleButtonColors()
+                colors = ToggleButtonDefaults.colors()
             ) {
                 Text(
                     text = label,

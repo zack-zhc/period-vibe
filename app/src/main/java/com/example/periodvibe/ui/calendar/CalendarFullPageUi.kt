@@ -2,8 +2,9 @@ package com.example.periodvibe.ui.calendar
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,6 +104,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,6 +117,7 @@ import com.example.periodvibe.domain.usecase.CalendarDayType
 import com.example.periodvibe.domain.usecase.CycleWithRecords
 import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.displayNameRes
 import com.example.periodvibe.ui.emoji
 import com.example.periodvibe.ui.historyDisplayNameRes
@@ -128,7 +132,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlin.math.min
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CalendarPageHeader(
     yearMonth: YearMonth,
@@ -170,21 +174,28 @@ internal fun CalendarPageHeader(
             AnimatedContent(
                 targetState = yearMonth,
                 transitionSpec = {
+                    val enter = fadeIn(motion.defaultEffectsSpec<Float>())
+                    val exit = fadeOut(motion.fastEffectsSpec<Float>())
                     if (reducedMotion) {
-                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        (enter togetherWith exit).using(null)
                     } else {
                         val forward = targetState > initialState
-                        (
+                        val transform = (
                             slideInHorizontally(
                                 animationSpec = motion.defaultSpatialSpec(),
                                 initialOffsetX = { if (forward) it / 3 else -it / 3 }
-                            ) + fadeIn(motion.defaultEffectsSpec())
-                            ) togetherWith (
+                            ) + enter
+                        ) togetherWith (
                             slideOutHorizontally(
                                 animationSpec = motion.defaultSpatialSpec(),
                                 targetOffsetX = { if (forward) -it / 3 else it / 3 }
-                            ) + fadeOut(motion.defaultEffectsSpec())
-                            )
+                            ) + exit
+                        )
+                        transform.using(
+                            SizeTransform(clip = false) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        )
                     }
                 },
                 label = "calendarHeaderMonth",
@@ -770,6 +781,7 @@ private fun DayTile(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FullMonthSkeleton(
     month: YearMonth,
@@ -1025,12 +1037,15 @@ internal fun MonthRecordsSheetContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MonthRecordCard(
     cycleWithRecords: CycleWithRecords,
     compactHeight: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val motion = MaterialTheme.motionScheme
+    val reducedMotion = rememberReducedMotion()
     var expanded by rememberSaveable(cycleWithRecords.cycle.id) { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     val yearMonthFormatter = remember(locale) { AppDateFormats.yearMonthFormatter(locale) }
@@ -1055,7 +1070,11 @@ private fun MonthRecordCard(
     )
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(200),
+        animationSpec = if (reducedMotion) {
+            snap<Float>()
+        } else {
+            motion.defaultSpatialSpec<Float>()
+        },
         label = "calendarMonthRecordChevron"
     )
 
@@ -1173,8 +1192,18 @@ private fun MonthRecordCard(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(tween(220)) + fadeIn(tween(160)),
-                exit = shrinkVertically(tween(180)) + fadeOut(tween(120))
+                enter = if (reducedMotion) {
+                    fadeIn(motion.defaultEffectsSpec<Float>())
+                } else {
+                    expandVertically(motion.defaultSpatialSpec<IntSize>()) +
+                        fadeIn(motion.defaultEffectsSpec<Float>())
+                },
+                exit = if (reducedMotion) {
+                    fadeOut(motion.fastEffectsSpec<Float>())
+                } else {
+                    shrinkVertically(motion.defaultSpatialSpec<IntSize>()) +
+                        fadeOut(motion.fastEffectsSpec<Float>())
+                }
             ) {
                 Column(
                     modifier = Modifier

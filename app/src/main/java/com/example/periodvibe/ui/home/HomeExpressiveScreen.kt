@@ -7,10 +7,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -74,6 +72,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -119,6 +118,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -218,6 +219,7 @@ fun HomeExpressiveScreen(
 
     val successState = homeData as? HomeUiState.Success
     val reducedMotion = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
 
     // 逻辑层的跨零点定时刷新在设备深睡时会被推迟（delay 走 uptime，睡眠期不前进）：
     // 回到前台再补一次取数，保证页头日期 / 贴士 / "补记昨天" / 相位天数不滞留在昨天
@@ -255,15 +257,21 @@ fun HomeExpressiveScreen(
             },
             transitionSpec = {
                 if (reducedMotion) {
-                    fadeIn(tween(durationMillis = 0)) togetherWith fadeOut(tween(durationMillis = 0))
+                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                        fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(null)
                 } else {
-                    (fadeIn(tween(durationMillis = 240, delayMillis = 60)) +
+                    (fadeIn(motion.defaultEffectsSpec<Float>()) +
                         scaleIn(
-                            animationSpec = tween(durationMillis = 240, delayMillis = 60),
+                            animationSpec = motion.defaultSpatialSpec<Float>(),
                             initialScale = 0.96f
                         ))
-                        .togetherWith(fadeOut(tween(durationMillis = 60)))
-                        .using(SizeTransform(clip = false))
+                        .togetherWith(fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(
+                            SizeTransform(clip = false) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        )
                 }
             },
             label = "homeState"
@@ -528,6 +536,7 @@ private fun PhaseSkyHomeBody(
     val success = homeState as? HomeUiState.Success
     val empty = success == null
     val reducedMotion = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
     val model = rememberHomeHeroModel(success, today, initialFocusedDate)
 
     val onCtaClick: () -> Unit = {
@@ -567,7 +576,7 @@ private fun PhaseSkyHomeBody(
             )
             AnimatedContent(
                 targetState = empty,
-                transitionSpec = { homePaperTransition(reducedMotion) },
+                transitionSpec = { homePaperTransition(motion, reducedMotion) },
                 label = "homePaperWide",
                 modifier = Modifier
                     .weight(if (form.isTabletForm) 1.05f else 1f)
@@ -637,7 +646,7 @@ private fun PhaseSkyHomeBody(
             }
             AnimatedContent(
                 targetState = empty,
-                transitionSpec = { homePaperTransition(reducedMotion) },
+                transitionSpec = { homePaperTransition(motion, reducedMotion) },
                 label = "homePaper",
                 modifier = Modifier.fillMaxWidth()
             ) { isEmpty ->
@@ -675,14 +684,33 @@ private fun PhaseSkyHomeBody(
     }
 }
 
-private fun homePaperTransition(reducedMotion: Boolean): ContentTransform {
-    val enterMs = if (reducedMotion) 0 else 240
-    val enterDelay = if (reducedMotion) 0 else 60
-    val exitMs = if (reducedMotion) 0 else 120
-    return (fadeIn(tween(durationMillis = enterMs, delayMillis = enterDelay)) +
-        slideInVertically(tween(durationMillis = enterMs, delayMillis = enterDelay)) { it / 16 }) togetherWith
-        (fadeOut(tween(durationMillis = exitMs)) +
-            slideOutVertically(tween(durationMillis = exitMs)) { -it / 16 })
+private fun homePaperTransition(motion: MotionScheme, reducedMotion: Boolean): ContentTransform {
+    val enter = fadeIn(motion.defaultEffectsSpec<Float>())
+    val exit = fadeOut(motion.fastEffectsSpec<Float>())
+    if (reducedMotion) {
+        return ContentTransform(
+            targetContentEnter = enter,
+            initialContentExit = exit,
+            sizeTransform = null
+        )
+    }
+    val enterWithSlide = enter +
+        slideInVertically(
+            animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+            initialOffsetY = { it / 16 }
+        )
+    val exitWithSlide = exit +
+        slideOutVertically(
+            animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+            targetOffsetY = { -it / 16 }
+        )
+    return ContentTransform(
+        targetContentEnter = enterWithSlide,
+        initialContentExit = exitWithSlide,
+        sizeTransform = SizeTransform(clip = true) { _, _ ->
+            motion.defaultSpatialSpec<IntSize>()
+        }
+    )
 }
 
 @Composable
@@ -702,6 +730,7 @@ private fun SkyHeroColumn(
     val showLate = model.isTodayFocused && (model.success?.overdueDays ?: 0) > 0
     val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else model.info.ink
     val reducedMotion = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
 
     Column(
         modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
@@ -713,10 +742,27 @@ private fun SkyHeroColumn(
         AnimatedContent(
             targetState = if (empty) null else focusedEyebrow(model.subjectPhase, showLate),
             transitionSpec = {
-                val enter = tween<Float>(if (reducedMotion) 0 else 220)
-                val exit = tween<Float>(if (reducedMotion) 0 else 120)
-                (fadeIn(enter) + slideInVertically { -it / 4 }) togetherWith
-                    (fadeOut(exit) + slideOutVertically { it / 4 })
+                if (reducedMotion) {
+                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                        fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(null)
+                } else {
+                    ((fadeIn(motion.defaultEffectsSpec<Float>()) +
+                        slideInVertically(
+                            animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                            initialOffsetY = { -it / 4 }
+                        )) togetherWith
+                        (fadeOut(motion.fastEffectsSpec<Float>()) +
+                            slideOutVertically(
+                                animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                                targetOffsetY = { it / 4 }
+                            )))
+                        .using(
+                            SizeTransform(clip = true) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        )
+                }
             },
             label = "homeEyebrow",
             modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -733,13 +779,22 @@ private fun SkyHeroColumn(
         AnimatedContent(
             targetState = empty,
             transitionSpec = {
-                val enter = tween<Float>(
-                    durationMillis = if (reducedMotion) 0 else 240,
-                    delayMillis = if (reducedMotion) 0 else 50
-                )
-                val exit = tween<Float>(if (reducedMotion) 0 else 120)
-                (fadeIn(enter) + scaleIn(enter, initialScale = 0.98f)) togetherWith
-                    fadeOut(exit) using SizeTransform(clip = false)
+                if (reducedMotion) {
+                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                        fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(null)
+                } else {
+                    ((fadeIn(motion.defaultEffectsSpec<Float>()) +
+                        scaleIn(
+                            animationSpec = motion.defaultSpatialSpec<Float>(),
+                            initialScale = 0.98f
+                        )) togetherWith fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(
+                            SizeTransform(clip = false) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        )
+                }
             },
             label = "homeCountdown",
             modifier = Modifier.fillMaxWidth()
@@ -775,8 +830,8 @@ private fun SkyHeroColumn(
 
         AnimatedVisibility(
             visible = empty,
-            enter = fadeIn(tween(if (reducedMotion) 0 else 200)),
-            exit = fadeOut(tween(if (reducedMotion) 0 else 90))
+            enter = fadeIn(motion.defaultEffectsSpec<Float>()),
+            exit = fadeOut(motion.fastEffectsSpec<Float>())
         ) {
             Text(
                 text = stringResource(R.string.home_empty_chart_hint),
@@ -792,12 +847,19 @@ private fun SkyHeroColumn(
         AnimatedContent(
             targetState = empty,
             transitionSpec = {
-                val enter = tween<Float>(
-                    durationMillis = if (reducedMotion) 0 else 220,
-                    delayMillis = if (reducedMotion) 0 else 40
-                )
-                val exit = tween<Float>(if (reducedMotion) 0 else 120)
-                fadeIn(enter) togetherWith fadeOut(exit) using SizeTransform(clip = false)
+                if (reducedMotion) {
+                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                        fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(null)
+                } else {
+                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                        fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(
+                            SizeTransform(clip = false) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        )
+                }
             },
             label = "homeCta",
             modifier = Modifier.fillMaxWidth()
@@ -1050,6 +1112,7 @@ private fun SkyCoverPane(
     val showLate = model.isTodayFocused && (model.success?.overdueDays ?: 0) > 0
     val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else model.info.ink
     val reducedMotion = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
 
     Box(
         modifier = modifier
@@ -1092,10 +1155,27 @@ private fun SkyCoverPane(
             AnimatedContent(
                 targetState = if (empty) null else focusedEyebrow(model.subjectPhase, showLate),
                 transitionSpec = {
-                    val enter = tween<Float>(if (reducedMotion) 0 else 220)
-                    val exit = tween<Float>(if (reducedMotion) 0 else 120)
-                    (fadeIn(enter) + slideInVertically { -it / 4 }) togetherWith
-                        (fadeOut(exit) + slideOutVertically { it / 4 })
+                    if (reducedMotion) {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>()))
+                            .using(null)
+                    } else {
+                        ((fadeIn(motion.defaultEffectsSpec<Float>()) +
+                            slideInVertically(
+                                animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                                initialOffsetY = { -it / 4 }
+                            )) togetherWith
+                            (fadeOut(motion.fastEffectsSpec<Float>()) +
+                                slideOutVertically(
+                                    animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                                    targetOffsetY = { it / 4 }
+                                )))
+                            .using(
+                                SizeTransform(clip = true) { _, _ ->
+                                    motion.defaultSpatialSpec<IntSize>()
+                                }
+                            )
+                    }
                 },
                 label = "coverEyebrow"
             ) { text ->
@@ -1113,13 +1193,22 @@ private fun SkyCoverPane(
             AnimatedContent(
                 targetState = empty,
                 transitionSpec = {
-                    val enter = tween<Float>(
-                        durationMillis = if (reducedMotion) 0 else 240,
-                        delayMillis = if (reducedMotion) 0 else 50
-                    )
-                    val exit = tween<Float>(if (reducedMotion) 0 else 120)
-                    (fadeIn(enter) + scaleIn(enter, initialScale = 0.98f)) togetherWith
-                        fadeOut(exit) using SizeTransform(clip = false)
+                    if (reducedMotion) {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>()))
+                            .using(null)
+                    } else {
+                        ((fadeIn(motion.defaultEffectsSpec<Float>()) +
+                            scaleIn(
+                                animationSpec = motion.defaultSpatialSpec<Float>(),
+                                initialScale = 0.98f
+                            )) togetherWith fadeOut(motion.fastEffectsSpec<Float>()))
+                            .using(
+                                SizeTransform(clip = false) { _, _ ->
+                                    motion.defaultSpatialSpec<IntSize>()
+                                }
+                            )
+                    }
                 },
                 label = "coverCountdown",
                 modifier = Modifier.fillMaxWidth()
@@ -1156,8 +1245,8 @@ private fun SkyCoverPane(
 
             AnimatedVisibility(
                 visible = empty && !form.isCompactHeight,
-                enter = fadeIn(tween(if (reducedMotion) 0 else 200)),
-                exit = fadeOut(tween(if (reducedMotion) 0 else 90))
+                enter = fadeIn(motion.defaultEffectsSpec<Float>()),
+                exit = fadeOut(motion.fastEffectsSpec<Float>())
             ) {
                 Text(
                     text = stringResource(R.string.home_empty_chart_hint),
@@ -1177,12 +1266,19 @@ private fun SkyCoverPane(
             AnimatedContent(
                 targetState = empty,
                 transitionSpec = {
-                    val enter = tween<Float>(
-                        durationMillis = if (reducedMotion) 0 else 220,
-                        delayMillis = if (reducedMotion) 0 else 40
-                    )
-                    val exit = tween<Float>(if (reducedMotion) 0 else 120)
-                    fadeIn(enter) togetherWith fadeOut(exit) using SizeTransform(clip = false)
+                    if (reducedMotion) {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>()))
+                            .using(null)
+                    } else {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>()))
+                            .using(
+                                SizeTransform(clip = false) { _, _ ->
+                                    motion.defaultSpatialSpec<IntSize>()
+                                }
+                            )
+                    }
                 },
                 label = "coverCta",
                 modifier = Modifier.fillMaxWidth()
@@ -1235,6 +1331,7 @@ private fun FactsPane(
     val blockGap = if (compact) 14.dp else 24.dp
     val promptGap = if (compact) 10.dp else 16.dp
     val reducedMotion = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
 
     Column(
         modifier = modifier
@@ -1247,17 +1344,28 @@ private fun FactsPane(
             targetState = focusedDate,
             transitionSpec = {
                 if (!animateDayChange) {
-                    (fadeIn(tween(0)) togetherWith fadeOut(tween(0)))
-                        .using(SizeTransform(clip = false) { _, _ -> tween(0) })
+                    (fadeIn(snap<Float>()) togetherWith fadeOut(snap<Float>()))
+                        .using(SizeTransform(clip = false) { _, _ -> snap<IntSize>() })
+                } else if (reducedMotion) {
+                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                        fadeOut(motion.fastEffectsSpec<Float>()))
+                        .using(null)
                 } else {
-                    val enterMillis = if (reducedMotion) 0 else 200
-                    val enterDelay = if (reducedMotion) 0 else 60
-                    val exitMillis = if (reducedMotion) 0 else 120
-                    ((fadeIn(tween(enterMillis, delayMillis = enterDelay)) +
-                        slideInVertically(tween(enterMillis, delayMillis = enterDelay)) { it / 12 }) togetherWith
-                        (fadeOut(tween(exitMillis)) +
-                            slideOutVertically(tween(exitMillis)) { -it / 12 }))
-                        .using(SizeTransform(clip = false))
+                    ((fadeIn(motion.defaultEffectsSpec<Float>()) +
+                        slideInVertically(
+                            animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                            initialOffsetY = { it / 12 }
+                        )) togetherWith
+                        (fadeOut(motion.fastEffectsSpec<Float>()) +
+                            slideOutVertically(
+                                animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                                targetOffsetY = { -it / 12 }
+                            )))
+                        .using(
+                            SizeTransform(clip = false) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        )
                 }
             },
             label = "focusedDayContent",
@@ -1423,21 +1531,27 @@ private fun HeroPrimaryActions(
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
     val target = if (isFutureFocused) 1f else 0f
-    val progress by animateFloatAsState(
+    val spatialProgress by animateFloatAsState(
         targetValue = target,
         animationSpec = if (reducedMotion) {
-            tween(durationMillis = 0)
+            snap()
         } else {
-            tween(durationMillis = 300, easing = FastOutSlowInEasing)
+            motion.defaultSpatialSpec<Float>()
         },
-        label = "heroActionsMorph"
+        label = "heroActionsSpatial"
+    )
+    val effectsProgress by animateFloatAsState(
+        targetValue = target,
+        animationSpec = motion.defaultEffectsSpec<Float>(),
+        label = "heroActionsEffects"
     )
     val morphOrigin = TransformOrigin(0.5f, 0.5f)
-    val singleEnabled by remember(isSaving) { derivedStateOf { !isSaving && progress < 0.5f } }
-    val dualEnabled by remember(isSaving) { derivedStateOf { !isSaving && progress >= 0.5f } }
-    val singleSemanticsCleared by remember { derivedStateOf { progress > 0.3f } }
-    val dualSemanticsCleared by remember { derivedStateOf { progress < 0.7f } }
+    val singleEnabled by remember(isSaving) { derivedStateOf { !isSaving && spatialProgress < 0.5f } }
+    val dualEnabled by remember(isSaving) { derivedStateOf { !isSaving && spatialProgress >= 0.5f } }
+    val singleSemanticsCleared by remember { derivedStateOf { spatialProgress > 0.3f } }
+    val dualSemanticsCleared by remember { derivedStateOf { spatialProgress < 0.7f } }
     // 两层在动画期间叠加；非激活层仍带 pointerInput（禁用态 Button 也会参与命中测试），
     // 会把点击从下面的激活层抢走。用 zIndex 保证"视觉上在上"的那层同时是命中测试的最上层。
     val singleZ = if (isFutureFocused) 0f else 1f
@@ -1449,9 +1563,10 @@ private fun HeroPrimaryActions(
                 .fillMaxWidth()
                 .zIndex(singleZ)
                 .graphicsLayer {
-                    val singleProgress = (progress * 2f).coerceIn(0f, 1f)
-                    alpha = 1f - singleProgress
-                    scaleX = 1f - 0.45f * singleProgress
+                    val singleSpatialProgress = (spatialProgress * 2f).coerceIn(0f, 1f)
+                    val singleEffectsProgress = (effectsProgress * 2f).coerceIn(0f, 1f)
+                    alpha = 1f - singleEffectsProgress
+                    scaleX = if (reducedMotion) 1f else 1f - 0.45f * singleSpatialProgress
                     transformOrigin = morphOrigin
                 }
                 .then(if (singleSemanticsCleared) Modifier.clearAndSetSemantics { } else Modifier)
@@ -1479,9 +1594,10 @@ private fun HeroPrimaryActions(
                 .fillMaxWidth()
                 .zIndex(dualZ)
                 .graphicsLayer {
-                    val dualProgress = ((progress - 0.5f) * 2f).coerceIn(0f, 1f)
-                    alpha = dualProgress
-                    scaleX = 0.55f + 0.45f * dualProgress
+                    val dualSpatialProgress = ((spatialProgress - 0.5f) * 2f).coerceIn(0f, 1f)
+                    val dualEffectsProgress = ((effectsProgress - 0.5f) * 2f).coerceIn(0f, 1f)
+                    alpha = dualEffectsProgress
+                    scaleX = if (reducedMotion) 1f else 0.55f + 0.45f * dualSpatialProgress
                     transformOrigin = morphOrigin
                 }
                 .then(if (dualSemanticsCleared) Modifier.clearAndSetSemantics { } else Modifier)
@@ -1621,10 +1737,14 @@ private fun SplitPrimaryButton(
     val height = maxOf(56.dp, minHeight)
     var menuOpen by remember { mutableStateOf(false) }
     val reducedMotion = rememberReducedMotion()
-    val rotationDuration = if (reducedMotion) 0 else 200
+    val motion = MaterialTheme.motionScheme
     val iconRotation by animateFloatAsState(
         targetValue = if (menuOpen) 180f else 0f,
-        animationSpec = tween(durationMillis = rotationDuration),
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            motion.defaultSpatialSpec<Float>()
+        },
         label = "menuIconRotation"
     )
     val colors = ButtonDefaults.buttonColors(
@@ -1665,8 +1785,27 @@ private fun SplitPrimaryButton(
             AnimatedContent(
                 targetState = label,
                 transitionSpec = {
-                    (fadeIn(tween(200)) + slideInVertically { it / 3 }) togetherWith
-                        (fadeOut(tween(140)) + slideOutVertically { -it / 3 })
+                    if (reducedMotion) {
+                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
+                            fadeOut(motion.fastEffectsSpec<Float>()))
+                            .using(null)
+                    } else {
+                        ((fadeIn(motion.defaultEffectsSpec<Float>()) +
+                            slideInVertically(
+                                animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                                initialOffsetY = { it / 3 }
+                            )) togetherWith
+                            (fadeOut(motion.fastEffectsSpec<Float>()) +
+                                slideOutVertically(
+                                    animationSpec = motion.defaultSpatialSpec<IntOffset>(),
+                                    targetOffsetY = { -it / 3 }
+                                )))
+                            .using(
+                                SizeTransform(clip = true) { _, _ ->
+                                    motion.defaultSpatialSpec<IntSize>()
+                                }
+                            )
+                    }
                 },
                 label = "ctaLabel"
             ) { text ->
@@ -2251,7 +2390,7 @@ private fun PhaseDetailSheet(
 ) {
     val info = phaseData(phase)
     val tips = stringArrayResource(getTodayTipResArray(phase))
-    AdaptiveSheet(onDismissRequest = onDismiss) {
+    AdaptiveSheet(onDismissRequest = onDismiss, contentHandlesScrolling = true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

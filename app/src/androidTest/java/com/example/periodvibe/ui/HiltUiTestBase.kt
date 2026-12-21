@@ -1,7 +1,7 @@
 package com.example.periodvibe.ui
 
 import android.content.Context
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.periodvibe.MainActivity
 import com.example.periodvibe.data.local.dao.CycleDao

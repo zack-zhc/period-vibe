@@ -1,5 +1,7 @@
 package com.example.periodvibe.ui.calendar
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,6 +67,7 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val CalendarContentMaxWidth = ContentWidthPolicy.CalendarMaxWidth
+private val PageScrollAnimationSpec = tween<Float>(durationMillis = 300, easing = FastOutSlowInEasing)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,7 +146,14 @@ fun CalendarExpressiveScreen(
         val targetPage = (currentYearMonth.year - startMonth.year) * 12 +
             (currentYearMonth.monthValue - startMonth.monthValue)
         if (targetPage != pagerState.currentPage) {
-            pagerState.animateScrollToPage(targetPage)
+            if (reducedMotion) {
+                pagerState.scrollToPage(targetPage)
+            } else {
+                pagerState.animateScrollToPage(
+                    targetPage,
+                    animationSpec = PageScrollAnimationSpec
+                )
+            }
         }
     }
 
@@ -331,7 +341,10 @@ fun CalendarExpressiveScreen(
     }
 
     if (monthRecordsVisible) {
-        AdaptiveSheet(onDismissRequest = { monthRecordsVisible = false }) {
+        AdaptiveSheet(
+            onDismissRequest = { monthRecordsVisible = false },
+            contentHandlesScrolling = true
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -1,9 +1,7 @@
 package com.example.periodvibe.ui.applock
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +46,7 @@ import com.example.periodvibe.ui.theme.extendedColors
 import com.example.periodvibe.ui.components.SheetCloseButton
 import com.example.periodvibe.ui.components.PinGateLayout
 import com.example.periodvibe.ui.components.AppFormFactor
+import com.example.periodvibe.ui.components.rememberReducedMotion
 
 enum class PinSetupMode { SETUP, CHANGE }
 
@@ -67,11 +66,14 @@ fun PinSetupScreen(
     val verifyPin by viewModel.verifyPin.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
+    val reducedMotion = rememberReducedMotion()
+    val checkScaleSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val subColorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
     val cancelBg = extendedColors.segTrack
     var stage by remember { mutableStateOf(if (mode == PinSetupMode.CHANGE) PinStage.VERIFY else PinStage.NEW) }
     var subErrorRes by remember { mutableStateOf<Int?>(null) }
     var showSuccess by remember { mutableStateOf(false) }
-    val checkScale = remember { Animatable(0.3f) }
+    val checkScale = remember { Animatable(if (reducedMotion) 1f else 0.3f) }
 
     LaunchedEffect(uiState) {
         if (uiState is PinSetupUiState.PinSet) {
@@ -86,7 +88,11 @@ fun PinSetupScreen(
     }
     LaunchedEffect(showSuccess) {
         if (showSuccess) {
-            checkScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 195f))
+            if (reducedMotion) {
+                checkScale.snapTo(1f)
+            } else {
+                checkScale.animateTo(1f, checkScaleSpec)
+            }
             delay(1100)
             onPinSet()
         }
@@ -225,7 +231,7 @@ fun PinSetupScreen(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                animationSpec = tween(200),
+                animationSpec = subColorSpec,
                 label = "pinSubTip"
             )
             Text(

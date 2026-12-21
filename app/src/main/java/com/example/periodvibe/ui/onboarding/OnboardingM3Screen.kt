@@ -2,11 +2,14 @@ package com.example.periodvibe.ui.onboarding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +73,8 @@ import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+private val PageScrollAnimationSpec = tween<Float>(durationMillis = 300, easing = FastOutSlowInEasing)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -100,10 +106,19 @@ internal fun OnboardingM3Content(
     val isLastPage = pagerState.currentPage == pages.lastIndex
     val metrics = LocalAppFormFactorMetrics.current
     val twoColumn = metrics.isTabletForm || metrics.isCompactHeight
+    val reducedMotion = rememberReducedMotion()
 
     val goPrevious: () -> Unit = {
         scope.launch {
-            pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+            val previousPage = (pagerState.currentPage - 1).coerceAtLeast(0)
+            if (reducedMotion) {
+                pagerState.scrollToPage(previousPage)
+            } else {
+                pagerState.animateScrollToPage(
+                    previousPage,
+                    animationSpec = PageScrollAnimationSpec
+                )
+            }
         }
     }
     BackHandler(enabled = pagerState.currentPage > 0, onBack = goPrevious)
@@ -140,7 +155,8 @@ internal fun OnboardingM3Content(
                     page = pages[page],
                     pageOffset = (pagerState.currentPage - page) +
                         pagerState.currentPageOffsetFraction,
-                    twoColumn = twoColumn
+                    twoColumn = twoColumn,
+                    reducedMotion = reducedMotion
                 )
             }
 
@@ -148,8 +164,19 @@ internal fun OnboardingM3Content(
                 pageCount = pages.size,
                 currentPage = pagerState.currentPage,
                 isLastPage = isLastPage,
+                reducedMotion = reducedMotion,
                 onNext = {
-                    scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                    scope.launch {
+                        val nextPage = pagerState.currentPage + 1
+                        if (reducedMotion) {
+                            pagerState.scrollToPage(nextPage)
+                        } else {
+                            pagerState.animateScrollToPage(
+                                nextPage,
+                                animationSpec = PageScrollAnimationSpec
+                            )
+                        }
+                    }
                 },
                 onCompleteClick = onCompleteClick
             )
@@ -172,9 +199,14 @@ private fun rememberIllustrationTime(): State<Float> {
 private fun OnboardingM3Page(
     page: OnboardingPage,
     pageOffset: Float,
-    twoColumn: Boolean
+    twoColumn: Boolean,
+    reducedMotion: Boolean
 ) {
-    val artScale = 1f - (abs(pageOffset) * 0.06f).coerceIn(0f, 0.06f)
+    val artScale = if (reducedMotion) {
+        1f
+    } else {
+        1f - (abs(pageOffset) * 0.06f).coerceIn(0f, 0.06f)
+    }
     val textAlpha = 1f - (abs(pageOffset) * 0.35f).coerceIn(0f, 0.35f)
     val title = stringResource(page.titleRes)
     val description = stringResource(page.descriptionRes)
@@ -308,11 +340,17 @@ private fun OnboardingM3Footer(
     pageCount: Int,
     currentPage: Int,
     isLastPage: Boolean,
+    reducedMotion: Boolean,
     onNext: () -> Unit,
     onCompleteClick: () -> Unit
 ) {
-    val indicatorSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
-    val labelSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val motion = MaterialTheme.motionScheme
+    val indicatorSpec = if (reducedMotion) {
+        snap<Dp>()
+    } else {
+        motion.defaultSpatialSpec<Dp>()
+    }
+    val labelSpec = motion.defaultEffectsSpec<Float>()
     val pageIndicator = stringResource(R.string.onb_page_indicator, currentPage + 1, pageCount)
 
     Column(
@@ -361,7 +399,17 @@ private fun OnboardingM3Footer(
         ) {
             AnimatedContent(
                 targetState = isLastPage,
-                transitionSpec = { fadeIn(labelSpec) togetherWith fadeOut(labelSpec) },
+                transitionSpec = {
+                    (fadeIn(labelSpec) togetherWith fadeOut(labelSpec)).using(
+                        if (reducedMotion) {
+                            null
+                        } else {
+                            SizeTransform(clip = false) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        }
+                    )
+                },
                 label = "ctaLabel"
             ) { last ->
                 Text(

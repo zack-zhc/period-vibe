@@ -67,6 +67,7 @@ import com.example.periodvibe.ui.components.LocalBottomBarInset
 import com.example.periodvibe.ui.components.LocalNavRailVisible
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.currentWindowSizeClass
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.components.supportsListDetailPanes
 import com.example.periodvibe.ui.calendar.CalendarExpressiveScreen
 import com.example.periodvibe.ui.home.HomeExpressiveScreen
@@ -99,7 +100,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 private const val ANIMATION_DURATION = 300
-
 private const val PREDICTIVE_POP_DURATION = 350
 private val PREDICTIVE_POP_FADE_OUT_DURATION = (PREDICTIVE_POP_DURATION * 0.35f).toInt()
 private val PredictivePopEasing = CubicBezierEasing(0.1f, 0.1f, 0f, 1f)
@@ -132,51 +132,6 @@ private val CardPopMetadata = metadata {
     }
 }
 
-private val SlideInFromRightMetadata = metadata {
-    put(NavDisplay.TransitionKey) {
-        slideInHorizontally(
-            initialOffsetX = { it },
-            animationSpec = tween(ANIMATION_DURATION)
-        ) togetherWith
-                slideOutHorizontally(
-                    targetOffsetX = { -it / 3 },
-                    animationSpec = tween(ANIMATION_DURATION)
-                )
-    }
-
-    put(NavDisplay.PopTransitionKey) {
-        slideInHorizontally(
-            initialOffsetX = { -it / 3 },
-            animationSpec = tween(ANIMATION_DURATION)
-        ) togetherWith
-                slideOutHorizontally(
-                    targetOffsetX = { it },
-                    animationSpec = tween(ANIMATION_DURATION)
-                )
-    }
-
-    put(NavDisplay.PredictivePopTransitionKey) { predictivePopTransform() }
-}
-
-private val LockTransitionMetadata = metadata {
-    put(NavDisplay.TransitionKey) {
-        ContentTransform(EnterTransition.None, ExitTransition.None)
-    }
-    put(NavDisplay.PopTransitionKey) {
-        (fadeIn(animationSpec = tween(ANIMATION_DURATION)) +
-                scaleIn(initialScale = 0.97f, animationSpec = tween(ANIMATION_DURATION)))
-            .togetherWith(
-                fadeOut(animationSpec = tween(ANIMATION_DURATION)) +
-                        scaleOut(targetScale = 1.03f, animationSpec = tween(ANIMATION_DURATION))
-            )
-    }
-
-    put(NavDisplay.PredictivePopTransitionKey) {
-        fadeIn(animationSpec = tween(ANIMATION_DURATION)) togetherWith
-                fadeOut(animationSpec = tween(ANIMATION_DURATION))
-    }
-}
-
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalAnimationApi::class,
@@ -197,6 +152,110 @@ fun PeriodVibeNavHost(
     var preLockBackStack by rememberSaveable { mutableStateOf<List<Screen>?>(null) }
     val pinSetupViewModel: PinSetupViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberReducedMotion()
+    val motionScheme = MaterialTheme.motionScheme
+    val slideInFromRightMetadata = remember(reducedMotion, motionScheme) {
+        val effectsSpec = motionScheme.defaultEffectsSpec<Float>()
+        metadata {
+            put(NavDisplay.TransitionKey) {
+                if (reducedMotion) {
+                    (
+                        fadeIn(animationSpec = effectsSpec) togetherWith
+                            fadeOut(animationSpec = effectsSpec)
+                    ).using(null)
+                } else {
+                    (
+                        slideInHorizontally(
+                            initialOffsetX = { it },
+                            animationSpec = tween(ANIMATION_DURATION)
+                        ) togetherWith
+                            slideOutHorizontally(
+                                targetOffsetX = { -it / 3 },
+                                animationSpec = tween(ANIMATION_DURATION)
+                            )
+                    ).using(null)
+                }
+            }
+
+            put(NavDisplay.PopTransitionKey) {
+                if (reducedMotion) {
+                    (
+                        fadeIn(animationSpec = effectsSpec) togetherWith
+                            fadeOut(animationSpec = effectsSpec)
+                    ).using(null)
+                } else {
+                    (
+                        slideInHorizontally(
+                            initialOffsetX = { -it / 3 },
+                            animationSpec = tween(ANIMATION_DURATION)
+                        ) togetherWith
+                            slideOutHorizontally(
+                                targetOffsetX = { it },
+                                animationSpec = tween(ANIMATION_DURATION)
+                            )
+                    ).using(null)
+                }
+            }
+
+            put(NavDisplay.PredictivePopTransitionKey) {
+                if (reducedMotion) {
+                    (
+                        fadeIn(animationSpec = effectsSpec) togetherWith
+                            fadeOut(animationSpec = effectsSpec)
+                    ).using(null)
+                } else {
+                    predictivePopTransform().using(null)
+                }
+            }
+        }
+    }
+    val lockTransitionMetadata = remember(reducedMotion, motionScheme) {
+        val effectsSpec = motionScheme.defaultEffectsSpec<Float>()
+        metadata {
+            put(NavDisplay.TransitionKey) {
+                ContentTransform(EnterTransition.None, ExitTransition.None).using(null)
+            }
+            put(NavDisplay.PopTransitionKey) {
+                if (reducedMotion) {
+                    (
+                        fadeIn(animationSpec = effectsSpec) togetherWith
+                            fadeOut(animationSpec = effectsSpec)
+                    ).using(null)
+                } else {
+                    (
+                        fadeIn(animationSpec = tween(ANIMATION_DURATION)) +
+                            scaleIn(
+                                initialScale = 0.97f,
+                                animationSpec = tween(ANIMATION_DURATION)
+                            )
+                    ).togetherWith(
+                        fadeOut(animationSpec = tween(ANIMATION_DURATION)) +
+                            scaleOut(
+                                targetScale = 1.03f,
+                                animationSpec = tween(ANIMATION_DURATION)
+                            )
+                    ).using(null)
+                }
+            }
+
+            put(NavDisplay.PredictivePopTransitionKey) {
+                if (reducedMotion) {
+                    (
+                        fadeIn(animationSpec = effectsSpec) togetherWith
+                            fadeOut(animationSpec = effectsSpec)
+                    ).using(null)
+                } else {
+                    (
+                        fadeIn(animationSpec = tween(ANIMATION_DURATION)) togetherWith
+                            fadeOut(animationSpec = tween(ANIMATION_DURATION))
+                    ).using(null)
+                }
+            }
+        }
+    }
+    val bottomBarFadeSpec = remember(motionScheme) {
+        motionScheme.fastEffectsSpec<Float>()
+    }
 
     val navState = rememberPeriodVibeNavState()
     val navStateUpdated by androidx.compose.runtime.rememberUpdatedState(navState)
@@ -343,7 +402,7 @@ fun PeriodVibeNavHost(
             )
         }
 
-        entry<Screen.AppLock>(metadata = LockTransitionMetadata) {
+        entry<Screen.AppLock>(metadata = lockTransitionMetadata) {
             AppLockScreen(
                 biometricEnabled = settings?.appLockBiometricEnabled == true,
                 onUnlock = unlockAndRestore,
@@ -398,7 +457,7 @@ fun PeriodVibeNavHost(
 
         entry<Screen.Settings>(
             metadata = SettingsListDetailMetadata.ListPane +
-                SlideInFromRightMetadata +
+                slideInFromRightMetadata +
                 CardPopMetadata
         ) {
             PredictiveBackCard {
@@ -438,7 +497,7 @@ fun PeriodVibeNavHost(
 
         entry<Screen.History>(
             metadata = HistoryListDetailMetadata.ListPane +
-                SlideInFromRightMetadata +
+                slideInFromRightMetadata +
                 CardPopMetadata
         ) {
             PredictiveBackCard {
@@ -456,7 +515,7 @@ fun PeriodVibeNavHost(
 
         entry<Screen.HistoryDetail>(
             metadata = HistoryListDetailMetadata.DetailPane +
-                SlideInFromRightMetadata +
+                slideInFromRightMetadata +
                 CardPopMetadata
         ) { key ->
             PredictiveBackCard {
@@ -476,7 +535,7 @@ fun PeriodVibeNavHost(
             )
         }
 
-        entry<Screen.DeveloperOptions>(metadata = SlideInFromRightMetadata + CardPopMetadata) {
+        entry<Screen.DeveloperOptions>(metadata = slideInFromRightMetadata + CardPopMetadata) {
             PredictiveBackCard {
                 DeveloperOptionsM3Screen(
                     modifier = Modifier.fillMaxSize(),
@@ -492,7 +551,7 @@ fun PeriodVibeNavHost(
 
         entry<Screen.CycleParameters>(
             metadata = SettingsListDetailMetadata.DetailPane +
-                SlideInFromRightMetadata +
+                slideInFromRightMetadata +
                 CardPopMetadata
         ) {
             PredictiveBackCard {
@@ -506,7 +565,7 @@ fun PeriodVibeNavHost(
 
         entry<Screen.Reminders>(
             metadata = SettingsListDetailMetadata.DetailPane +
-                SlideInFromRightMetadata +
+                slideInFromRightMetadata +
                 CardPopMetadata
         ) {
             PredictiveBackCard {
@@ -520,7 +579,7 @@ fun PeriodVibeNavHost(
 
         entry<Screen.Privacy>(
             metadata = SettingsListDetailMetadata.DetailPane +
-                SlideInFromRightMetadata +
+                slideInFromRightMetadata +
                 CardPopMetadata
         ) {
             PredictiveBackCard {
@@ -539,7 +598,7 @@ fun PeriodVibeNavHost(
 
         entry<Screen.DataManagement>(
             metadata = SettingsListDetailMetadata.DetailPane +
-                SlideInFromRightMetadata +
+                slideInFromRightMetadata +
                 CardPopMetadata
         ) {
             PredictiveBackCard {
@@ -584,8 +643,8 @@ fun PeriodVibeNavHost(
             bottomBar = {
                 AnimatedVisibility(
                     visible = showBottomBar,
-                    enter = fadeIn(animationSpec = tween(200)),
-                    exit = fadeOut(animationSpec = tween(200))
+                    enter = fadeIn(animationSpec = bottomBarFadeSpec),
+                    exit = fadeOut(animationSpec = bottomBarFadeSpec)
                 ) {
                     PeriodBottomNavigation(
                         currentTopLevel = navState.topLevelKey,
@@ -609,13 +668,13 @@ fun PeriodVibeNavHost(
                     ),
                     sceneStrategies = sceneStrategies,
                     transitionSpec = {
-                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                        ContentTransform(EnterTransition.None, ExitTransition.None).using(null)
                     },
                     popTransitionSpec = {
-                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                        ContentTransform(EnterTransition.None, ExitTransition.None).using(null)
                     },
                     predictivePopTransitionSpec = {
-                        ContentTransform(EnterTransition.None, ExitTransition.None)
+                        ContentTransform(EnterTransition.None, ExitTransition.None).using(null)
                     },
                     modifier = Modifier
                         .fillMaxSize()

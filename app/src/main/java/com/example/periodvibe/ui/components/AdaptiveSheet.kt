@@ -26,8 +26,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -90,12 +91,20 @@ fun AdaptiveSheet(
     modifier: Modifier = Modifier,
     metrics: AppFormFactorMetrics = LocalAppFormFactorMetrics.current,
     sheetMaxWidthOverride: Dp? = null,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    sheetState: SheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    ),
     phoneHeightFraction: Float? = null,
+    contentHandlesScrolling: Boolean = false,
     content: @Composable (AdaptiveSheetContentScope) -> Unit
 ) {
     if (metrics.useCenteredFormSheet) {
-        CenteredFormSheet(onDismissRequest = onDismissRequest, modifier = modifier) {
+        CenteredFormSheet(
+            onDismissRequest = onDismissRequest,
+            modifier = modifier,
+            scrollable = !contentHandlesScrolling
+        ) {
             content(AdaptiveSheetContentScope(sheetState = null, scope = rememberCoroutineScope()))
         }
         return
@@ -139,6 +148,7 @@ fun AdaptiveSheet(
 private fun CenteredFormSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    scrollable: Boolean,
     content: @Composable () -> Unit
 ) {
     BasicAlertDialog(
@@ -162,7 +172,11 @@ private fun CenteredFormSheet(
                 tonalElevation = 6.dp
             ) {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = if (scrollable) {
+                        Modifier.verticalScroll(rememberScrollState())
+                    } else {
+                        Modifier
+                    },
                     verticalArrangement = Arrangement.Top
                 ) {
                     content()

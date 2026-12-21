@@ -60,7 +60,7 @@ internal fun List<BottomNavItem>.selectedIndexFor(currentTopLevel: Screen): Int 
 @Composable
 internal fun navBarItemColors(): NavigationItemColors = ShortNavigationBarItemDefaults.colors(
     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    selectedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onPrimaryContainer,
     selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant

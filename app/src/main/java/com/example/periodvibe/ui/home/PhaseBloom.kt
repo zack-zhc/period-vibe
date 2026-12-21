@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import com.example.periodvibe.domain.model.CyclePhase
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import com.example.periodvibe.ui.theme.BloomCoreDark
 import com.example.periodvibe.ui.theme.BloomCoreEdgeDark
 import com.example.periodvibe.ui.theme.BloomCoreEdgeLight
@@ -51,21 +52,7 @@ private val CoreEdgeDark = BloomCoreEdgeDark
 private val PollenColor = BloomPollen
 
 @Composable
-fun PhaseBloomFlower(
-    size: Dp,
-    modifier: Modifier = Modifier
-) {
-    val dark = isDarkTheme()
-    val accents = BloomPhaseOrder.map { phaseData(it).accent }
-    val coreLight = if (dark) CoreCreamDark else CoreCreamLight
-    val coreEdge = if (dark) CoreEdgeDark else CoreEdgeLight
-    val tint = Color(
-        red = (accents[0].red + accents[1].red + accents[2].red + accents[3].red) / 4f,
-        green = (accents[0].green + accents[1].green + accents[2].green + accents[3].green) / 4f,
-        blue = (accents[0].blue + accents[1].blue + accents[2].blue + accents[3].blue) / 4f,
-        alpha = 1f
-    )
-
+private fun rememberBloomPulse(): Float {
     val transition = rememberInfiniteTransition(label = "phaseBloom")
     val pulse by transition.animateFloat(
         initialValue = 0f,
@@ -76,6 +63,27 @@ fun PhaseBloomFlower(
         ),
         label = "bloomPulse"
     )
+    return pulse
+}
+
+@Composable
+fun PhaseBloomFlower(
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val dark = isDarkTheme()
+    val reducedMotion = rememberReducedMotion()
+    val accents = BloomPhaseOrder.map { phaseData(it).accent }
+    val coreLight = if (dark) CoreCreamDark else CoreCreamLight
+    val coreEdge = if (dark) CoreEdgeDark else CoreEdgeLight
+    val tint = Color(
+        red = (accents[0].red + accents[1].red + accents[2].red + accents[3].red) / 4f,
+        green = (accents[0].green + accents[1].green + accents[2].green + accents[3].green) / 4f,
+        blue = (accents[0].blue + accents[1].blue + accents[2].blue + accents[3].blue) / 4f,
+        alpha = 1f
+    )
+
+    val pulse = if (reducedMotion) 0f else rememberBloomPulse()
 
     Canvas(modifier = modifier.size(size)) {
         val radius = this.size.minDimension / 2f

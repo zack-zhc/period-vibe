@@ -3,7 +3,6 @@ package com.example.periodvibe.ui.applock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.periodvibe.ui.components.rememberReducedMotion
 import kotlin.math.sin
 
 const val PIN_LENGTH = 4
@@ -206,18 +206,26 @@ fun PinDotRow(
 
 @Stable
 class PinDotShake internal constructor(
-    internal val progress: Animatable<Float, AnimationVector1D> = Animatable(0f)
+    internal val progress: Animatable<Float, AnimationVector1D> = Animatable(0f),
+    private val reducedMotion: Boolean = false
 ) {
     val value: Float get() = progress.value
 
     suspend fun play() {
+        if (reducedMotion) {
+            progress.snapTo(0f)
+            return
+        }
         progress.animateTo(1f, tween(460, easing = LinearEasing))
         progress.snapTo(0f)
     }
 }
 
 @Composable
-fun rememberPinDotShake(): PinDotShake = remember { PinDotShake() }
+fun rememberPinDotShake(): PinDotShake {
+    val reducedMotion = rememberReducedMotion()
+    return remember(reducedMotion) { PinDotShake(reducedMotion = reducedMotion) }
+}
 
 @Composable
 fun Modifier.pinDotShake(shake: PinDotShake): Modifier {
@@ -229,11 +237,17 @@ fun Modifier.pinDotShake(shake: PinDotShake): Modifier {
 
 @Composable
 private fun PinDot(filled: Boolean) {
+    val reducedMotion = rememberReducedMotion()
     val scale = remember { Animatable(1f) }
-    LaunchedEffect(filled) {
+    val scaleSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    LaunchedEffect(filled, reducedMotion) {
         if (filled) {
-            scale.snapTo(0.4f)
-            scale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 200f))
+            if (reducedMotion) {
+                scale.snapTo(1f)
+            } else {
+                scale.snapTo(0.4f)
+                scale.animateTo(1f, scaleSpec)
+            }
         } else {
             scale.snapTo(1f)
         }

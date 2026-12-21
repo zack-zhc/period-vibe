@@ -2,8 +2,10 @@ package com.example.periodvibe.ui.history
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -109,6 +111,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -171,6 +174,8 @@ fun HistoryExpressiveScreen(
     val activeScrollBehavior: TopAppBarScrollBehavior =
         if (useLargeTopBar) largeScrollBehavior else pinnedScrollBehavior
 
+    val motion = MaterialTheme.motionScheme
+    val reducedMotion = rememberReducedMotion()
     val showBackAction = !listDetailPane
 
     var autoSelectionRequested by rememberSaveable { mutableStateOf(false) }
@@ -236,11 +241,19 @@ fun HistoryExpressiveScreen(
                 containerColor = pageSurfaceColor,
                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
             )
-            val topBarFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+            val topBarFadeSpec = motion.fastEffectsSpec<Float>()
             AnimatedContent(
                 targetState = useLargeTopBar,
                 transitionSpec = {
-                    fadeIn(topBarFadeSpec) togetherWith fadeOut(topBarFadeSpec)
+                    (fadeIn(topBarFadeSpec) togetherWith fadeOut(topBarFadeSpec)).using(
+                        if (reducedMotion) {
+                            null
+                        } else {
+                            SizeTransform(clip = false) { _, _ ->
+                                motion.defaultSpatialSpec<IntSize>()
+                            }
+                        }
+                    )
                 },
                 label = "historyTopBar"
             ) { large ->
@@ -1006,7 +1019,7 @@ private fun EmptyHeadline() {
 
 @Composable
 private fun HistoryEmptyLedger(
-    enter: Animatable<Float, *>,
+    enter: EmptyStateEnter,
     sizing: Float,
     todayLabel: String,
     dayNumber: String,
@@ -1031,8 +1044,8 @@ private fun HistoryEmptyLedger(
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    rotationZ = -2.4f * enter.value
-                    translationY = 10.dp.toPx() * enter.value
+                    rotationZ = -2.4f * enter.spatial.value
+                    translationY = 10.dp.toPx() * enter.spatial.value
                 }
                 .clip(ledgerShape)
                 .background(luteal.container)
@@ -1041,8 +1054,8 @@ private fun HistoryEmptyLedger(
             modifier = Modifier
                 .matchParentSize()
                 .graphicsLayer {
-                    rotationZ = 1.3f * enter.value
-                    translationY = 5.dp.toPx() * enter.value
+                    rotationZ = 1.3f * enter.spatial.value
+                    translationY = 5.dp.toPx() * enter.spatial.value
                 }
                 .clip(ledgerShape)
                 .background(ovulation.container)
@@ -1051,8 +1064,8 @@ private fun HistoryEmptyLedger(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
-                    alpha = enter.value
-                    translationY = (1f - enter.value) * 24.dp.toPx()
+                    alpha = enter.effects.value
+                    translationY = (1f - enter.spatial.value) * 24.dp.toPx()
                 },
             shape = ledgerShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow
@@ -1294,20 +1307,37 @@ private fun EmptyGhostRow(
     }
 }
 
+private class EmptyStateEnter(
+    val spatial: Animatable<Float, AnimationVector1D>,
+    val effects: Animatable<Float, AnimationVector1D>
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rememberEmptyStateEnter(): Animatable<Float, *> {
+private fun rememberEmptyStateEnter(): EmptyStateEnter {
     val reducedMotion = rememberReducedMotion()
-    val enter = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val spatial = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val effects = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     LaunchedEffect(reducedMotion) {
         if (reducedMotion) {
-            enter.snapTo(1f)
+            spatial.snapTo(1f)
         } else {
-            enter.animateTo(1f, spatialSpec)
+            spatial.animateTo(1f, spatialSpec)
         }
     }
-    return enter
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            effects.snapTo(1f)
+        } else {
+            effects.animateTo(1f, effectsSpec)
+        }
+    }
+    return EmptyStateEnter(spatial = spatial, effects = effects)
 }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HistoryLoading(
     topInset: Dp,

@@ -1,7 +1,6 @@
 package com.example.periodvibe.ui.settings.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -149,6 +148,7 @@ private fun VerifyPinContent(
     val wrongTip = stringResource(R.string.pin_error_verify)
     val scope = rememberCoroutineScope()
     val shake = rememberPinDotShake()
+    val subColorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
 
     val pinnedClose = metrics.factor == AppFormFactor.Portrait
     val fillSheetHeight = pinnedClose || metrics.pinHorizontalLayout
@@ -210,7 +210,7 @@ private fun VerifyPinContent(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                animationSpec = tween(200),
+                animationSpec = subColorSpec,
                 label = "verifySubTip"
             )
             Text(
