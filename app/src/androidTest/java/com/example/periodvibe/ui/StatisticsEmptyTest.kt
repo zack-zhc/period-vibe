@@ -19,18 +19,16 @@ class StatisticsEmptyTest : HiltUiTestBase() {
     }
 
     @Test
-    fun emptyStatisticsShowsSceneLabelHeadlineAndTrendSkeleton() {
+    fun emptyStatisticsShowsInsightArtworkWithQuietStatusAndAction() {
         openEmptyStatistics()
 
-        composeRule.waitForTextContains("先记一次，")
-        composeRule.waitForTextContains("让这条线开始生长。")
-        composeRule.waitForText("周期长度趋势")
-        composeRule.waitForText("今天")
-        composeRule.waitForText("满 1 个周期")
-        composeRule.waitForText("满 3 个周期")
-        composeRule.waitForText("0 个完整周期")
-        composeRule.waitForText("记录今日状态")
+        composeRule.waitForText("记录满两次经期后，这里会展示周期长度趋势")
+        composeRule.waitForText("开始记录")
 
+        assertFalse("旧趋势卡不应再出现在空态", composeRule.existsText("周期长度趋势"))
+        assertFalse("旧周期计数不应再出现在空态", composeRule.existsText("0 个完整周期"))
+        assertFalse("原营销式大标题不应再出现", composeRule.existsTextContains("先记一次，"))
+        assertFalse("原营销式大标题不应再出现", composeRule.existsTextContains("让这条线开始生长。"))
         assertFalse("旧空态标题不应再出现", composeRule.existsText("暂无统计数据"))
     }
 
@@ -38,7 +36,7 @@ class StatisticsEmptyTest : HiltUiTestBase() {
     fun emptyStatisticsRecordCtaOpensRecordSheet() {
         openEmptyStatistics()
 
-        composeRule.clickText("记录今日状态")
+        composeRule.clickText("开始记录")
 
         composeRule.waitForText("保存记录")
     }

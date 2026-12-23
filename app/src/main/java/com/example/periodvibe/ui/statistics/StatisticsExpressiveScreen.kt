@@ -63,17 +63,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -81,15 +81,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -100,11 +96,12 @@ import com.example.periodvibe.ui.components.ConnectedButtonGroup
 import com.example.periodvibe.ui.components.ContentWidthPolicy
 import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CycleStatistics
+import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.DailyRecord
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.domain.model.Mood
 import com.example.periodvibe.domain.model.Symptom
-import com.example.periodvibe.ui.components.EmptyStateLabel
+import com.example.periodvibe.ui.components.EmptyStateActionButton
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -118,6 +115,7 @@ import com.example.periodvibe.ui.theme.CardShape
 import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.isDarkTheme
+import com.example.periodvibe.ui.theme.phaseData
 import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -199,16 +197,7 @@ private fun StatisticsExpressiveScaffold(
     }
     val title = stringResource(R.string.stat_title)
     var menuExpanded by remember { mutableStateOf(false) }
-    val emptyState = uiState is StatisticsUiState.Success && !uiState.hasData
-    val emptyWash by animateFloatAsState(
-        targetValue = if (emptyState) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "statisticsEmptyWash"
-    )
-    val darkTheme = isDarkTheme()
     val pageSurfaceColor = MaterialTheme.colorScheme.surface
-    val washPrimary = MaterialTheme.colorScheme.primary
-    val washTertiary = MaterialTheme.colorScheme.tertiary
     val appBarColors = TopAppBarDefaults.topAppBarColors(
         containerColor = pageSurfaceColor,
         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -254,37 +243,8 @@ private fun StatisticsExpressiveScaffold(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .drawBehind {
-                drawRect(pageSurfaceColor)
-                if (emptyWash > 0f) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                washPrimary.copy(
-                                    alpha = (if (darkTheme) 0.15f else 0.10f) * emptyWash
-                                ),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width / 2f, 0f),
-                            radius = size.width * 1.05f
-                        )
-                    )
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                washTertiary.copy(
-                                    alpha = (if (darkTheme) 0.09f else 0.05f) * emptyWash
-                                ),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.94f, size.height * 0.66f),
-                            radius = size.width * 0.72f
-                        )
-                    )
-                }
-            },
-        containerColor = Color.Transparent,
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = pageSurfaceColor,
         contentWindowInsets = bottomBarContentWindowInsets(),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
@@ -1402,56 +1362,20 @@ private fun StatisticsExpressiveEmptyState(
     onRecordClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val entered = rememberStatisticsEmptyEnter()
-    BoxWithConstraints(
+    val growth = rememberInsightGrowth()
+    val compactHeight = isCompactHeightWindow()
+
+    Column(
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
     ) {
-        val viewportHeight = maxHeight
-        val wide = maxWidth >= ContentWidthPolicy.DashboardWideMinContentWidth
-        val compactHeight = isCompactHeightWindow()
-        if (wide) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .heightIn(min = viewportHeight)
-                    .padding(top = topInset + 20.dp, bottom = bottomInset + 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).widthIn(max = 420.dp)) {
-                        EmptyStateLabel(text = stringResource(R.string.stat_empty_status))
-                        Spacer(modifier = Modifier.height(12.dp))
-                        StatisticsEmptyHeadline(centered = false, titleSize = 34.sp)
-                        Spacer(modifier = Modifier.height(28.dp))
-                        StatisticsEmptyCta(
-                            onRecordClick = onRecordClick,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f).widthIn(max = 560.dp)) {
-                        StatisticsEmptyTrendCard(
-                            effectsProgress = entered.effects,
-                            compact = compactHeight,
-                            modifier = Modifier.enterEffect(
-                                spatial = entered.spatial,
-                                effects = entered.effects,
-                                delay = 0.1f
-                            )
-                        )
-                    }
-                }
-            }
-        } else {
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            val viewportHeight = maxHeight
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1460,8 +1384,8 @@ private fun StatisticsExpressiveEmptyState(
                     .padding(
                         start = 24.dp,
                         end = 24.dp,
-                        top = topInset + if (compactHeight) 12.dp else 20.dp,
-                        bottom = bottomInset + if (compactHeight) 12.dp else 20.dp
+                        top = topInset + if (compactHeight) 4.dp else 8.dp,
+                        bottom = if (compactHeight) 4.dp else 12.dp
                     ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -1472,241 +1396,172 @@ private fun StatisticsExpressiveEmptyState(
                         .fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    EmptyStateLabel(text = stringResource(R.string.stat_empty_status))
-                    Spacer(modifier = Modifier.height(10.dp))
-                    StatisticsEmptyHeadline(centered = true, titleSize = 32.sp)
-                    Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 22.dp))
-                    StatisticsEmptyTrendCard(
-                        effectsProgress = entered.effects,
-                        compact = compactHeight,
-                        modifier = Modifier.enterEffect(
-                            spatial = entered.spatial,
-                            effects = entered.effects,
-                            delay = 0.1f
-                        )
+                    StatisticsEmptyInsightArtwork(
+                        growth = growth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (compactHeight) 148.dp else 256.dp)
                     )
-                    Spacer(modifier = Modifier.height(if (compactHeight) 16.dp else 22.dp))
-                    StatisticsEmptyCta(
-                        onRecordClick = onRecordClick,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatisticsEmptyHeadline(centered: Boolean, titleSize: TextUnit) {
-    Text(
-        text = buildAnnotatedString {
-            append(stringResource(R.string.stat_empty_headline_first))
-            append("\n")
-            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                append(stringResource(R.string.stat_empty_headline_accent))
-            }
-        },
-        style = AppType.statisticsPageTitle(titleSize),
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-        modifier = Modifier.semantics { heading() }
-    )
-}
-
-@Composable
-private fun StatisticsEmptyCta(onRecordClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(
-        onClick = onRecordClick,
-        shape = CircleShape,
-        modifier = modifier.heightIn(min = 56.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Add,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(R.string.home_cta_record),
-            style = AppType.flowCta()
-        )
-    }
-}
-
-@Composable
-private fun StatisticsEmptyTrendCard(
-    effectsProgress: State<Float>,
-    compact: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = ListCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(vertical = if (compact) 14.dp else 18.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Text(
-                    text = stringResource(R.string.stat_trend_title),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
+                    Spacer(Modifier.height(if (compactHeight) 8.dp else 16.dp))
                     Text(
-                        text = pluralStringResource(
-                            R.plurals.stat_empty_completed_cycles,
-                            0,
-                            0
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = stringResource(R.string.stat_empty_status),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(if (compactHeight) 2.dp else 8.dp))
+                    Text(
+                        text = stringResource(R.string.stat_empty_message),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        textAlign = TextAlign.Center
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(if (compact) 10.dp else 14.dp))
-            StatisticsEmptyTrendChart(
-                effectsProgress = effectsProgress,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (compact) 108.dp else 150.dp)
-                    .padding(horizontal = 20.dp)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    end = 24.dp,
+                    bottom = bottomInset + if (compactHeight) 6.dp else 12.dp
+                ),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            EmptyStateActionButton(
+                text = stringResource(R.string.home_empty_cta),
+                onClick = onRecordClick
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.stat_empty_node_today),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = stringResource(R.string.stat_empty_node_one_cycle),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.stat_empty_node_three_cycles),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
     }
 }
 
+private data class InsightOrb(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val color: Color,
+    val delay: Float,
+    val sparkle: Boolean = false
+)
+
 @Composable
-private fun StatisticsEmptyTrendChart(
-    effectsProgress: State<Float>,
+private fun StatisticsEmptyInsightArtwork(
+    growth: State<Float>,
     modifier: Modifier = Modifier
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
-    val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
-    Canvas(modifier = modifier.clearAndSetSemantics {}) {
-        val enterProgress = effectsProgress.value
-        val edge = 12.dp.toPx()
-        val left = edge
-        val right = size.width - edge
-        listOf(0.22f, 0.5f, 0.78f).forEach { fraction ->
-            drawLine(
-                color = gridColor.copy(alpha = 0.55f),
-                start = Offset(left, size.height * fraction),
-                end = Offset(right, size.height * fraction),
-                strokeWidth = 1f
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val warm = MaterialTheme.colorScheme.tertiaryContainer
+    val follicular = phaseData(CyclePhase.FOLLICULAR)
+    val ovulation = phaseData(CyclePhase.OVULATION)
+    val luteal = phaseData(CyclePhase.LUTEAL)
+    val dark = isDarkTheme()
+    val orbs = listOf(
+        InsightOrb(58f, 192f, 19f, follicular.accent, delay = 0.06f),
+        InsightOrb(122f, 166f, 25f, luteal.accent, delay = 0.20f),
+        InsightOrb(190f, 126f, 31f, ovulation.accent, delay = 0.34f),
+        InsightOrb(270f, 76f, 41f, primary, delay = 0.48f, sparkle = true)
+    )
+
+    Canvas(
+        modifier = modifier.clearAndSetSemantics { }
+    ) {
+        val d = 1.dp.toPx()
+        val designWidth = 340f * d
+        val designHeight = 256f * d
+        val scale = minOf(size.width / designWidth, size.height / designHeight)
+        val offsetX = (size.width - designWidth * scale) / 2f
+        val offsetY = (size.height - designHeight * scale) / 2f
+        val progress = growth.value
+        val backdrop = (progress / 0.55f).coerceIn(0f, 1f)
+        val topLift = if (dark) 0.16f else 0.22f
+
+        withTransform({
+            translate(offsetX, offsetY)
+            scale(scale, scale, pivot = Offset.Zero)
+        }) {
+            drawCircle(
+                color = ovulation.container.copy(alpha = backdrop),
+                radius = 58f * d * (0.84f + 0.16f * backdrop),
+                center = Offset(108f * d, 158f * d)
             )
-        }
-        val nodes = listOf(
-            Offset(left, size.height * 0.68f),
-            Offset((left + right) / 2f, size.height * 0.52f),
-            Offset(right, size.height * 0.36f)
-        )
-        val linePath = emptyTrendPath(nodes)
-        val revealX = left + (right - left) * enterProgress.coerceIn(0f, 1f)
-        clipRect(right = revealX) {
-            val area = Path().apply {
-                addPath(linePath)
-                lineTo(nodes.last().x, size.height)
-                lineTo(nodes.first().x, size.height)
-                close()
-            }
-            drawPath(
-                path = area,
-                brush = Brush.verticalGradient(
-                    colors = listOf(primary.copy(alpha = 0.15f), Color.Transparent),
-                    startY = size.height * 0.3f,
-                    endY = size.height
-                )
+            drawCircle(
+                color = warm.copy(alpha = backdrop),
+                radius = 96f * d * (0.82f + 0.18f * backdrop),
+                center = Offset(204f * d, 112f * d)
             )
-            drawPath(
-                path = linePath,
-                color = primary.copy(alpha = 0.75f),
-                style = Stroke(
-                    width = 3.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                    pathEffect = PathEffect.dashPathEffect(
-                        floatArrayOf(8.dp.toPx(), 6.dp.toPx())
+            drawCircle(
+                color = primary.copy(alpha = 0.62f * backdrop),
+                radius = 11f * d * (0.7f + 0.3f * backdrop),
+                center = Offset(48f * d, 82f * d),
+                style = Stroke(width = 3f * d)
+            )
+            drawCircle(
+                color = ovulation.accent.copy(alpha = 0.9f * backdrop),
+                radius = 6f * d * backdrop,
+                center = Offset(296f * d, 168f * d)
+            )
+            drawCircle(
+                color = luteal.accent.copy(alpha = 0.9f * backdrop),
+                radius = 5f * d * backdrop,
+                center = Offset(82f * d, 58f * d)
+            )
+
+            val nodes = orbs.map { Offset(it.x * d, it.y * d) }
+            val ribbon = insightRibbonPath(nodes)
+            val revealX = nodes.first().x + (nodes.last().x - nodes.first().x) * progress.coerceIn(0f, 1f)
+            clipRect(right = revealX) {
+                drawPath(
+                    path = ribbon,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            follicular.accent,
+                            luteal.accent,
+                            ovulation.accent,
+                            primary
+                        ),
+                        start = nodes.first(),
+                        end = nodes.last()
+                    ),
+                    style = Stroke(
+                        width = 18f * d,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
                     )
                 )
-            )
-        }
-        nodes.forEachIndexed { index, node ->
-            val appear = ((enterProgress - index * 0.24f) / 0.22f).coerceIn(0f, 1f)
-            if (appear <= 0.01f) return@forEachIndexed
-            if (index == 0) {
+            }
+
+            orbs.forEach { orb ->
+                val appear = ((progress - orb.delay) / (1f - orb.delay)).coerceIn(0f, 1.08f)
+                if (appear <= 0.001f) return@forEach
+                val radius = orb.radius * d * appear
+                val center = Offset(orb.x * d, orb.y * d)
+                val highlight = lerp(orb.color, Color.White, topLift)
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(primary.copy(alpha = 0.24f), Color.Transparent),
-                        center = node,
-                        radius = 22.dp.toPx()
+                        colors = listOf(highlight, orb.color),
+                        center = Offset(center.x - radius * 0.36f, center.y - radius * 0.4f),
+                        radius = radius * 1.5f
                     ),
-                    radius = 22.dp.toPx() * appear,
-                    center = node
+                    radius = radius,
+                    center = center
                 )
-                drawCircle(
-                    color = cardColor,
-                    radius = 10.dp.toPx() * appear,
-                    center = node
-                )
-                drawCircle(
-                    color = primary,
-                    radius = 7.dp.toPx() * appear,
-                    center = node
-                )
-            } else {
-                drawCircle(
-                    color = primary.copy(alpha = 0.5f),
-                    radius = 7.dp.toPx() * appear,
-                    center = node,
-                    style = Stroke(
-                        width = 2.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(4.dp.toPx(), 4.dp.toPx())
-                        )
+                if (orb.sparkle) {
+                    val settled = appear.coerceAtMost(1f)
+                    drawInsightSparkle(
+                        center = center,
+                        radius = 15f * d * settled,
+                        color = onPrimary.copy(alpha = settled)
                     )
-                )
+                }
             }
         }
     }
 }
 
-private fun emptyTrendPath(points: List<Offset>): Path {
+private fun insightRibbonPath(points: List<Offset>): Path {
     val path = Path()
     if (points.isEmpty()) return path
     path.moveTo(points.first().x, points.first().y)
@@ -1715,53 +1570,47 @@ private fun emptyTrendPath(points: List<Offset>): Path {
         val p1 = points[index]
         val p2 = points[index + 1]
         val p3 = points[(index + 2).coerceAtMost(points.lastIndex)]
-        val low = min(p1.y, p2.y)
-        val high = max(p1.y, p2.y)
         val c1x = p1.x + (p2.x - p0.x) / 6f
-        val c1y = (p1.y + (p2.y - p0.y) / 6f).coerceIn(low, high)
+        val c1y = p1.y + (p2.y - p0.y) / 6f
         val c2x = p2.x - (p3.x - p1.x) / 6f
-        val c2y = (p2.y - (p3.y - p1.y) / 6f).coerceIn(low, high)
+        val c2y = p2.y - (p3.y - p1.y) / 6f
         path.cubicTo(c1x, c1y, c2x, c2y, p2.x, p2.y)
     }
     return path
 }
 
-private data class StatisticsEmptyEnter(
-    val spatial: State<Float>,
-    val effects: State<Float>
-)
+private fun DrawScope.drawInsightSparkle(
+    center: Offset,
+    radius: Float,
+    color: Color
+) {
+    if (radius <= 0f) return
+    val inner = radius * 0.16f
+    val path = Path().apply {
+        moveTo(center.x, center.y - radius)
+        quadraticTo(center.x + inner, center.y - inner, center.x + radius, center.y)
+        quadraticTo(center.x + inner, center.y + inner, center.x, center.y + radius)
+        quadraticTo(center.x - inner, center.y + inner, center.x - radius, center.y)
+        quadraticTo(center.x - inner, center.y - inner, center.x, center.y - radius)
+        close()
+    }
+    drawPath(path = path, color = color)
+}
 
 @Composable
-private fun rememberStatisticsEmptyEnter(): StatisticsEmptyEnter {
+private fun rememberInsightGrowth(): State<Float> {
     val reducedMotion = rememberReducedMotion()
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
-    val spatial = animateFloatAsState(
+    return animateFloatAsState(
         targetValue = if (entered || reducedMotion) 1f else 0f,
         animationSpec = if (reducedMotion) {
             snap()
         } else {
             MaterialTheme.motionScheme.defaultSpatialSpec()
         },
-        label = "statisticsEmptySpatial"
+        label = "statEmptyInsight"
     )
-    val effects = animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "statisticsEmptyEffects"
-    )
-    return StatisticsEmptyEnter(spatial = spatial, effects = effects)
-}
-
-private fun Modifier.enterEffect(
-    spatial: State<Float>,
-    effects: State<Float>,
-    delay: Float = 0f
-): Modifier = graphicsLayer {
-    val spatialProgress = ((spatial.value - delay) / (1f - delay)).coerceIn(0f, 1f)
-    val effectsProgress = ((effects.value - delay) / (1f - delay)).coerceIn(0f, 1f)
-    alpha = effectsProgress
-    translationY = (1f - spatialProgress) * 18.dp.toPx()
 }
 
 private fun expressivePreviewPoints(

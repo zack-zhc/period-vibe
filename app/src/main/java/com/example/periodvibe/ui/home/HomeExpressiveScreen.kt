@@ -3,7 +3,6 @@
 package com.example.periodvibe.ui.home
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -15,12 +14,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,7 +34,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
@@ -44,18 +42,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -66,7 +60,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -85,6 +78,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,13 +89,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -143,6 +143,7 @@ import com.example.periodvibe.ui.components.AppMenu
 import com.example.periodvibe.ui.components.AppMenuItem
 import com.example.periodvibe.ui.components.ConfirmDialog
 import com.example.periodvibe.ui.components.EndPeriodDialog
+import com.example.periodvibe.ui.components.EmptyStateActionButton
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.LocalAppFormFactorMetrics
 import com.example.periodvibe.ui.components.SimpleAppFormFactorMetrics
@@ -155,21 +156,11 @@ import com.example.periodvibe.ui.theme.ListCardShape
 import com.example.periodvibe.ui.theme.PeriodVibeTheme
 import com.example.periodvibe.ui.theme.PhaseData
 import com.example.periodvibe.ui.theme.PillShape
+import com.example.periodvibe.ui.theme.isDarkTheme
 import com.example.periodvibe.ui.theme.phaseData
 import com.example.periodvibe.utils.AppDateFormats
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-
-private val CompactSkyHeight = 536.dp
-private val CompactHeightSkyHeight = 360.dp
-private val HorizonDip = 36.dp
-private val CompactHeightHorizonDip = 24.dp
-
-@Composable
-private fun adaptiveSkyHeight(base: Dp): Dp {
-    val fontScale = LocalDensity.current.fontScale
-    return base + ((fontScale - 1f).coerceIn(0f, 1.4f) * 120).dp
-}
 
 @Composable
 fun HomeExpressiveScreen(
@@ -190,7 +181,7 @@ fun HomeExpressiveScreen(
     val isSaving = screenState.isSaving
 
     var showOverflowMenu by remember { mutableStateOf(false) }
-    var showPhaseDetail by rememberSaveable { mutableStateOf(false) }
+    var phaseGuideEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(isCurrent) {
         if (!isCurrent) showOverflowMenu = false
@@ -301,7 +292,7 @@ fun HomeExpressiveScreen(
                         onStartCycleClick = { viewModel.showNewCycleSheet() },
                         onEndCycleClick = { viewModel.showEndCycleDialog() },
                         onBackfillClick = { viewModel.showRecordSheet(today.minusDays(1)) },
-                        onPhaseClick = { showPhaseDetail = true },
+                        onPhaseClick = { date -> phaseGuideEpochDay = date.toEpochDay() },
                         onRecordDate = { date -> viewModel.showRecordSheet(date) }
                     )
                 }
@@ -348,13 +339,13 @@ fun HomeExpressiveScreen(
         )
     }
 
-    if (showPhaseDetail && successState != null) {
+    val guideBar = guideBarFor(successState?.weekBars.orEmpty(), phaseGuideEpochDay)
+    if (guideBar != null) {
         PhaseDetailSheet(
-            phase = successState.phase,
-            phaseDayIndex = (successState.cycleDay - successState.phaseStartDay + 1)
-                .coerceIn(1, successState.phaseLength),
-            phaseLength = successState.phaseLength,
-            onDismiss = { showPhaseDetail = false }
+            phase = guideBar.phase,
+            phaseDayIndex = guideBar.phaseDayIndex,
+            phaseLength = guideBar.phaseLength,
+            onDismiss = { phaseGuideEpochDay = null }
         )
     }
 }
@@ -391,16 +382,16 @@ private fun emptyWeekBars(today: LocalDate): List<HomeWeekBar> =
 
 @Composable
 private fun emptySkyInfo(): PhaseData {
-    val container = MaterialTheme.colorScheme.secondaryContainer
-    val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    val surface = MaterialTheme.colorScheme.surface
+    val ink = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
     return PhaseData(
-        container = container,
-        onContainer = MaterialTheme.colorScheme.onSecondaryContainer,
+        container = surface,
+        onContainer = ink,
         accent = accent,
         onAccent = MaterialTheme.colorScheme.onPrimary,
         accentText = accent,
-        heroContainer = container,
+        heroContainer = surface,
         ink = ink,
         icon = Icons.Rounded.Add
     )
@@ -522,21 +513,17 @@ private fun PhaseSkyHomeBody(
     onStartCycleClick: () -> Unit,
     onEndCycleClick: () -> Unit,
     onBackfillClick: () -> Unit,
-    onPhaseClick: () -> Unit,
+    onPhaseClick: (LocalDate) -> Unit,
     onRecordDate: (LocalDate) -> Unit = {},
     initialFocusedDate: LocalDate? = null
 ) {
     val form = LocalAppFormFactorMetrics.current
-    val twoPane = form.isTabletForm || form.isCompactHeight
     val today = when (homeState) {
         is HomeUiState.NoData -> homeState.today
         is HomeUiState.Success -> homeState.today
         else -> return
     }
     val success = homeState as? HomeUiState.Success
-    val empty = success == null
-    val reducedMotion = rememberReducedMotion()
-    val motion = MaterialTheme.motionScheme
     val model = rememberHomeHeroModel(success, today, initialFocusedDate)
 
     val onCtaClick: () -> Unit = {
@@ -560,187 +547,659 @@ private fun PhaseSkyHomeBody(
         )
     }
 
-    if (twoPane) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            SkyCoverPane(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(model.info.heroContainer)
+    ) {
+        if (success == null) {
+            EmptyRecordCanvas(
                 model = model,
+                bottomInset = bottomInset,
+                header = header,
+                onStartCycleClick = onStartCycleClick,
+            )
+        } else {
+            PhaseCanvasBackdrop(accent = model.info.accent)
+            RecordCanvas(
+                model = model,
+                state = success,
                 header = header,
                 isSaving = isSaving,
-                onStartCycleClick = onStartCycleClick,
+                bottomInset = bottomInset,
                 onCtaClick = onCtaClick,
                 onEndCycleClick = onEndCycleClick,
                 onBackfillClick = onBackfillClick,
-                modifier = Modifier
-                    .weight(if (form.isTabletForm) 1f else 1.05f)
-                    .fillMaxHeight()
+                onPhaseClick = onPhaseClick,
             )
-            AnimatedContent(
-                targetState = empty,
-                transitionSpec = { homePaperTransition(motion, reducedMotion) },
-                label = "homePaperWide",
+        }
+    }
+}
+
+@Composable
+private fun RecordCanvas(
+    model: HomeHeroModel,
+    state: HomeUiState.Success,
+    header: @Composable (Modifier) -> Unit,
+    isSaving: Boolean,
+    bottomInset: Dp,
+    onCtaClick: () -> Unit,
+    onEndCycleClick: () -> Unit,
+    onBackfillClick: () -> Unit,
+    onPhaseClick: (LocalDate) -> Unit
+) {
+    val info = model.info
+    val form = LocalAppFormFactorMetrics.current
+    val fontScale = LocalDensity.current.fontScale
+    val tablet = form.isTabletForm
+    val maxContentWidth = if (tablet) 640.dp else 560.dp
+    val ctaMaxWidth = if (tablet) 460.dp else 420.dp
+    val onGuideClick: () -> Unit = { model.focusedBar?.let { onPhaseClick(it.date) } }
+
+    if (form.isCompactHeight) {
+        CompactRecordCanvas(
+            model = model,
+            state = state,
+            header = header,
+            isSaving = isSaving,
+            bottomInset = bottomInset,
+            maxContentWidth = 560.dp,
+            ctaMaxWidth = 420.dp,
+            onCtaClick = onCtaClick,
+            onEndCycleClick = onEndCycleClick,
+            onBackfillClick = onBackfillClick,
+            onGuideClick = onGuideClick
+        )
+        return
+    }
+
+    val largeText = fontScale > 1.15f
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .horizontalCutoutInsets()
+    ) {
+        val availableHeight = maxHeight - bottomInset
+        val scrollable = largeText || availableHeight < 575.dp
+        val chartHeight = (availableHeight - 300.dp).coerceIn(
+            minimumValue = 220.dp,
+            maximumValue = if (tablet) 430.dp else 390.dp
+        )
+
+        if (!scrollable) {
+            Column(
                 modifier = Modifier
-                    .weight(if (form.isTabletForm) 1.05f else 1f)
-                    .fillMaxHeight()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
-            ) { isEmpty ->
-                if (isEmpty) {
-                    EmptyFactsPane(
-                        bottomInset = 0.dp,
-                        compact = form.isCompactHeight,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    FactsPane(
-                        state = success!!,
-                        focusedDate = model.subjectDate,
-                        focusedBar = model.focusedBar,
-                        today = today,
-                        bottomInset = 0.dp,
-                        showPhaseDetails = !form.isCompactHeight,
-                        compact = form.isCompactHeight,
-                        animateDayChange = !model.isWheelScrolling,
-                        onRecordDate = onRecordDate,
-                        onEndCycleClick = onEndCycleClick,
-                        onPhaseClick = onPhaseClick,
-                        modifier = Modifier.fillMaxSize()
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = bottomInset)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = maxContentWidth)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                ) {
+                    header(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    FocusedPhaseStatus(
+                        model = model,
+                        compact = true,
+                        showGuide = model.focusedBar != null,
+                        onGuideClick = onGuideClick,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-            }
-        }
-    } else {
-        val compactHeight = form.isCompactHeight
-        val skyHeight = adaptiveSkyHeight(if (compactHeight) CompactHeightSkyHeight else CompactSkyHeight)
-        val dip = if (compactHeight) CompactHeightHorizonDip else HorizonDip
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .background(MaterialTheme.colorScheme.surface)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(skyHeight + dip)
-            ) {
-                SkyBackdrop(
-                    skyHeight = skyHeight,
-                    dip = dip,
-                    container = model.info.heroContainer,
-                    glow = model.info.accent
-                )
-                SkyHeroColumn(
-                    model = model,
-                    header = header,
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    HomeWeekChart(
+                        bars = model.weekBars,
+                        heroContainer = info.heroContainer,
+                        accent = info.accent,
+                        onAccent = info.onAccent,
+                        ink = info.ink,
+                        modifier = Modifier
+                            .widthIn(max = maxContentWidth)
+                            .fillMaxWidth(),
+                        chartHeight = chartHeight,
+                        showLegend = true,
+                        selectedDate = model.subjectDate,
+                        initialCenterDate = model.subjectDate,
+                        onCenterDayChange = model.onCenterDayChange,
+                        onCenterDayClick = model.onCenterDayClick,
+                        onScrollInProgressChange = model.onWheelScrollChange,
+                        showTodayCaption = true
+                    )
+                }
+                HeroPrimaryActions(
+                    cta = model.cta,
+                    focusedDate = model.subjectDate,
+                    today = model.today,
+                    isTodayFocused = model.isTodayFocused,
+                    isFutureFocused = model.isFutureFocused,
+                    hasCurrentCycle = state.hasCurrentCycle,
                     isSaving = isSaving,
-                    onStartCycleClick = onStartCycleClick,
                     onCtaClick = onCtaClick,
                     onEndCycleClick = onEndCycleClick,
                     onBackfillClick = onBackfillClick,
+                    onBackToToday = model.backToToday,
                     modifier = Modifier
+                        .widthIn(max = ctaMaxWidth)
                         .fillMaxWidth()
-                        .height(skyHeight)
-                        .padding(horizontal = 20.dp)
+                        .align(Alignment.CenterHorizontally)
                 )
+                Spacer(Modifier.height(if (tablet) 24.dp else 18.dp))
             }
-            AnimatedContent(
-                targetState = empty,
-                transitionSpec = { homePaperTransition(motion, reducedMotion) },
-                label = "homePaper",
-                modifier = Modifier.fillMaxWidth()
-            ) { isEmpty ->
-                if (isEmpty) {
-                    EmptyFactsPane(
-                        bottomInset = bottomInset,
-                        scrollable = false,
-                        topSpacer = 0.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalCutoutInsets()
-                    )
-                } else {
-                    FactsPane(
-                        state = success!!,
-                        focusedDate = model.subjectDate,
-                        focusedBar = model.focusedBar,
-                        today = today,
-                        bottomInset = bottomInset,
-                        showPhaseDetails = false,
-                        scrollable = false,
-                        animateDayChange = !model.isWheelScrolling,
-                        topSpacer = 0.dp,
-                        compact = compactHeight,
-                        onRecordDate = onRecordDate,
-                        onEndCycleClick = onEndCycleClick,
-                        onPhaseClick = onPhaseClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalCutoutInsets()
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = maxContentWidth)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                ) {
+                    header(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(if (largeText) 4.dp else 8.dp))
+                    FocusedPhaseStatus(
+                        model = model,
+                        compact = true,
+                        showGuide = model.focusedBar != null,
+                        onGuideClick = onGuideClick,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
+                Spacer(Modifier.height(if (largeText) 14.dp else 20.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    HomeWeekChart(
+                        bars = model.weekBars,
+                        heroContainer = info.heroContainer,
+                        accent = info.accent,
+                        onAccent = info.onAccent,
+                        ink = info.ink,
+                        modifier = Modifier
+                            .widthIn(max = maxContentWidth)
+                            .fillMaxWidth(),
+                        chartHeight = chartHeight,
+                        showLegend = true,
+                        selectedDate = model.subjectDate,
+                        initialCenterDate = model.subjectDate,
+                        onCenterDayChange = model.onCenterDayChange,
+                        onCenterDayClick = model.onCenterDayClick,
+                        onScrollInProgressChange = model.onWheelScrollChange,
+                        showTodayCaption = true
+                    )
+                }
+                Spacer(Modifier.height(if (largeText) 16.dp else 20.dp))
+                HeroPrimaryActions(
+                    cta = model.cta,
+                    focusedDate = model.subjectDate,
+                    today = model.today,
+                    isTodayFocused = model.isTodayFocused,
+                    isFutureFocused = model.isFutureFocused,
+                    hasCurrentCycle = state.hasCurrentCycle,
+                    isSaving = isSaving,
+                    onCtaClick = onCtaClick,
+                    onEndCycleClick = onEndCycleClick,
+                    onBackfillClick = onBackfillClick,
+                    onBackToToday = model.backToToday,
+                    modifier = Modifier
+                        .widthIn(max = ctaMaxWidth)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                )
+                Spacer(Modifier.height(bottomInset + 24.dp))
             }
         }
     }
 }
 
-private fun homePaperTransition(motion: MotionScheme, reducedMotion: Boolean): ContentTransform {
-    val enter = fadeIn(motion.defaultEffectsSpec<Float>())
-    val exit = fadeOut(motion.fastEffectsSpec<Float>())
-    if (reducedMotion) {
-        return ContentTransform(
-            targetContentEnter = enter,
-            initialContentExit = exit,
-            sizeTransform = null
+@Composable
+private fun CompactRecordCanvas(
+    model: HomeHeroModel,
+    state: HomeUiState.Success,
+    header: @Composable (Modifier) -> Unit,
+    isSaving: Boolean,
+    bottomInset: Dp,
+    maxContentWidth: Dp,
+    ctaMaxWidth: Dp,
+    onCtaClick: () -> Unit,
+    onEndCycleClick: () -> Unit,
+    onBackfillClick: () -> Unit,
+    onGuideClick: () -> Unit
+) {
+    val info = model.info
+    val largeText = LocalDensity.current.fontScale > 1.15f
+    val chartHeight = 96.dp
+
+    if (!largeText) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .horizontalCutoutInsets()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = bottomInset + 6.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = maxContentWidth)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
+            ) {
+                header(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                FocusedPhaseStatus(
+                    model = model,
+                    compact = true,
+                    showGuide = model.focusedBar != null,
+                    onGuideClick = onGuideClick,
+                    showSub = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                HomeWeekChart(
+                    bars = model.weekBars,
+                    heroContainer = info.heroContainer,
+                    accent = info.accent,
+                    onAccent = info.onAccent,
+                    ink = info.ink,
+                    modifier = Modifier
+                        .widthIn(max = maxContentWidth)
+                        .fillMaxWidth(),
+                    chartHeight = chartHeight,
+                    showLegend = false,
+                    selectedDate = model.subjectDate,
+                    initialCenterDate = model.subjectDate,
+                    onCenterDayChange = model.onCenterDayChange,
+                    onCenterDayClick = model.onCenterDayClick,
+                    onScrollInProgressChange = model.onWheelScrollChange,
+                    showTodayCaption = false
+                )
+            }
+            HeroPrimaryActions(
+                cta = model.cta,
+                focusedDate = model.subjectDate,
+                today = model.today,
+                isTodayFocused = model.isTodayFocused,
+                isFutureFocused = model.isFutureFocused,
+                hasCurrentCycle = state.hasCurrentCycle,
+                isSaving = isSaving,
+                onCtaClick = onCtaClick,
+                onEndCycleClick = onEndCycleClick,
+                onBackfillClick = onBackfillClick,
+                onBackToToday = model.backToToday,
+                modifier = Modifier
+                    .widthIn(max = ctaMaxWidth)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .horizontalCutoutInsets()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = maxContentWidth)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
+            ) {
+                header(Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                FocusedPhaseStatus(
+                    model = model,
+                    compact = true,
+                    showGuide = model.focusedBar != null,
+                    onGuideClick = onGuideClick,
+                    showSub = false,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                HomeWeekChart(
+                    bars = model.weekBars,
+                    heroContainer = info.heroContainer,
+                    accent = info.accent,
+                    onAccent = info.onAccent,
+                    ink = info.ink,
+                    modifier = Modifier
+                        .widthIn(max = maxContentWidth)
+                        .fillMaxWidth(),
+                    chartHeight = chartHeight,
+                    showLegend = false,
+                    selectedDate = model.subjectDate,
+                    initialCenterDate = model.subjectDate,
+                    onCenterDayChange = model.onCenterDayChange,
+                    onCenterDayClick = model.onCenterDayClick,
+                    onScrollInProgressChange = model.onWheelScrollChange,
+                    showTodayCaption = false
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            HeroPrimaryActions(
+                cta = model.cta,
+                focusedDate = model.subjectDate,
+                today = model.today,
+                isTodayFocused = model.isTodayFocused,
+                isFutureFocused = model.isFutureFocused,
+                hasCurrentCycle = state.hasCurrentCycle,
+                isSaving = isSaving,
+                onCtaClick = onCtaClick,
+                onEndCycleClick = onEndCycleClick,
+                onBackfillClick = onBackfillClick,
+                onBackToToday = model.backToToday,
+                modifier = Modifier
+                    .widthIn(max = ctaMaxWidth)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
+            )
+            Spacer(Modifier.height(bottomInset + 16.dp))
+        }
+    }
+}
+
+@Composable
+private fun EmptyRecordCanvas(
+    model: HomeHeroModel,
+    bottomInset: Dp,
+    header: @Composable (Modifier) -> Unit,
+    onStartCycleClick: () -> Unit
+) {
+    val growth = rememberFirstBarsGrowth()
+    val form = LocalAppFormFactorMetrics.current
+    val compact = form.isCompactHeight
+    val tablet = form.isTabletForm
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .horizontalCutoutInsets()
+            .padding(bottom = bottomInset)
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = if (tablet) 640.dp else 520.dp)
+                .fillMaxWidth()
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 24.dp)
+        ) {
+            header(Modifier.fillMaxWidth())
+        }
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            val viewportHeight = maxHeight
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = viewportHeight)
+                    .padding(
+                        start = 24.dp,
+                        end = 24.dp,
+                        top = if (compact) 4.dp else 12.dp,
+                        bottom = if (compact) 4.dp else 12.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    FirstBarsIllustration(
+                        growth = growth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (compact) 148.dp else 256.dp)
+                    )
+                    Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
+                    Text(
+                        text = stringResource(R.string.home_empty_status),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
+                    Text(
+                        text = stringResource(R.string.home_empty_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = if (compact) 8.dp else 12.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            EmptyStartButton(onClick = onStartCycleClick)
+        }
+    }
+}
+
+private data class FirstBarSpec(
+    val info: PhaseData,
+    val centerX: Float,
+    val width: Float,
+    val height: Float,
+    val tilt: Float,
+    val delay: Float
+)
+
+@Composable
+private fun FirstBarsIllustration(
+    growth: State<Float>,
+    modifier: Modifier = Modifier
+) {
+    val menstrual = phaseData(CyclePhase.MENSTRATION)
+    val follicular = phaseData(CyclePhase.FOLLICULAR)
+    val ovulation = phaseData(CyclePhase.OVULATION)
+    val luteal = phaseData(CyclePhase.LUTEAL)
+    val dark = isDarkTheme()
+    val primary = MaterialTheme.colorScheme.primary
+    val badgeColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    val bars = remember(menstrual, follicular, ovulation, luteal) {
+        listOf(
+            FirstBarSpec(follicular, centerX = 102f, width = 37f, height = 92f, tilt = -8f, delay = 0.10f),
+            FirstBarSpec(luteal, centerX = 141f, width = 40f, height = 130f, tilt = -4f, delay = 0.05f),
+            FirstBarSpec(ovulation, centerX = 223f, width = 42f, height = 148f, tilt = 6f, delay = 0.08f),
+            FirstBarSpec(menstrual, centerX = 180f, width = 58f, height = 176f, tilt = 0f, delay = 0f)
         )
     }
-    val enterWithSlide = enter +
-        slideInVertically(
-            animationSpec = motion.defaultSpatialSpec<IntOffset>(),
-            initialOffsetY = { it / 16 }
-        )
-    val exitWithSlide = exit +
-        slideOutVertically(
-            animationSpec = motion.defaultSpatialSpec<IntOffset>(),
-            targetOffsetY = { -it / 16 }
-        )
-    return ContentTransform(
-        targetContentEnter = enterWithSlide,
-        initialContentExit = exitWithSlide,
-        sizeTransform = SizeTransform(clip = true) { _, _ ->
-            motion.defaultSpatialSpec<IntSize>()
+
+    Canvas(
+        modifier = modifier.clearAndSetSemantics { }
+    ) {
+        val d = 1.dp.toPx()
+        val designWidth = 340f * d
+        val designHeight = 256f * d
+        val scale = minOf(size.width / designWidth, size.height / designHeight)
+        val offsetX = (size.width - designWidth * scale) / 2f
+        val offsetY = (size.height - designHeight * scale) / 2f
+        val progress = growth.value
+        val backdrop = (progress / 0.55f).coerceIn(0f, 1f)
+        val baseline = 222f * d
+        val topLift = if (dark) 0.12f else 0.20f
+
+        withTransform({
+            translate(offsetX, offsetY)
+            scale(scale, scale, pivot = Offset.Zero)
+        }) {
+            drawCircle(
+                color = ovulation.container.copy(alpha = backdrop),
+                radius = 56f * d * (0.84f + 0.16f * backdrop),
+                center = Offset(120f * d, 158f * d)
+            )
+            drawCircle(
+                color = follicular.container.copy(alpha = backdrop),
+                radius = 96f * d * (0.82f + 0.18f * backdrop),
+                center = Offset(206f * d, 108f * d)
+            )
+            drawCircle(
+                color = primary.copy(alpha = 0.62f * backdrop),
+                radius = 11f * d * (0.7f + 0.3f * backdrop),
+                center = Offset(288f * d, 73f * d),
+                style = Stroke(width = 3f * d)
+            )
+            drawCircle(
+                color = ovulation.accent.copy(alpha = 0.9f * backdrop),
+                radius = 5.5f * d * backdrop,
+                center = Offset(59f * d, 86f * d)
+            )
+            drawCircle(
+                color = follicular.accent.copy(alpha = 0.9f * backdrop),
+                radius = 6f * d * backdrop,
+                center = Offset(293f * d, 174f * d)
+            )
+            drawOval(
+                color = luteal.accent.copy(alpha = 0.10f * backdrop),
+                topLeft = Offset(78f * d, 210f * d),
+                size = Size(194f * d, 22f * d)
+            )
+
+            bars.forEach { bar ->
+                val barProgress = ((progress - bar.delay) / (1f - bar.delay))
+                    .coerceIn(0f, 1.12f)
+                if (barProgress <= 0.001f) return@forEach
+                val accent = bar.info.accent
+                val topColor = lerp(accent, Color.White, topLift)
+                val centerX = bar.centerX * d
+                val barWidth = bar.width * d
+                val barHeight = bar.height * d * minOf(barProgress, 1.08f)
+                val barTop = baseline - barHeight
+                val corner = minOf(barWidth, barHeight) / 2f
+                rotate(
+                    degrees = bar.tilt * minOf(1f, barProgress * 1.4f),
+                    pivot = Offset(centerX, baseline)
+                ) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(topColor, accent),
+                            startY = barTop,
+                            endY = baseline
+                        ),
+                        topLeft = Offset(centerX - barWidth / 2f, barTop),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(corner)
+                    )
+                }
+            }
+
+            val hero = bars.last()
+            val heroProgress = progress.coerceIn(0f, 1.08f)
+            val appear = ((progress - 0.18f) / 0.28f).coerceIn(0f, 1f)
+            if (appear > 0f) {
+                val badgeCenter = Offset(
+                    hero.centerX * d,
+                    baseline - hero.height * d * heroProgress + 25f * d
+                )
+                drawCircle(
+                    color = badgeColor.copy(alpha = appear),
+                    radius = 21f * d * (0.88f + 0.12f * appear),
+                    center = badgeCenter
+                )
+                drawSparkle(
+                    center = badgeCenter,
+                    radius = 9f * d * appear,
+                    color = menstrual.accent.copy(alpha = appear)
+                )
+            }
         }
+    }
+}
+
+private fun DrawScope.drawSparkle(
+    center: Offset,
+    radius: Float,
+    color: Color
+) {
+    if (radius <= 0f) return
+    val inner = radius * 0.16f
+    val path = Path().apply {
+        moveTo(center.x, center.y - radius)
+        quadraticTo(center.x + inner, center.y - inner, center.x + radius, center.y)
+        quadraticTo(center.x + inner, center.y + inner, center.x, center.y + radius)
+        quadraticTo(center.x - inner, center.y + inner, center.x - radius, center.y)
+        quadraticTo(center.x - inner, center.y - inner, center.x, center.y - radius)
+        close()
+    }
+    drawPath(path = path, color = color)
+}
+
+@Composable
+private fun rememberFirstBarsGrowth(): State<Float> {
+    val reducedMotion = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    return animateFloatAsState(
+        targetValue = if (entered || reducedMotion) 1f else 0f,
+        animationSpec = if (reducedMotion) {
+            snap()
+        } else {
+            motion.defaultSpatialSpec()
+        },
+        label = "homeFirstBars"
     )
 }
 
 @Composable
-private fun SkyHeroColumn(
+private fun FocusedPhaseStatus(
     model: HomeHeroModel,
-    header: @Composable (Modifier) -> Unit,
-    isSaving: Boolean,
-    onStartCycleClick: () -> Unit,
-    onCtaClick: () -> Unit,
-    onEndCycleClick: () -> Unit,
-    onBackfillClick: () -> Unit,
+    compact: Boolean,
+    showGuide: Boolean,
+    onGuideClick: () -> Unit,
+    showSub: Boolean = true,
     modifier: Modifier = Modifier
 ) {
-    val empty = model.success == null
-    val compactHeight = LocalAppFormFactorMetrics.current.isCompactHeight
-    val chartHeight = if (compactHeight) 88.dp else 128.dp
+    val info = model.info
     val showLate = model.isTodayFocused && (model.success?.overdueDays ?: 0) > 0
-    val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else model.info.ink
+    val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else info.ink
     val reducedMotion = rememberReducedMotion()
     val motion = MaterialTheme.motionScheme
+    val fontScale = LocalDensity.current.fontScale
+    val stackedGuide = fontScale > 1.3f
 
-    Column(
-        modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        header(Modifier)
-        Spacer(Modifier.weight(if (compactHeight) 0.35f else 0.55f))
-
+    val eyebrow: @Composable (Modifier) -> Unit = { eyebrowModifier ->
         AnimatedContent(
-            targetState = if (empty) null else focusedEyebrow(model.subjectPhase, showLate),
+            targetState = focusedEyebrow(model.subjectPhase, showLate),
             transitionSpec = {
                 if (reducedMotion) {
                     (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
@@ -765,124 +1224,81 @@ private fun SkyHeroColumn(
                 }
             },
             label = "homeEyebrow",
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            contentAlignment = Alignment.CenterStart,
+            modifier = eyebrowModifier
         ) { text ->
             Text(
-                text = text ?: stringResource(R.string.home_empty_eyebrow),
+                text = text,
                 style = AppType.eyebrow(),
                 color = eyebrowColor
             )
         }
+    }
 
-        Spacer(Modifier.height(if (compactHeight) 8.dp else 12.dp))
-
-        AnimatedContent(
-            targetState = empty,
-            transitionSpec = {
-                if (reducedMotion) {
-                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                        fadeOut(motion.fastEffectsSpec<Float>()))
-                        .using(null)
-                } else {
-                    ((fadeIn(motion.defaultEffectsSpec<Float>()) +
-                        scaleIn(
-                            animationSpec = motion.defaultSpatialSpec<Float>(),
-                            initialScale = 0.98f
-                        )) togetherWith fadeOut(motion.fastEffectsSpec<Float>()))
-                        .using(
-                            SizeTransform(clip = false) { _, _ ->
-                                motion.defaultSpatialSpec<IntSize>()
-                            }
-                        )
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.Start
+    ) {
+        if (stackedGuide && showGuide) {
+            eyebrow(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(4.dp))
+            PhaseGuideButton(info = info, onClick = onGuideClick)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                eyebrow(Modifier.weight(1f))
+                if (showGuide) {
+                    PhaseGuideButton(info = info, onClick = onGuideClick)
                 }
-            },
-            label = "homeCountdown",
-            modifier = Modifier.fillMaxWidth()
-        ) { isEmpty ->
-            if (isEmpty) {
-                EmptyIntroBlock(ink = model.info.ink, showMessage = true)
-            } else {
-                CountdownBlock(
-                    countdown = model.countdown!!,
-                    info = model.info,
-                    compact = compactHeight
-                )
             }
         }
-
-        Spacer(Modifier.height(if (compactHeight) 10.dp else 18.dp))
-
-        HomeWeekChart(
-            bars = model.weekBars,
-            heroContainer = model.info.heroContainer,
-            accent = model.info.accent,
-            onAccent = model.info.onAccent,
-            ink = model.info.ink,
-            chartHeight = chartHeight,
-            showLegend = !compactHeight && !empty,
-            selectedDate = model.subjectDate,
-            initialCenterDate = model.subjectDate,
-            onCenterDayChange = model.onCenterDayChange,
-            onCenterDayClick = model.onCenterDayClick,
-            onScrollInProgressChange = model.onWheelScrollChange,
-            showTodayCaption = !compactHeight
+        Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+        CountdownBlock(
+            countdown = model.countdown!!,
+            info = info,
+            compact = compact,
+            showSub = showSub && !(compact && fontScale > 1.3f),
+            horizontalAlignment = Alignment.Start
         )
+    }
+}
 
-        AnimatedVisibility(
-            visible = empty,
-            enter = fadeIn(motion.defaultEffectsSpec<Float>()),
-            exit = fadeOut(motion.fastEffectsSpec<Float>())
+@Composable
+private fun PhaseGuideButton(
+    info: PhaseData,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = PillShape,
+        color = Color.Transparent,
+        contentColor = info.ink,
+        border = BorderStroke(1.dp, info.ink.copy(alpha = 0.28f)),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Icon(
+                imageVector = info.icon,
+                contentDescription = null,
+                tint = info.ink,
+                modifier = Modifier.size(16.dp)
+            )
             Text(
-                text = stringResource(R.string.home_empty_chart_hint),
-                style = AppType.footnote(),
-                color = model.info.ink,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp)
+                text = stringResource(R.string.home_phase_guide),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1
             )
         }
-
-        Spacer(Modifier.height(if (compactHeight) 8.dp else 16.dp))
-
-        AnimatedContent(
-            targetState = empty,
-            transitionSpec = {
-                if (reducedMotion) {
-                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                        fadeOut(motion.fastEffectsSpec<Float>()))
-                        .using(null)
-                } else {
-                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                        fadeOut(motion.fastEffectsSpec<Float>()))
-                        .using(
-                            SizeTransform(clip = false) { _, _ ->
-                                motion.defaultSpatialSpec<IntSize>()
-                            }
-                        )
-                }
-            },
-            label = "homeCta",
-            modifier = Modifier.fillMaxWidth()
-        ) { isEmpty ->
-            if (isEmpty) {
-                EmptyStartButton(onClick = onStartCycleClick)
-            } else {
-                HeroPrimaryActions(
-                    cta = model.cta,
-                    focusedDate = model.subjectDate,
-                    today = model.today,
-                    isTodayFocused = model.isTodayFocused,
-                    isFutureFocused = model.isFutureFocused,
-                    hasCurrentCycle = model.success?.hasCurrentCycle == true,
-                    isSaving = isSaving,
-                    onCtaClick = onCtaClick,
-                    onEndCycleClick = onEndCycleClick,
-                    onBackfillClick = onBackfillClick,
-                    onBackToToday = model.backToToday
-                )
-            }
-        }
-        Spacer(Modifier.weight(if (compactHeight) 0.35f else 0.45f))
     }
 }
 
@@ -892,12 +1308,13 @@ private fun CountdownBlock(
     info: PhaseData,
     compact: Boolean,
     modifier: Modifier = Modifier,
-    showSub: Boolean = true
+    showSub: Boolean = true,
+    horizontalAlignment: Alignment.Horizontal = Alignment.CenterHorizontally
 ) {
     val numberSize = if (compact) 28.sp else 40.sp
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = horizontalAlignment
     ) {
         Row(
             verticalAlignment = Alignment.Bottom,
@@ -932,37 +1349,7 @@ private fun CountdownBlock(
                 text = countdown.sub,
                 style = AppType.ringCaption(),
                 color = info.ink,
-                textAlign = TextAlign.Center
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyIntroBlock(
-    ink: Color,
-    showMessage: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(R.string.home_empty_title),
-            style = AppType.emptyTitle(),
-            color = ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 360.dp)
-        )
-        if (showMessage) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.home_empty_message),
-                style = AppType.emptyBody(),
-                color = ink,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 320.dp)
+                textAlign = TextAlign.Start
             )
         }
     }
@@ -1040,6 +1427,7 @@ private fun focusedCtaIcon(cta: FocusedDayCta): ImageVector = when (cta) {
     FocusedDayCta.StartCycle -> Icons.Rounded.PlayArrow
     FocusedDayCta.BackToToday -> Icons.Rounded.Today
 }
+
 @Composable
 private fun rememberCountdown(
     state: HomeUiState.Success,
@@ -1090,365 +1478,42 @@ private fun dayUnit(count: Int): String = stringResource(
 )
 
 @Composable
-private fun SkyCoverPane(
-    model: HomeHeroModel,
-    header: @Composable (Modifier) -> Unit,
-    isSaving: Boolean,
-    onStartCycleClick: () -> Unit,
-    onCtaClick: () -> Unit,
-    onEndCycleClick: () -> Unit,
-    onBackfillClick: () -> Unit,
+private fun PhaseCanvasBackdrop(
+    accent: Color,
     modifier: Modifier = Modifier
 ) {
-    val form = LocalAppFormFactorMetrics.current
-    val empty = model.success == null
-    val fontScale = LocalDensity.current.fontScale
-    val scrollFallback = if (form.isTabletForm) fontScale > 2.6f else fontScale > 1.3f
-    val chartHeight = when {
-        form.isTabletForm -> 176.dp
-        scrollFallback -> 56.dp
-        else -> 84.dp
-    }
-    val showLate = model.isTodayFocused && (model.success?.overdueDays ?: 0) > 0
-    val eyebrowColor = if (showLate) MaterialTheme.colorScheme.error else model.info.ink
-    val reducedMotion = rememberReducedMotion()
-    val motion = MaterialTheme.motionScheme
-
-    Box(
-        modifier = modifier
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
-            .padding(end = 12.dp)
-            .clip(RoundedCornerShape(topEnd = 40.dp, bottomEnd = 40.dp))
-            .background(model.info.heroContainer)
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.08f)
-            val glowRadius = size.width * 1.1f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        model.info.accent.copy(alpha = 0.16f),
-                        model.info.accent.copy(alpha = 0f)
-                    ),
-                    center = glowCenter,
-                    radius = glowRadius
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.88f, size.height * 0.06f)
+        val glowRadius = maxOf(size.width, size.height) * 0.78f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    accent.copy(alpha = 0.18f),
+                    accent.copy(alpha = 0f)
                 ),
-                radius = glowRadius,
-                center = glowCenter
-            )
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                .then(if (scrollFallback) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(start = 32.dp, end = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            header(Modifier.fillMaxWidth())
-            if (scrollFallback) {
-                Spacer(Modifier.height(8.dp))
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-
-            AnimatedContent(
-                targetState = if (empty) null else focusedEyebrow(model.subjectPhase, showLate),
-                transitionSpec = {
-                    if (reducedMotion) {
-                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                            fadeOut(motion.fastEffectsSpec<Float>()))
-                            .using(null)
-                    } else {
-                        ((fadeIn(motion.defaultEffectsSpec<Float>()) +
-                            slideInVertically(
-                                animationSpec = motion.defaultSpatialSpec<IntOffset>(),
-                                initialOffsetY = { -it / 4 }
-                            )) togetherWith
-                            (fadeOut(motion.fastEffectsSpec<Float>()) +
-                                slideOutVertically(
-                                    animationSpec = motion.defaultSpatialSpec<IntOffset>(),
-                                    targetOffsetY = { it / 4 }
-                                )))
-                            .using(
-                                SizeTransform(clip = true) { _, _ ->
-                                    motion.defaultSpatialSpec<IntSize>()
-                                }
-                            )
-                    }
-                },
-                label = "coverEyebrow"
-            ) { text ->
-                Text(
-                    text = text ?: stringResource(R.string.home_empty_eyebrow),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 6.sp
-                    ),
-                    color = eyebrowColor
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-
-            AnimatedContent(
-                targetState = empty,
-                transitionSpec = {
-                    if (reducedMotion) {
-                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                            fadeOut(motion.fastEffectsSpec<Float>()))
-                            .using(null)
-                    } else {
-                        ((fadeIn(motion.defaultEffectsSpec<Float>()) +
-                            scaleIn(
-                                animationSpec = motion.defaultSpatialSpec<Float>(),
-                                initialScale = 0.98f
-                            )) togetherWith fadeOut(motion.fastEffectsSpec<Float>()))
-                            .using(
-                                SizeTransform(clip = false) { _, _ ->
-                                    motion.defaultSpatialSpec<IntSize>()
-                                }
-                            )
-                    }
-                },
-                label = "coverCountdown",
-                modifier = Modifier.fillMaxWidth()
-            ) { isEmpty ->
-                if (isEmpty) {
-                    EmptyIntroBlock(ink = model.info.ink, showMessage = !form.isCompactHeight)
-                } else {
-                    CountdownBlock(
-                        countdown = model.countdown!!,
-                        info = model.info,
-                        compact = form.isCompactHeight,
-                        showSub = !(form.isCompactHeight && fontScale > 1.3f)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(if (scrollFallback) 12.dp else 18.dp))
-
-            HomeWeekChart(
-                bars = model.weekBars,
-                heroContainer = model.info.heroContainer,
-                accent = model.info.accent,
-                onAccent = model.info.onAccent,
-                ink = model.info.ink,
-                chartHeight = chartHeight,
-                showLegend = !empty && form.isTabletForm,
-                selectedDate = model.subjectDate,
-                initialCenterDate = model.subjectDate,
-                onCenterDayChange = model.onCenterDayChange,
-                onCenterDayClick = model.onCenterDayClick,
-                onScrollInProgressChange = model.onWheelScrollChange,
-                showTodayCaption = !form.isCompactHeight
-            )
-
-            AnimatedVisibility(
-                visible = empty && !form.isCompactHeight,
-                enter = fadeIn(motion.defaultEffectsSpec<Float>()),
-                exit = fadeOut(motion.fastEffectsSpec<Float>())
-            ) {
-                Text(
-                    text = stringResource(R.string.home_empty_chart_hint),
-                    style = AppType.footnote(),
-                    color = model.info.ink,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-            }
-
-            if (scrollFallback) {
-                Spacer(Modifier.height(12.dp))
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-
-            AnimatedContent(
-                targetState = empty,
-                transitionSpec = {
-                    if (reducedMotion) {
-                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                            fadeOut(motion.fastEffectsSpec<Float>()))
-                            .using(null)
-                    } else {
-                        (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                            fadeOut(motion.fastEffectsSpec<Float>()))
-                            .using(
-                                SizeTransform(clip = false) { _, _ ->
-                                    motion.defaultSpatialSpec<IntSize>()
-                                }
-                            )
-                    }
-                },
-                label = "coverCta",
-                modifier = Modifier.fillMaxWidth()
-            ) { isEmpty ->
-                if (isEmpty) {
-                    EmptyStartButton(
-                        onClick = onStartCycleClick,
-                        modifier = Modifier.widthIn(max = 420.dp)
-                    )
-                } else {
-                    HeroPrimaryActions(
-                        cta = model.cta,
-                        focusedDate = model.subjectDate,
-                        today = model.today,
-                        isTodayFocused = model.isTodayFocused,
-                        isFutureFocused = model.isFutureFocused,
-                        hasCurrentCycle = model.success?.hasCurrentCycle == true,
-                        isSaving = isSaving,
-                        onCtaClick = onCtaClick,
-                        onEndCycleClick = onEndCycleClick,
-                        onBackfillClick = onBackfillClick,
-                        onBackToToday = model.backToToday,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 420.dp)
-                    )
-                }
-            }
-        }
+                center = glowCenter,
+                radius = glowRadius
+            ),
+            radius = glowRadius,
+            center = glowCenter
+        )
+        val lowerCenter = androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.92f)
+        val lowerRadius = size.width * 0.9f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    accent.copy(alpha = 0.07f),
+                    accent.copy(alpha = 0f)
+                ),
+                center = lowerCenter,
+                radius = lowerRadius
+            ),
+            radius = lowerRadius,
+            center = lowerCenter
+        )
     }
 }
-@Composable
-private fun FactsPane(
-    state: HomeUiState.Success,
-    focusedDate: LocalDate,
-    focusedBar: HomeWeekBar?,
-    today: LocalDate,
-    bottomInset: Dp,
-    showPhaseDetails: Boolean,
-    onRecordDate: (LocalDate) -> Unit,
-    onEndCycleClick: () -> Unit,
-    onPhaseClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    scrollable: Boolean = true,
-    animateDayChange: Boolean = true,
-    topSpacer: Dp = if (compact) 16.dp else 32.dp
-) {
-    val sectionGap = if (compact) 8.dp else 12.dp
-    val blockGap = if (compact) 14.dp else 24.dp
-    val promptGap = if (compact) 10.dp else 16.dp
-    val reducedMotion = rememberReducedMotion()
-    val motion = MaterialTheme.motionScheme
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-            .padding(horizontal = 20.dp)
-    ) {
-        Spacer(Modifier.height(topSpacer))
-        AnimatedContent(
-            targetState = focusedDate,
-            transitionSpec = {
-                if (!animateDayChange) {
-                    (fadeIn(snap<Float>()) togetherWith fadeOut(snap<Float>()))
-                        .using(SizeTransform(clip = false) { _, _ -> snap<IntSize>() })
-                } else if (reducedMotion) {
-                    (fadeIn(motion.defaultEffectsSpec<Float>()) togetherWith
-                        fadeOut(motion.fastEffectsSpec<Float>()))
-                        .using(null)
-                } else {
-                    ((fadeIn(motion.defaultEffectsSpec<Float>()) +
-                        slideInVertically(
-                            animationSpec = motion.defaultSpatialSpec<IntOffset>(),
-                            initialOffsetY = { it / 12 }
-                        )) togetherWith
-                        (fadeOut(motion.fastEffectsSpec<Float>()) +
-                            slideOutVertically(
-                                animationSpec = motion.defaultSpatialSpec<IntOffset>(),
-                                targetOffsetY = { -it / 12 }
-                            )))
-                        .using(
-                            SizeTransform(clip = false) { _, _ ->
-                                motion.defaultSpatialSpec<IntSize>()
-                            }
-                        )
-                }
-            },
-            label = "focusedDayContent",
-            modifier = Modifier.fillMaxWidth()
-        ) { date ->
-            Column(Modifier.fillMaxWidth()) {
-                val bar = focusedBar?.takeIf { it.date == date }
-                    ?: state.weekBars.firstOrNull { it.date == date }
-                val record = state.weekRecords[date]
-                val phase = bar?.phase ?: state.phase
-
-                Text(
-                    text = stringResource(R.string.home_selected_day_section),
-                    style = AppType.sectionLabel(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
-                if (bar != null) {
-                    SelectedDayCard(
-                        bar = bar,
-                        date = date,
-                        record = record,
-                        isFuture = date.isAfter(today),
-                        canRecord = bar.canRecord,
-                        compact = compact,
-                        onEdit = { onRecordDate(date) }
-                    )
-                }
-
-                if (date == today && state.suggestEndPeriod) {
-                    Spacer(Modifier.height(promptGap))
-                    EndPeriodPromptCard(dayCount = state.cycleDay, onClick = onEndCycleClick)
-                }
-
-                Spacer(Modifier.height(blockGap))
-                TipCard(
-                    phase = phase,
-                    title = stringResource(R.string.home_selected_day_tip),
-                    tip = todayTip(phase, date),
-                    onClick = onPhaseClick
-                )
-
-                if (showPhaseDetails) {
-                    Spacer(Modifier.height(24.dp))
-                    Text(
-                        text = stringResource(R.string.home_current_phase),
-                        style = AppType.sectionLabel(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(expressivePhaseDescriptionRes(phase)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(PillShape)
-                            .clickable(onClick = onPhaseClick)
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_tip_more),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(sectionGap))
-        Spacer(Modifier.height(bottomInset + if (compact) 16.dp else 24.dp))
-    }
-}
 @Composable
 private fun HomeHeader(
     focusedDate: LocalDate,
@@ -1864,433 +1929,12 @@ private fun SplitPrimaryButton(
 }
 
 @Composable
-private fun TipCard(phase: CyclePhase, title: String, tip: String, onClick: () -> Unit) {
-    val info = phaseData(phase)
-    Surface(
-        onClick = onClick,
-        shape = ListCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(info.container),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = info.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = info.accentText
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = AppType.timelineLabel(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = tip,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun SelectedDayCard(
-    bar: HomeWeekBar,
-    date: LocalDate,
-    record: DailyRecord?,
-    isFuture: Boolean,
-    canRecord: Boolean,
-    compact: Boolean,
-    onEdit: () -> Unit
-) {
-    val phaseInfo = phaseData(bar.phase)
-    val locale = LocalConfiguration.current.locales[0]
-    val dateText = remember(date, locale) {
-        date.format(AppDateFormats.monthDayWeekdayFormatter(locale))
-    }
-    Surface(
-        shape = ListCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = dateText,
-                    style = AppType.cardTitle(),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(PillShape)
-                        .background(phaseInfo.container)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = stringResource(bar.phase.displayNameRes()),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = phaseInfo.accentText
-                    )
-                }
-            }
-            Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
-            if (record == null) {
-                Text(
-                    text = stringResource(R.string.home_selected_day_empty),
-                    style = AppType.supporting(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                val hintRes = when {
-                    isFuture -> R.string.home_selected_day_future
-                    !canRecord -> R.string.home_selected_day_unrecordable
-                    else -> null
-                }
-                if (hintRes != null) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(hintRes),
-                        style = AppType.footnote(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (!isFuture && canRecord) {
-                    DayActionRow(
-                        label = stringResource(R.string.home_selected_day_add),
-                        icon = Icons.Rounded.Add,
-                        onClick = onEdit
-                    )
-                }
-            } else {
-                val flowText = if (record.isPeriod) {
-                    record.flowLevel?.let { stringResource(it.displayNameRes()) }
-                        ?: stringResource(R.string.home_selected_day_no_flow)
-                } else {
-                    stringResource(R.string.home_selected_day_no_flow)
-                }
-                val symptomSeparator = stringResource(R.string.home_selected_day_separator)
-                val symptomNames = record.symptoms
-                    .sortedBy { it.ordinal }
-                    .map { stringResource(it.displayNameRes()) }
-                DayDetailRow(label = stringResource(R.string.home_selected_day_flow_label), value = flowText)
-                if (symptomNames.isNotEmpty()) {
-                    DayDetailRow(
-                        label = stringResource(R.string.record_symptoms_label),
-                        value = symptomNames.joinToString(separator = symptomSeparator)
-                    )
-                }
-                record.mood?.let { mood ->
-                    DayDetailRow(
-                        label = stringResource(R.string.record_mood_label_dated),
-                        value = stringResource(mood.displayNameRes())
-                    )
-                }
-                record.note?.takeIf { it.isNotBlank() }?.let { note ->
-                    DayDetailRow(
-                        label = stringResource(R.string.record_note_label),
-                        value = note
-                    )
-                }
-                DayActionRow(
-                    label = stringResource(R.string.home_selected_day_edit),
-                    icon = Icons.Rounded.Edit,
-                    onClick = onEdit
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DayDetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            style = AppType.supporting(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.width(16.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun DayActionRow(label: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp)
-            .clip(PillShape)
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-@Composable
-private fun EndPeriodPromptCard(dayCount: Int, onClick: () -> Unit) {
-    val container = MaterialTheme.colorScheme.tertiaryContainer
-    val content = MaterialTheme.colorScheme.onTertiaryContainer
-    Surface(
-        onClick = onClick,
-        shape = ListCardShape,
-        color = container,
-        contentColor = content,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(content.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.EventAvailable,
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.home_end_period_prompt_title, dayCount),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = content
-                )
-                Text(
-                    text = stringResource(R.string.home_end_period_prompt_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = content,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SkyBackdrop(
-    skyHeight: Dp,
-    dip: Dp,
-    container: Color,
-    glow: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val h = skyHeight.toPx()
-        val d = dip.toPx()
-        val skyPath = Path().apply {
-            moveTo(0f, 0f)
-            lineTo(size.width, 0f)
-            lineTo(size.width, h)
-            quadraticTo(size.width / 2f, h + d * 2f, 0f, h)
-            close()
-        }
-        drawPath(path = skyPath, color = container)
-        clipPath(skyPath) {
-            val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.86f, h * 0.06f)
-            val glowRadius = size.width * 0.95f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(glow.copy(alpha = 0.16f), glow.copy(alpha = 0f)),
-                    center = glowCenter,
-                    radius = glowRadius
-                ),
-                radius = glowRadius,
-                center = glowCenter
-            )
-        }
-    }
-}
-
-@Composable
 private fun EmptyStartButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val height = 56.dp
-    Button(
+    EmptyStateActionButton(
+        text = stringResource(R.string.home_empty_cta),
         onClick = onClick,
-        shapes = ButtonDefaults.shapesFor(height),
         modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = height),
-        contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Add,
-            contentDescription = null,
-            modifier = Modifier.size(ButtonDefaults.iconSizeFor(height))
-        )
-        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
-        Text(
-            text = stringResource(R.string.home_empty_cta),
-            style = MaterialTheme.typography.labelLargeEmphasized
-        )
-    }
-}
-
-@Composable
-private fun EmptyFactsPane(
-    bottomInset: Dp,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    scrollable: Boolean = true,
-    topSpacer: Dp = if (compact) 16.dp else 32.dp
-) {
-    val gap = if (compact) 12.dp else 14.dp
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-            .padding(horizontal = 20.dp)
-    ) {
-        Spacer(Modifier.height(topSpacer))
-        Text(
-            text = stringResource(R.string.home_feature_preview_title),
-            style = AppType.sectionLabel(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
-        EmptyFeatureRow(
-            icon = Icons.Rounded.CalendarMonth,
-            title = stringResource(R.string.home_feature_prediction),
-            description = stringResource(R.string.home_feature_prediction_desc)
-        )
-        Spacer(Modifier.height(gap))
-        EmptyFeatureRow(
-            icon = Icons.Rounded.AutoAwesome,
-            title = stringResource(R.string.home_feature_tips),
-            description = stringResource(R.string.home_feature_tips_desc)
-        )
-        Spacer(Modifier.height(gap))
-        EmptyFeatureRow(
-            icon = Icons.Rounded.Lock,
-            title = stringResource(R.string.set_feature_privacy),
-            description = stringResource(R.string.set_feature_privacy_sub)
-        )
-        Spacer(Modifier.height(bottomInset + if (compact) 16.dp else 24.dp))
-    }
-}
-
-@Composable
-private fun EmptyFeatureRow(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        shape = ListCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = AppType.cardTitle(),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = description,
-                    style = AppType.supporting(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
+    )
 }
 
 @Composable
@@ -2473,14 +2117,6 @@ private fun PhaseDetailSheet(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun todayTip(phase: CyclePhase, today: LocalDate): String {
-    val tips = stringArrayResource(getTodayTipResArray(phase))
-    return remember(phase, tips.size, today.dayOfYear) {
-        if (tips.isEmpty()) "" else tips[today.dayOfYear % tips.size]
     }
 }
 

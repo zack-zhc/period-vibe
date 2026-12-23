@@ -6,7 +6,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -103,12 +102,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -120,7 +116,7 @@ import com.example.periodvibe.R
 import com.example.periodvibe.domain.model.CyclePhase
 import com.example.periodvibe.domain.model.FlowLevel
 import com.example.periodvibe.ui.components.ConfirmDialog
-import com.example.periodvibe.ui.components.EmptyStateLabel
+import com.example.periodvibe.ui.components.EmptyStateActionButton
 import com.example.periodvibe.ui.components.ErrorSnackbarEffect
 import com.example.periodvibe.ui.components.bottomBarContentWindowInsets
 import com.example.periodvibe.ui.components.horizontalCutoutInsets
@@ -137,6 +133,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 private const val LoadingIndicatorDelayMillis = 200L
+private const val UseLegacyHistoryEmptyLedger = false
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -205,34 +202,13 @@ fun HistoryExpressiveScreen(
         }
     }
 
-    val emptyWash = animateFloatAsState(
-        targetValue = if (historyState?.hasData == false) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "historyEmptyWash"
-    )
-    val washColor = MaterialTheme.colorScheme.primary
     val pageSurfaceColor = MaterialTheme.colorScheme.surface
 
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(activeScrollBehavior.nestedScrollConnection)
-            .drawBehind {
-                drawRect(pageSurfaceColor)
-                if (emptyWash.value > 0f) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                washColor.copy(alpha = 0.11f * emptyWash.value),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width / 2f, 0f),
-                            radius = size.width * 1.05f
-                        )
-                    )
-                }
-            },
-        containerColor = Color.Transparent,
+            .nestedScroll(activeScrollBehavior.nestedScrollConnection),
+        containerColor = pageSurfaceColor,
         contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = bottomBarContentWindowInsets(),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -916,78 +892,95 @@ private fun HistoryEmptyState(
     val monthDayFormatter = AppDateFormats.rememberMonthDayFormatter()
     val todayLabel = stringResource(R.string.history_empty_today, today.format(monthDayFormatter))
     val dayNumber = localizedNumber(today.dayOfMonth, locale)
+    val compactHeight = isCompactHeightWindow()
+    val recordStackGrowth = rememberHistoryRecordStackGrowth()
 
-    BoxWithConstraints(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .horizontalCutoutInsets()
     ) {
-        val viewportHeight = maxHeight
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .heightIn(min = viewportHeight)
-                .padding(
-                    start = 24.dp,
-                    end = 24.dp,
-                    top = topInset + 20.dp,
-                    bottom = bottomInset + 24.dp
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
         ) {
+            val viewportHeight = maxHeight
             Column(
                 modifier = Modifier
-                    .widthIn(max = EmptyStateContentMaxWidth)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                EmptyStateLabel(text = stringResource(R.string.history_empty_status))
-                Spacer(modifier = Modifier.height(12.dp))
-                EmptyHeadline()
-                Spacer(modifier = Modifier.height(30.dp))
-                HistoryEmptyLedger(
-                    enter = enter,
-                    sizing = sizing,
-                    todayLabel = todayLabel,
-                    dayNumber = dayNumber
-                )
-                Spacer(modifier = Modifier.height(26.dp))
-                Button(
-                    onClick = onRecordClick,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.home_cta_record),
-                        style = AppType.flowCta()
-                    )
-                }
-                TextButton(
-                    onClick = onBackfillClick,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = viewportHeight)
+                    .padding(
+                        start = 24.dp,
+                        end = 24.dp,
+                        top = topInset + if (compactHeight) 4.dp else 8.dp,
+                        bottom = if (compactHeight) 4.dp else 12.dp
                     ),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = EmptyStateContentMaxWidth)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.EditCalendar,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                    if (UseLegacyHistoryEmptyLedger) {
+                        HistoryEmptyLedger(
+                            enter = enter,
+                            sizing = sizing,
+                            todayLabel = todayLabel,
+                            dayNumber = dayNumber
+                        )
+                    } else {
+                        HistoryEmptyRecordStackArtwork(
+                            growth = recordStackGrowth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(if (compactHeight) 148.dp else 256.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(if (compactHeight) 12.dp else 18.dp))
+                    Text(
+                        text = stringResource(R.string.history_empty_status),
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() }
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.history_backfill_empty_action))
+                    Spacer(Modifier.height(if (compactHeight) 0.dp else 2.dp))
+                    TextButton(
+                        onClick = onBackfillClick,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EditCalendar,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(text = stringResource(R.string.history_backfill_empty_action))
+                    }
                 }
             }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    end = 24.dp,
+                    bottom = bottomInset + if (compactHeight) 6.dp else 12.dp
+                ),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            EmptyStateActionButton(
+                text = stringResource(R.string.home_empty_cta),
+                onClick = onRecordClick
+            )
         }
     }
 }
@@ -998,24 +991,6 @@ private val EmptyAnchorNodeSize = 56.dp
 private val EmptyGhostNodeSize = 38.dp
 private val EmptyRailWidth = 3.dp
 private val EmptyLedgerShapeRadius = 32.dp
-
-@Composable
-private fun EmptyHeadline() {
-    val firstLine = stringResource(R.string.history_empty_headline)
-    val accentLine = stringResource(R.string.history_empty_headline_accent)
-    val accentColor = MaterialTheme.colorScheme.primary
-    Text(
-        text = buildAnnotatedString {
-            append(firstLine)
-            append('\n')
-            withStyle(SpanStyle(color = accentColor)) { append(accentLine) }
-        },
-        style = AppType.historyPageTitle(34.sp),
-        color = MaterialTheme.colorScheme.onSurface,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.semantics { heading() }
-    )
-}
 
 @Composable
 private fun HistoryEmptyLedger(

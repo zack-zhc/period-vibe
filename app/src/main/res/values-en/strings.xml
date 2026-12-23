@@ -108,7 +108,6 @@
 
     <string name="home_next_phase">Next phase</string>
     <string name="home_pregnancy_status">Pregnancy status</string>
-    <string name="home_today_tip">Tip of the day</string>
     <plurals name="home_days_later">
         <item quantity="one">in %1$d day</item>
         <item quantity="other">in %1$d days</item>
@@ -177,9 +176,8 @@
     <string name="home_loading">Loading…</string>
     <string name="home_welcome">Welcome!</string>
     <string name="home_welcome_subtitle">Start logging your health journey.</string>
-    <string name="home_empty_title">It all starts today</string>
-    <string name="home_empty_message">Log your first cycle to unlock personalized insights and predictions.</string>
-    <string name="home_empty_chart_hint">Log a day and your cycle grows here</string>
+    <string name="home_empty_status">No records yet</string>
+    <string name="home_empty_message">Log today and your cycle will grow from here.</string>
 
     <string name="home_page_title">Today</string>
     <string name="home_ring_late_label">Period late</string>
@@ -213,11 +211,6 @@
     <string name="home_cancel">Cancel</string>
     <string name="home_pregnancy_fertile">Fertile</string>
     <string name="home_pregnancy_not_fertile">Not fertile</string>
-    <string name="home_feature_preview_title">What you get after logging</string>
-    <string name="home_feature_prediction">Cycle prediction</string>
-    <string name="home_feature_prediction_desc">Predict your next period</string>
-    <string name="home_feature_tips">Personalized tips</string>
-    <string name="home_feature_tips_desc">Advice based on your phase</string>
     <string-array name="home_tips_menstruation">
         <item>Drink warm water and stay warm</item>
         <item>Avoid strenuous exercise</item>
@@ -316,6 +309,7 @@
     <string name="phase_desc_luteal">Hormone shifts may bring mood swings or discomfort. Relax and eat lightly.</string>
     <string name="phase_desc_safe">A calmer phase with a low chance of conception — good for rest and planning.</string>
     <string name="home_phase_dialog_title">Current phase</string>
+    <string name="home_phase_guide">Phase guide</string>
     <string name="home_phase_dialog_tips">Tips for this phase</string>
     <string name="home_phase_dialog_ok">Got it</string>
     <string name="home_phase_progress">Phase progress %1$d%%</string>
@@ -333,18 +327,8 @@
     <string name="home_week_chart_guide_medium">Medium</string>
     <string name="home_week_chart_open_day">View this day\'s record</string>
 
-    <string name="home_selected_day_section">Day record</string>
-    <string name="home_selected_day_empty">No record for this day</string>
-    <string name="home_selected_day_add">Log this day</string>
-    <string name="home_selected_day_edit">Edit this day</string>
-    <string name="home_selected_day_future">Future date · forecast only</string>
-    <string name="home_selected_day_unrecordable">Dates before your first period can\'t be logged</string>
-    <string name="home_selected_day_tip">Tip for this day</string>
-    <string name="home_selected_day_no_flow">No flow logged</string>
-    <string name="home_selected_day_flow_label">Flow</string>
     <string name="home_selected_day_dash">—</string>
     <string name="home_selected_day_today">Today</string>
-    <string name="home_selected_day_separator">, </string>
     <string name="home_record_day_cta">Log %1$s</string>
     <string name="home_edit_day_cta">Edit %1$s</string>
 
@@ -363,8 +347,6 @@
     <string name="history_delete_record_title">Delete record</string>
     <string name="history_delete_record_message">Delete this record? This action cannot be undone.</string>
     <string name="history_empty_status">No period records yet</string>
-    <string name="history_empty_headline">Starting today,</string>
-    <string name="history_empty_headline_accent">every cycle counts.</string>
     <string name="history_empty_today">Today · %1$s</string>
     <string name="history_empty_today_supporting">Your first record starts now</string>
     <string name="history_empty_day_one">Day 1</string>
@@ -457,15 +439,6 @@
     <string name="stat_legend_average">Average</string>
     <string name="stat_selected_days">%1$d days</string>
     <string name="stat_empty_status">No cycle data yet</string>
-    <string name="stat_empty_headline_first">One entry,</string>
-    <string name="stat_empty_headline_accent">and this line starts to grow.</string>
-    <string name="stat_empty_node_today">Today</string>
-    <string name="stat_empty_node_one_cycle">After 1 cycle</string>
-    <string name="stat_empty_node_three_cycles">After 3 cycles</string>
-    <plurals name="stat_empty_completed_cycles">
-        <item quantity="one">%1$d completed cycle</item>
-        <item quantity="other">%1$d completed cycles</item>
-    </plurals>
     <string name="stat_empty_message">The cycle length trend appears here after two recorded periods</string>
     <string name="stat_chart_description">Cycle length trend chart. Horizontal axis shows period start dates, vertical axis shows cycle length in days</string>
     <string name="stat_chart_band_hint">Shaded band marks the typical 21–35 day range</string>
@@ -852,7 +825,6 @@
         <item quantity="one">Expected %1$s · %2$d day late</item>
         <item quantity="other">Expected %1$s · %2$d days late</item>
     </plurals>
-    <string name="home_tip_more">See all tips for this phase</string>
     <string name="home_progress_a11y">%1$d days left in this phase, %2$d total</string>
     <plurals name="home_ring_a11y_v2">
         <item quantity="one">%1$s, %2$d day left in this phase, %3$d total</item>
@@ -871,4 +843,4 @@
     <string name="home_edit_today_cta">Edit today\'s record</string>
     <string name="home_start_period_cta">Log period start</string>
     <string name="home_backfill_yesterday">Backfill yesterday</string>    <string name="home_split_more">More options</string>
-    <string name="home_split_more_expanded">More options, expanded</string>    <string name="home_empty_eyebrow">No records yet</string></resources>
+    <string name="home_split_more_expanded">More options, expanded</string></resources>

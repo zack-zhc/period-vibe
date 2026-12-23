@@ -108,7 +108,6 @@
 
     <string name="home_next_phase">下一阶段</string>
     <string name="home_pregnancy_status">受孕状态</string>
-    <string name="home_today_tip">今日贴士</string>
     <plurals name="home_days_later">
         <item quantity="other">%1$d 天后</item>
     </plurals>
@@ -175,9 +174,8 @@
     <string name="home_loading">加载中…</string>
     <string name="home_welcome">欢迎！</string>
     <string name="home_welcome_subtitle">开始记录你的健康旅程。</string>
-    <string name="home_empty_title">一切从今天开始</string>
-    <string name="home_empty_message">记录你的身体变化，获取精准的周期预测与个性化建议。</string>
-    <string name="home_empty_chart_hint">记录后，这里会长出你的周期</string>
+    <string name="home_empty_status">还没有记录</string>
+    <string name="home_empty_message">记录今天，周期会从这里慢慢长出来。</string>
 
     <string name="home_page_title">今天</string>
     <string name="home_ring_late_label">经期推迟</string>
@@ -211,11 +209,6 @@
     <string name="home_cancel">取消</string>
     <string name="home_pregnancy_fertile">受孕期</string>
     <string name="home_pregnancy_not_fertile">非受孕期</string>
-    <string name="home_feature_preview_title">记录后可获得</string>
-    <string name="home_feature_prediction">周期预测</string>
-    <string name="home_feature_prediction_desc">预测下次月经时间</string>
-    <string name="home_feature_tips">个性化贴士</string>
-    <string name="home_feature_tips_desc">根据阶段给出建议</string>
     <string-array name="home_tips_menstruation">
         <item>多喝热水，注意保暖</item>
         <item>避免剧烈运动</item>
@@ -314,6 +307,7 @@
     <string name="phase_desc_luteal">黄体期激素波动可能带来情绪起伏或身体不适，注意放松、清淡饮食。</string>
     <string name="phase_desc_safe">安全期受孕几率较低，身心相对平稳，适合休息与规划。</string>
     <string name="home_phase_dialog_title">当前阶段</string>
+    <string name="home_phase_guide">阶段指南</string>
     <string name="home_phase_dialog_tips">本阶段贴士</string>
     <string name="home_phase_dialog_ok">知道了</string>
     <string name="home_phase_progress">当前阶段进度 %1$d%%</string>
@@ -331,18 +325,8 @@
     <string name="home_week_chart_guide_medium">量中</string>
     <string name="home_week_chart_open_day">查看这一天的记录</string>
 
-    <string name="home_selected_day_section">当日记录</string>
-    <string name="home_selected_day_empty">这一天还没有记录</string>
-    <string name="home_selected_day_add">补记这一天</string>
-    <string name="home_selected_day_edit">编辑这一天</string>
-    <string name="home_selected_day_future">未来日期，仅作预测参考</string>
-    <string name="home_selected_day_unrecordable">早于首次经期记录的日期不可补记</string>
-    <string name="home_selected_day_tip">当日贴士</string>
-    <string name="home_selected_day_no_flow">无经量记录</string>
-    <string name="home_selected_day_flow_label">经量</string>
     <string name="home_selected_day_dash">—</string>
     <string name="home_selected_day_today">今天</string>
-    <string name="home_selected_day_separator">、</string>
     <string name="home_record_day_cta">补记 %1$s</string>
     <string name="home_edit_day_cta">编辑 %1$s 的记录</string>
 
@@ -361,8 +345,6 @@
     <string name="history_delete_record_title">删除记录</string>
     <string name="history_delete_record_message">确定要删除这条记录吗？此操作无法撤销。</string>
     <string name="history_empty_status">还没有经期记录</string>
-    <string name="history_empty_headline">从今天起，</string>
-    <string name="history_empty_headline_accent">每一次都算数。</string>
     <string name="history_empty_today">今天 · %1$s</string>
     <string name="history_empty_today_supporting">第一条记录从现在开始</string>
     <string name="history_empty_day_one">第 1 天</string>
@@ -451,14 +433,6 @@
     <string name="stat_legend_average">平均</string>
     <string name="stat_selected_days">%1$d 天</string>
     <string name="stat_empty_status">还没有周期数据</string>
-    <string name="stat_empty_headline_first">先记一次，</string>
-    <string name="stat_empty_headline_accent">让这条线开始生长。</string>
-    <string name="stat_empty_node_today">今天</string>
-    <string name="stat_empty_node_one_cycle">满 1 个周期</string>
-    <string name="stat_empty_node_three_cycles">满 3 个周期</string>
-    <plurals name="stat_empty_completed_cycles">
-        <item quantity="other">%1$d 个完整周期</item>
-    </plurals>
     <string name="stat_empty_message">记录满两次经期后，这里会展示周期长度趋势</string>
     <string name="stat_chart_description">周期长度趋势图，横轴为经期开始日期，纵轴为周期天数</string>
     <string name="stat_chart_band_hint">灰色带为 21–35 天的常见范围</string>
@@ -836,7 +810,6 @@
     <plurals name="home_late_with_date">
         <item quantity="other">预计 %1$s · 已推迟 %2$d 天</item>
     </plurals>
-    <string name="home_tip_more">查看本阶段全部贴士</string>
     <string name="home_progress_a11y">本阶段还剩 %1$d 天，共 %2$d 天</string>
     <plurals name="home_ring_a11y_v2">
         <item quantity="other">%1$s，本阶段还剩 %2$d 天，共 %3$d 天</item>
@@ -852,4 +825,4 @@
     <string name="home_edit_today_cta">编辑今日记录</string>
     <string name="home_start_period_cta">记录经期开始</string>
     <string name="home_backfill_yesterday">补记昨天</string>    <string name="home_split_more">更多选项</string>
-    <string name="home_split_more_expanded">更多选项，已展开</string>    <string name="home_empty_eyebrow">还没有记录</string></resources>
+    <string name="home_split_more_expanded">更多选项，已展开</string></resources>

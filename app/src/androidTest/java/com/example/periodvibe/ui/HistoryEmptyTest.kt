@@ -25,21 +25,16 @@ class HistoryEmptyTest : HiltUiTestBase() {
     }
 
     @Test
-    fun emptyHistoryShowsSceneLabelHeadlineAndSkeleton() {
+    fun emptyHistoryShowsRecordStackArtworkWithQuietTitleAndAction() {
         openEmptyHistory()
 
-        composeRule.waitForTextContains("从今天起，")
-        composeRule.waitForTextContains("每一次都算数。")
-        composeRule.waitForTextContains("今天 · ")
-        composeRule.waitForText("第一条记录从现在开始")
-        composeRule.waitForText("第 1 天")
-        composeRule.waitForText("下一次经期")
-        composeRule.waitForText("记录后自动预测日期")
-        composeRule.waitForText("周期长度")
-        composeRule.waitForText("满两次记录后自动累计")
-        composeRule.waitForText("记录今日状态")
+        composeRule.waitForText("开始记录")
         composeRule.waitForText("补记过去的经期")
 
+        assertFalse("旧账本内容不应再出现在空态", composeRule.existsText("第一条记录从现在开始"))
+        assertFalse("旧账本内容不应再出现在空态", composeRule.existsText("记录后自动预测日期"))
+        assertFalse("旧账本内容不应再出现在空态", composeRule.existsText("满两次记录后自动累计"))
+        assertFalse("原营销式大标题不应再出现", composeRule.existsTextContains("从今天起，"))
         assertFalse("旧空态标题不应再出现", composeRule.existsText("暂无记录"))
         assertFalse("旧空态说明不应再出现", composeRule.existsTextContains("记录您的第一次经期"))
     }
@@ -48,7 +43,7 @@ class HistoryEmptyTest : HiltUiTestBase() {
     fun emptyHistoryRecordCtaOpensRecordSheet() {
         openEmptyHistory()
 
-        composeRule.clickText("记录今日状态")
+        composeRule.clickText("开始记录")
 
         composeRule.waitForText("保存记录")
     }
